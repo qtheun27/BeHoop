@@ -104,7 +104,9 @@ function uploadItem(d: Draft, item: Item): Promise<string> | null {
       const n = (FAILS.get(item.id) ?? 0) + 1; FAILS.set(item.id, n);
       // Deux échecs de suite : l'envoi commencé est inutilisable (refusé par le serveur) → on recommence ce fichier
       // proprement dans ce montage, avec le fichier resélectionné
-      if (n >= 2 && item.kind === 'video') {
+      // (une simple coupure réseau ou une connexion figée ne compte pas : on reprend là où on en était, sans rien perdre)
+      const refused = !/réseau|bloqué|load failed|failed to fetch|networkerror|network|timeout|timed out|abort|^R2 5|^Erreur 5/i.test(String((e as Error)?.message ?? (e as Error)?.name ?? e));
+      if (n >= 2 && item.kind === 'video' && refused) {
         await dropStates(f.size).catch(() => {}); SERVER.delete(item.id); PROG.delete(item.id); FAILS.set(item.id, 0);
         NOTE.set(item.id, t('{name} : l’envoi précédent était bloqué, il recommence depuis le début.', { name: item.name }));
       } else NOTE.set(item.id, t('{name} : nouvel essai dans 15 s ({e}).', { name: item.name, e: String((e as Error)?.message ?? e).slice(0, 60) }));
