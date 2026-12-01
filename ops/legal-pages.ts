@@ -3,7 +3,7 @@
 // Même texte que dans l'appli (web/src/legalDocs.ts, traductions web/src/i18n/en.ts). Lancé par « npm run build ».
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { DOCS } from '../web/src/legalDocs';
+import { DOCS, LEGAL_UPDATED } from '../web/src/legalDocs';
 import { EN } from '../web/src/i18n/en';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -34,7 +34,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px}he
 <header><a href="/">BeHoop</a><a href="/${p.other}/">${p.other === p.dir ? '' : p.lang === 'en' ? 'Version française' : 'English version'}</a></header>
 <h1>${esc(tr(d.title))}</h1>
 ${d.body.map(([h, t]) => `<h2>${esc(tr(h))}</h2>\n<p>${linkify(tr(t))}</p>`).join('\n')}
-<p class="muted">${p.lang === 'en' ? 'Version' : 'Version'} 2026-11 · <a href="/">behoop.be</a> · <a href="/${p.lang === 'en' ? 'privacy' : 'confidentialite'}/">${p.lang === 'en' ? 'Privacy policy' : 'Confidentialité'}</a> · <a href="/${p.lang === 'en' ? 'terms' : 'conditions'}/">${p.lang === 'en' ? 'Terms of use' : 'Conditions d’utilisation'}</a></p>
+<p class="muted">${p.lang === 'en' ? 'Last updated' : 'Mise à jour'} ${LEGAL_UPDATED} · <a href="/">behoop.be</a> · <a href="/${p.lang === 'en' ? 'privacy' : 'confidentialite'}/">${p.lang === 'en' ? 'Privacy policy' : 'Confidentialité'}</a> · <a href="/${p.lang === 'en' ? 'terms' : 'conditions'}/">${p.lang === 'en' ? 'Terms of use' : 'Conditions d’utilisation'}</a></p>
 </main></body></html>
 `;
   mkdirSync(join(ROOT, p.dir), { recursive: true });
