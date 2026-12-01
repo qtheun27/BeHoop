@@ -4,62 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Coupe de Liège U14 Hommes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-496189-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T090000
-DTEND;TZID=Europe/Brussels:20261031T110000
-SUMMARY:RBC Alleur A – Royal BC Awans A (121-30)
-LOCATION:Salle du BC Alleur\, Rue Monfort\, 108\, 4430 Ans
-DESCRIPTION:LGC U14H
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496180-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T110000
-DTEND;TZID=Europe/Brussels:20261031T130000
-SUMMARY:Étoile Jupille – Lg. Atlas Ath. Jupille A (83-31)
-LOCATION:Salle Toussaint Lejear\, Rue des Argilères 77\, 4020 Jupille
-DESCRIPTION:LGC U14H
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496182-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T110000
-DTEND;TZID=Europe/Brussels:20261031T130000
-SUMMARY:Cointe BC Liège A – Orp Jauche (71-60)
-LOCATION:Théatre des Sports G Deckers\, Boulevard Gustave-Kleyer 1\, 4000 Liège
-DESCRIPTION:LGC U14H
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496183-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T130000
-DTEND;TZID=Europe/Brussels:20261031T150000
-SUMMARY:BC Belleflamme – Henri Chapelle A (50-74)
-LOCATION:Salle de l'IESE \, Rue Nicolas Spiroux 62\, 4030 Grivegnée
-DESCRIPTION:LGC U14H
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496185-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T150000
-DTEND;TZID=Europe/Brussels:20261031T170000
-SUMMARY:RABC Ensival A – ABC Waremme B (57-67)
-LOCATION:Centre Sportif Albert Moray\, Rue des Chapeliers 2\, 4800 Ensival
-DESCRIPTION:LGC U14H
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496181-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T160000
-DTEND;TZID=Europe/Brussels:20261031T180000
-SUMMARY:RBC Pepinster A – Giants B.C.Braives B (79-43)
-LOCATION:Hall Du Paire\, Rue Du Paire\, 4860 Wegnez
-DESCRIPTION:LGC U14H
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-496184-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261101T120000
 DTEND;TZID=Europe/Brussels:20261101T140000
 SUMMARY:Vaillante Jupille – Giants B.C.Braives A (58-60)
@@ -68,7 +14,7 @@ DESCRIPTION:LGC U14H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496179-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261101T130000
 DTEND;TZID=Europe/Brussels:20261101T150000
 SUMMARY:Royal BC.Prayon A – Cristal SGH A (29-65)
@@ -77,7 +23,7 @@ DESCRIPTION:LGC U14H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496186-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261128T143000
 DTEND;TZID=Europe/Brussels:20261128T163000
 SUMMARY:Henri Chapelle A – Étoile Jupille (52-61)
@@ -86,7 +32,7 @@ DESCRIPTION:LGC U14H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496188-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261128T150000
 DTEND;TZID=Europe/Brussels:20261128T170000
 SUMMARY:Cristal SGH A – RBC Alleur A (51-76)
@@ -95,7 +41,7 @@ DESCRIPTION:LGC U14H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496187-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261128T160000
 DTEND;TZID=Europe/Brussels:20261128T180000
 SUMMARY:ABC Waremme B – Cointe BC Liège A (50-80)
@@ -104,7 +50,7 @@ DESCRIPTION:LGC U14H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496190-comp-cup-coupe-de-liege-u14-hommes-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261129T130000
 DTEND;TZID=Europe/Brussels:20261129T150000
 SUMMARY:Giants B.C.Braives A – RBC Pepinster A (96-65)

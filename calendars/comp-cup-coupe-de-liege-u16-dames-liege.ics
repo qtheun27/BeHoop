@@ -4,62 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Coupe de Liège U16 Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-477458-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T130000
-DTEND;TZID=Europe/Brussels:20261031T150000
-SUMMARY:Union Huy Basket – ABC Waremme (63-42)
-LOCATION:Hall Omnisports de Huy\, Avenue de la Croix Rouge 4\, 4500 Huy
-DESCRIPTION:LGC U16F
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-477462-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T130000
-DTEND;TZID=Europe/Brussels:20261031T150000
-SUMMARY:Cristal SGH – Royal BC Awans (54-33)
-LOCATION:Site des 18 Bonniers\, Rue des 18 Bonniers\, 4460 Grâce-Hollogne
-DESCRIPTION:LGC U16F
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-477459-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T150000
-DTEND;TZID=Europe/Brussels:20261031T170000
-SUMMARY:RBC Visé – RBC Blégny (73-27)
-LOCATION:Salle de l'Ecole Communale\, Rue de Visé 105\, 4602 Cheratte
-DESCRIPTION:LGC U16F
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-477457-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T160000
-DTEND;TZID=Europe/Brussels:20261031T180000
-SUMMARY:Dragon Fly BC Malmedy – Royal Spa Basket Club A (69-44)
-LOCATION:Hall des Sports Malmedy\, Avenue du Pont de Warche\, 1\, 4960 Malmédy
-DESCRIPTION:LGC U16F
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-477460-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T170000
-DTEND;TZID=Europe/Brussels:20261031T190000
-SUMMARY:Lg. Atlas Ath. Jupille A – Royal BC.Prayon A (59-38)
-LOCATION:Salle de l'Athenée Royal de Jupille\, Voie du Herdier\, 4020 Jupille
-DESCRIPTION:LGC U16F
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-477461-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
-DTSTART;TZID=Europe/Brussels:20261031T170000
-DTEND;TZID=Europe/Brussels:20261031T190000
-SUMMARY:RBC Herve-Battice A – Basket Club Verlaine (50-35)
-LOCATION:Centre Sportif George Gramme\, Rue Forges-les Eaux 4\, 4651 Battice
-DESCRIPTION:LGC U16F
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-496717-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261128T090000
 DTEND;TZID=Europe/Brussels:20261128T110000
 SUMMARY:RBC Herve-Battice A – RBC Visé (89-39)
@@ -68,7 +14,7 @@ DESCRIPTION:LGC U16F
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496714-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261128T110000
 DTEND;TZID=Europe/Brussels:20261128T130000
 SUMMARY:Cristal SGH – Union Huy Basket (35-77)
@@ -77,7 +23,7 @@ DESCRIPTION:LGC U16F
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496715-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261128T123000
 DTEND;TZID=Europe/Brussels:20261128T143000
 SUMMARY:Henri Chapelle – Lg. Atlas Ath. Jupille A (56-57)
@@ -86,7 +32,7 @@ DESCRIPTION:LGC U16F
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496716-comp-cup-coupe-de-liege-u16-dames-liege@behoop.be
-DTSTAMP:20261130T181740Z
+DTSTAMP:20261201T061931Z
 DTSTART;TZID=Europe/Brussels:20261128T140000
 DTEND;TZID=Europe/Brussels:20261128T160000
 SUMMARY:Dragon Fly BC Malmedy – RBC Dison Andrimont A (55-84)
