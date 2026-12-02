@@ -4,35 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Coupe AWBB Seniors Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-496111-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
-DTSTART;TZID=Europe/Brussels:20261101T120000
-DTEND;TZID=Europe/Brussels:20261101T140000
-SUMMARY:RBC Centre Gaume La Rulles A – BC Boninne A (62-73)
-LOCATION: Salle des Sports\, Rue Maurice Grévisse\, 6724 Rulles
-DESCRIPTION:CA Dames - Phase finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496114-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
-DTSTART;TZID=Europe/Brussels:20261101T130000
-DTEND;TZID=Europe/Brussels:20261101T150000
-SUMMARY:Royal Canter Schaerbeek A – RE Pont-de-Loup A (50-88)
-LOCATION:Salle Omnisports Kinetix\, Boulevard Lambermont 236\, 1030 Schaerbeek
-DESCRIPTION:CA Dames - Phase finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496116-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
-DTSTART;TZID=Europe/Brussels:20261101T180000
-DTEND;TZID=Europe/Brussels:20261101T200000
-SUMMARY:RE Pont-de-Loup B – Liège Panthers B (45-99)
-LOCATION:Salle Pierre de Coubertin\, Sentier de l'Epée 35\, 6040 Jumet
-DESCRIPTION:CA Dames - Phase finale
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-496121-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261118T203000
 DTEND;TZID=Europe/Brussels:20261118T223000
 SUMMARY:Basket Namur Capitale B – Liège Panthers B (50-67)
@@ -41,7 +14,7 @@ DESCRIPTION:CA Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496120-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261129T130000
 DTEND;TZID=Europe/Brussels:20261129T150000
 SUMMARY:Royal Union Bellaire A – RE Pont-de-Loup A (51-59)
@@ -50,7 +23,7 @@ DESCRIPTION:CA Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496119-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261129T170000
 DTEND;TZID=Europe/Brussels:20261129T190000
 SUMMARY:BC Boninne A – Union Huy Basket A (83-86)
@@ -59,7 +32,7 @@ DESCRIPTION:CA Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496122-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261129T174500
 DTEND;TZID=Europe/Brussels:20261129T194500
 SUMMARY:Castors Braine B – Royal CS Natoye A (66-76)
@@ -68,7 +41,7 @@ DESCRIPTION:CA Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496123-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20270118T180000
 DTEND;TZID=Europe/Brussels:20270118T200000
 SUMMARY:Union Huy Basket A – RE Pont-de-Loup A
@@ -77,7 +50,7 @@ DESCRIPTION:CA Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496124-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20270118T180000
 DTEND;TZID=Europe/Brussels:20270118T200000
 SUMMARY:Liège Panthers B – Royal CS Natoye A

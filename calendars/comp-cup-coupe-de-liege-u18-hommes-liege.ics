@@ -4,17 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Coupe de Liège U18 Hommes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-496194-comp-cup-coupe-de-liege-u18-hommes-liege@behoop.be
-DTSTAMP:20261201T182156Z
-DTSTART;TZID=Europe/Brussels:20261101T100000
-DTEND;TZID=Europe/Brussels:20261101T120000
-SUMMARY:Ninane Chaudfontaine A – Stavelot RBC (20-0)
-LOCATION:Hall Omnisports Vaux Sous Chèvremont\, rue de la Vesdre 14\, 4051 Vaux Sous Chèvremont
-DESCRIPTION:LGC U18H
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-496204-comp-cup-coupe-de-liege-u18-hommes-liege@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261127T190000
 DTEND;TZID=Europe/Brussels:20261127T210000
 SUMMARY:Orp Jauche – RBC Pepinster (75-71)
@@ -23,7 +14,7 @@ DESCRIPTION:LGC U18H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496205-comp-cup-coupe-de-liege-u18-hommes-liege@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261128T113000
 DTEND;TZID=Europe/Brussels:20261128T133000
 SUMMARY:Royal Mosa Athletic Club – ABC Waremme A (62-71)
@@ -32,7 +23,7 @@ DESCRIPTION:LGC U18H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496203-comp-cup-coupe-de-liege-u18-hommes-liege@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261129T100000
 DTEND;TZID=Europe/Brussels:20261129T120000
 SUMMARY:Ninane Chaudfontaine A – Royal BC Awans A (72-60)
@@ -41,7 +32,7 @@ DESCRIPTION:LGC U18H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496202-comp-cup-coupe-de-liege-u18-hommes-liege@behoop.be
-DTSTAMP:20261201T182156Z
+DTSTAMP:20261202T061724Z
 DTSTART;TZID=Europe/Brussels:20261129T110000
 DTEND;TZID=Europe/Brussels:20261129T130000
 SUMMARY:Union Huy Basket A – BC Verviers A (47-76)
