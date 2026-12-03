@@ -322,9 +322,8 @@ html { overflow-x: hidden; }
 .loader.full .wm-load { position: absolute; left: 0; right: 0; top: var(--splash-y, 50%); margin-top: 69px; height: 26px; line-height: 26px; text-align: center; white-space: nowrap; }
 /* Ouverture : rond central qui se trace, puis logo sur disque clair (les lignes s'effacent derrière) */
 .cc-anim { overflow: visible; }
-.cc-anim .cc-l, .cc-anim .cc-o, .cc-anim .cc-n { fill: none; stroke-linecap: round; }
+.cc-anim .cc-l, .cc-anim .cc-o { fill: none; stroke-linecap: round; }
 .cc-anim .cc-o { stroke: #f26a1b; stroke-width: 3; stroke-dasharray: 302; animation: cc-draw 4.2s cubic-bezier(.6,0,.2,1) infinite; --l: 302; }
-.cc-anim .cc-n { stroke: var(--brand-be, #0d2a5c); stroke-width: 2; stroke-dasharray: 126; animation: cc-draw 4.2s .2s cubic-bezier(.6,0,.2,1) infinite; --l: 126; }
 .cc-anim .cc-l { stroke: var(--brand-be, #0d2a5c); stroke-width: 2; stroke-dasharray: 140; animation: cc-draw 4.2s .1s cubic-bezier(.6,0,.2,1) infinite; --l: 140; }
 .cc-anim .cc-disc { fill: var(--bg, #f4f1ec); }
 .cc-anim .cc-logo { transform-box: view-box; transform-origin: 70px 70px; animation: cc-pop 4.2s infinite; }
