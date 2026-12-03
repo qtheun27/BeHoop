@@ -5,16 +5,16 @@ X-WR-CALNAME:Beker van West-Vlaanderen Heren
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-11951181524-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261202T210000
 DTEND;TZID=Europe/Brussels:20261202T230000
-SUMMARY:Basket Desselgem HSE A – Bebita Eernegem HSE B
+SUMMARY:Basket Desselgem HSE A – Bebita Eernegem HSE B (66-62)
 LOCATION:Leiestadion\, Pompoenstraat\, 8792 Desselgem
 DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12051994333-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261203T210000
 DTEND;TZID=Europe/Brussels:20261203T230000
 SUMMARY:KBBC. Stella P. Wikings Kortrijk HSE A – House Of Talents Kortrijk Spurs HSE C
@@ -23,7 +23,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11917626286-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261204T203000
 DTEND;TZID=Europe/Brussels:20261204T223000
 SUMMARY:BBC Vanuxeem Ploegsteert Heuvelland HSE A – Joppo Basket Izegem HSE B
@@ -32,7 +32,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11850662905-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261204T203000
 DTEND;TZID=Europe/Brussels:20261204T223000
 SUMMARY:BBC Koksijde HSE A – Basket SKT Ieper HSE C
@@ -41,7 +41,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11984736762-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261204T210000
 DTEND;TZID=Europe/Brussels:20261204T230000
 SUMMARY:Wytewa Roeselare HSE A – Bobcat Wielsbeke HSE B
@@ -50,7 +50,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11951328619-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261205T173000
 DTEND;TZID=Europe/Brussels:20261205T193000
 SUMMARY:Holstra WINGS Wevelgem-Moorsele HSE B – KBBC Vk Iebac Ieper HSE B
@@ -59,7 +59,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11934403905-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261205T180000
 DTEND;TZID=Europe/Brussels:20261205T200000
 SUMMARY:KBGOB Finexa Basket@Sea HSE C – De West-Hoek Zwevezele HSE A
@@ -68,7 +68,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11833885286-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261205T180000
 DTEND;TZID=Europe/Brussels:20261205T200000
 SUMMARY:Basket Desselgem HSE B – Wytewa Roeselare HSE B
@@ -77,7 +77,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11968106238-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261205T193000
 DTEND;TZID=Europe/Brussels:20261205T213000
 SUMMARY:Holstra WINGS Wevelgem-Moorsele HSE C – KBBC Vk Iebac Ieper HSE A
@@ -86,7 +86,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11900848667-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261205T201500
 DTEND;TZID=Europe/Brussels:20261205T221500
 SUMMARY:Kon BBC De Panne vzw HSE A – Rapid Raptors Langemark HSE C
@@ -95,7 +95,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12018439095-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261205T203000
 DTEND;TZID=Europe/Brussels:20261205T223000
 SUMMARY:BBC Groep Linden Oudenburg HSE A – Mibac Middelkerke HSE A
@@ -104,7 +104,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11884071048-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261206T110000
 DTEND;TZID=Europe/Brussels:20261206T130000
 SUMMARY:Koninklijke BBC Oostkamp HSE C – Basket Sijsele HSE B
@@ -113,7 +113,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12001661476-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261206T113000
 DTEND;TZID=Europe/Brussels:20261206T133000
 SUMMARY:BBC Gullegem HSE B – Basket SKT Ieper HSE D
@@ -122,7 +122,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11967959143-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261206T140000
 DTEND;TZID=Europe/Brussels:20261206T160000
 SUMMARY:BBC Gullegem HSE C – Zedelgem Lions HSE A
@@ -131,7 +131,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11934551000-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261206T170000
 DTEND;TZID=Europe/Brussels:20261206T190000
 SUMMARY:Basket Poperinge HSE A – G&V Breakpoint Basket Waregem HSE C
@@ -140,7 +140,7 @@ DESCRIPTION:Beker van West-Vlaanderen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12035216714-comp-cup-beker-van-west-vlaanderen-heren@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261206T170000
 DTEND;TZID=Europe/Brussels:20261206T190000
 SUMMARY:BBC Gullegem HSE A – Olympos Marke HSE A

@@ -5,7 +5,7 @@ X-WR-CALNAME:Coupe de Liège Seniors Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-496695-comp-cup-coupe-de-liege-seniors-dames-liege@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261104T210000
 DTEND;TZID=Europe/Brussels:20261104T230000
 SUMMARY:Henri Chapelle A – RBC Haneffe B (68-56)
@@ -14,7 +14,7 @@ DESCRIPTION:CProv Dames - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496701-comp-cup-coupe-de-liege-seniors-dames-liege@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261124T201500
 DTEND;TZID=Europe/Brussels:20261124T221500
 SUMMARY:Royal Union Bellaire A – Henri Chapelle A (66-48)
@@ -23,7 +23,7 @@ DESCRIPTION:CProv Dames - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496700-comp-cup-coupe-de-liege-seniors-dames-liege@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261125T203000
 DTEND;TZID=Europe/Brussels:20261125T223000
 SUMMARY:RBC Alleur C – Lg. Atlas Ath. Jupille A (60-63)
@@ -32,7 +32,7 @@ DESCRIPTION:CProv Dames - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496702-comp-cup-coupe-de-liege-seniors-dames-liege@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261128T190000
 DTEND;TZID=Europe/Brussels:20261128T210000
 SUMMARY:Alliance Flémalle A – RBC Dison Andrimont A (60-53)
@@ -41,7 +41,7 @@ DESCRIPTION:CProv Dames - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496703-comp-cup-coupe-de-liege-seniors-dames-liege@behoop.be
-DTSTAMP:20261202T181944Z
+DTSTAMP:20261203T062038Z
 DTSTART;TZID=Europe/Brussels:20261128T200000
 DTEND;TZID=Europe/Brussels:20261128T220000
 SUMMARY:ABC Waremme A – RBC Blégny A (60-51)
