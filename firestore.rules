@@ -563,6 +563,26 @@ service cloud.firestore {
         && (resource == null || resource.data.get('status', 'live') != 'official');
     }
 
+    // ---------- Feuille de stats en direct (tablette) : stats par joueur réservées aux membres acceptés de l'équipe ----------
+    // Une seule personne tient la feuille (keeper) ; un autre membre adulte peut la reprendre en devenant keeper.
+    function validStatRoster(r) { return r is list && r.size() <= 30; }
+    match /liveStats/{id} {
+      // équipe lue dans l'identifiant {match}_{équipe} : la lecture marche aussi avant que la feuille existe (écoute en direct)
+      allow read: if isAdmin() || (id.matches('[0-9]+_[0-9]+') && isMember(int(id.split('_')[1])));
+      allow create, update: if adult() && request.resource.data.teamId is int && isMember(request.resource.data.teamId)
+        && id == string(request.resource.data.gameId) + '_' + string(request.resource.data.teamId)
+        && request.resource.data.keeper == uid()
+        && request.resource.data.ev is list && request.resource.data.ev.size() <= 1500
+        && validStatRoster(request.resource.data.roster)
+        && request.resource.data.q is int && request.resource.data.q >= 1 && request.resource.data.q <= 8
+        && request.resource.data.status in ['live', 'final']
+        && (resource == null || (resource.data.teamId == request.resource.data.teamId && resource.data.gameId == request.resource.data.gameId));
+    }
+    match /teamRosters/{teamId} {
+      allow read: if isAdmin() || isMember(int(teamId));
+      allow write: if adult() && isMember(int(teamId)) && request.resource.data.teamId == int(teamId) && validStatRoster(request.resource.data.roster);
+    }
+
     // ---------- V2 : Moments et vote « Action du match » ----------
     match /moments/{id} {
       allow read: if signedIn() && canReadVideo(get(/databases/$(database)/documents/matchVideos/$(resource.data.matchVideoId)).data);

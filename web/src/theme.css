@@ -466,7 +466,7 @@ html { overflow-x: hidden; }
 .seg.mod-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
 .seg.mod-tabs::-webkit-scrollbar { display: none; }
 .seg.mod-tabs button { flex: 0 0 auto; padding: 0 14px; white-space: nowrap; }
-@media (min-width: 900px) { .seg.mod-tabs button { flex: 1 0 auto; } }
+@media (min-width: 900px) { .seg.mod-tabs { flex-wrap: wrap; overflow: visible; } .seg.mod-tabs button { flex: 1 0 auto; } }
 /* Lignes de la console : le bouton d'action passe sous le texte quand la place manque */
 @media (max-width: 600px) { .group .row:has(> span > .btn) { flex-wrap: wrap; } .group .row > span:has(> .btn) { margin-left: auto; } .hstack:has(> .field) { flex-wrap: wrap; } }
 
@@ -678,3 +678,33 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .usage-lv { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .usage-lv.warn { color: #b98500; } .usage-lv.over { color: #d63a3a; } .usage-lv.unknown { opacity: .6; font-weight: 500; }
 .usage-head.warn { box-shadow: inset 4px 0 0 #e0a100; } .usage-head.over { box-shadow: inset 4px 0 0 #d63a3a; } .usage-head.ok { box-shadow: inset 4px 0 0 #2fa866; }
+
+/* Feuille de stats en direct (tablette) */
+.stat-score { display: flex; align-items: center; gap: 12px; }
+.stat-big { font-family: Anton, sans-serif; font-size: 48px; line-height: 1.05; }
+.stat-entry { display: flex; flex-direction: column; gap: 12px; }
+.stat-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.stat-p { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; min-height: 76px; border-radius: 14px; border: 2px solid transparent; background: var(--bg2); color: inherit; font: inherit; cursor: pointer; max-width: 100%; }
+.stat-p b { font-family: Anton, sans-serif; font-size: 26px; line-height: 1; }
+.stat-p span { font-size: 14px; max-width: 100%; }
+.stat-p small { font-size: 12px; opacity: .7; }
+.stat-p.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.stat-p.out { opacity: .45; }
+.stat-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; transition: opacity .15s; }
+.stat-actions .btn { min-height: 52px; margin: 0; }
+.stat-actions.off { opacity: .4; }
+.stat-table-wrap { overflow-x: auto; margin-top: 10px; }
+.stat-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.stat-table th, .stat-table td { padding: 7px 6px; text-align: center; border-bottom: 1px solid rgba(127,127,127,.18); white-space: nowrap; }
+.stat-table th:first-child, .stat-table td:first-child { text-align: left; max-width: 140px; position: sticky; left: 0; background: var(--bg); }
+.stat-table tr.tot td { font-weight: 700; }
+
+/* Barre du haut presque opaque : le grand titre qui défile dessous reste illisible même là où le flou ne s'applique pas (certaines fenêtres installées) */
+.navbar .bar { background: color-mix(in srgb, var(--bg2) 75%, var(--glass)); }
+:root[data-rt="1"] .navbar .bar { background: var(--bg2); }
+.card.sp { padding: 12px 14px; }
+.stat-a { min-height: 52px; border-radius: 14px; border: 1px solid var(--sep, rgba(127,127,127,.2)); background: var(--bg2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; padding: 6px 8px; }
+.stat-a.ok { background: #1f9d55; border-color: #1f9d55; color: #fff; }
+.stat-a.ko { background: var(--bg2); border-color: #d64545; color: #d64545; }
+.stat-a:disabled { opacity: .45; cursor: default; }
+.stat-a:active:not(:disabled) { transform: scale(.97); }

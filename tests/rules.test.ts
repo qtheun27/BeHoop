@@ -138,6 +138,33 @@ describe('Profils, signalements, score en direct', () => {
   });
 });
 
+describe('Feuille de stats en direct', () => {
+  const sheet = (u: string, extra = {}) => ({ gameId: 123, teamId: U12, roster: [{ k: 'p1', n: '7', name: 'Léo' }], ev: [{ p: 'p1', k: '2+', q: 1, t: 1 }], q: 1, keeper: u, keeperName: u, status: 'live', ...extra });
+  it('seuls les membres acceptés de l’équipe la tiennent et la lisent', async () => {
+    await assertSucceeds(getDoc(doc(as('alice'), 'liveStats', `123_${U12}`))); // avant création : écoute possible
+    await assertFails(getDoc(doc(as('bob'), 'liveStats', `123_${U12}`)));
+    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
+    await assertSucceeds(getDoc(doc(as('resp'), 'liveStats', `123_${U12}`)));
+    await assertFails(getDoc(doc(as('bob'), 'liveStats', `123_${U12}`)));
+    await assertFails(getDoc(doc(as('carol'), 'liveStats', `123_${U12}`))); // demande en attente
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'liveStats', `123_${U12}`)));
+    await assertFails(setDoc(doc(as('bob'), 'liveStats', `124_${U12}`), sheet('bob')));
+  });
+  it('on ne la tient pas au nom d’un autre ; mauvais identifiant refusé ; reprise possible', async () => {
+    await assertFails(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('resp')));
+    await assertFails(setDoc(doc(as('alice'), 'liveStats', `999_${U12}`), sheet('alice')));
+    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
+    await assertSucceeds(setDoc(doc(as('resp'), 'liveStats', `123_${U12}`), sheet('resp')));
+  });
+  it('effectif : membres seulement', async () => {
+    const r = { teamId: U12, roster: [{ k: 'p1', n: '7', name: 'Léo' }] };
+    await assertSucceeds(setDoc(doc(as('alice'), 'teamRosters', String(U12)), r));
+    await assertSucceeds(getDoc(doc(as('resp'), 'teamRosters', String(U12))));
+    await assertFails(getDoc(doc(as('bob'), 'teamRosters', String(U12))));
+    await assertFails(setDoc(doc(as('bob'), 'teamRosters', String(U12)), r));
+  });
+});
+
 describe('Fils de discussion (commentaires et réactions)', () => {
   const comment = (who: string, text = 'Beau match !') => ({ authorUid: who, authorName: who, text, createdAt: serverTimestamp(), hidden: false });
   const addComment = (db: ReturnType<typeof as>, key: string, id: string, who: string, text?: string) => {
