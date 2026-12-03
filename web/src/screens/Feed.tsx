@@ -21,6 +21,7 @@ import { loadCompData, CompFollowButton } from './CompPage';
 import { t } from '../lib/i18n';
 import { Ico } from '../ui/icons';
 import { CommentButton, useYouth } from '../ui/Social';
+import { useGameVideos, type GameVideo } from '../lib/matchVideos';
 
 /** Rangée façon « stories » : Créer + clubs/équipes suivis, cerclés à leurs couleurs, badge MATCH le jour J. */
 function Stories() {
@@ -71,7 +72,25 @@ export function ScoreCard({ p, live }: { p: ScorePayload; live?: boolean }) {
 
 const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function PostCard({ post }: { post: D.Post }) {
+/** Vidéo du match sous la carte de résultat (une seule carte par match dans le fil) */
+export function ScoreVideo({ v }: { v: GameVideo }) {
+  useEffect(() => { if (v.team) ensureMediaCookie(); }, [v.team]);
+  return (
+    <a className="score-video" href={`#/video/${v.id}`} aria-label={t('Voir la vidéo du match')}>
+      <div className="sv-img" style={{ backgroundImage: v.posterKey ? `url(${mediaUrl(v.posterKey)})` : undefined }} />
+      <span className="sv-play">▶</span>
+      <span className="sv-cap">{v.team && <><Ico n="lock" /> </>}{t('Vidéo du match')}{v.duration ? ` · ${fmtDur(v.duration)}` : ''}</span>
+    </a>
+  );
+}
+
+/** Vidéos à fusionner dans les cartes de résultat d'une liste de publications / matchs */
+export function useScoreVideos(gameIds: number[]) {
+  const s = useSession();
+  return useGameVideos(gameIds, { uid: s.user?.uid, isAdmin: s.isAdmin, teams: s.privateTeams });
+}
+
+export function PostCard({ post, video }: { post: D.Post; video?: GameVideo }) {
   const s = useSession();
   const [p, setP] = useState(post);
   const [mine, setMine] = useState<D.Emoji | null>(null);
@@ -102,6 +121,7 @@ export function PostCard({ post }: { post: D.Post }) {
         <button className="icon-btn" aria-label={t('Plus d\'options')} onClick={() => setMenu(true)}>{Icons.more}</button>
       </header>
       {(p.type === 'score' || p.type === 'live') && <ScoreCard p={pl as ScorePayload} live={p.type === 'live'} />}
+      {(p.type === 'score' || p.type === 'live') && video && <ScoreVideo v={video} />}
       {p.type === 'live' && pl.updatedByName && <div className="card-body muted" style={{ paddingTop: 8, fontSize: 14 }}>{t('Mis à jour par {name}', { name: pl.updatedByName })}</div>}
       {(p.type === 'message' || p.type === 'photo' || p.type === 'moment') && pl.text && <div className="card-body">{pl.text}</div>}
       {pl.embed && (() => { const e = parseEmbed(pl.embed); return e ? <Embed e={e} auto /> : null; })()}
@@ -210,6 +230,8 @@ export function Feed() {
     return { idx, clubs, partial, compClubs: new Set(comps.flatMap((c) => c.clubs)), comps: new Set(comps.map((c) => c.id)), games };
   }, [s.followedClubs.join(), s.followedTeams.join(), s.followedComps.join()]);
   const followsNothing = !s.follows.length && !s.memberships.length;
+  // Matchs dont la carte de résultat est dans le fil : leur vidéo s'y affiche
+  const vids = useScoreVideos([...(posts ?? []).filter((p) => p.type === 'score' || p.type === 'live').map((p) => Number(p.payload.gameId)), ...(mine.data?.games ?? []).map((g) => g.id)].filter(Boolean));
   /** Une actu me concerne : elle cite un club ou une compétition que je suis ; pour un club dont je ne suis que certaines
    *  équipes, seulement si elle est générale ou vise l'une d'elles (voir lib/newsMatch.ts) */
   const relevant = (n: News) => {
@@ -269,9 +291,12 @@ export function Feed() {
           const allLink = <a className="btn ghost small" style={{ display: 'flex', margin: '0 auto 14px' }} href="#/actus">{t('Toute l’actu du basket ›')}</a>;
           const oldest = posts.length ? posts[posts.length - 1].createdAt : 0;
           // Les Moments vont dans « Highlights » (et sur la page du match), pas dans le Parquet
-          const mix: { t: number; el: JSX.Element }[] = posts.filter((p) => p.type !== 'moment').map((p) => ({ t: p.createdAt, el: <PostCard key={p.id} post={p} /> }));
+          // Vidéo de match : montrée dans la carte de résultat du match ; le post vidéo séparé n'apparaît plus
+          const merged = new Set([...vids.values()].map((v) => v.id));
+          const mix: { t: number; el: JSX.Element }[] = posts.filter((p) => p.type !== 'moment' && !(p.type === 'video' && merged.has(p.payload.matchVideoId)))
+            .map((p) => ({ t: p.createdAt, el: <PostCard key={p.id} post={p} video={p.type === 'score' || p.type === 'live' ? vids.get(p.payload.gameId) : undefined} /> }));
           const known = new Set(posts.filter((p) => p.type === 'score' || p.type === 'live').map((p) => p.payload.gameId));
-          for (const g of mine.data?.games ?? []) if (!known.has(g.id)) mix.push({ t: Date.parse(`${g.d}T${g.t || '20:00'}`) + 2 * 3600e3, el: <GameScoreCard key={`g${g.id}`} g={g} idx={mine.data!.idx} label={g.sn} /> });
+          for (const g of mine.data?.games ?? []) if (!known.has(g.id)) mix.push({ t: Date.parse(`${g.d}T${g.t || '20:00'}`) + 2 * 3600e3, el: <GameScoreCard key={`g${g.id}`} g={g} idx={mine.data!.idx} label={g.sn} video={vids.get(g.id)} /> });
           myNews.filter((n) => Date.parse(n.date) >= oldest || cursorDone || !posts.length).forEach((n) => mix.push({ t: Date.parse(n.date), el: <NewsCard key={`n${n.id}`} n={n} wide list={myNews} /> }));
           mix.sort((a, b) => b.t - a.t);
           if (mix.length) return <>{mix.slice(0, 80).map((x) => x.el)}{allLink}</>;

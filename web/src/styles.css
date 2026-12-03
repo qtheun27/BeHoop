@@ -205,3 +205,11 @@ input.field::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .grid-aff .aff-btns { display: flex; gap: 6px; margin-top: 6px; }
 .grid-aff .aff-btns .btn { flex: 1; }
 .more-btn { display: flex; margin: -12px auto 18px; }
+
+/* Vidéo du match dans la carte de résultat */
+.score-video { display: block; position: relative; color: #fff; text-decoration: none; overflow: hidden; }
+.card .score-video { margin: 0; }
+.score-video .sv-img { aspect-ratio: 16/9; background: #0a0c12 center/cover no-repeat; }
+.score-video .sv-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; border-radius: 30px; background: rgba(0,0,0,.55); backdrop-filter: blur(10px); display: grid; place-items: center; font-size: 24px; }
+.score-video .sv-cap { position: absolute; left: 12px; bottom: 10px; font-family: Oswald, sans-serif; font-weight: 700; text-shadow: 0 2px 8px #000; display: inline-flex; align-items: center; gap: 4px; }
+.mt > .score-video { border-radius: 12px; }

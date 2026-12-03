@@ -138,6 +138,24 @@ describe('Profils, signalements, score en direct', () => {
   });
 });
 
+describe('Vidéos de match dans les cartes de résultat (requêtes de lib/matchVideos.ts)', () => {
+  const mv = (vis: 'team' | 'public', team: number | null, author = 'resp') => ({ matchAwbbId: 123, status: 'ready', visibility: vis, teamIdPrivate: team, authorUid: author, teamIds: [team ?? SEN] });
+  const base = (db: ReturnType<typeof as>) => [collection(db, 'matchVideos'), where('matchAwbbId', 'in', [123, 124]), where('status', '==', 'ready')] as const;
+  it('membre : vidéo de son équipe ; non-membre : refusé ; publique : tout compte ; la requête sans filtre est refusée', async () => {
+    await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'matchVideos', 'v1'), mv('team', U12)); await setDoc(doc(c.firestore(), 'matchVideos', 'v2'), mv('public', null)); });
+    const team = (u: string) => { const [c, ...w] = base(as(u)); return getDocs(query(c, ...w, where('teamIdPrivate', '==', U12))); };
+    const pub = (u: string) => { const [c, ...w] = base(as(u)); return getDocs(query(c, ...w, where('visibility', '==', 'public'))); };
+    const mine = (u: string) => { const [c, ...w] = base(as(u)); return getDocs(query(c, ...w, where('authorUid', '==', u))); };
+    const all = (u: string, x = {}) => { const [c, ...w] = base(as(u, x)); return getDocs(query(c, ...w)); };
+    expect((await assertSucceeds(team('alice'))).size).toBe(1);
+    await assertFails(team('bob'));
+    expect((await assertSucceeds(pub('bob'))).size).toBe(1);
+    await assertSucceeds(mine('resp'));
+    await assertFails(all('alice'));
+    expect((await assertSucceeds(all('x', ADMIN))).size).toBe(2);
+  });
+});
+
 describe('Feuille de stats (option : stats des joueurs réservées)', () => {
   const sheet = (u: string, extra = {}) => ({ gameId: 123, teamId: U12, roster: [{ k: 'p1', n: '7', name: 'Léo', uids: ['bob'] }], ev: [{ p: 'p1', k: '2+', q: 1, t: 1 }], q: 1, keeper: u, keeperName: u, status: 'live', ...extra });
   const line = { gameId: 123, teamId: U12, k: 'p1', n: '7', name: 'Léo', uids: ['bob'], line: { pts: 2 }, date: '2026-12-01', opp: 'X' };

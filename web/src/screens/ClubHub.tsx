@@ -10,7 +10,8 @@ import { frDate, mapsUrl } from '../lib/util';
 import { Screen, Tabs, Disc, Skeleton, ErrorBox, Empty, Sheet, useAsync, MoreList } from '../ui/kit';
 import { t, tn } from '../lib/i18n';
 import { CalendarButton } from '../ui/CalendarButton';
-import { PostCard, ScoreCard, type ScorePayload } from './Feed';
+import { PostCard, ScoreCard, ScoreVideo, useScoreVideos, type ScorePayload } from './Feed';
+import type { GameVideo } from '../lib/matchVideos';
 import { NewsCard } from './News';
 import { LiveBadge } from './Live';
 import { FollowButton, GameRow, JoinSheet, TeamAdmin, ImageConsentRow, TeamGames, TeamStandings, TeamStats, LinkedClub, TeamList } from './Explore';
@@ -198,12 +199,13 @@ export function scoreFromGame(g: Game, idx: Map<number, { team: Team; club: Club
 }
 
 /** Résultat d'un match (calendrier officiel) présenté comme une publication BeHoop */
-export function GameScoreCard({ g, idx, label }: { g: Game; idx: Map<number, { team: Team; club: Club }>; label?: string }) {
+export function GameScoreCard({ g, idx, label, video }: { g: Game; idx: Map<number, { team: Team; club: Club }>; label?: string; video?: GameVideo }) {
   return (
     <article className="card">
       <header className="card-head"><div className="avatar" style={{ background: '#0a0c12', color: '#f26a1b' }}><Ico n="ball" size={22} /></div>
         <div style={{ flex: 1, minWidth: 0 }}><div className="who ellipsis">BeHoop {label && <span className="muted" style={{ fontWeight: 400 }}>· {label}</span>}</div><div className="when">{frDate(g.d)}</div></div></header>
       <ScoreCard p={scoreFromGame(g, idx)} />
+      {video && <ScoreVideo v={video} />}
       <SocialBar k={`game-${g.id}`} title={`${g.hn} – ${g.an}`} youth={[g.h, g.a].some((x) => { const e = idx.get(x); return !!e && e.team.ag !== 'seniors'; })}
         right={<a className="icon-btn" href={`#/match/${g.s}/${g.id}`} aria-label={t('Fiche du match')}><Ico n="scoreboard" /></a>} />
     </article>
@@ -215,24 +217,28 @@ function HubFeed({ posts, error, retry, games, teamIds, idx, news }: {
 }) {
   const [kind, setKind] = useState('tout');
   const [max, setMax] = useState(15);
+  const since = new Date(Date.now() - RESULTS_DAYS * 864e5).toISOString().slice(0, 10);
+  // Vidéo de match : dans la carte de résultat (le post vidéo séparé reste seulement sous « Médias »)
+  const vids = useScoreVideos([...(posts ?? []).filter(isScore).map((p) => Number(p.payload.gameId)),
+    ...games.filter((g) => isPlayed(g) && g.d >= since && (teamIds.includes(g.h) || teamIds.includes(g.a))).map((g) => g.id)].filter(Boolean));
   const items = useMemo(() => {
-    const out: { t: number; key: string; kind: 'scores' | 'medias' | 'actus' | 'autre'; el: JSX.Element }[] = [];
-    const known = new Set<number>();
+    const out: { t: number; key: string; kind: 'scores' | 'medias' | 'actus' | 'autre'; merged?: boolean; el: JSX.Element }[] = [];
+    const known = new Set<number>(), merged = new Set([...vids.values()].map((v) => v.id));
     for (const p of posts ?? []) {
       if (isScore(p) && p.payload.gameId) known.add(p.payload.gameId);
-      out.push({ t: p.createdAt, key: p.id, kind: isScore(p) ? 'scores' : isMedia(p) ? 'medias' : 'autre', el: <PostCard key={p.id} post={p} /> });
+      out.push({ t: p.createdAt, key: p.id, kind: isScore(p) ? 'scores' : isMedia(p) ? 'medias' : 'autre', merged: p.type === 'video' && merged.has(p.payload.matchVideoId),
+        el: <PostCard key={p.id} post={p} video={isScore(p) ? vids.get(p.payload.gameId) : undefined} /> });
     }
-    const since = new Date(Date.now() - RESULTS_DAYS * 864e5).toISOString().slice(0, 10);
     for (const g of games) {
       if (!isPlayed(g) || g.d < since || known.has(g.id) || !(teamIds.includes(g.h) || teamIds.includes(g.a))) continue;
       const mine = idx.get(teamIds.includes(g.h) ? g.h : g.a)?.team;
       out.push({ t: Date.parse(`${g.d}T${g.t || '20:00'}`) + 2 * 3600e3, key: `g${g.id}`, kind: 'scores', el: (
-        <GameScoreCard key={`g${g.id}`} g={g} idx={idx} label={mine ? teamLabel(mine) : undefined} />) });
+        <GameScoreCard key={`g${g.id}`} g={g} idx={idx} label={mine ? teamLabel(mine) : undefined} video={vids.get(g.id)} />) });
     }
     for (const n of news) out.push({ t: Date.parse(n.date), key: `n${n.id}`, kind: 'actus', el: <NewsCard key={`n${n.id}`} n={n} wide list={news} /> });
     return out.sort((a, b) => b.t - a.t);
-  }, [posts, games, teamIds.join(), idx, news]);
-  const shown = items.filter((x) => kind === 'tout' || x.kind === kind);
+  }, [posts, games, teamIds.join(), idx, news, vids, since]);
+  const shown = items.filter((x) => (kind === 'tout' && !x.merged) || x.kind === kind);
   return (
     <>
       <div className="chips">{KINDS.filter((k) => k.id !== 'actus' || news.length).map((k) => <button key={k.id} className={`chip${kind === k.id ? ' on' : ''}`} onClick={() => { setKind(k.id); setMax(15); }} aria-pressed={kind === k.id}>{k.ic && <Ico n={k.ic} />}{t(k.label)}</button>)}</div>

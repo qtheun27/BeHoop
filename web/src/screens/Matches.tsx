@@ -6,11 +6,12 @@ import { Screen, Empty, Skeleton, ErrorBox, useAsync, MoreList } from '../ui/kit
 import { CalendarButton } from '../ui/CalendarButton';
 import { mapsUrl, frDate } from '../lib/util';
 import { qs } from '../lib/router';
-import * as D from '../lib/db';
 import { LiveScoreSheet, useLive } from './Live';
 import { CarpoolSheet, CarpoolBadge, useCarpoolAccess } from './Carpool';
 import { t } from '../lib/i18n';
 import { Ico } from '../ui/icons';
+import { ScoreVideo } from './Feed';
+import { useGameVideo } from '../lib/matchVideos';
 
 export function Matches() {
   const s = useSession();
@@ -24,9 +25,7 @@ export function Matches() {
     const mine = new Set(s.followedTeams);
     const seen = new Set<number>();
     const games = all.filter((g) => (mine.has(g.h) || mine.has(g.a) || g.id === focus) && !seen.has(g.id) && seen.add(g.id)).sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
-    const videos = await D.getDocs(D.query(D.collection(D.db, 'matchVideos'), D.where('matchAwbbId', 'in', games.filter(isPlayed).slice(-30).map((g) => g.id).concat([-1])), D.where('status', '==', 'ready'))).catch(() => null);
-    const vids = new Map<number, string>(); videos?.forEach((v) => vids.set(v.data().matchAwbbId, v.id));
-    return { games, idx, vids };
+    return { games, idx };
   }, [s.followedTeams.join()]);
   const today = new Date().toISOString().slice(0, 10);
   const weekEnd = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
@@ -59,14 +58,15 @@ export function Matches() {
 }
 
 
-function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Awaited<ReturnType<typeof teamIndex>>; vids: Map<number, string> }; focus: boolean; onLive: () => void; onCar: (youth: number | null) => void }) {
+function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Awaited<ReturnType<typeof teamIndex>> }; focus: boolean; onLive: () => void; onCar: (youth: number | null) => void }) {
   const s = useSession();
   const played = isPlayed(g);
+  // Vidéo du match (montage prêt, que je peux voir) : miniature dans la carte
+  const vid = useGameVideo(played ? g.id : null, { uid: s.user?.uid, isAdmin: s.isAdmin, teams: s.privateTeams });
   const today = new Date().toISOString().slice(0, 10);
   const live = useLive(g.d === today && !played ? g.id : null);
   const mineHome = s.followedTeams.includes(g.h);
   const te = data.idx.get(mineHome ? g.h : g.a);
-  const vid = data.vids.get(g.id);
   // Feuille de stats : membres de l'une des deux équipes et super admin (l'écran vérifie le reste)
   const statsOk = !s.isChild && (s.isAdmin || s.memberships.some((m) => m.status === 'accepted' && (m.teamId === g.h || m.teamId === g.a)));
   // Covoiturage : seulement pour les déplacements (mon équipe joue à l'extérieur)
@@ -86,6 +86,7 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
         {(played || live) && <div style={{ fontFamily: 'Anton', fontSize: 28, textAlign: 'right', lineHeight: 1.1 }}><div>{played ? g.hs : live!.home}</div><div>{played ? g.as : live!.away}</div></div>}
       </div>
       {live && !played && <div className="muted" style={{ fontSize: 13 }}>Q{live.quarter} · mis à jour par {live.updatedByName}</div>}
+      {played && vid && <div className="mt"><ScoreVideo v={vid} /></div>}
       {!played && <div className="muted" style={{ fontSize: 14, marginTop: 6 }}><Ico n="pin" /> {g.v}{g.adr ? ` — ${g.adr}` : ''}</div>}
       <div className="hstack mt" style={{ flexWrap: 'wrap', gap: 8 }}>
         {!played && <a className="btn small secondary" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener">{t('Itinéraire')}</a>}
@@ -93,7 +94,6 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
         {car && <CarpoolBadge g={g} youthTeam={youth} />}
         {!played && <CalendarButton teamId={mineHome ? g.h : g.a} label={t('Ajouter au calendrier')} compact />}
         {!played && g.d === today && !s.isChild && <button className="btn small" onClick={() => s.requireAuth(onLive) && onLive()}>{t('Score en direct')}</button>}
-        {played && vid && <a className="btn small" href={`#/video/${vid}`}>{t('▶ Vidéo du match')}</a>}
         {played && <a className="btn small secondary" href={`#/montage/new?g=${g.id}`}>{t('Créer la vidéo')}</a>}
         {statsOk && <a className="btn small secondary" href={`#/stats/${g.s}/${g.id}`}><Ico n="stats" />{t('Feuille de stats')}</a>}
       </div>
