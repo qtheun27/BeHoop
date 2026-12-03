@@ -1741,4 +1741,12 @@ export const EN: Record<string, string> = {
   "Large": "Wide",
   "Le cadre suit le mouvement sur le terrain. En enregistrant dans ce mode, c’est la vue recadrée qui est filmée (Full HD).": "The frame follows the movement on the court. Recording in this mode films the cropped view (Full HD).",
   "pas en 4K": "not 4K",
+  "Terminer la feuille ?": "Finish the sheet?",
+  "Feuille terminée": "Sheet finished",
+  "Score officiel : {n}": "Official score: {n}",
+  "écart {n}": "difference {n}",
+  "Match déjà joué : note les stats après coup, par exemple en regardant la vidéo. Le score officiel ne change pas.": "Game already played: enter the stats afterwards, for example while watching the video. The official score does not change.",
+  "Terminer la feuille": "Finish the sheet",
+  "Noter ou revoir les stats de ce match (membres de l’équipe)": "Enter or review this game's stats (team members)",
+  "À tenir pendant le match, sur tablette ou téléphone": "To keep during the game, on a tablet or phone",
 };

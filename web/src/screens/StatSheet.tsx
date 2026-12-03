@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { haptic } from '../lib/util';
-import { loadSerie, type Game } from '../lib/data';
+import { loadSerie, isPlayed, type Game } from '../lib/data';
 import { Screen, Empty, Tabs, useAsync } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
@@ -32,6 +32,8 @@ export function StatSheet({ serie, id }: { serie: number; id: number }) {
 function Sheet({ g, teamId }: { g: Game; teamId: number }) {
   const s = useSession();
   const side: 'h' | 'a' = g.h === teamId ? 'h' : 'a';
+  const after = isPlayed(g); // saisie après match (vidéo, notes) : pas de score en direct
+  const official = after ? { us: side === 'h' ? g.hs! : g.as!, them: side === 'h' ? g.as! : g.hs! } : null;
   const us = side === 'h' ? g.hn : g.an, them = side === 'h' ? g.an : g.hn;
   const ref = useMemo(() => D.doc(D.db, 'liveStats', `${g.id}_${teamId}`), [g.id, teamId]);
   const [st, setSt] = useState<LiveStats | null | undefined>(undefined);
@@ -50,6 +52,7 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
   };
   // Score en direct : nos points = somme de la feuille ; ceux de l'adversaire = boutons +1/+2/+3
   const sync = async (ev: StatEvent[], q: number, opp?: number, status: 'live' | 'final' = 'live') => {
+    if (after) return; // match déjà joué : le score officiel fait foi, rien n'est envoyé au score en direct
     const ours = points(ev), theirs = opp ?? (live ? (side === 'h' ? live.away : live.home) : 0);
     await pushScore(g, g.hn, g.an, live, { home: side === 'h' ? ours : theirs, away: side === 'h' ? theirs : ours, quarter: Math.min(q, 4), status }, uid, name);
   };
@@ -72,8 +75,8 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
   const opp = async (n: number) => { haptic(); if (!st) return; const cur = live ? (side === 'h' ? live.away : live.home) : 0; await sync(st.ev, st.q, Math.max(0, cur + n)); };
   const setQ = async (q: number) => { if (!st) return; await write({ q }); await sync(st.ev, q); };
   const finish = async () => {
-    if (!st || !confirm(t('Terminer le match et envoyer le score final ?'))) return;
-    await write({ status: 'final' }); await sync(st.ev, st.q, undefined, 'final'); s.toast(t('Score final envoyé'));
+    if (!st || !confirm(after ? t('Terminer la feuille ?') : t('Terminer le match et envoyer le score final ?'))) return;
+    await write({ status: 'final' }); await sync(st.ev, st.q, undefined, 'final'); s.toast(after ? t('Feuille terminée') : t('Score final envoyé'));
   };
   const who = (p: string) => { if (!p) return t('Équipe'); const r = st?.roster.find((x) => x.k === p); return r ? `#${r.n} ${r.name}` : '?'; };
 
@@ -86,16 +89,16 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
   };
 
   const box = st ? boxScore(st.ev) : null;
-  const ours = st ? points(st.ev) : 0, theirs = live ? (side === 'h' ? live.away : live.home) : 0;
+  const ours = st ? points(st.ev) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
   return (
     <Screen title={t('Feuille de stats')} back="matchs">
       <div className="card sp stat-score">
-        <div style={{ flex: 1, minWidth: 0 }}><div className="ellipsis muted">{us}</div><div className="stat-big">{ours}</div></div>
+        <div style={{ flex: 1, minWidth: 0 }}><div className="ellipsis muted">{us}</div><div className="stat-big">{ours}</div>{official && <div className="muted" style={{ fontSize: 13 }}>{t('Score officiel : {n}', { n: official.us })}{ours !== official.us ? ` · ${t('écart {n}', { n: official.us - ours })}` : ' ✓'}</div>}</div>
         <div className="center muted">{st ? qLabel(st.q) : ''}{st && <div style={{ fontSize: 13 }}>{t('Fautes d’équipe : {n}', { n: teamFouls(st.ev, st.q) })}</div>}</div>
         <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><div className="ellipsis muted">{them}</div><div className="stat-big">{theirs}</div></div>
       </div>
       {st === undefined ? null : !st ? (
-        <Empty ill="stats" title={t('Pas encore de feuille pour ce match')} text={t('Une seule personne tient la feuille, sur une tablette ou un téléphone. Les points notés mettent à jour le score en direct.')}
+        <Empty ill="stats" title={t('Pas encore de feuille pour ce match')} text={after ? t('Match déjà joué : note les stats après coup, par exemple en regardant la vidéo. Le score officiel ne change pas.') : t('Une seule personne tient la feuille, sur une tablette ou un téléphone. Les points notés mettent à jour le score en direct.')}
           action={<button className="btn" onClick={start}>{t('Tenir la feuille de stats')}</button>} />
       ) : (
         <>
@@ -118,12 +121,12 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
                 {ACTIONS.map(([k, l, ok]) => <button key={k} className={`stat-a ${ok}`} disabled={sel === null} onClick={() => record(k)}>{t(l)}{ok === 'ok' ? ' ✓' : ok === 'ko' ? ' ✗' : ''}</button>)}
               </div>
               {sel === null && <p className="muted center" style={{ fontSize: 14 }}>{t('Touche un joueur, puis l’action.')}</p>}
-              <div className="card sp">
+              {!after && <div className="card sp">
                 <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire')}</b>{[1, 2, 3].map((n) => <button key={n} className="btn small" onClick={() => opp(n)}>+{n}</button>)}<button className="btn small ghost" onClick={() => opp(-1)}>−1</button></div>
-              </div>
+              </div>}
               <div className="hstack mt"><button className="stat-a" style={{ flex: 1 }} disabled={!st.ev.length} onClick={undo}>↶ {t('Annuler la dernière action')}</button></div>
               {st.ev.length > 0 && <div className="card sp muted" style={{ fontSize: 14 }}>{[...st.ev].reverse().slice(0, 6).map((e, i) => <div key={i}>{qLabel(e.q)} · {who(e.p)} · {label(e.k)}</div>)}</div>}
-              <button className="stat-a mt" onClick={finish}>{t('Fin du match')}</button>
+              <button className="stat-a mt" onClick={finish}>{after ? t('Terminer la feuille') : t('Fin du match')}</button>
             </div>
           ) : <Fiche st={st} who={who} />)}
           {tab === 'fiche' && <Fiche st={st} who={who} />}

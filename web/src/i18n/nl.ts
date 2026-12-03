@@ -1741,4 +1741,12 @@ export const NL: Record<string, string> = {
   "Large": "Breed",
   "Le cadre suit le mouvement sur le terrain. En enregistrant dans ce mode, c’est la vue recadrée qui est filmée (Full HD).": "Het kader volgt de beweging op het veld. Als je in deze modus opneemt, wordt het uitgesneden beeld gefilmd (Full HD).",
   "pas en 4K": "geen 4K",
+  "Terminer la feuille ?": "Blad afsluiten?",
+  "Feuille terminée": "Blad afgesloten",
+  "Score officiel : {n}": "Officiële score: {n}",
+  "écart {n}": "verschil {n}",
+  "Match déjà joué : note les stats après coup, par exemple en regardant la vidéo. Le score officiel ne change pas.": "Wedstrijd al gespeeld: noteer de statistieken achteraf, bijvoorbeeld met de video. De officiële score verandert niet.",
+  "Terminer la feuille": "Blad afsluiten",
+  "Noter ou revoir les stats de ce match (membres de l’équipe)": "Statistieken van deze wedstrijd noteren of bekijken (teamleden)",
+  "À tenir pendant le match, sur tablette ou téléphone": "Bij te houden tijdens de wedstrijd, op tablet of telefoon",
 };

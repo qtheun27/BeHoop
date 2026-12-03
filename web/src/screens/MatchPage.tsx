@@ -64,6 +64,8 @@ export function MatchPage({ serie, id }: { serie: number; id: number }) {
       {!isDone(g) && (comp || awayTeam) && <div className="hstack" style={{ gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
         {awayTeam && <CarButton youth={youth} onOpen={() => setCar(true)} g={g} />}
         {comp && <CalendarButton comp={comp.id} label={t('Calendrier de la compétition')} />}</div>}
+      {ses.memberships.some((m) => m.status === 'accepted' && (m.teamId === g.h || m.teamId === g.a)) && <a className="row card" style={{ color: 'inherit', marginBottom: 14 }} href={`#/stats/${g.s}/${g.id}`}>
+        <Ico n="stats" size={22} style={{ color: 'var(--accent)' }} /><div className="grow"><b>{t('Feuille de stats')}</b><div className="sub">{played ? t('Noter ou revoir les stats de ce match (membres de l’équipe)') : t('À tenir pendant le match, sur tablette ou téléphone')}</div></div><span className="chev">›</span></a>}
       {car && <CarpoolSheet g={g} youthTeam={youth} onClose={() => setCar(false)} />}
       {h2h.length > 0 && <><div className="group-title">{t('Confrontations cette saison')}</div><div className="group">{h2h.map((x: Game) => <CompGameRow key={x.id} g={x} />)}</div></>}
     </Screen>
