@@ -1734,4 +1734,10 @@ export const EN: Record<string, string> = {
   "Vidéo prête : {d}, {s}": "Video ready: {d}, {s}",
   "Enregistrer sur le téléphone / partager": "Save to phone / share",
   "Démarrer l’enregistrement": "Start recording",
+  "Cadrage auto : oui": "Auto framing: on",
+  "Cadrage auto": "Auto framing",
+  "Serré": "Tight",
+  "Moyen": "Medium",
+  "Large": "Wide",
+  "Le cadre suit le mouvement sur le terrain. En enregistrant dans ce mode, c’est la vue recadrée qui est filmée (Full HD).": "The frame follows the movement on the court. Recording in this mode films the cropped view (Full HD).",
 };

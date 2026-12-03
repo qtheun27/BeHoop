@@ -1734,4 +1734,10 @@ export const NL: Record<string, string> = {
   "Vidéo prête : {d}, {s}": "Video klaar: {d}, {s}",
   "Enregistrer sur le téléphone / partager": "Opslaan op de telefoon / delen",
   "Démarrer l’enregistrement": "Opname starten",
+  "Cadrage auto : oui": "Automatisch kader: aan",
+  "Cadrage auto": "Automatisch kader",
+  "Serré": "Krap",
+  "Moyen": "Middel",
+  "Large": "Breed",
+  "Le cadre suit le mouvement sur le terrain. En enregistrant dans ce mode, c’est la vue recadrée qui est filmée (Full HD).": "Het kader volgt de beweging op het veld. Als je in deze modus opneemt, wordt het uitgesneden beeld gefilmd (Full HD).",
 };
