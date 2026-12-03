@@ -5,7 +5,7 @@ X-WR-CALNAME:Beker van Antwerpen Heren
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-12988314170-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261126T210000
 DTEND;TZID=Europe/Brussels:20261126T230000
 SUMMARY:Oxaco BBC Boechout HSE C – Zuiderkempen Diamonds HSE E (96-64)
@@ -14,7 +14,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12820390885-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T153000
 DTEND;TZID=Europe/Brussels:20261205T173000
 SUMMARY:BBC Berlaar HSE A – KBBC T&T Turnhout HSE B
@@ -23,7 +23,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12753427504-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T160000
 DTEND;TZID=Europe/Brussels:20261205T180000
 SUMMARY:K. Vabco Mol BBC HSE A – Basket Willebroek HSE B
@@ -32,7 +32,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12803613266-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T170000
 DTEND;TZID=Europe/Brussels:20261205T190000
 SUMMARY:Antwerp Giants HSE D – Basket Stabroek HSE C
@@ -41,7 +41,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12702947552-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T170000
 DTEND;TZID=Europe/Brussels:20261205T190000
 SUMMARY:Rucon Gembo Borgerhout HSE B – BBC Geel HSE B
@@ -50,7 +50,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-13005091789-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T190000
 DTEND;TZID=Europe/Brussels:20261205T210000
 SUMMARY:Koninklijke Herentalse BBC HSE A – Guco Lier HSE D
@@ -59,7 +59,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12971536551-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T200000
 DTEND;TZID=Europe/Brussels:20261205T220000
 SUMMARY:Sobabee Bazel@Den Draver HSE A – Red Vic Wilrijk HSE B
@@ -68,7 +68,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12770205123-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T200000
 DTEND;TZID=Europe/Brussels:20261205T220000
 SUMMARY:Aartselaar BBC HSE A – Imprenta Kontich Wolves HSE B
@@ -77,7 +77,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12954758932-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T200000
 DTEND;TZID=Europe/Brussels:20261205T220000
 SUMMARY:Willibies Antwerpen HSE A – BBC Laakdal HSE A (20-0)
@@ -86,7 +86,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12921203694-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T210000
 DTEND;TZID=Europe/Brussels:20261205T230000
 SUMMARY:Duffel K.B.B.C. HSE A – Olicsa Antwerpen HSE C
@@ -95,7 +95,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12753280409-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261205T210000
 DTEND;TZID=Europe/Brussels:20261205T230000
 SUMMARY:Olicsa Antwerpen HSE B – Phantoms Basket Boom HSE C
@@ -104,7 +104,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12937981313-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261206T131500
 DTEND;TZID=Europe/Brussels:20261206T151500
 SUMMARY:Mercurius BBC Hoboken-Berchem HSE B – Phantoms Basket Boom HSE B
@@ -113,7 +113,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12770058028-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261206T140000
 DTEND;TZID=Europe/Brussels:20261206T160000
 SUMMARY:Rupel Pirates BBC Niel HSE A – Sobabee Bazel@Den Draver HSE B
@@ -122,7 +122,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12736502790-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261206T150000
 DTEND;TZID=Europe/Brussels:20261206T170000
 SUMMARY:Basket Willebroek HSE C – Basket Stabroek HSE A
@@ -131,7 +131,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12887648456-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261206T160000
 DTEND;TZID=Europe/Brussels:20261206T180000
 SUMMARY:Fellows Legal Brokers Ekeren BBC HSE B – Nieuw Brabo Antwerpen HSE B
@@ -140,7 +140,7 @@ DESCRIPTION:Beker van Antwerpen Heren 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12786835647-comp-cup-beker-van-antwerpen-heren@behoop.be
-DTSTAMP:20261203T062038Z
+DTSTAMP:20261203T182029Z
 DTSTART;TZID=Europe/Brussels:20261206T160000
 DTEND;TZID=Europe/Brussels:20261206T180000
 SUMMARY:Rupel Pirates BBC Niel HSE B – KBBC Okido Arendonk HSE B
