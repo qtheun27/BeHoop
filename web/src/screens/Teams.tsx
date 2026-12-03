@@ -94,6 +94,9 @@ function TeamSpace({ m }: { m: D.Membership }) {
           <a key={i} className="thumb" href={`#/post/${ph.post}`} style={{ backgroundImage: `url(${mediaUrl(ph.key)})` }} aria-label={t('Voir la photo')} />))}</div>
       </>}
 
+      <a className="row group" style={{ color: 'inherit' }} href={`#/stats-saison/${team.id}`}><Ico n="stats" size={20} style={{ color: 'var(--accent)' }} />
+        <div className="grow"><b>{t('Stats de la saison')}</b><div className="sub">{resp ? t('Toute l’équipe') : t('Tes stats ou celles de ton enfant')}</div></div><span className="chev">›</span></a>
+
       <div className="group-title"><><Ico n="users" />{t('Membres')}</></div>
       <button className="row group" onClick={() => setSheet({ kind: 'members' })}>
         <div className="grow">{tn(acc.length, '{n} membre', '{n} membres')}{resp && pending.length > 0 && <span className="pill live" style={{ marginLeft: 8 }}>{tn(pending.length, '{n} demande', '{n} demandes')}</span>}</div>

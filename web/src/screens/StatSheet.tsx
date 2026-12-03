@@ -1,5 +1,6 @@
-// Feuille de stats en direct (tablette) : une personne tient la feuille de son équipe, les points alimentent le score en direct.
-// Stats par joueur visibles des seuls membres acceptés de l'équipe (règles Firestore). Adversaire : score seulement.
+// Feuille de stats (tablette) : une personne tient la feuille de son équipe ; en direct, les points alimentent le score en direct.
+// Feuille complète : responsable, coach (Espace Club), super admin et la personne qui la tient. Chaque joueur / parent : ses lignes
+// (statLines), publiées à la fin. Adversaire : score seulement.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
@@ -9,7 +10,9 @@ import { Screen, Empty, Tabs, useAsync } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
 import { useLive, pushScore } from './Live';
-import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, boxScore, points, fouls, teamFouls, pct } from '../lib/stats';
+import { useClubRoles } from '../club/roles';
+import * as A from '../club/api';
+import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct } from '../lib/stats';
 
 const ACTIONS: [Kind, string, string][] = [
   ['2+', '2 pts', 'ok'], ['2-', '2 pts', 'ko'], ['3+', '3 pts', 'ok'], ['3-', '3 pts', 'ko'], ['1+', 'LF', 'ok'], ['1-', 'LF', 'ko'],
@@ -18,18 +21,27 @@ const ACTIONS: [Kind, string, string][] = [
 const label = (k: Kind) => { const a = ACTIONS.find((x) => x[0] === k)!; return `${t(a[1])}${a[2] === 'ok' ? ' ✓' : a[2] === 'ko' ? ' ✗' : ''}`; };
 const qLabel = (q: number) => (q <= 4 ? `Q${q}` : `${t('Prol.')} ${q - 4}`);
 
-export function StatSheet({ serie, id }: { serie: number; id: number }) {
-  const s = useSession();
-  const d = useAsync(async () => (await loadSerie(serie)).games.find((x) => x.id === id) ?? null, [serie, id]);
-  const g = d.data ?? null;
-  const mine = g ? s.memberships.find((m) => m.status === 'accepted' && (m.teamId === g.h || m.teamId === g.a)) : undefined;
-  if (!d.data && !d.error) return <Screen title={t('Feuille de stats')} back="matchs"><div className="muted center">{t('Chargement…')}</div></Screen>;
-  if (!g) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="ball" title={t('Match introuvable')} /></Screen>;
-  if (!mine) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="lock" title={t('Réservé aux membres de l’équipe')} text={t('Les stats des joueurs ne sont visibles que des membres acceptés de l’équipe.')} /></Screen>;
-  return <Sheet g={g} teamId={mine.teamId} />;
+/** Accès à la feuille d'une équipe : membre accepté, coach / admin de l'Espace Club, super admin. staff = voit tout et peut reprendre. */
+export function useStatAccess(teams: number[]) {
+  const s = useSession(), roles = useClubRoles();
+  const m = s.memberships.find((x) => x.status === 'accepted' && teams.includes(x.teamId));
+  const sp = roles?.spaces.find((x) => (x.role === 'coach' || x.role === 'club_admin') && teams.some((tm) => (x.team_ids ?? []).includes(String(tm))));
+  const teamId = m?.teamId ?? (sp ? teams.find((tm) => (sp.team_ids ?? []).includes(String(tm))) : undefined) ?? (s.isAdmin ? teams[0] : undefined);
+  const staff = s.isAdmin || m?.role === 'responsable' || !!sp;
+  return { ready: !!roles || !s.user, teamId, staff, clubSpace: sp ?? null };
 }
 
-function Sheet({ g, teamId }: { g: Game; teamId: number }) {
+export function StatSheet({ serie, id }: { serie: number; id: number }) {
+  const d = useAsync(async () => (await loadSerie(serie)).games.find((x) => x.id === id) ?? null, [serie, id]);
+  const g = d.data ?? null;
+  const acc = useStatAccess(g ? [g.h, g.a] : []);
+  if ((!d.data && !d.error) || !acc.ready) return <Screen title={t('Feuille de stats')} back="matchs"><div className="muted center">{t('Chargement…')}</div></Screen>;
+  if (!g) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="ball" title={t('Match introuvable')} /></Screen>;
+  if (!acc.teamId) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="lock" title={t('Réservé à l’équipe')} text={t('La feuille de stats est tenue par un membre de l’équipe. Les stats complètes sont visibles du coach ; chaque joueur et ses parents voient les siennes.')} /></Screen>;
+  return <Sheet g={g} teamId={acc.teamId} staff={acc.staff} clubSpace={acc.clubSpace} />;
+}
+
+function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff: boolean; clubSpace: A.Space | null }) {
   const s = useSession();
   const side: 'h' | 'a' = g.h === teamId ? 'h' : 'a';
   const after = isPlayed(g); // saisie après match (vidéo, notes) : pas de score en direct
@@ -37,7 +49,9 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
   const us = side === 'h' ? g.hn : g.an, them = side === 'h' ? g.an : g.hn;
   const ref = useMemo(() => D.doc(D.db, 'liveStats', `${g.id}_${teamId}`), [g.id, teamId]);
   const [st, setSt] = useState<LiveStats | null | undefined>(undefined);
-  useEffect(() => D.watchDoc<LiveStats>(`liveStats/${g.id}_${teamId}`, (x) => setSt(x ?? null)), [g.id, teamId]);
+  const [denied, setDenied] = useState(false);
+  // Écoute : refusée si la feuille existe et qu'on n'est ni staff ni celui qui la tient
+  useEffect(() => D.onSnapshot(ref, (x) => { setDenied(false); setSt(x.exists() ? (x.data() as LiveStats) : null); }, () => setDenied(true)), [ref]);
   const live = useLive(g.id);
   const [tab, setTab] = useState<'saisie' | 'fiche' | 'effectif'>('saisie');
   const [sel, setSel] = useState<string | null>(null);
@@ -46,9 +60,19 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
 
   const write = async (next: Partial<LiveStats>) => {
     const base: LiveStats = st ?? { gameId: g.id, teamId, roster: [], ev: [], q: 1, keeper: uid, keeperName: name, status: 'live' };
-    const doc = { ...base, ...next, keeper: uid, keeperName: name, updatedAt: D.serverTimestamp() };
+    const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, updatedAt: D.serverTimestamp() };
     try { await D.setDoc(ref, doc); } catch { s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); throw new Error('stats'); }
+    if (doc.status === 'final' && (next.ev || next.roster || next.status)) await publish(doc).catch(() => s.toast(t('Lignes des joueurs non publiées : réessaie « Terminer la feuille ».')));
     return doc;
+  };
+  // Fin de feuille : une ligne par joueur, lisible par lui / ses parents (comptes reliés dans l'effectif)
+  const publish = async (doc: LiveStats) => {
+    const { by } = boxScore(doc.ev);
+    for (const p of doc.roster) {
+      const line = by.get(p.k); if (!line) continue;
+      const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}) };
+      await D.setDoc(D.doc(D.db, 'statLines', `${g.id}_${teamId}_${p.k}`), l);
+    }
   };
   // Score en direct : nos points = somme de la feuille ; ceux de l'adversaire = boutons +1/+2/+3
   const sync = async (ev: StatEvent[], q: number, opp?: number, status: 'live' | 'final' = 'live') => {
@@ -91,18 +115,18 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
   const box = st ? boxScore(st.ev) : null;
   const ours = st ? points(st.ev) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
   return (
-    <Screen title={t('Feuille de stats')} back="matchs">
+    <Screen title={t('Feuille de stats')} back="matchs" right={<a className="btn small ghost" href={`#/stats-saison/${teamId}`}>{t('Saison')}</a>}>
       <div className="card sp stat-score">
         <div style={{ flex: 1, minWidth: 0 }}><div className="ellipsis muted">{us}</div><div className="stat-big">{ours}</div>{official && <div className="muted" style={{ fontSize: 13 }}>{t('Score officiel : {n}', { n: official.us })}{ours !== official.us ? ` · ${t('écart {n}', { n: official.us - ours })}` : ' ✓'}</div>}</div>
         <div className="center muted">{st ? qLabel(st.q) : ''}{st && <div style={{ fontSize: 13 }}>{t('Fautes d’équipe : {n}', { n: teamFouls(st.ev, st.q) })}</div>}</div>
         <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><div className="ellipsis muted">{them}</div><div className="stat-big">{theirs}</div></div>
       </div>
-      {st === undefined ? null : !st ? (
+      {denied ? <Empty ill="lock" title={t('Feuille tenue par un autre membre')} text={t('Les stats complètes sont visibles du coach et du responsable. Chaque joueur et ses parents verront les siennes à la fin du match.')} /> : st === undefined ? null : !st ? (
         <Empty ill="stats" title={t('Pas encore de feuille pour ce match')} text={after ? t('Match déjà joué : note les stats après coup, par exemple en regardant la vidéo. Le score officiel ne change pas.') : t('Une seule personne tient la feuille, sur une tablette ou un téléphone. Les points notés mettent à jour le score en direct.')}
           action={<button className="btn" onClick={start}>{t('Tenir la feuille de stats')}</button>} />
       ) : (
         <>
-          {!keeper && st.status === 'live' && (
+          {!keeper && staff && (
             <div className="card sp hstack"><div className="muted" style={{ flex: 1 }}>{t('Feuille tenue par {name}', { name: st.keeperName })}</div>
               <button className="btn small secondary" onClick={() => confirm(t('Reprendre la feuille ? {name} ne pourra plus la modifier.', { name: st.keeperName })) && write({})}>{t('Reprendre')}</button></div>
           )}
@@ -130,7 +154,7 @@ function Sheet({ g, teamId }: { g: Game; teamId: number }) {
             </div>
           ) : <Fiche st={st} who={who} />)}
           {tab === 'fiche' && <Fiche st={st} who={who} />}
-          {tab === 'effectif' && <Roster st={st} keeper={keeper} teamId={teamId} onSave={(roster) => write({ roster })} />}
+          {tab === 'effectif' && <Roster st={st} keeper={keeper} staff={staff} teamId={teamId} clubSpace={clubSpace} onSave={(roster) => write({ roster })} />}
         </>
       )}
     </Screen>
@@ -159,11 +183,14 @@ function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
   );
 }
 
-function Roster({ st, keeper, teamId, onSave }: { st: LiveStats; keeper: boolean; teamId: number; onSave: (r: RosterPlayer[]) => Promise<unknown> }) {
+function Roster({ st, keeper, staff, teamId, clubSpace, onSave }: { st: LiveStats; keeper: boolean; staff: boolean; teamId: number; clubSpace: A.Space | null; onSave: (r: RosterPlayer[]) => Promise<unknown> }) {
+  const s = useSession();
   const [r, setR] = useState<RosterPlayer[]>(st.roster);
   const [n, setN] = useState(''), [name, setName] = useState('');
+  const [link, setLink] = useState<string | null>(null);
   const num = useRef<HTMLInputElement>(null);
   useEffect(() => setR(st.roster), [st.roster]);
+  const members = useAsync(async () => (staff ? (await D.teamMembersList(teamId)).filter((m) => m.status === 'accepted') : []), [teamId, staff]);
   const save = async (next: RosterPlayer[]) => {
     const sorted = [...next].sort((a, b) => (+a.n || 999) - (+b.n || 999));
     setR(sorted); await onSave(sorted);
@@ -174,16 +201,32 @@ function Roster({ st, keeper, teamId, onSave }: { st: LiveStats; keeper: boolean
     if (!nn && !nm) return;
     save([...r, { k: `p${Date.now().toString(36)}`, n: nn, name: nm }]); setN(''); setName(''); num.current?.focus();
   };
+  const toggleUid = (k: string, u: string) => save(r.map((p) => (p.k !== k ? p : { ...p, uids: (p.uids ?? []).includes(u) ? p.uids!.filter((x) => x !== u) : [...(p.uids ?? []), u].slice(0, 6) })));
+  // Fiches de l'Espace Club créées pour les joueurs qui n'en ont pas (coach / admin du club)
+  const createCards = async () => {
+    if (!clubSpace) return;
+    const next = [...r];
+    for (const p of next) if (!p.pid && p.name) { const c = await A.addPlayer(clubSpace.club_id, String(teamId), p.name, ''); p.pid = c.id; }
+    await save(next); s.toast(t('Fiches créées dans l’Espace Club'));
+  };
   const used = (k: string) => st.ev.some((e) => e.p === k);
+  const mname = (u: string) => { const m = members.data?.find((x) => x.uid === u); return m ? `${m.displayName ?? '?'}${m.child ? ` (${m.child})` : ''}` : '…'; };
   return (
     <>
-      <p className="muted" style={{ fontSize: 14 }}>{t('Numéro et prénom suffisent. L’effectif est gardé pour les prochains matchs de l’équipe et n’est visible que de ses membres.')}</p>
-      {r.map((p) => <div key={p.k} className="card sp hstack"><b style={{ width: 40 }}>#{p.n}</b><span style={{ flex: 1, minWidth: 0 }}>{p.name}</span>
-        {keeper && !used(p.k) && <button className="btn small ghost" onClick={() => save(r.filter((x) => x.k !== p.k))}><Ico n="close" /></button>}</div>)}
+      <p className="muted" style={{ fontSize: 14 }}>{t('Numéro et prénom suffisent. L’effectif est gardé pour les prochains matchs de l’équipe.')}{staff ? ` ${t('Relie chaque joueur à son compte ou à celui de ses parents : ils verront ses stats, et seulement les siennes.')}` : ''}</p>
+      {r.map((p) => <div key={p.k} className="card sp">
+        <div className="hstack"><b style={{ width: 40 }}>#{p.n}</b><span style={{ flex: 1, minWidth: 0 }}>{p.name}{p.pid ? ' · ' + t('fiche club') : ''}</span>
+          {staff && <button className="btn small ghost" onClick={() => setLink(link === p.k ? null : p.k)}>{t('Relier')}{p.uids?.length ? ` (${p.uids.length})` : ''}</button>}
+          {keeper && !used(p.k) && <button className="btn small ghost" onClick={() => save(r.filter((x) => x.k !== p.k))} aria-label={t('Retirer')}><Ico n="close" /></button>}</div>
+        {p.uids?.length && link !== p.k ? <div className="muted" style={{ fontSize: 13 }}>{p.uids.map(mname).join(', ')}</div> : null}
+        {link === p.k && <div className="chips wrap mt">{(members.data ?? []).map((m) => <button key={m.uid} className={`chip${(p.uids ?? []).includes(m.uid) ? ' on' : ''}`} onClick={() => toggleUid(p.k, m.uid)}>{m.displayName ?? '?'}{m.child ? ` (${m.child})` : ''}</button>)}
+          {!members.data?.length && <span className="muted">{t('Aucun membre accepté dans l’équipe.')}</span>}</div>}
+      </div>)}
       {keeper && <div className="hstack mt">
         <input ref={num} className="field" style={{ width: 70 }} inputMode="numeric" placeholder="N°" aria-label={t('Numéro')} value={n} onChange={(e) => setN(e.target.value)} />
         <input className="field" style={{ flex: 1 }} placeholder={t('Prénom')} aria-label={t('Prénom')} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
         <button className="btn small" onClick={add}><Ico n="plus" /></button></div>}
+      {clubSpace && keeper && r.some((p) => !p.pid) && <button className="btn secondary mt" onClick={createCards}>{t('Créer les fiches joueurs dans l’Espace Club')}</button>}
     </>
   );
 }

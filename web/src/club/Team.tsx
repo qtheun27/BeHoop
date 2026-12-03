@@ -33,6 +33,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
         <div className="hc-kick"><Ico n="users" />{t('Mon équipe')}</div>
         <h2>{tm?.cat ?? teamId}</h2>
         <p><a href={`#/equipe/${teamId}`}>{t('Voir l’équipe sur BeHoop (matchs, classement)')} ›</a></p>
+        <p><a href={`#/stats-saison/${teamId}`}>{t('Stats de la saison')} ›</a></p>
       </section>
       <NextGame teamId={teamId} />
       <div className="seg work-seg" role="tablist">

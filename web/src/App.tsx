@@ -28,6 +28,7 @@ const Montage = lazy(() => import('./screens/Montage'));
 const Moderation = lazy(() => import('./screens/Moderation'));
 const Watch = lazy(() => import('./screens/Watch'));
 const Film = lazy(() => import('./screens/Film'));
+const StatsSeason = lazy(() => import('./screens/StatsSeason'));
 const StatSheet = lazy(() => import('./screens/StatSheet').then((m) => ({ default: m.StatSheet })));
 // Espace Club (espace « travail » : Hoop Camp, entraînements, Tactique) : chargé à la demande
 const Space = lazy(() => import('./club/Space'));
@@ -38,7 +39,7 @@ const tr = t;
 const ANON_TABS: [string, React.ReactNode, string][] = [['fil', Icons.home, 'Accueil'], ['explorer', Icons.search, 'Arena'], ['actus', <Ico n="news" />, 'Actus']];
 const LOCKED = ['Tribune', 'Saison', 'Vestiaire', 'Shoot'];
 /** Pages réservées aux comptes (onglets verrouillés et leurs sous-pages) */
-const MEMBERS_ONLY = new Set(['stats', 'filmer', 'matchs', 'equipes', 'publier', 'montage', 'camp', 'espace', 'moderation']);
+const MEMBERS_ONLY = new Set(['stats', 'stats-saison', 'filmer', 'matchs', 'equipes', 'publier', 'montage', 'camp', 'espace', 'moderation']);
 /** Toucher l'onglet où l'on est déjà (à sa racine) : remonte en haut en douceur, comme dans les applis du téléphone */
 const toTopIfHere = (id: string) => (e: React.MouseEvent) => {
   const here = (location.hash.replace(/^#\/?/, '') || 'fil').split(/[/?]/)[0];
@@ -105,6 +106,7 @@ export function App() {
     case 'camp': el = <Camp sub={a} arg={b} />; break;
     case 'video': el = <Watch id={a} t={b} />; break;
     case 'stats': el = <StatSheet serie={+a} id={+b} />; break;
+    case 'stats-saison': el = <StatsSeason teamId={+a} />; break;
     case 'filmer': el = s.isChild ? <ChildOnly /> : <Film />; break;
     case 'post': el = <PostPage id={a} />; break;
     case 'actus': el = <NewsPage />; break;

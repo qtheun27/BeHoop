@@ -138,23 +138,48 @@ describe('Profils, signalements, score en direct', () => {
   });
 });
 
-describe('Feuille de stats en direct', () => {
-  const sheet = (u: string, extra = {}) => ({ gameId: 123, teamId: U12, roster: [{ k: 'p1', n: '7', name: 'Léo' }], ev: [{ p: 'p1', k: '2+', q: 1, t: 1 }], q: 1, keeper: u, keeperName: u, status: 'live', ...extra });
-  it('seuls les membres acceptés de l’équipe la tiennent et la lisent', async () => {
-    await assertSucceeds(getDoc(doc(as('alice'), 'liveStats', `123_${U12}`))); // avant création : écoute possible
+describe('Feuille de stats (option : stats des joueurs réservées)', () => {
+  const sheet = (u: string, extra = {}) => ({ gameId: 123, teamId: U12, roster: [{ k: 'p1', n: '7', name: 'Léo', uids: ['bob'] }], ev: [{ p: 'p1', k: '2+', q: 1, t: 1 }], q: 1, keeper: u, keeperName: u, status: 'live', ...extra });
+  const line = { gameId: 123, teamId: U12, k: 'p1', n: '7', name: 'Léo', uids: ['bob'], line: { pts: 2 }, date: '2026-12-01', opp: 'X' };
+  it('avant création : un membre peut écouter ; un non-membre non', async () => {
+    await assertSucceeds(getDoc(doc(as('alice'), 'liveStats', `123_${U12}`)));
     await assertFails(getDoc(doc(as('bob'), 'liveStats', `123_${U12}`)));
-    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
-    await assertSucceeds(getDoc(doc(as('resp'), 'liveStats', `123_${U12}`)));
-    await assertFails(getDoc(doc(as('bob'), 'liveStats', `123_${U12}`)));
-    await assertFails(getDoc(doc(as('carol'), 'liveStats', `123_${U12}`))); // demande en attente
-    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'liveStats', `123_${U12}`)));
-    await assertFails(setDoc(doc(as('bob'), 'liveStats', `124_${U12}`), sheet('bob')));
   });
-  it('on ne la tient pas au nom d’un autre ; mauvais identifiant refusé ; reprise possible', async () => {
+  it('feuille complète : celui qui la tient et le responsable ; pas les autres membres', async () => {
+    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
+    await assertSucceeds(getDoc(doc(as('alice'), 'liveStats', `123_${U12}`)));
+    await assertSucceeds(getDoc(doc(as('resp'), 'liveStats', `123_${U12}`)));
+    await assertSucceeds(getDoc(doc(as('x', ADMIN), 'liveStats', `123_${U12}`)));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'teamMembers', String(U12), 'members', 'dave'), { uid: 'dave', teamId: U12, role: 'membre', status: 'accepted' }));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'profiles', 'dave'), { displayName: 'dave', ageConfirmed: true }));
+    await assertFails(getDoc(doc(as('dave'), 'liveStats', `123_${U12}`)));
+    await assertFails(getDoc(doc(as('carol'), 'liveStats', `123_${U12}`)));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'liveStats', `123_${U12}`)));
+  });
+  it('liste de la saison : responsable seulement', async () => {
+    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
+    const q = (u: string) => getDocs(query(collection(as(u), 'liveStats'), where('teamId', '==', U12)));
+    await assertSucceeds(q('resp'));
+    await assertFails(q('alice'));
+  });
+  it('reprise : le responsable oui, un simple membre non ; pas au nom d’un autre', async () => {
+    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'teamMembers', String(U12), 'members', 'dave'), { uid: 'dave', teamId: U12, role: 'membre', status: 'accepted' }));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'profiles', 'dave'), { displayName: 'dave', ageConfirmed: true }));
+    await assertFails(setDoc(doc(as('dave'), 'liveStats', `123_${U12}`), sheet('dave')));
     await assertFails(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('resp')));
     await assertFails(setDoc(doc(as('alice'), 'liveStats', `999_${U12}`), sheet('alice')));
-    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
     await assertSucceeds(setDoc(doc(as('resp'), 'liveStats', `123_${U12}`), sheet('resp')));
+    await assertFails(setDoc(doc(as('bob'), 'liveStats', `124_${U12}`), sheet('bob')));
+  });
+  it('ligne d’un joueur : son compte relié et le responsable ; écrite par celui qui tient la feuille', async () => {
+    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
+    await assertSucceeds(setDoc(doc(as('alice'), 'statLines', `123_${U12}_p1`), line));
+    await assertFails(setDoc(doc(as('resp'), 'statLines', `123_${U12}_p1`), line)); // ne tient pas la feuille
+    await assertSucceeds(getDoc(doc(as('bob'), 'statLines', `123_${U12}_p1`)));
+    await assertSucceeds(getDoc(doc(as('resp'), 'statLines', `123_${U12}_p1`)));
+    await assertFails(getDoc(doc(as('carol'), 'statLines', `123_${U12}_p1`)));
+    await assertSucceeds(getDocs(query(collection(as('bob'), 'statLines'), where('uids', 'array-contains', 'bob'))));
   });
   it('effectif : membres seulement', async () => {
     const r = { teamId: U12, roster: [{ k: 'p1', n: '7', name: 'Léo' }] };

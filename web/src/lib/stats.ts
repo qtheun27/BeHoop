@@ -1,4 +1,4 @@
-// Feuille de stats en direct (tablette) : un document par match et par équipe, lisible par les membres de l'équipe.
+// Feuille de stats (tablette) : un document par match et par équipe, lisible par le staff de l'équipe et la personne qui la tient.
 // liveStats/{gameId}_{teamId} ; effectif réutilisé d'un match à l'autre : teamRosters/{teamId}.
 
 /** Actions notées : tirs (réussi « + » / raté « - »), rebonds offensifs/défensifs, passes décisives, interceptions, balles perdues, contres, fautes */
@@ -6,13 +6,16 @@ export const KINDS = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'pd', 'in'
 export type Kind = (typeof KINDS)[number];
 export const POINTS: Partial<Record<Kind, number>> = { '2+': 2, '3+': 3, '1+': 1 };
 
-export interface RosterPlayer { k: string; n: string; name: string }
+/** uids : comptes du joueur ou de ses parents (voient ses lignes) ; pid : fiche joueur de l'Espace Club */
+export interface RosterPlayer { k: string; n: string; name: string; uids?: string[]; pid?: string }
 /** p : clé du joueur (k), '' = équipe ; q : quart-temps (5 et plus = prolongation) ; t : horodatage */
 export interface StatEvent { p: string; k: Kind; q: number; t: number }
 export interface LiveStats {
   gameId: number; teamId: number; roster: RosterPlayer[]; ev: StatEvent[]; q: number;
-  keeper: string; keeperName: string; status: 'live' | 'final'; updatedAt?: unknown;
+  keeper: string; keeperName: string; status: 'live' | 'final'; updatedAt?: unknown; date?: string; opp?: string; serie?: number;
 }
+/** Ligne d'un joueur pour un match, lisible par lui / ses parents : statLines/{match}_{équipe}_{clé} */
+export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number }
 
 export interface Line { pts: number; m2: number; a2: number; m3: number; a3: number; m1: number; a1: number; ro: number; rd: number; pd: number; in: number; bp: number; ct: number; f: number }
 export const emptyLine = (): Line => ({ pts: 0, m2: 0, a2: 0, m3: 0, a3: 0, m1: 0, a1: 0, ro: 0, rd: 0, pd: 0, in: 0, bp: 0, ct: 0, f: 0 });
