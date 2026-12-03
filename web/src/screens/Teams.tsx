@@ -138,6 +138,7 @@ function NextGame({ g, teamId, youth, big, onCar, onLive }: { g: Game; teamId: n
         {big && g.v && <a className="btn small secondary" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener">{t('Itinéraire')}</a>}
         {big && <CalendarButton teamId={teamId} label={t('Calendrier')} compact />}
         {g.d === today && !kid && <button className="btn small secondary" onClick={onLive}>{t('Score en direct')}</button>}
+        {!kid && <a className="btn small secondary" href={`#/stats/${g.s}/${g.id}`}><Ico n="stats" />{t('Feuille de stats')}</a>}
       </div>
     </div>
   );

@@ -67,6 +67,8 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
   const mineHome = s.followedTeams.includes(g.h);
   const te = data.idx.get(mineHome ? g.h : g.a);
   const vid = data.vids.get(g.id);
+  // Feuille de stats : membres de l'une des deux équipes et super admin (l'écran vérifie le reste)
+  const statsOk = !s.isChild && (s.isAdmin || s.memberships.some((m) => m.status === 'accepted' && (m.teamId === g.h || m.teamId === g.a)));
   // Covoiturage : seulement pour les déplacements (mon équipe joue à l'extérieur)
   const away = !mineHome && s.followedTeams.includes(g.a);
   const youth = te && te.team.ag === 'jeunes' ? te.team.id : null;
@@ -93,6 +95,7 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
         {!played && g.d === today && !s.isChild && <button className="btn small" onClick={() => s.requireAuth(onLive) && onLive()}>{t('Score en direct')}</button>}
         {played && vid && <a className="btn small" href={`#/video/${vid}`}>{t('▶ Vidéo du match')}</a>}
         {played && <a className="btn small secondary" href={`#/montage/new?g=${g.id}`}>{t('Créer la vidéo')}</a>}
+        {statsOk && <a className="btn small secondary" href={`#/stats/${g.s}/${g.id}`}><Ico n="stats" />{t('Feuille de stats')}</a>}
       </div>
     </div>
   );
