@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T06:09:24.322384Z",
+  "generated_at": "2026-12-03T18:09:44.179576Z",
   "organization": {
     "metadata": [],
     "reference": "AW",
@@ -50588,9 +50588,9 @@
     "6517": [],
     "6525": [
       {
-        "id": 2829485,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829672,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51542,
         "played": 3,
@@ -50633,9 +50633,9 @@
         "club_logo_img_url": "uploads/club263143/2743-bxl360.jpg"
       },
       {
-        "id": 2829486,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829673,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51632,
         "played": 3,
@@ -50678,9 +50678,9 @@
         "club_logo_img_url": "/uploads/club1223/club_ref_5.png"
       },
       {
-        "id": 2829487,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829674,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51720,
         "played": 3,
@@ -50723,9 +50723,9 @@
         "club_logo_img_url": "uploads/club1288/ujk.jpg"
       },
       {
-        "id": 2829488,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829675,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50615,
         "played": 3,
@@ -50768,9 +50768,9 @@
         "club_logo_img_url": "uploads/club1230/logo-royal-ca-jette-page-0001.jpg"
       },
       {
-        "id": 2829489,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829676,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51732,
         "played": 3,
@@ -50813,9 +50813,9 @@
         "club_logo_img_url": "uploads/club1389/1704-rebond-ottignies.png"
       },
       {
-        "id": 2829490,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829677,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51466,
         "played": 2,
@@ -50858,9 +50858,9 @@
         "club_logo_img_url": "uploads/club1287/logo-ass-sp-st-augustin.png"
       },
       {
-        "id": 2829491,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829678,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51546,
         "played": 2,
@@ -50903,9 +50903,9 @@
         "club_logo_img_url": "uploads/club1455/2518-bcu-ganshoren.jpeg"
       },
       {
-        "id": 2829492,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829679,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51514,
         "played": 2,
@@ -50948,9 +50948,9 @@
         "club_logo_img_url": "uploads/club1378/royal-linthout-bc.png"
       },
       {
-        "id": 2829493,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829680,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51623,
         "played": 2,
@@ -50993,9 +50993,9 @@
         "club_logo_img_url": "uploads/club1288/ujk.jpg"
       },
       {
-        "id": 2829494,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829681,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51298,
         "played": 2,
@@ -51038,9 +51038,9 @@
         "club_logo_img_url": "uploads2/2429-bc-speedy-mont-saint-guibert.JPG"
       },
       {
-        "id": 2829495,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829682,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51543,
         "played": 2,
@@ -51083,9 +51083,9 @@
         "club_logo_img_url": "uploads/club263143/2743-bxl360.jpg"
       },
       {
-        "id": 2829496,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829683,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50708,
         "played": 2,
@@ -51128,9 +51128,9 @@
         "club_logo_img_url": "uploads/club262813/bc-ollnight.jpg"
       },
       {
-        "id": 2829497,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829684,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51673,
         "played": 2,
@@ -51173,9 +51173,9 @@
         "club_logo_img_url": "/uploads/club1344/club_ref_1336.png"
       },
       {
-        "id": 2829498,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829685,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51631,
         "played": 2,
@@ -51218,9 +51218,9 @@
         "club_logo_img_url": "/uploads/club1223/club_ref_5.png"
       },
       {
-        "id": 2829499,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829686,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51503,
         "played": 2,
@@ -51263,9 +51263,9 @@
         "club_logo_img_url": "uploads/club1257/logo-bcs-uccle.jpg"
       },
       {
-        "id": 2829500,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829687,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50599,
         "played": 2,
@@ -51308,9 +51308,9 @@
         "club_logo_img_url": "uploads/club1242/castors-braine.jpg"
       },
       {
-        "id": 2829501,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829688,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51800,
         "played": 2,
@@ -51353,9 +51353,9 @@
         "club_logo_img_url": "uploads/club1371/1584-la-chenaie.jpg"
       },
       {
-        "id": 2829502,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829689,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51748,
         "played": 2,
@@ -51398,9 +51398,9 @@
         "club_logo_img_url": "uploads/club263086/logo-rallye-uccle.jpg"
       },
       {
-        "id": 2829503,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829690,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51210,
         "played": 2,
@@ -51443,9 +51443,9 @@
         "club_logo_img_url": "uploads2/470-royal-nivelles-basketball.png"
       },
       {
-        "id": 2829504,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829691,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50659,
         "played": 2,
@@ -51488,9 +51488,9 @@
         "club_logo_img_url": "/uploads/club1235/club_ref_70.png"
       },
       {
-        "id": 2829505,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829692,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51150,
         "played": 2,
@@ -51533,9 +51533,9 @@
         "club_logo_img_url": "/uploads/club1355/club_ref_1423.png"
       },
       {
-        "id": 2829506,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829693,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51647,
         "played": 2,
@@ -51578,9 +51578,9 @@
         "club_logo_img_url": "/uploads/club1343/club_ref_1331.png"
       },
       {
-        "id": 2829507,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829694,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51723,
         "played": 2,
@@ -51623,9 +51623,9 @@
         "club_logo_img_url": "uploads/club1350/1375-bbc-braine-le-chateau.png"
       },
       {
-        "id": 2829508,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829695,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51544,
         "played": 1,
@@ -51668,9 +51668,9 @@
         "club_logo_img_url": "uploads/club1455/2518-bcu-ganshoren.jpeg"
       },
       {
-        "id": 2829509,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829696,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50657,
         "played": 1,
@@ -51713,9 +51713,9 @@
         "club_logo_img_url": "/uploads/club1235/club_ref_70.png"
       },
       {
-        "id": 2829510,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829697,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51630,
         "played": 1,
@@ -51758,9 +51758,9 @@
         "club_logo_img_url": "/uploads/club1223/club_ref_5.png"
       },
       {
-        "id": 2829511,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829698,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51510,
         "played": 1,
@@ -51803,9 +51803,9 @@
         "club_logo_img_url": "/uploads/club1304/club_ref_970.png"
       },
       {
-        "id": 2829512,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829699,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51512,
         "played": 1,
@@ -51848,9 +51848,9 @@
         "club_logo_img_url": "uploads/club1378/royal-linthout-bc.png"
       },
       {
-        "id": 2829513,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829700,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50598,
         "played": 1,
@@ -51893,9 +51893,9 @@
         "club_logo_img_url": "uploads/club1242/castors-braine.jpg"
       },
       {
-        "id": 2829514,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829701,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51786,
         "played": 1,
@@ -51938,9 +51938,9 @@
         "club_logo_img_url": "uploads/club263124/asteras.png"
       },
       {
-        "id": 2829515,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829702,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51068,
         "played": 1,
@@ -51983,9 +51983,9 @@
         "club_logo_img_url": "uploads/club1413/1949-asa-st-hubert-boitsfort.png"
       },
       {
-        "id": 2829516,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829703,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51690,
         "played": 1,
@@ -52028,9 +52028,9 @@
         "club_logo_img_url": "/uploads/club1436/club_ref_2352.png"
       },
       {
-        "id": 2829517,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829704,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51589,
         "played": 1,
@@ -52073,9 +52073,9 @@
         "club_logo_img_url": "uploads/club1432/logo-evere-bc.jpg"
       },
       {
-        "id": 2829518,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829705,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51727,
         "played": 1,
@@ -52118,9 +52118,9 @@
         "club_logo_img_url": "uploads/club1257/logo-bcs-uccle.jpg"
       },
       {
-        "id": 2829519,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829706,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50645,
         "played": 1,
@@ -52163,9 +52163,9 @@
         "club_logo_img_url": "uploads/club1282/rbc-auderghem.png"
       },
       {
-        "id": 2829520,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829707,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51593,
         "played": 1,
@@ -52208,9 +52208,9 @@
         "club_logo_img_url": "/uploads/club1344/club_ref_1336.png"
       },
       {
-        "id": 2829521,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829708,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51750,
         "played": 1,
@@ -52253,9 +52253,9 @@
         "club_logo_img_url": "/uploads/club1252/club_ref_205.png"
       },
       {
-        "id": 2829522,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829709,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51622,
         "played": 1,
@@ -52298,9 +52298,9 @@
         "club_logo_img_url": "uploads/club1288/ujk.jpg"
       },
       {
-        "id": 2829523,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829710,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51728,
         "played": 1,
@@ -52343,9 +52343,9 @@
         "club_logo_img_url": "uploads/club263137/2742-bc-athentia.png"
       },
       {
-        "id": 2829524,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829711,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51716,
         "played": 1,
@@ -52388,9 +52388,9 @@
         "club_logo_img_url": "uploads/club1279/argentine-bc.jpg"
       },
       {
-        "id": 2829525,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829712,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51688,
         "played": 1,
@@ -52433,9 +52433,9 @@
         "club_logo_img_url": "/uploads/club1436/club_ref_2352.png"
       },
       {
-        "id": 2829526,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829713,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51485,
         "played": 1,
@@ -52478,9 +52478,9 @@
         "club_logo_img_url": "uploads2/1479-bc-genappe-lothier.png"
       },
       {
-        "id": 2829527,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829714,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51646,
         "played": 1,
@@ -52523,9 +52523,9 @@
         "club_logo_img_url": "/uploads/club1343/club_ref_1331.png"
       },
       {
-        "id": 2829528,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829715,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50669,
         "played": 1,
@@ -52568,9 +52568,9 @@
         "club_logo_img_url": "uploads/club263158/logo-bx-png.png"
       },
       {
-        "id": 2829529,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829716,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51486,
         "played": 1,
@@ -52613,9 +52613,9 @@
         "club_logo_img_url": "uploads2/1479-bc-genappe-lothier.png"
       },
       {
-        "id": 2829530,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829717,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50773,
         "played": 1,
@@ -52658,9 +52658,9 @@
         "club_logo_img_url": "uploads2/470-royal-nivelles-basketball.png"
       },
       {
-        "id": 2829531,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829718,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51389,
         "played": 1,
@@ -52703,9 +52703,9 @@
         "club_logo_img_url": "/uploads/club1258/club_ref_252.png"
       },
       {
-        "id": 2829532,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829719,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51078,
         "played": 1,
@@ -52748,9 +52748,9 @@
         "club_logo_img_url": "uploads/club1413/1949-asa-st-hubert-boitsfort.png"
       },
       {
-        "id": 2829533,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829720,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51511,
         "played": 1,
@@ -52793,9 +52793,9 @@
         "club_logo_img_url": "/uploads/club1304/club_ref_970.png"
       },
       {
-        "id": 2829534,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829721,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50600,
         "played": 1,
@@ -52838,9 +52838,9 @@
         "club_logo_img_url": "uploads/club1242/castors-braine.jpg"
       },
       {
-        "id": 2829535,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829722,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51552,
         "played": 1,
@@ -52883,9 +52883,9 @@
         "club_logo_img_url": "/uploads/club1280/club_ref_689.png"
       },
       {
-        "id": 2829536,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829723,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51590,
         "played": 1,
@@ -52928,9 +52928,9 @@
         "club_logo_img_url": "uploads/club1432/logo-evere-bc.jpg"
       },
       {
-        "id": 2829537,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829724,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50851,
         "played": 1,
@@ -52973,9 +52973,9 @@
         "club_logo_img_url": "uploads/club1319/dyloiswavre.png"
       },
       {
-        "id": 2829538,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829725,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51236,
         "played": 1,
@@ -53018,9 +53018,9 @@
         "club_logo_img_url": "uploads/tatete-basket-club_1.jpg"
       },
       {
-        "id": 2829539,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829726,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51497,
         "played": 1,
@@ -53063,9 +53063,9 @@
         "club_logo_img_url": "/uploads/club1228/club_ref_45.png"
       },
       {
-        "id": 2829540,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829727,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51747,
         "played": 1,
@@ -53108,9 +53108,9 @@
         "club_logo_img_url": "uploads/club263086/logo-rallye-uccle.jpg"
       },
       {
-        "id": 2829541,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829728,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50850,
         "played": 1,
@@ -53153,9 +53153,9 @@
         "club_logo_img_url": "uploads/club1319/dyloiswavre.png"
       },
       {
-        "id": 2829542,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829729,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51412,
         "played": 1,
@@ -53198,9 +53198,9 @@
         "club_logo_img_url": "uploads/club263159/202710-phoenix-vlv.png"
       },
       {
-        "id": 2829543,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829730,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50647,
         "played": 1,
@@ -53243,9 +53243,9 @@
         "club_logo_img_url": "uploads/club1447/bc-brainois.png"
       },
       {
-        "id": 2829544,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829731,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50712,
         "played": 1,
@@ -53288,9 +53288,9 @@
         "club_logo_img_url": "uploads/club1478/2640-b55-academy-xl.PNG"
       },
       {
-        "id": 2829545,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829732,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51712,
         "played": 1,
@@ -53333,9 +53333,9 @@
         "club_logo_img_url": "uploads/club1279/argentine-bc.jpg"
       },
       {
-        "id": 2829546,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829733,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51469,
         "played": 1,
@@ -53378,9 +53378,9 @@
         "club_logo_img_url": "uploads/club1287/logo-ass-sp-st-augustin.png"
       },
       {
-        "id": 2829547,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829734,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51470,
         "played": 1,
@@ -53423,9 +53423,9 @@
         "club_logo_img_url": "uploads/club1287/logo-ass-sp-st-augustin.png"
       },
       {
-        "id": 2829548,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829735,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51591,
         "played": 1,
@@ -53468,9 +53468,9 @@
         "club_logo_img_url": "uploads/club1432/logo-evere-bc.jpg"
       },
       {
-        "id": 2829549,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829736,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51722,
         "played": 1,
@@ -53513,9 +53513,9 @@
         "club_logo_img_url": "uploads/club1350/1375-bbc-braine-le-chateau.png"
       },
       {
-        "id": 2829550,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829737,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50646,
         "played": 1,
@@ -53558,9 +53558,9 @@
         "club_logo_img_url": "uploads/club1282/rbc-auderghem.png"
       },
       {
-        "id": 2829551,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829738,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51073,
         "played": 1,
@@ -53603,9 +53603,9 @@
         "club_logo_img_url": "uploads/club1413/1949-asa-st-hubert-boitsfort.png"
       },
       {
-        "id": 2829552,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829739,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 52948,
         "played": 1,
@@ -53648,9 +53648,9 @@
         "club_logo_img_url": "uploads2/1479-bc-genappe-lothier.png"
       },
       {
-        "id": 2829553,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829740,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51541,
         "played": 1,
@@ -53693,9 +53693,9 @@
         "club_logo_img_url": "uploads/club263143/2743-bxl360.jpg"
       },
       {
-        "id": 2829554,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829741,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50565,
         "played": 0,
@@ -53738,9 +53738,9 @@
         "club_logo_img_url": "uploads2/0959-royal-excelsior-brussels.jpg"
       },
       {
-        "id": 2829555,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829742,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50585,
         "played": 0,
@@ -53783,9 +53783,9 @@
         "club_logo_img_url": "uploads/club1399/1779-bc-lillois.jpg"
       },
       {
-        "id": 2829556,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829743,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50603,
         "played": 0,
@@ -53828,9 +53828,9 @@
         "club_logo_img_url": "uploads/club1242/castors-braine.jpg"
       },
       {
-        "id": 2829557,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829744,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50642,
         "played": 1,
@@ -53873,9 +53873,9 @@
         "club_logo_img_url": "uploads/club1282/rbc-auderghem.png"
       },
       {
-        "id": 2829558,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829745,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50656,
         "played": 0,
@@ -53918,9 +53918,9 @@
         "club_logo_img_url": "/uploads/club1235/club_ref_70.png"
       },
       {
-        "id": 2829559,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829746,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 50670,
         "played": 0,
@@ -53963,9 +53963,9 @@
         "club_logo_img_url": "uploads/club1435/freshairlogo.jpg"
       },
       {
-        "id": 2829560,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829747,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51295,
         "played": 0,
@@ -54008,9 +54008,9 @@
         "club_logo_img_url": "uploads2/2429-bc-speedy-mont-saint-guibert.JPG"
       },
       {
-        "id": 2829561,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829748,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51524,
         "played": 1,
@@ -54053,9 +54053,9 @@
         "club_logo_img_url": "/uploads/club1224/club_ref_8.png"
       },
       {
-        "id": 2829562,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829749,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51721,
         "played": 0,
@@ -54098,9 +54098,9 @@
         "club_logo_img_url": "uploads/club1350/1375-bbc-braine-le-chateau.png"
       },
       {
-        "id": 2829563,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829750,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51729,
         "played": 0,
@@ -54143,9 +54143,9 @@
         "club_logo_img_url": "uploads/club1389/1704-rebond-ottignies.png"
       },
       {
-        "id": 2829564,
-        "created_at": "2026-12-02 23:27:03",
-        "updated_at": "2026-12-02 23:27:03",
+        "id": 2829751,
+        "created_at": "2026-12-03 16:10:32",
+        "updated_at": "2026-12-03 16:10:32",
         "serie_id": 6525,
         "team_id": 51828,
         "played": 1,
@@ -54190,9 +54190,9 @@
     ],
     "6526": [
       {
-        "id": 2829444,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829642,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 50852,
         "played": 1,
@@ -54235,9 +54235,9 @@
         "club_logo_img_url": "uploads/club1319/dyloiswavre.png"
       },
       {
-        "id": 2829445,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829643,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 50774,
         "played": 1,
@@ -54280,9 +54280,9 @@
         "club_logo_img_url": "uploads2/470-royal-nivelles-basketball.png"
       },
       {
-        "id": 2829446,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829644,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51496,
         "played": 1,
@@ -54325,9 +54325,9 @@
         "club_logo_img_url": "uploads2/1479-bc-genappe-lothier.png"
       },
       {
-        "id": 2829447,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829645,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51471,
         "played": 1,
@@ -54370,9 +54370,9 @@
         "club_logo_img_url": "uploads/club1287/logo-ass-sp-st-augustin.png"
       },
       {
-        "id": 2829448,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829646,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51500,
         "played": 1,
@@ -54415,9 +54415,9 @@
         "club_logo_img_url": "/uploads/club1228/club_ref_45.png"
       },
       {
-        "id": 2829449,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829647,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51686,
         "played": 1,
@@ -54460,9 +54460,9 @@
         "club_logo_img_url": "/uploads/club1436/club_ref_2352.png"
       },
       {
-        "id": 2829450,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829648,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51752,
         "played": 1,
@@ -54505,9 +54505,9 @@
         "club_logo_img_url": "/uploads/club1252/club_ref_205.png"
       },
       {
-        "id": 2829451,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829649,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 50639,
         "played": 1,
@@ -54550,9 +54550,9 @@
         "club_logo_img_url": "uploads/club1282/rbc-auderghem.png"
       },
       {
-        "id": 2829452,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829650,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51311,
         "played": 1,
@@ -54595,9 +54595,9 @@
         "club_logo_img_url": "uploads/club263135/2740-atlas-academy.jpg"
       },
       {
-        "id": 2829453,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829651,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51595,
         "played": 1,
@@ -54640,9 +54640,9 @@
         "club_logo_img_url": "/uploads/club1344/club_ref_1336.png"
       },
       {
-        "id": 2829454,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829652,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 50603,
         "played": 1,
@@ -54685,9 +54685,9 @@
         "club_logo_img_url": "uploads/club1242/castors-braine.jpg"
       },
       {
-        "id": 2829455,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829653,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51264,
         "played": 1,
@@ -54730,9 +54730,9 @@
         "club_logo_img_url": "/uploads/club1456/club_ref_2519.png"
       },
       {
-        "id": 2829456,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829654,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51413,
         "played": 1,
@@ -54775,9 +54775,9 @@
         "club_logo_img_url": "uploads/club263159/202710-phoenix-vlv.png"
       },
       {
-        "id": 2829457,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829655,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51508,
         "played": 1,
@@ -54820,9 +54820,9 @@
         "club_logo_img_url": "/uploads/club1304/club_ref_970.png"
       },
       {
-        "id": 2829458,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829656,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 50638,
         "played": 1,
@@ -54865,9 +54865,9 @@
         "club_logo_img_url": "uploads/club1282/rbc-auderghem.png"
       },
       {
-        "id": 2829459,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829657,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51357,
         "played": 1,
@@ -54910,9 +54910,9 @@
         "club_logo_img_url": "uploads2/2750-womens-basket-club.jpg"
       },
       {
-        "id": 2829460,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829658,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 50640,
         "played": 1,
@@ -54955,9 +54955,9 @@
         "club_logo_img_url": "uploads/club1282/rbc-auderghem.png"
       },
       {
-        "id": 2829461,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829659,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 50658,
         "played": 1,
@@ -55000,9 +55000,9 @@
         "club_logo_img_url": "/uploads/club1235/club_ref_70.png"
       },
       {
-        "id": 2829462,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829660,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51509,
         "played": 1,
@@ -55045,9 +55045,9 @@
         "club_logo_img_url": "/uploads/club1304/club_ref_970.png"
       },
       {
-        "id": 2829463,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829661,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51592,
         "played": 1,
@@ -55090,9 +55090,9 @@
         "club_logo_img_url": "uploads2/1479-bc-genappe-lothier.png"
       },
       {
-        "id": 2829464,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829662,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51066,
         "played": 0,
@@ -55135,9 +55135,9 @@
         "club_logo_img_url": "uploads/club1413/1949-asa-st-hubert-boitsfort.png"
       },
       {
-        "id": 2829465,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829663,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51263,
         "played": 0,
@@ -55180,9 +55180,9 @@
         "club_logo_img_url": "/uploads/club1456/club_ref_2519.png"
       },
       {
-        "id": 2829466,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829664,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51303,
         "played": 0,
@@ -55225,9 +55225,9 @@
         "club_logo_img_url": "uploads2/2429-bc-speedy-mont-saint-guibert.JPG"
       },
       {
-        "id": 2829467,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829665,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51308,
         "played": 0,
@@ -55270,9 +55270,9 @@
         "club_logo_img_url": "uploads/club263135/2740-atlas-academy.jpg"
       },
       {
-        "id": 2829468,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829666,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51365,
         "played": 0,
@@ -55315,9 +55315,9 @@
         "club_logo_img_url": "uploads/club1326/bc-chalet-2019-2020.jpg"
       },
       {
-        "id": 2829469,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829667,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51513,
         "played": 0,
@@ -55360,9 +55360,9 @@
         "club_logo_img_url": "uploads/club1378/royal-linthout-bc.png"
       },
       {
-        "id": 2829470,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829668,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51594,
         "played": 0,
@@ -55405,9 +55405,9 @@
         "club_logo_img_url": "/uploads/club1344/club_ref_1336.png"
       },
       {
-        "id": 2829471,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829669,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51625,
         "played": 0,
@@ -55450,9 +55450,9 @@
         "club_logo_img_url": "/uploads/club1223/club_ref_5.png"
       },
       {
-        "id": 2829472,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829670,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51733,
         "played": 0,
@@ -55495,9 +55495,9 @@
         "club_logo_img_url": "uploads/club1389/1704-rebond-ottignies.png"
       },
       {
-        "id": 2829473,
-        "created_at": "2026-12-02 22:55:37",
-        "updated_at": "2026-12-02 22:55:37",
+        "id": 2829671,
+        "created_at": "2026-12-03 16:06:59",
+        "updated_at": "2026-12-03 16:06:59",
         "serie_id": 6526,
         "team_id": 51801,
         "played": 0,
@@ -148886,9 +148886,9 @@
     ],
     "6495": [
       {
-        "id": 2802961,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829615,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 50885,
         "played": 2,
@@ -148931,9 +148931,9 @@
         "club_logo_img_url": "/uploads/club1407/club_ref_1861.png"
       },
       {
-        "id": 2802962,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829616,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51084,
         "played": 2,
@@ -148976,9 +148976,9 @@
         "club_logo_img_url": "/uploads/club1323/club_ref_1130.png"
       },
       {
-        "id": 2802963,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829617,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51332,
         "played": 2,
@@ -149021,9 +149021,9 @@
         "club_logo_img_url": "uploads2/0891-as-mazy-spy.png"
       },
       {
-        "id": 2802964,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829618,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51696,
         "played": 2,
@@ -149066,9 +149066,9 @@
         "club_logo_img_url": "uploads/club1296/0925-rbc-maillen.jpg"
       },
       {
-        "id": 2802965,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829619,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51806,
         "played": 2,
@@ -149111,9 +149111,9 @@
         "club_logo_img_url": "/uploads/club1422/club_ref_2187.png"
       },
       {
-        "id": 2802966,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829620,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52275,
         "played": 1,
@@ -149156,9 +149156,9 @@
         "club_logo_img_url": "uploads2/logo-royal-bce-fond-transparent.png"
       },
       {
-        "id": 2802967,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829621,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52317,
         "played": 1,
@@ -149201,9 +149201,9 @@
         "club_logo_img_url": "uploads/club1411/bc-marche.jpg"
       },
       {
-        "id": 2802968,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829622,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52755,
         "played": 1,
@@ -149246,9 +149246,9 @@
         "club_logo_img_url": "uploads/club263123/2735-ramillies-bc.jpg"
       },
       {
-        "id": 2802969,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829623,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 50550,
         "played": 1,
@@ -149291,9 +149291,9 @@
         "club_logo_img_url": "uploads/club1400/1792-rbc-eghezee.png"
       },
       {
-        "id": 2802970,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829624,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51085,
         "played": 1,
@@ -149336,9 +149336,9 @@
         "club_logo_img_url": "/uploads/club1323/club_ref_1130.png"
       },
       {
-        "id": 2802971,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829625,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51435,
         "played": 1,
@@ -149381,9 +149381,9 @@
         "club_logo_img_url": "uploads/club1370/logo-rbcl-1.png"
       },
       {
-        "id": 2802972,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829626,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51437,
         "played": 1,
@@ -149426,9 +149426,9 @@
         "club_logo_img_url": "uploads/club1370/logo-rbcl-1.png"
       },
       {
-        "id": 2802973,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829627,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 51896,
         "played": 1,
@@ -149471,9 +149471,9 @@
         "club_logo_img_url": "uploads2/logo-rbc-rochefort.png"
       },
       {
-        "id": 2802974,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829628,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52017,
         "played": 1,
@@ -149516,9 +149516,9 @@
         "club_logo_img_url": "uploads/club1337/bcmalonne-1279.JPG"
       },
       {
-        "id": 2802975,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829629,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52029,
         "played": 1,
@@ -149561,9 +149561,9 @@
         "club_logo_img_url": "uploads/club1325/rbbgx-gembloux.png"
       },
       {
-        "id": 2802976,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829630,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52031,
         "played": 1,
@@ -149606,9 +149606,9 @@
         "club_logo_img_url": "uploads/club1325/rbbgx-gembloux.png"
       },
       {
-        "id": 2802977,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829631,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52131,
         "played": 1,
@@ -149651,9 +149651,9 @@
         "club_logo_img_url": "/uploads/club1259/club_ref_266.png"
       },
       {
-        "id": 2802978,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829632,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52315,
         "played": 1,
@@ -149696,9 +149696,9 @@
         "club_logo_img_url": "uploads/club1411/bc-marche.jpg"
       },
       {
-        "id": 2802979,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829633,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52481,
         "played": 1,
@@ -149741,9 +149741,9 @@
         "club_logo_img_url": "uploads/club1253/rbch-dinant.JPG"
       },
       {
-        "id": 2802980,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829634,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52514,
         "played": 1,
@@ -149786,9 +149786,9 @@
         "club_logo_img_url": "/uploads/club1477/club_ref_2639.png"
       },
       {
-        "id": 2802981,
-        "created_at": "2026-11-21 16:43:10",
-        "updated_at": "2026-11-21 16:43:10",
+        "id": 2829635,
+        "created_at": "2026-12-03 13:07:33",
+        "updated_at": "2026-12-03 13:07:33",
         "serie_id": 6495,
         "team_id": 52163,
         "played": 1,
@@ -152134,9 +152134,9 @@
     ],
     "6499": [
       {
-        "id": 2803068,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829576,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51348,
         "played": 3,
@@ -152179,9 +152179,9 @@
         "club_logo_img_url": "/uploads/club1323/club_ref_1130.png"
       },
       {
-        "id": 2803069,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829577,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52010,
         "played": 3,
@@ -152224,9 +152224,9 @@
         "club_logo_img_url": "uploads/club1337/bcmalonne-1279.JPG"
       },
       {
-        "id": 2803070,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829578,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51347,
         "played": 3,
@@ -152269,9 +152269,9 @@
         "club_logo_img_url": "/uploads/club1323/club_ref_1130.png"
       },
       {
-        "id": 2803071,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829579,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52283,
         "played": 3,
@@ -152314,9 +152314,9 @@
         "club_logo_img_url": "uploads2/logo-royal-bce-fond-transparent.png"
       },
       {
-        "id": 2803072,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829580,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51140,
         "played": 2,
@@ -152359,9 +152359,9 @@
         "club_logo_img_url": "uploads/club1388/1702-rbc-belgrade.jpg"
       },
       {
-        "id": 2803073,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829581,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51141,
         "played": 2,
@@ -152404,9 +152404,9 @@
         "club_logo_img_url": "uploads/club1388/1702-rbc-belgrade.jpg"
       },
       {
-        "id": 2803074,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829582,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51334,
         "played": 2,
@@ -152449,9 +152449,9 @@
         "club_logo_img_url": "uploads2/0891-as-mazy-spy.png"
       },
       {
-        "id": 2803075,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829583,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51433,
         "played": 3,
@@ -152494,9 +152494,9 @@
         "club_logo_img_url": "uploads/club1370/logo-rbcl-1.png"
       },
       {
-        "id": 2803076,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829584,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51700,
         "played": 2,
@@ -152539,9 +152539,9 @@
         "club_logo_img_url": "uploads/club1296/0925-rbc-maillen.jpg"
       },
       {
-        "id": 2803077,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829585,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51814,
         "played": 2,
@@ -152584,9 +152584,9 @@
         "club_logo_img_url": "/uploads/club1422/club_ref_2187.png"
       },
       {
-        "id": 2803078,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829586,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52135,
         "played": 2,
@@ -152629,9 +152629,9 @@
         "club_logo_img_url": "/uploads/club1259/club_ref_266.png"
       },
       {
-        "id": 2803079,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829587,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 50887,
         "played": 2,
@@ -152674,9 +152674,9 @@
         "club_logo_img_url": "/uploads/club1407/club_ref_1861.png"
       },
       {
-        "id": 2803080,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829588,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 50952,
         "played": 2,
@@ -152719,9 +152719,9 @@
         "club_logo_img_url": "uploads/club1415/basket-namur-capital-nouveau.png"
       },
       {
-        "id": 2803081,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829589,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51142,
         "played": 2,
@@ -152764,9 +152764,9 @@
         "club_logo_img_url": "uploads/club1388/1702-rbc-belgrade.jpg"
       },
       {
-        "id": 2803082,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829590,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51143,
         "played": 2,
@@ -152809,9 +152809,9 @@
         "club_logo_img_url": "uploads/club1388/1702-rbc-belgrade.jpg"
       },
       {
-        "id": 2803083,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829591,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51701,
         "played": 2,
@@ -152854,9 +152854,9 @@
         "club_logo_img_url": "uploads/club1296/0925-rbc-maillen.jpg"
       },
       {
-        "id": 2803084,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829592,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51899,
         "played": 2,
@@ -152899,9 +152899,9 @@
         "club_logo_img_url": "uploads2/logo-rbc-rochefort.png"
       },
       {
-        "id": 2803085,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829593,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52757,
         "played": 2,
@@ -152944,9 +152944,9 @@
         "club_logo_img_url": "uploads/club263123/2735-ramillies-bc.jpg"
       },
       {
-        "id": 2803086,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829594,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 50888,
         "played": 1,
@@ -152989,9 +152989,9 @@
         "club_logo_img_url": "/uploads/club1407/club_ref_1861.png"
       },
       {
-        "id": 2803087,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829595,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51335,
         "played": 1,
@@ -153034,9 +153034,9 @@
         "club_logo_img_url": "uploads2/0891-as-mazy-spy.png"
       },
       {
-        "id": 2803088,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829596,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51576,
         "played": 1,
@@ -153079,9 +153079,9 @@
         "club_logo_img_url": "/uploads/club1462/club_ref_2547.png"
       },
       {
-        "id": 2803089,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829597,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51816,
         "played": 1,
@@ -153124,9 +153124,9 @@
         "club_logo_img_url": "/uploads/club1422/club_ref_2187.png"
       },
       {
-        "id": 2803090,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829598,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51902,
         "played": 1,
@@ -153169,9 +153169,9 @@
         "club_logo_img_url": "uploads2/logo-rbc-rochefort.png"
       },
       {
-        "id": 2803091,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829599,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52011,
         "played": 1,
@@ -153214,9 +153214,9 @@
         "club_logo_img_url": "uploads/club1337/bcmalonne-1279.JPG"
       },
       {
-        "id": 2803092,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829600,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52038,
         "played": 1,
@@ -153259,9 +153259,9 @@
         "club_logo_img_url": "uploads/club1325/rbbgx-gembloux.png"
       },
       {
-        "id": 2803093,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829601,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52160,
         "played": 1,
@@ -153304,9 +153304,9 @@
         "club_logo_img_url": "/uploads/club1372/club_ref_1588.png"
       },
       {
-        "id": 2803094,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829602,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52187,
         "played": 1,
@@ -153349,9 +153349,9 @@
         "club_logo_img_url": "uploads/club263129/2738-new-bc-la-bruyere.jpg"
       },
       {
-        "id": 2803095,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829603,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52282,
         "played": 1,
@@ -153394,9 +153394,9 @@
         "club_logo_img_url": "uploads2/logo-royal-bce-fond-transparent.png"
       },
       {
-        "id": 2803096,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829604,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52294,
         "played": 1,
@@ -153439,9 +153439,9 @@
         "club_logo_img_url": "uploads/club1474/2624-profondeville-sharks.jpg"
       },
       {
-        "id": 2803097,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829605,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52319,
         "played": 1,
@@ -153484,9 +153484,9 @@
         "club_logo_img_url": "uploads/club1411/bc-marche.jpg"
       },
       {
-        "id": 2803098,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829606,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52320,
         "played": 1,
@@ -153529,9 +153529,9 @@
         "club_logo_img_url": "uploads/club1411/bc-marche.jpg"
       },
       {
-        "id": 2803099,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829607,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52386,
         "played": 1,
@@ -153574,9 +153574,9 @@
         "club_logo_img_url": "uploads/club263125/2737-rbc-mettet.png"
       },
       {
-        "id": 2803100,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829608,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52409,
         "played": 1,
@@ -153619,9 +153619,9 @@
         "club_logo_img_url": "uploads2/0466-rcs-natoye.jpg"
       },
       {
-        "id": 2803101,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829609,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52410,
         "played": 1,
@@ -153664,9 +153664,9 @@
         "club_logo_img_url": "uploads2/0466-rcs-natoye.jpg"
       },
       {
-        "id": 2803102,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829610,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52442,
         "played": 1,
@@ -153709,9 +153709,9 @@
         "club_logo_img_url": "uploads/club1442/2417-bc-sombreffe.jpg"
       },
       {
-        "id": 2803103,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829611,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52482,
         "played": 1,
@@ -153754,9 +153754,9 @@
         "club_logo_img_url": "uploads/club1253/rbch-dinant.JPG"
       },
       {
-        "id": 2803104,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829612,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 50681,
         "played": 1,
@@ -153799,9 +153799,9 @@
         "club_logo_img_url": "/uploads/club1320/club_ref_1090.png"
       },
       {
-        "id": 2803105,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829613,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 51906,
         "played": 1,
@@ -153844,9 +153844,9 @@
         "club_logo_img_url": "uploads2/logo-rbc-rochefort.png"
       },
       {
-        "id": 2803106,
-        "created_at": "2026-11-21 16:46:34",
-        "updated_at": "2026-11-21 16:46:34",
+        "id": 2829614,
+        "created_at": "2026-12-03 13:07:08",
+        "updated_at": "2026-12-03 13:07:08",
         "serie_id": 6499,
         "team_id": 52512,
         "played": 1,
@@ -161997,9 +161997,9 @@
     ],
     "6252": [
       {
-        "id": 2820193,
-        "created_at": "2026-11-28 17:07:44",
-        "updated_at": "2026-11-28 17:07:44",
+        "id": 2829636,
+        "created_at": "2026-12-03 14:11:39",
+        "updated_at": "2026-12-03 14:11:39",
         "serie_id": 6252,
         "team_id": 52020,
         "played": 8,
@@ -162042,9 +162042,9 @@
         "club_logo_img_url": "uploads/club1337/bcmalonne-1279.JPG"
       },
       {
-        "id": 2820194,
-        "created_at": "2026-11-28 17:07:44",
-        "updated_at": "2026-11-28 17:07:44",
+        "id": 2829637,
+        "created_at": "2026-12-03 14:11:39",
+        "updated_at": "2026-12-03 14:11:39",
         "serie_id": 6252,
         "team_id": 50751,
         "played": 8,
@@ -162087,9 +162087,9 @@
         "club_logo_img_url": "uploads2/838300725-10248781630978988-9201023879141580308-n.jpg"
       },
       {
-        "id": 2820195,
-        "created_at": "2026-11-28 17:07:44",
-        "updated_at": "2026-11-28 17:07:44",
+        "id": 2829638,
+        "created_at": "2026-12-03 14:11:39",
+        "updated_at": "2026-12-03 14:11:39",
         "serie_id": 6252,
         "team_id": 52217,
         "played": 9,
@@ -162132,9 +162132,9 @@
         "club_logo_img_url": "uploads2/1603-floreal-bcca-neufchateau.jpeg"
       },
       {
-        "id": 2820196,
-        "created_at": "2026-11-28 17:07:44",
-        "updated_at": "2026-11-28 17:07:44",
+        "id": 2829639,
+        "created_at": "2026-12-03 14:11:39",
+        "updated_at": "2026-12-03 14:11:39",
         "serie_id": 6252,
         "team_id": 51181,
         "played": 8,
@@ -162177,43 +162177,43 @@
         "club_logo_img_url": "/uploads/club1436/club_ref_2352.png"
       },
       {
-        "id": 2820197,
-        "created_at": "2026-11-28 17:07:44",
-        "updated_at": "2026-11-28 17:07:44",
+        "id": 2829640,
+        "created_at": "2026-12-03 14:11:39",
+        "updated_at": "2026-12-03 14:11:39",
         "serie_id": 6252,
         "team_id": 50998,
         "played": 9,
-        "wins": 1,
-        "losses": 8,
+        "wins": 2,
+        "losses": 7,
         "draws": 0,
         "forfeits": 0,
-        "score_for": 408,
-        "score_against": 849,
-        "points": 11,
+        "score_for": 371,
+        "score_against": 788,
+        "points": 13,
         "result_sequence": "[\"L\",\"L\",\"L\",\"L\",\"L\"]",
         "last_consecutive": "{\"result\":\"L\",\"amount\":5}",
         "wins_home": 1,
-        "wins_away": 0,
+        "wins_away": 1,
         "losses_home": 4,
-        "losses_away": 4,
+        "losses_away": 3,
         "draws_home": 0,
         "draws_away": 0,
         "forfeits_home": 0,
         "forfeits_away": 0,
         "score_for_home": 260,
-        "score_for_away": 148,
+        "score_for_away": 111,
         "score_against_home": 474,
-        "score_against_away": 375,
+        "score_against_away": 314,
         "result_sequence_home": "[\"W\",\"L\",\"L\",\"L\",\"L\"]",
-        "result_sequence_away": "[\"L\",\"L\",\"L\",\"L\"]",
+        "result_sequence_away": "[\"W\",\"L\",\"L\",\"L\"]",
         "last_consecutive_home": "{\"result\":\"L\",\"amount\":4}",
-        "last_consecutive_away": "{\"result\":\"L\",\"amount\":4}",
+        "last_consecutive_away": "{\"result\":\"L\",\"amount\":3}",
         "best_long_wins": "0",
         "best_long_wins_home": "1",
-        "best_long_wins_away": "0",
+        "best_long_wins_away": "1",
         "best_long_losses": "0",
         "best_long_losses_home": "1",
-        "best_long_losses_away": "0",
+        "best_long_losses_away": "1",
         "position": 5,
         "team_reference": "1034RU16H",
         "team_name": "RU16H RBC Haneffe",
@@ -162222,42 +162222,42 @@
         "club_logo_img_url": "uploads/club1311/1034-rbc-haneffe.jpeg"
       },
       {
-        "id": 2820198,
-        "created_at": "2026-11-28 17:07:44",
-        "updated_at": "2026-11-28 17:07:44",
+        "id": 2829641,
+        "created_at": "2026-12-03 14:11:39",
+        "updated_at": "2026-12-03 14:11:39",
         "serie_id": 6252,
         "team_id": 50592,
         "played": 8,
-        "wins": 1,
+        "wins": 0,
         "losses": 7,
         "draws": 0,
-        "forfeits": 0,
-        "score_for": 365,
-        "score_against": 790,
-        "points": 10,
+        "forfeits": 1,
+        "score_for": 304,
+        "score_against": 753,
+        "points": 7,
         "result_sequence": "[\"L\",\"L\",\"L\",\"L\",\"L\"]",
-        "last_consecutive": "{\"result\":\"L\",\"amount\":5}",
-        "wins_home": 1,
+        "last_consecutive": "{\"result\":\"L\",\"amount\":8}",
+        "wins_home": 0,
         "wins_away": 0,
         "losses_home": 3,
         "losses_away": 4,
         "draws_home": 0,
         "draws_away": 0,
-        "forfeits_home": 0,
+        "forfeits_home": 1,
         "forfeits_away": 0,
-        "score_for_home": 195,
+        "score_for_home": 134,
         "score_for_away": 170,
-        "score_against_home": 352,
+        "score_against_home": 315,
         "score_against_away": 438,
-        "result_sequence_home": "[\"L\",\"L\",\"W\",\"L\"]",
+        "result_sequence_home": "[\"L\",\"L\",\"L\",\"L\"]",
         "result_sequence_away": "[\"L\",\"L\",\"L\",\"L\"]",
-        "last_consecutive_home": "{\"result\":\"L\",\"amount\":1}",
+        "last_consecutive_home": "{\"result\":\"L\",\"amount\":4}",
         "last_consecutive_away": "{\"result\":\"L\",\"amount\":4}",
         "best_long_wins": "0",
-        "best_long_wins_home": "1",
+        "best_long_wins_home": "0",
         "best_long_wins_away": "0",
         "best_long_losses": "0",
-        "best_long_losses_home": "1",
+        "best_long_losses_home": "0",
         "best_long_losses_away": "0",
         "position": 6,
         "team_reference": "130RU16HA",
@@ -241844,28 +241844,6 @@
       "match_type": "coupe"
     },
     {
-      "id": 497621,
-      "date": "2026-12-03",
-      "time": "00:00:20",
-      "serie_id": 6527,
-      "serie_name": "Amicaux Seniors",
-      "serie_short_name": "Amicaux Seniors",
-      "home_team_id": 51735,
-      "away_team_id": 52439,
-      "home_team_name": "P2D Royal Rebond Ottignies-LLN E",
-      "away_team_name": "P2D Basket Club Sombreffe B",
-      "home_team_short_name": "R. Rebond Ottignies-LLN E",
-      "away_team_short_name": "BC Sombreffe B",
-      "game_status_id": 1,
-      "venue_name": "Centre Sportif des Coquerées",
-      "venue_city": "Ottignies",
-      "venue_street": "Rue des Coquerées 50a",
-      "venue_zip": "1340",
-      "venue_lat": "50.66270690000000000000",
-      "venue_lng": "4.55343860000000000000",
-      "match_type": "amical"
-    },
-    {
       "id": 497106,
       "date": "2026-12-03",
       "time": "20:15:00",
@@ -241886,6 +241864,28 @@
       "venue_lat": "50.87658980000000000000",
       "venue_lng": "4.30224360000000000000",
       "match_type": "coupe"
+    },
+    {
+      "id": 497621,
+      "date": "2026-12-03",
+      "time": "20:45:00",
+      "serie_id": 6527,
+      "serie_name": "Amicaux Seniors",
+      "serie_short_name": "Amicaux Seniors",
+      "home_team_id": 51735,
+      "away_team_id": 52439,
+      "home_team_name": "P2D Royal Rebond Ottignies-LLN E",
+      "away_team_name": "P2D Basket Club Sombreffe B",
+      "home_team_short_name": "R. Rebond Ottignies-LLN E",
+      "away_team_short_name": "BC Sombreffe B",
+      "game_status_id": 1,
+      "venue_name": "Centre Sportif des Coquerées",
+      "venue_city": "Ottignies",
+      "venue_street": "Rue des Coquerées 50a",
+      "venue_zip": "1340",
+      "venue_lat": "50.66270690000000000000",
+      "venue_lng": "4.55343860000000000000",
+      "match_type": "amical"
     },
     {
       "id": 475052,
@@ -249016,6 +249016,28 @@
       "match_type": "championnat"
     },
     {
+      "id": 496338,
+      "date": "2026-12-13",
+      "time": "11:00:00",
+      "serie_id": 6526,
+      "serie_name": "CSD",
+      "serie_short_name": "CSD",
+      "home_team_id": 50639,
+      "away_team_id": 51594,
+      "home_team_name": "P2D RBC Auderghem",
+      "away_team_name": "P2D Royal Canter Schaerbeek B",
+      "home_team_short_name": "RBC Auderghem",
+      "away_team_short_name": "Royal Canter Schaerbeek B",
+      "game_status_id": 1,
+      "venue_name": "Centre Sportif d'Auderghem",
+      "venue_city": "Auderghem",
+      "venue_street": "Chaussée de Wavre 1690",
+      "venue_zip": "1160",
+      "venue_lat": "50.81607970000000000000",
+      "venue_lng": "4.42988440000000000000",
+      "match_type": "coupe"
+    },
+    {
       "id": 485163,
       "date": "2026-12-13",
       "time": "11:15:00",
@@ -249827,6 +249849,28 @@
       "venue_zip": "1040",
       "venue_lat": "50.82842200000000000000",
       "venue_lng": "4.40709730000000000000",
+      "match_type": "coupe"
+    },
+    {
+      "id": 497166,
+      "date": "2026-12-16",
+      "time": "21:00:00",
+      "serie_id": 6525,
+      "serie_name": "CSH",
+      "serie_short_name": "CSH",
+      "home_team_id": 51786,
+      "away_team_id": 51630,
+      "home_team_name": "P2H Asteras Brussels",
+      "away_team_name": "P2H CRBB The Runners A",
+      "home_team_short_name": "Asteras",
+      "away_team_short_name": "CRBB The Runners A",
+      "game_status_id": 1,
+      "venue_name": "Lycée Intégral Roger Lallemand",
+      "venue_city": "Saint-Gilles",
+      "venue_street": "Rue de la Croix de Pierre 73",
+      "venue_zip": "1060",
+      "venue_lat": "50.82921300000000000000",
+      "venue_lng": "4.35136420000000000000",
       "match_type": "coupe"
     },
     {
@@ -252436,22 +252480,6 @@
       "match_type": "coupe"
     },
     {
-      "id": 496338,
-      "date": "2026-12-20",
-      "time": "22:00:00",
-      "serie_id": 6526,
-      "serie_name": "CSD",
-      "serie_short_name": "CSD",
-      "home_team_id": 50639,
-      "away_team_id": 51594,
-      "home_team_name": "P2D RBC Auderghem",
-      "away_team_name": "P2D Royal Canter Schaerbeek B",
-      "home_team_short_name": "RBC Auderghem",
-      "away_team_short_name": "Royal Canter Schaerbeek B",
-      "game_status_id": 1,
-      "match_type": "coupe"
-    },
-    {
       "id": 496351,
       "date": "2026-12-20",
       "time": "22:00:00",
@@ -252584,22 +252612,6 @@
       "away_team_name": "P2H Royal Waterloo Basket B",
       "home_team_short_name": "B.C.U.Ganshoren",
       "away_team_short_name": "Royal Waterloo Basket B",
-      "game_status_id": 1,
-      "match_type": "coupe"
-    },
-    {
-      "id": 497166,
-      "date": "2026-12-20",
-      "time": "22:00:00",
-      "serie_id": 6525,
-      "serie_name": "CSH",
-      "serie_short_name": "CSH",
-      "home_team_id": 51786,
-      "away_team_id": 51630,
-      "home_team_name": "P2H Asteras Brussels",
-      "away_team_name": "P2H CRBB The Runners A",
-      "home_team_short_name": "Asteras",
-      "away_team_short_name": "CRBB The Runners A",
       "game_status_id": 1,
       "match_type": "coupe"
     },
@@ -723626,28 +723638,6 @@
       "match_type": "championnat"
     },
     {
-      "id": 458770,
-      "date": "2026-12-05",
-      "time": "19:00:00",
-      "serie_id": 6143,
-      "serie_name": "Provincial 2 Messieurs Série A",
-      "serie_short_name": "P2MMA",
-      "home_team_id": 50877,
-      "away_team_id": 52434,
-      "home_team_name": "P2H Royal Basket Club Belgrade D",
-      "away_team_name": "P2H Basket Club Sombreffe A",
-      "home_team_short_name": "R.B.C. Belgrade D",
-      "away_team_short_name": "BC Sombreffe A",
-      "game_status_id": 1,
-      "venue_name": "Complexe Sportif José Tyssaen",
-      "venue_city": "Belgrade",
-      "venue_street": "Rue des Tautis 19",
-      "venue_zip": "5001",
-      "venue_lat": "50.47160270000000000000",
-      "venue_lng": "4.82520410000000000000",
-      "match_type": "championnat"
-    },
-    {
       "id": 458810,
       "date": "2026-12-05",
       "time": "19:00:00",
@@ -723777,6 +723767,28 @@
       "venue_zip": "5081",
       "venue_lat": "50.5117391",
       "venue_lng": "4.8444755",
+      "match_type": "championnat"
+    },
+    {
+      "id": 458770,
+      "date": "2026-12-05",
+      "time": "19:30:00",
+      "serie_id": 6143,
+      "serie_name": "Provincial 2 Messieurs Série A",
+      "serie_short_name": "P2MMA",
+      "home_team_id": 50877,
+      "away_team_id": 52434,
+      "home_team_name": "P2H Royal Basket Club Belgrade D",
+      "away_team_name": "P2H Basket Club Sombreffe A",
+      "home_team_short_name": "R.B.C. Belgrade D",
+      "away_team_short_name": "BC Sombreffe A",
+      "game_status_id": 1,
+      "venue_name": "Complexe Sportif José Tyssaen",
+      "venue_city": "Belgrade",
+      "venue_street": "Rue des Tautis 19",
+      "venue_zip": "5001",
+      "venue_lat": "50.47160270000000000000",
+      "venue_lng": "4.82520410000000000000",
       "match_type": "championnat"
     },
     {
@@ -727446,28 +727458,6 @@
       "match_type": "championnat"
     },
     {
-      "id": 473830,
-      "date": "2026-12-13",
-      "time": "11:00:00",
-      "serie_id": 6160,
-      "serie_name": "Provincial PU14 Garçons - Série A",
-      "serie_short_name": "PU14GA",
-      "home_team_id": 52013,
-      "away_team_id": 50537,
-      "home_team_name": "PU14H BC Malonne",
-      "away_team_name": "PU14H J.S.La Plante",
-      "home_team_short_name": "BC Malonne",
-      "away_team_short_name": "J.S.La Plante",
-      "game_status_id": 1,
-      "venue_name": "Centre Sportif Malonne",
-      "venue_city": "Malonne",
-      "venue_street": "Champ Ha 20",
-      "venue_zip": "5020",
-      "venue_lat": "50.42211390000000000000",
-      "venue_lng": "4.79901920000000000000",
-      "match_type": "championnat"
-    },
-    {
       "id": 476677,
       "date": "2026-12-13",
       "time": "11:00:00",
@@ -728216,6 +728206,28 @@
       "match_type": "championnat"
     },
     {
+      "id": 473830,
+      "date": "2026-12-13",
+      "time": "17:00:00",
+      "serie_id": 6160,
+      "serie_name": "Provincial PU14 Garçons - Série A",
+      "serie_short_name": "PU14GA",
+      "home_team_id": 52013,
+      "away_team_id": 50537,
+      "home_team_name": "PU14H BC Malonne",
+      "away_team_name": "PU14H J.S.La Plante",
+      "home_team_short_name": "BC Malonne",
+      "away_team_short_name": "J.S.La Plante",
+      "game_status_id": 1,
+      "venue_name": "Centre Sportif Malonne",
+      "venue_city": "Malonne",
+      "venue_street": "Champ Ha 20",
+      "venue_zip": "5020",
+      "venue_lat": "50.42211390000000000000",
+      "venue_lng": "4.79901920000000000000",
+      "match_type": "championnat"
+    },
+    {
       "id": 477868,
       "date": "2026-12-13",
       "time": "17:00:00",
@@ -728543,28 +728555,6 @@
       "venue_zip": "1367",
       "venue_lat": "50.6483154296875",
       "venue_lng": "4.881128787994385",
-      "match_type": "championnat"
-    },
-    {
-      "id": 476766,
-      "date": "2026-12-19",
-      "time": "10:00:00",
-      "serie_id": 6168,
-      "serie_name": "Provincial U12 Garçons et Mixtes Série C",
-      "serie_short_name": "PU12GC",
-      "home_team_id": 51814,
-      "away_team_id": 50623,
-      "home_team_name": "PU12HM Andenne Basket A",
-      "away_team_name": "PU12HM BC Hamois A",
-      "home_team_short_name": "Andenne Basket A",
-      "away_team_short_name": "BC Hamois A",
-      "game_status_id": 1,
-      "venue_name": "Andenne Arena",
-      "venue_city": "Andenne",
-      "venue_street": "Rue Docteur Mélin 14",
-      "venue_zip": "5300",
-      "venue_lat": "50.48894530000000000000",
-      "venue_lng": "5.09098290000000000000",
       "match_type": "championnat"
     },
     {
@@ -735938,28 +735928,6 @@
       "match_type": "coupe"
     },
     {
-      "id": 497447,
-      "date": "2027-01-18",
-      "time": "00:00:00",
-      "serie_id": 6495,
-      "serie_name": "Coupe U16 Messieurs",
-      "serie_short_name": "CHU16",
-      "home_team_id": 51332,
-      "away_team_id": 51806,
-      "home_team_name": "PU16H AS Mazy-Spy",
-      "away_team_name": "PU16H Andenne Basket A",
-      "home_team_short_name": "AS Mazy-Spy",
-      "away_team_short_name": "Andenne Basket A",
-      "game_status_id": 1,
-      "venue_name": "Hall Omnisports de Corroy le Chateau",
-      "venue_city": "Corroy-le-Chateau",
-      "venue_street": "rue Maison d'Orbais 25",
-      "venue_zip": "5032",
-      "venue_lat": "50.536001",
-      "venue_lng": "4.659345",
-      "match_type": "coupe"
-    },
-    {
       "id": 497451,
       "date": "2027-01-18",
       "time": "00:00:00",
@@ -736067,28 +736035,6 @@
       "venue_zip": "5001",
       "venue_lat": "50.47160270000000000000",
       "venue_lng": "4.82520410000000000000",
-      "match_type": "coupe"
-    },
-    {
-      "id": 497507,
-      "date": "2027-01-18",
-      "time": "00:00:00",
-      "serie_id": 6499,
-      "serie_name": "Coupe U12 Messieurs",
-      "serie_short_name": "CHU12",
-      "home_team_id": 51334,
-      "away_team_id": 51141,
-      "home_team_name": "PU12HM AS Mazy-Spy A",
-      "away_team_name": "PU12HM Royal Basket Club Belgrade B",
-      "home_team_short_name": "AS Mazy-Spy A",
-      "away_team_short_name": "R.B.C. Belgrade B",
-      "game_status_id": 1,
-      "venue_name": "Hall Omnisports de Corroy le Chateau",
-      "venue_city": "Corroy-le-Chateau",
-      "venue_street": "rue Maison d'Orbais 25",
-      "venue_zip": "5032",
-      "venue_lat": "50.536001",
-      "venue_lng": "4.659345",
       "match_type": "coupe"
     },
     {
@@ -737295,6 +737241,28 @@
       "match_type": "coupe"
     },
     {
+      "id": 497507,
+      "date": "2027-01-24",
+      "time": "09:00:00",
+      "serie_id": 6499,
+      "serie_name": "Coupe U12 Messieurs",
+      "serie_short_name": "CHU12",
+      "home_team_id": 51334,
+      "away_team_id": 51141,
+      "home_team_name": "PU12HM AS Mazy-Spy A",
+      "away_team_name": "PU12HM Royal Basket Club Belgrade B",
+      "home_team_short_name": "AS Mazy-Spy A",
+      "away_team_short_name": "R.B.C. Belgrade B",
+      "game_status_id": 1,
+      "venue_name": "Hall Omnisports de Jemeppe-sur-Sambre",
+      "venue_city": "Jemeppe-sur-Sambre",
+      "venue_street": "rue Saint-Martin 25",
+      "venue_zip": "5190",
+      "venue_lat": "50.46432876586914",
+      "venue_lng": "4.657829284667969",
+      "match_type": "coupe"
+    },
+    {
       "id": 476303,
       "date": "2027-01-24",
       "time": "11:00:00",
@@ -737359,6 +737327,28 @@
       "venue_lat": "50.22918701171875",
       "venue_lng": "4.776714324951172",
       "match_type": "championnat"
+    },
+    {
+      "id": 497447,
+      "date": "2027-01-24",
+      "time": "11:00:00",
+      "serie_id": 6495,
+      "serie_name": "Coupe U16 Messieurs",
+      "serie_short_name": "CHU16",
+      "home_team_id": 51332,
+      "away_team_id": 51806,
+      "home_team_name": "PU16H AS Mazy-Spy",
+      "away_team_name": "PU16H Andenne Basket A",
+      "home_team_short_name": "AS Mazy-Spy",
+      "away_team_short_name": "Andenne Basket A",
+      "game_status_id": 1,
+      "venue_name": "Hall Omnisports de Jemeppe-sur-Sambre",
+      "venue_city": "Jemeppe-sur-Sambre",
+      "venue_street": "rue Saint-Martin 25",
+      "venue_zip": "5190",
+      "venue_lat": "50.46432876586914",
+      "venue_lng": "4.657829284667969",
+      "match_type": "coupe"
     },
     {
       "id": 497487,
@@ -758117,6 +758107,28 @@
       "away_team_name": "Vainqueur NA210014",
       "game_status_id": 1,
       "match_type": "coupe"
+    },
+    {
+      "id": 476766,
+      "date": "2027-04-10",
+      "time": "10:00:00",
+      "serie_id": 6168,
+      "serie_name": "Provincial U12 Garçons et Mixtes Série C",
+      "serie_short_name": "PU12GC",
+      "home_team_id": 51814,
+      "away_team_id": 50623,
+      "home_team_name": "PU12HM Andenne Basket A",
+      "away_team_name": "PU12HM BC Hamois A",
+      "home_team_short_name": "Andenne Basket A",
+      "away_team_short_name": "BC Hamois A",
+      "game_status_id": 1,
+      "venue_name": "Andenne Arena",
+      "venue_city": "Andenne",
+      "venue_street": "Rue Docteur Mélin 14",
+      "venue_zip": "5300",
+      "venue_lat": "50.48894530000000000000",
+      "venue_lng": "5.09098290000000000000",
+      "match_type": "championnat"
     },
     {
       "id": 477033,
@@ -812084,8 +812096,8 @@
       "away_team_name": "RU16H RBC Haneffe",
       "home_team_short_name": "Royal Castors Braine A",
       "away_team_short_name": "RBC Haneffe",
-      "home_score": 61,
-      "away_score": 57,
+      "home_score": 0,
+      "away_score": 20,
       "game_status_id": 2,
       "venue_name": "Salle Omnisports Gaston Reiff",
       "venue_city": "Braine-l'Alleud",
@@ -819718,6 +819730,28 @@
       "match_type": "championnat"
     },
     {
+      "id": 457392,
+      "date": "2026-12-13",
+      "time": "11:00:00",
+      "serie_id": 6258,
+      "serie_name": "U16H Bronze C",
+      "serie_short_name": "U16HB C",
+      "home_team_id": 52024,
+      "away_team_id": 50966,
+      "home_team_name": "RU16H BC Malonne B",
+      "away_team_name": "RU16H Rebond Musson",
+      "home_team_short_name": "BC Malonne B",
+      "away_team_short_name": "Rebond Musson",
+      "game_status_id": 1,
+      "venue_name": "Centre Sportif Malonne",
+      "venue_city": "Malonne",
+      "venue_street": "Champ Ha 20",
+      "venue_zip": "5020",
+      "venue_lat": "50.42211390000000000000",
+      "venue_lng": "4.79901920000000000000",
+      "match_type": "championnat"
+    },
+    {
       "id": 457482,
       "date": "2026-12-13",
       "time": "11:00:00",
@@ -820353,28 +820387,6 @@
       "venue_zip": "6250",
       "venue_lat": "50.412353515625",
       "venue_lng": "4.5533342361450195",
-      "match_type": "championnat"
-    },
-    {
-      "id": 457392,
-      "date": "2026-12-13",
-      "time": "13:00:00",
-      "serie_id": 6258,
-      "serie_name": "U16H Bronze C",
-      "serie_short_name": "U16HB C",
-      "home_team_id": 52024,
-      "away_team_id": 50966,
-      "home_team_name": "RU16H BC Malonne B",
-      "away_team_name": "RU16H Rebond Musson",
-      "home_team_short_name": "BC Malonne B",
-      "away_team_short_name": "Rebond Musson",
-      "game_status_id": 1,
-      "venue_name": "Centre Sportif Malonne",
-      "venue_city": "Malonne",
-      "venue_street": "Champ Ha 20",
-      "venue_zip": "5020",
-      "venue_lat": "50.42211390000000000000",
-      "venue_lng": "4.79901920000000000000",
       "match_type": "championnat"
     },
     {
