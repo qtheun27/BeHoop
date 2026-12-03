@@ -38,9 +38,14 @@
     try { if (!localStorage.getItem('behoop.session') && /^(#\/?(fil)?)?$/.test(location.hash)) document.documentElement.classList.add('splash-nuit'); } catch (e) {}
     (function () {
       var sa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
-      if (!sa || !screen.height) return;
+      // Téléphones et tablettes seulement : sur ordinateur, la fenêtre de l'appli installée n'occupe pas tout l'écran
+      // (centrer sur l'écran plaçait le logo tout en bas de la fenêtre) ; le centrage à 50 % y est stable.
+      var touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      if (!sa || !touch || !screen.height) return;
       function set() {
         var land = innerWidth > innerHeight, h = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+        // Garde-fou : écran sans rapport avec la fenêtre (affichage partagé…) → centrage normal
+        if (h < innerHeight * 0.9 || h > innerHeight * 1.3) { document.documentElement.style.removeProperty('--splash-y'); return; }
         document.documentElement.style.setProperty('--splash-y', Math.round(h / 2) + 'px');
       }
       set(); addEventListener('orientationchange', function () { setTimeout(set, 300); });

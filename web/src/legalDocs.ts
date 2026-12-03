@@ -1,7 +1,7 @@
 // Textes légaux de BeHoop (affichés dans l'appli et publiés en pages HTML lisibles sans JavaScript : ops/legal-pages.ts).
 // Ils décrivent ce que fait réellement l'appli : à mettre à jour à chaque nouvelle donnée, nouveau prestataire ou nouvel usage.
 // Registre des traitements, analyse d'impact et procédure en cas de fuite : document interne « BeHoop — Conformité RGPD ».
-export const LEGAL_UPDATED = '04/12/2026';
+export const LEGAL_UPDATED = '03/12/2026';
 export const DOCS: Record<string, { title: string; body: [string, string][] }> = {
   cgu: { title: "Conditions d'utilisation", body: [
     ['Éditeur', "BeHoop (behoop.be) est édité par Quentin Theuninck, indépendant (Arch In Tech), numéro d'entreprise BE 0597.760.718, rue de Basècles 13, 7321 Bernissart, Belgique. Contact : q.theuninck@gmail.com · +32 479 35 64 48."],

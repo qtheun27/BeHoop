@@ -669,7 +669,8 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .kid-link{width:100%;justify-content:center;margin-top:18px}
 .kid-row{flex-wrap:wrap;gap:6px}.kid-row .grow{flex:1 0 100%}
 /* Annonce d'une mise à jour des conditions / de la confidentialité (au-dessus de la barre d'onglets) */
-.legal-update { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tab-h) + 22px); max-width: 696px; margin: 0 auto; z-index: 80; }
+.legal-update { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tab-h) + 22px); max-width: 696px; margin: 0 auto; z-index: 80;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 @media (min-width: 900px) { .legal-update { left: calc(var(--side-w) + 24px); } }
 /* Console admin : coûts et limites */
 .usage-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); margin: 6px 0 4px; overflow: hidden; }
