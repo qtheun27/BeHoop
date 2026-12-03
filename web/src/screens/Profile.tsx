@@ -146,11 +146,14 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
   const del = async () => {
     setBusy(true); setErr(t(''));
     try {
-      // Le Worker efface les données (profil, suivis, adhésions, publications, médias) puis on supprime le compte.
-      await api('/account', undefined, 'DELETE').catch(() => D.deleteDoc(D.profileRef(s.user!.uid)));
-      await deleteUser(s.user!); location.hash = '/fil'; location.reload();
-    } catch (e: any) {
-      setErr(String(e?.code).includes('recent-login') ? t('Par sécurité, déconnecte-toi puis reconnecte-toi avant de supprimer ton compte.') : t('La suppression a échoué. Réessaie.'));
+      // Le serveur efface toutes les données et fichiers, puis le compte de connexion. Si le serveur échoue, on n'efface rien
+      // ici (sinon des données resteraient sans compte) : message d'erreur, la personne réessaie.
+      await api('/account', undefined, 'DELETE');
+      await deleteUser(s.user!).catch(() => {}); // déjà supprimé par le serveur : on termine la session de l'appli
+      await s.logout().catch(() => {});
+      location.hash = '/fil'; location.reload();
+    } catch {
+      setErr(t('La suppression a échoué. Réessaie.'));
     } finally { setBusy(false); }
   };
   return (

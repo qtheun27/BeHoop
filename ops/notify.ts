@@ -37,15 +37,28 @@ if (nowBxl.getHours() === 18 && nowBxl.getMinutes() < 30) {
 }
 console.log(`${n} notification(s) envoyée(s)`);
 
-// 3. Purge des rushes vidéo 48 h après un montage réussi (les photos ont été copiées pour la galerie)
+// 3. Purge des rushes vidéo 48 h après un montage réussi (les photos ont été copiées pour la galerie).
+//    Le champ purgeAfter est retiré une fois la purge faite : la requête ne renvoie donc que des montages encore à purger.
 if (process.env.R2_ACCESS_KEY_ID) {
+  const { FieldValue } = await import('firebase-admin/firestore');
   const r2 = new R2();
-  const due = await db.collection('matchVideos').where('purgeAfter', '<', new Date()).limit(20).get();
+  const purge = async (id: string) => { const objs = await r2.list(`rushes/${id}/`); for (const o of objs) await r2.remove(o.key); return objs.length; };
+  const due = await db.collection('matchVideos').where('purgeAfter', '<', new Date()).limit(50).get();
   for (const d of due.docs) {
-    if (d.data().rushesPurged) continue;
-    const objs = await r2.list(`rushes/${d.id}/`);
-    for (const o of objs) await r2.remove(o.key);
-    await d.ref.update({ rushesPurged: true });
-    console.log(`rushes purgés : ${d.id} (${objs.length} fichiers)`);
+    const n = d.data().rushesPurged ? 0 : await purge(d.id);
+    await d.ref.update({ rushesPurged: true, purgeAfter: FieldValue.delete() });
+    if (n) console.log(`rushes purgés : ${d.id} (${n} fichiers)`);
+  }
+  // Montage jamais terminé : purgé quand le dernier fichier envoyé a plus de 30 jours (un envoi repris récemment est gardé)
+  const old = Date.now() - 30 * 24 * 3600e3;
+  for (const st of ['draft', 'uploading', 'queued']) {
+    for (const d of (await db.collection('matchVideos').where('status', '==', st).limit(200).get()).docs) {
+      if (d.data().rushesPurged) continue;
+      const objs = await r2.list(`rushes/${d.id}/`);
+      if (!objs.length || objs.some((o) => Date.parse(o.lastModified) > old)) continue;
+      for (const o of objs) await r2.remove(o.key);
+      await d.ref.update({ rushesPurged: true });
+      console.log(`envois d'un montage jamais terminé purgés : ${d.id} (${objs.length} fichiers)`);
+    }
   }
 }

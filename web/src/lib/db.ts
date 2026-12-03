@@ -5,6 +5,7 @@ import {
   startAfter, serverTimestamp, deleteField, increment, onSnapshot, arrayUnion, Timestamp, type QueryDocumentSnapshot, type DocumentData,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { CGU_VERSION } from './config';
 import { uid as rid } from './util';
 import type { AgeGroup } from '../../../shared/types';
 
@@ -52,7 +53,7 @@ export async function getProfile(uid: string) { const s = await getDoc(profileRe
 export async function createProfile(uid: string, displayName: string) {
   const p: Profile = { displayName, ageConfirmed: true, notifPrefs: defaultPrefs(), onboarded: false };
   await setDoc(profileRef(uid), { ...p, createdAt: serverTimestamp() });
-  await setDoc(doc(db, 'legalAcceptances', uid), { cguVersion: '2026-10', acceptedAt: serverTimestamp() });
+  await setDoc(doc(db, 'legalAcceptances', uid), { cguVersion: CGU_VERSION, acceptedAt: serverTimestamp() });
   return p;
 }
 export const updateProfile = (uid: string, p: Partial<Profile>) => updateDoc(profileRef(uid), p as DocumentData);
@@ -184,7 +185,7 @@ export async function react(postId: string, uid: string, next: Emoji | null, pre
   const upd: Record<string, unknown> = {};
   if (prev) upd[`reactions.${prev}`] = increment(-1);
   if (next) upd[`reactions.${next}`] = increment(1);
-  if (next) b.set(r, { emoji: next }); else b.delete(r);
+  if (next) b.set(r, { emoji: next, uid }); else b.delete(r); // uid : pour effacer ses réactions avec son compte
   b.update(doc(db, 'posts', postId), upd);
   await b.commit();
 }
@@ -219,7 +220,7 @@ export async function reactThread(k: ThreadKey, uid: string, next: Emoji | null,
   if (next) r[next] = increment(1);
   b.set(threadRef(k), { reactions: r, comments: increment(0) }, { merge: true });
   const mine = doc(db, 'threads', k, 'reactions', uid);
-  if (next) b.set(mine, { emoji: next }); else b.delete(mine);
+  if (next) b.set(mine, { emoji: next, uid }); else b.delete(mine);
   await b.commit();
 }
 export async function listComments(k: ThreadKey): Promise<Comment[]> {

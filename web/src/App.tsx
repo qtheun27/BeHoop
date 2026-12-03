@@ -1,4 +1,5 @@
 import { lazy, Suspense, Component, useEffect, type ReactNode } from 'react';
+import { LegalUpdate } from './ui/LegalUpdate';
 import { NewsReader } from './ui/NewsReader';
 import { hideSplash } from './lib/splash';
 import { CourtBg } from './ui/CourtBg';
@@ -112,6 +113,7 @@ export function App() {
       <CourtBg />
       <NewsReader />
       <Guard key={location.hash}><Suspense fallback={<main className="screen"><Loader /></main>}>{el}</Suspense></Guard>
+      <LegalUpdate />
       {wide && <SideNav tab={page === 'actus' ? 'actus' : tab} />}
       <nav className={`tabbar${s.user ? '' : ' anon'}`} aria-label={tr('Navigation principale')}>
         {/* Sans compte : seulement ce qui sert (accueil, Arena, actus) et la connexion mise en avant */}

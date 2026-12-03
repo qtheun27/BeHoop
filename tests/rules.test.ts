@@ -161,11 +161,11 @@ describe('Fils de discussion (commentaires et réactions)', () => {
     await assertFails(addComment(as('bob'), 'game-123', 'c5', 'bob', ''));
     await assertFails(addComment(as('bob'), 'autre-123', 'c6', 'bob')); // clé inconnue
   });
-  it('commentaires d’une publication 🔒 : membres seulement', async () => {
-    await assertSucceeds(addComment(as('alice'), 'post-private1', 'c1', 'alice'));
+  it('publication 🔒 (équipe Jeunes) : aucun commentaire, même pour un membre ; réactions des membres seulement', async () => {
+    await assertFails(addComment(as('alice'), 'post-private1', 'c1', 'alice'));
     await assertFails(addComment(as('bob'), 'post-private1', 'c2', 'bob'));
-    await assertFails(getDoc(doc(as('bob'), 'threads', 'post-private1', 'comments', 'c1')));
-    await assertSucceeds(getDoc(doc(as('alice'), 'threads', 'post-private1', 'comments', 'c1')));
+    await assertSucceeds(reactB(as('alice'), 'post-private1', 'alice', '🔥'));
+    await assertFails(reactB(as('bob'), 'post-private1', 'bob', '🔥'));
   });
   it('réactions : une par personne, compteur ±1, pas de gonflage', async () => {
     await assertSucceeds(reactB(as('bob'), 'news-abc', 'bob', '🔥'));
@@ -173,6 +173,16 @@ describe('Fils de discussion (commentaires et réactions)', () => {
     await assertFails(reactB(as('alice'), 'news-abc', 'alice', '💩'));
     // compteur modifié sans document de réaction
     await assertFails(setDoc(doc(as('carol'), 'threads', 'news-abc'), { reactions: { '🔥': increment(1) } }, { merge: true }));
+  });
+  it('réaction : champ uid accepté seulement s’il est le sien', async () => {
+    const r = (db: ReturnType<typeof as>, who: string, uidField: string) => {
+      const b = writeBatch(db);
+      b.set(doc(db, 'threads', 'news-uid'), { reactions: { '🏀': increment(1) }, comments: increment(0) }, { merge: true });
+      b.set(doc(db, 'threads', 'news-uid', 'reactions', who), { emoji: '🏀', uid: uidField });
+      return b.commit();
+    };
+    await assertFails(r(as('bob'), 'bob', 'alice'));
+    await assertSucceeds(r(as('bob'), 'bob', 'bob'));
   });
   it('commenter après une réaction (fil déjà créé)', async () => {
     await assertSucceeds(reactB(as('bob'), 'news-xyz', 'bob', '🔥'));

@@ -129,7 +129,8 @@ function PostComments({ p }: { p: D.Post }) {
   const gameId = (p.type === 'score' || p.type === 'live') ? (p.payload as ScorePayload).gameId : undefined;
   const youth = useYouth(gameId ? p.teamIds : []);
   const title = gameId ? `${(p.payload as ScorePayload).home.name} – ${(p.payload as ScorePayload).away.name}` : p.authorName ?? 'BeHoop';
-  return <CommentButton k={gameId ? `game-${gameId}` : `post-${p.id}`} title={title} youth={youth} />;
+  // Contenus d'une équipe Jeunes (privés à l'équipe) : réactions seulement, jamais de commentaires
+  return <CommentButton k={gameId ? `game-${gameId}` : `post-${p.id}`} title={title} youth={youth || p.visibility === 'team'} />;
 }
 
 function PostMenu({ post, onClose, onChange }: { post: D.Post; onClose: () => void; onChange: (p: D.Post) => void }) {
@@ -160,7 +161,7 @@ function PostMenu({ post, onClose, onChange }: { post: D.Post; onClose: () => vo
   const remove = () => {
     if (kind === 'video') { if (confirm(t('Supprimer la vidéo du match ? Ses Moments et ses fichiers seront supprimés définitivement.'))) act(() => api(`/montage/${pl.matchVideoId}`, undefined, 'DELETE'), t('Vidéo supprimée')); }
     else if (kind === 'moment') { if (confirm(t('Supprimer ce Moment ?'))) act(() => api('/moment/delete', { momentId: pl.momentId }), t('Moment supprimé')); }
-    else if (confirm(t('Supprimer cette publication ?'))) act(() => D.deletePost(post.id), t('Publication supprimée'));
+    else if (confirm(t('Supprimer cette publication ?'))) act(() => api('/post/delete', { postId: post.id }), t('Publication supprimée'));
   };
   return (
     <Sheet title={reporting ? t('Signaler') : t('Options')} onClose={onClose}>

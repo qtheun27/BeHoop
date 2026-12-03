@@ -1,3 +1,4 @@
+import { LEGAL_UPDATED } from '../legalDocs';
 // Configuration publique (aucun secret ici : les vraies protections sont les règles Firestore et le Worker).
 export const firebaseConfig = {
   apiKey: 'AIzaSyDHkNK2f2NwxfFfn39w2cr2lu35t4U5MUA',
@@ -14,4 +15,6 @@ export const WORKER_URL: string = env.VITE_WORKER_URL ?? 'https://media.behoop.b
 export const VAPID_KEY: string = env.VITE_FCM_VAPID_KEY ?? '';
 export const DATA_BASE = '/app-data';
 export const SUPER_ADMIN_EMAIL = 'q.theuninck@gmail.com';
-export const CGU_VERSION = '2026-10';
+/** Version des conditions et de la politique de confidentialité (AAAA-MM-JJ), tirée de leur date de mise à jour :
+ *  chaque mise à jour est annoncée une fois dans l'appli (ui/LegalUpdate) */
+export const CGU_VERSION = LEGAL_UPDATED.split('/').reverse().join('-');

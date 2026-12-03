@@ -15,7 +15,7 @@ import { YtTerms } from '../ui/YtTerms';
 import { Ico } from '../ui/icons';
 import { qs } from '../lib/router';
 import { teamIndex, teamLabel } from '../lib/data';
-import { JoinSheet } from './Explore';
+import { JoinSheet, NoImageNotice } from './Explore';
 import { keepAwake } from '../lib/upload';
 import { settingsFromStore, type StoredSettings, type MatchSettings } from '../../../shared/types';
 import { validateScores } from '../../../shared/scores';
@@ -277,7 +277,7 @@ function YtPublish({ id, mv, youth, parentsOk, desc, moment }: { id: string; mv:
   </>);
 }
 
-interface MatchVideo { inFeed?: boolean; youtube?: { status: 'queued' | 'preparing' | 'uploading' | 'done' | 'error'; progress?: number; url?: string; error?: string; at?: number }; settings?: StoredSettings; title: string; status: string; visibility: 'public' | 'team'; teamIds: number[]; authorUid: string; version: number; mp4Status?: 'queued' | 'running' | 'ready' | 'error'; mp4Status1080?: 'queued' | 'running' | 'ready' | 'error'; mp4StatusSince?: number; mp4Status1080Since?: number; affichesStatus?: 'queued' | 'running' | 'ready' | 'error';
+interface MatchVideo { inFeed?: boolean; teamIdPrivate?: number | null; youtube?: { status: 'queued' | 'preparing' | 'uploading' | 'done' | 'error'; progress?: number; url?: string; error?: string; at?: number }; settings?: StoredSettings; title: string; status: string; visibility: 'public' | 'team'; teamIds: number[]; authorUid: string; version: number; mp4Status?: 'queued' | 'running' | 'ready' | 'error'; mp4Status1080?: 'queued' | 'running' | 'ready' | 'error'; mp4StatusSince?: number; mp4Status1080Since?: number; affichesStatus?: 'queued' | 'running' | 'ready' | 'error';
   hls?: { masterKey: string; chapters: Chapter[]; duration: number; posterKey: string; mp4Key?: string; mp4Key1080?: string; affiches?: string[] }; voteUntil?: { toMillis: () => number };
   highlights?: Highlight[]; highlightsAt?: number }
 interface Moment { id: string; start: number; end: number; status: string; inFeed?: boolean; r2Key?: string; authorUid?: string; youtube?: MatchVideo['youtube']; title?: string; text?: string; posterKey?: string; duration?: number; clips?: { start: number; end: number }[]; music?: { title: string; artist: string; license: string; url: string } }
@@ -296,6 +296,7 @@ export default function Watch({ id, t: part }: { id: string; t?: string }) {
   if (v.error) return <Screen title={t('Vidéo')} back="fil"><ErrorBox msg={v.error === t('Accès refusé.') ? t('Cette vidéo est réservée aux membres de l’Équipe.') : v.error} retry={v.reload} /></Screen>;
   if (v.loading) return <Screen title={t('Vidéo')} back="fil"><Skeleton h={220} n={2} /></Screen>;
   const mv = v.data;
+  if (mv?.status === 'deleted') return <Screen title={t('Vidéo')} back="fil"><Empty ill="video" title={t('Cette vidéo a été supprimée')} text={t('Son auteur l’a supprimée, avec ses fichiers.')} /></Screen>;
   if (!mv || !mv.hls) return <Screen title={t('Vidéo')} back="fil"><Empty ill="video" title={mv ? t('Vidéo en préparation') : t('Vidéo introuvable')} text={mv ? t('Elle apparaîtra ici dès que le montage sera terminé.') : undefined} /></Screen>;
   const momentId = part?.startsWith('m-') ? part.slice(2) : null;
   return (
@@ -725,6 +726,7 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
     catch { s.toast(t('Impossible de créer le Moment')); } finally { setBusy(false); } };
   return (
     <div className="clip-ed">
+      {mv.visibility === 'team' && mv.teamIdPrivate ? <NoImageNotice teamId={mv.teamIdPrivate} /> : null}
       {video.current?.parentElement && layout === 'full' && createPortal(<div className="crop-mask" aria-hidden><i style={{ width: `${shown * (100 - CROP_W)}%` }} />
         <b style={{ width: `${CROP_W}%` }} /><i style={{ flex: 1 }} /></div>, video.current.parentElement)}
       {video.current?.parentElement && (() => {
@@ -990,7 +992,7 @@ function Moments({ id, mv }: { id: string; mv: MatchVideo }) {
   const top = Object.entries(list.data.count).sort((a, b) => b[1] - a[1])[0];
   const vote = async (mid: string) => {
     if (!s.requireAuth()) return;
-    await D.setDoc(D.doc(D.db, 'momentVotes', id, 'votes', s.user!.uid), { momentId: mid, at: D.serverTimestamp() }); haptic(); list.reload();
+    await D.setDoc(D.doc(D.db, 'momentVotes', id, 'votes', s.user!.uid), { momentId: mid, uid: s.user!.uid, at: D.serverTimestamp() }); haptic(); list.reload();
   };
   return (
     <>

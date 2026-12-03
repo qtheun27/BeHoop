@@ -10,7 +10,7 @@ import { t } from '../lib/i18n';
 import { Ico } from '../ui/icons';
 
 export interface LiveScore { home: number; away: number; quarter: number; status: 'live' | 'final'; updatedBy: string; updatedByName: string; updatedAt: unknown;
-  history: { home: number; away: number; quarter: number; by: string; at: number }[]; gameId: number; teamIds: number[] }
+  history: { home: number; away: number; quarter: number; by: string; uid?: string; at: number }[]; editors?: string[]; gameId: number; teamIds: number[] }
 
 export function useLive(gameId: number | null) {
   const [l, set] = useState<LiveScore | null>(null);
@@ -35,8 +35,9 @@ export function LiveScoreSheet({ g, home, away, onClose }: { g: Game; home: stri
   const save = async (status: 'live' | 'final', nh = h, na = a, nq = q) => {
     if (!s.user || !s.profile) return;
     haptic();
-    const entry = { home: nh, away: na, quarter: nq, by: s.profile.displayName, at: Date.now() };
+    const entry = { home: nh, away: na, quarter: nq, by: s.profile.displayName, uid: s.user.uid, at: Date.now() };
     const data = { gameId: g.id, teamIds: [g.h, g.a], home: nh, away: na, quarter: nq, status, updatedBy: s.user.uid, updatedByName: s.profile.displayName,
+      editors: [...new Set([...(l?.editors ?? []), s.user.uid])].slice(-100), // pour retirer son nom de l'historique avec son compte
       updatedAt: D.serverTimestamp(), history: [...(l?.history ?? []), entry].slice(-200) };
     await D.setDoc(D.doc(D.db, 'liveScores', String(g.id)), data); // le dernier qui écrit gagne, historique conservé
     await D.setDoc(D.doc(D.db, 'posts', `live-${g.id}`), {

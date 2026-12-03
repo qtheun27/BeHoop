@@ -52,6 +52,7 @@ export default {
     // Chaque nuit (3 h UTC) : autorisations YouTube retirées depuis le compte Google → données effacées ; sinon chaîne mise à jour
     const now = new Date(ev.scheduledTime);
     if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) ctx.waitUntil(ytSweep(env).catch((e) => console.error('youtube', String(e))));
+    if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) ctx.waitUntil(backfillUid(env).catch((e) => console.error('uid', String(e))));
   },
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
@@ -208,6 +209,17 @@ async function ytSweep(env: Env) {
   }
 }
 
+/** Une seule fois : réactions et votes enregistrés avant l'ajout du champ uid (identifiant = celui du document),
+ *  pour qu'ils soient eux aussi effacés avec le compte de leur auteur */
+async function backfillUid(env: Env) {
+  const fs = new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT));
+  if ((await fs.get<any>('config/migrations'))?.reactionsUid) return;
+  for (const g of ['reactions', 'votes'])
+    for (const x of await fs.query(g, [], { allDescendants: true, limit: 20000 }))
+      if (!x.uid) await fs.set(x._path, { uid: String(x._path).split('/').pop()! });
+  await fs.set('config/migrations', { reactionsUid: Date.now() });
+}
+
 /* ---------------- API ---------------- */
 async function api(req: Request, env: Env, path: string): Promise<Response> {
   const fs = new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT));
@@ -270,17 +282,29 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     // Tous ses fichiers : version d'origine, versions modifiées (r2Key / posterKey / anciennes), carte de partage
     const keys = [`${dir}.mp4`, `${dir}.jpg`, m.r2Key, m.posterKey, ...(Array.isArray(m.prevKeys) ? m.prevKeys : []), `share/m/${mid}.jpg`].filter((k) => typeof k === 'string' && k);
     await env.BUCKET.delete([...new Set(keys)] as string[]).catch(() => {});
-    await fs.delete(`posts/moment-${mid}`).catch(() => {});
+    { const p = await fs.get<any>(`posts/moment-${mid}`).catch(() => null); if (p) await dropPost(`moment-${mid}`, p); }
     await fs.delete(`moments/${mid}`);
   };
   /** Vidéo de match supprimée : fiche marquée supprimée, publication, Moments, fichiers et carte de partage effacés */
   const dropVideo = async (id: string, v: any) => {
-    await fs.set(`matchVideos/${id}`, { status: 'deleted', hls: null, highlights: null });
-    await fs.delete(`posts/video-${id}`).catch(() => {});
+    // Le document reste (statut « supprimé », pour que l'appli l'ignore) mais sans la liste des fichiers envoyés
+    await fs.set(`matchVideos/${id}`, { status: 'deleted', hls: null, highlights: null, media: [] });
+    { const p = await fs.get<any>(`posts/video-${id}`).catch(() => null); if (p) await dropPost(`video-${id}`, p); }
     for (const m of await fs.query('moments', [['matchVideoId', 'EQUAL', id]]).catch(() => [] as any[])) await dropMoment(String(m._path).split('/').pop()!, m);
-    const prefix = `videos/${v.visibility === 'team' ? `team-${v.teamIdPrivate}` : 'public'}/${id}/`;
-    for (let c: string | undefined; ;) { const l = await env.BUCKET.list({ prefix, cursor: c }); if (l.objects.length) await env.BUCKET.delete(l.objects.map((o) => o.key)); if (!l.truncated) break; c = l.cursor; }
+    // Tous ses fichiers : vidéo, affiches, photos de la galerie du match, fichiers envoyés (rushes)
+    const vis = v.visibility === 'team' ? `team-${v.teamIdPrivate}` : 'public';
+    for (const prefix of [`videos/${vis}/${id}/`, `photos/${vis}/${id}/`, `rushes/${id}/`])
+      for (let c: string | undefined; ;) { const l = await env.BUCKET.list({ prefix, cursor: c }); if (l.objects.length) await env.BUCKET.delete(l.objects.map((o) => o.key)); if (!l.truncated) break; c = l.cursor; }
     await env.BUCKET.delete(`share/v/${id}.jpg`).catch(() => {});
+    for (const x of await fs.query('votes', [], { parent: `momentVotes/${id}` }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
+  };
+  /** Publication effacée avec ses photos, ses commentaires et ses réactions */
+  const dropPost = async (pid: string, p: any) => {
+    for (const ph of p.payload?.photos ?? []) if (typeof ph?.key === 'string') await env.BUCKET.delete(ph.key).catch(() => {});
+    for (const sub of ['comments', 'reactions']) for (const x of await fs.query(sub, [], { parent: `threads/post-${pid}` }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
+    await fs.delete(`threads/post-${pid}`).catch(() => {});
+    for (const x of await fs.query('reactions', [], { parent: `posts/${pid}` }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
+    await fs.delete(`posts/${pid}`);
   };
   /** Moment modifiable par son auteur, l'auteur du match ou l'administrateur */
   const ownMoment = async (mid: string) => {
@@ -328,6 +352,13 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const pid = String(body.postId ?? ''); const p = await fs.get<any>(`posts/${pid}`);
     if (!p || p.authorUid !== user.uid || !['message', 'photo'].includes(p.type)) throw new Error('FORBIDDEN');
     await patchPost(pid, { text: String(body.text ?? '').trim().slice(0, 2000) });
+    return json({ ok: true });
+  }
+  // Suppression d'une publication (texte ou photos) : ses photos, ses commentaires et réactions sont effacés avec elle
+  if (path === '/post/delete') {
+    const pid = String(body.postId ?? ''); const p = await fs.get<any>(`posts/${pid}`);
+    if (!p || (p.authorUid !== user.uid && !isAdmin) || !['message', 'photo'].includes(p.type)) throw new Error('FORBIDDEN');
+    await dropPost(pid, p);
     return json({ ok: true });
   }
   if (path.startsWith('/montage/') && req.method === 'DELETE') {
@@ -738,12 +769,12 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     await kidRoutes('/child/revoke-all', {}, { fs, env, user, profile, customToken, deleteAuthUser, json, fail }).catch(() => {});
     for (const f of await fs.query('items', [], { parent: `follows/${user.uid}` }).catch(() => [])) await fs.delete(f._path);
     for (const m of await fs.query('members', [['uid', 'EQUAL', user.uid]], { allDescendants: true })) await fs.delete(m._path);
-    for (const p of await fs.query('posts', [['authorUid', 'EQUAL', user.uid]])) {
-      for (const ph of p.payload?.photos ?? []) await env.BUCKET.delete(ph.key).catch(() => {});
-      await fs.delete(p._path);
-    }
+    for (const p of await fs.query('posts', [['authorUid', 'EQUAL', user.uid]])) await dropPost(String(p._path).split('/').pop()!, p);
     // Vidéos de match et Moments publiés : fichiers effacés
-    for (const v of await fs.query('matchVideos', [['authorUid', 'EQUAL', user.uid]])) { await dropVideo(String(v._path).split('/').pop()!, v); await fs.set(v._path, { authorUid: 'supprimé', authorName: '' }); }
+    for (const v of await fs.query('matchVideos', [['authorUid', 'EQUAL', user.uid]])) {
+      const vid = String(v._path).split('/').pop()!;
+      await dropVideo(vid, v); await fs.delete(v._path); await fs.delete(`renderJobs/${vid}`).catch(() => {});
+    }
     for (const m of await fs.query('moments', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])) await dropMoment(String(m._path).split('/').pop()!, m);
     // Espace Club : sa fiche joueur et son Hoop Camp ; ses enfants sans autre parent ni compte (fiche + Hoop Camp) ;
     // sinon il est seulement retiré des parents de la fiche. Son rôle dans le club est effacé.
@@ -774,10 +805,28 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       else if (o?.requests?.[user.uid]) { const { [user.uid]: _, ...rest } = o.requests; await fs.set(off, { requests: rest }); }
       await fs.delete(m._path);
     }
+    // Réactions et votes (documents à son identifiant), signalements envoyés, vidéos d'explication perso,
+    // invitation reçue, et son nom retiré des scores en direct qu'il a mis à jour
+    for (const g of ['reactions', 'votes']) for (const x of await fs.query(g, [['uid', 'EQUAL', user.uid]], { allDescendants: true }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
+    for (const x of await fs.query('reports', [['reporterUid', 'EQUAL', user.uid]]).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
+    for (const x of await fs.query('exvideos', [['uid', 'EQUAL', user.uid]]).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
+    for (const prefix of [`clips/${user.uid}/`, `avatars/${user.uid}-`])
+      for (let c: string | undefined; ;) { const l = await env.BUCKET.list({ prefix, cursor: c }); if (l.objects.length) await env.BUCKET.delete(l.objects.map((o) => o.key)); if (!l.truncated) break; c = l.cursor; }
+    if (user.email) await fs.delete(`invitations/${user.email.toLowerCase()}`).catch(() => {});
+    const lives = new Map<string, any>();
+    for (const q of [['updatedBy', 'EQUAL', user.uid], ['editors', 'ARRAY_CONTAINS', user.uid]] as [string, string, string][])
+      for (const x of await fs.query('liveScores', [q]).catch(() => [] as any[])) lives.set(x._path, x);
+    for (const [path, x] of lives) {
+      const mine = (h: any) => h.uid === user.uid || (!h.uid && x.updatedBy === user.uid && h.by === x.updatedByName); // anciennes entrées sans uid
+      await fs.set(path, { history: ((x.history ?? []) as any[]).map((h) => (mine(h) ? { ...h, by: '', uid: null } : h)), editors: ((x.editors ?? []) as string[]).filter((u) => u !== user.uid),
+        ...(x.updatedBy === user.uid ? { updatedBy: 'supprimé', updatedByName: '' } : {}) }).catch(() => {});
+    }
     await fs.delete(`legalAcceptances/${user.uid}`);
     // Chaîne YouTube reliée : autorisation retirée chez Google et effacée
     await forgetYouTube(fs, user.uid).catch(() => {});
     await fs.delete(`profiles/${user.uid}`);
+    // Compte de connexion supprimé ici aussi (même si l'appli n'y arrive pas, par ex. connexion trop ancienne)
+    await deleteAuthUser(env.FIREBASE_SERVICE_ACCOUNT, env.FIREBASE_PROJECT_ID, user.uid).catch(() => {});
     return json({ ok: true });
   }
   return fail('Route inconnue', 404);
