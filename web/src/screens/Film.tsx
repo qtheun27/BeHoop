@@ -119,37 +119,37 @@ export default function Film() {
   const mb = (b: number) => `${(b / 1e6).toFixed(0)} Mo`;
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+  const close = () => { if (rec) stop(); setStream(null); setAuto(false); setCrop(false); };
+  const vstyle = auto ? { opacity: 0, position: 'absolute' as const, width: 1, height: 1 } : crop ? { transform: 'scale(2)', transformOrigin: '50% 50%' } : undefined;
+
   return (
     <Screen title={t('Filmer (test)')} back="publier">
       <div className="card sp muted" style={{ fontSize: 14 }}>{t('Test : téléphone à l’horizontale sur le pied, au milieu du terrain, vue large. Fais des essais de 2 à 3 minutes : la vidéo est gardée en mémoire jusqu’à l’enregistrement.')}</div>
-      {!stream && <div className="hstack"><button className="btn" onClick={() => start('4k')}><Ico n="video" />{t('Caméra 4K')}</button><button className="btn secondary" onClick={() => start('1080')}>{t('Caméra 1080p')}</button></div>}
+      <div className="hstack"><button className="btn" onClick={() => start('4k')}><Ico n="video" />{t('Caméra 4K')}</button><button className="btn secondary" onClick={() => start('1080')}>{t('Caméra 1080p')}</button></div>
       {err && <div className="card sp" style={{ color: '#d64545' }}>{t('Caméra indisponible : {e}', { e: err })}</div>}
-      <div className="film-view" style={{ display: stream ? 'block' : 'none' }}>
-        <video ref={video} playsInline muted style={auto ? { opacity: 0, position: 'absolute' } : crop ? { transform: 'scale(2)', transformOrigin: '50% 50%' } : undefined} />
-        <canvas ref={out} style={{ display: auto ? 'block' : 'none', width: '100%', height: '100%' }} />
-        {rec && <span className="pill live film-rec">● {mmss(sec)} · {mb(bytes)}</span>}
+      {/* Caméra plein écran, commandes par-dessus : rien à faire défiler pendant le tournage */}
+      <div className="film-full" style={{ display: stream ? 'block' : 'none' }}>
+        <video ref={video} playsInline muted style={vstyle} />
+        <canvas ref={out} style={{ display: auto ? 'block' : 'none' }} />
+        <div className="film-top">
+          <button className="film-btn" onClick={close} aria-label={t('Fermer')}><Ico n="close" /></button>
+          {rec ? <span className="pill live">● {mmss(sec)} · {mb(bytes)}</span>
+            : info && <span className="film-chip">{info.w} × {info.h} · {info.fps} i/s{info.w < 3000 ? ` · ${t('pas en 4K')}` : ''}</span>}
+        </div>
+        <button className={`film-rec-btn${rec ? ' on' : ''}`} onClick={rec ? stop : record} aria-label={rec ? t('Arrêter') : t('Démarrer l’enregistrement')}><span /></button>
+        <div className="film-bottom">
+          <button className={`film-btn${auto ? ' on' : ''}`} disabled={!!rec} onClick={() => { setAuto(!auto); setCrop(false); }}>{auto ? t('Cadrage auto : oui') : t('Cadrage auto')}</button>
+          {auto && ([[0.4, 'Serré'], [0.5, 'Moyen'], [0.65, 'Large']] as const).map(([v, l]) => <button key={v} className={`film-btn${tight === v ? ' on' : ''}`} onClick={() => setTight(v)}>{t(l)}</button>)}
+          {!auto && <button className={`film-btn${crop ? ' on' : ''}`} onClick={() => setCrop(!crop)}>{crop ? t('Vue complète') : t('Aperçu recadré ×2')}</button>}
+          {zoomCap && zoomCap.max > zoomCap.min && <label className="film-zoom"><span>{zoom.toFixed(1)}×</span>
+            <input type="range" min={zoomCap.min} max={Math.min(zoomCap.max, 4)} step={zoomCap.step} value={zoom} onChange={(e) => applyZoom(+e.target.value)} /></label>}
+        </div>
+        {file && !rec && <div className="film-done">
+          <div>{t('Vidéo prête : {d}, {s}', { d: mmss(sec), s: mb(file.size) })}</div>
+          <button className="btn small" onClick={save}>{t('Enregistrer sur le téléphone / partager')}</button>
+          <button className="film-btn" onClick={() => setFile(null)} aria-label={t('Fermer')}><Ico n="close" /></button>
+        </div>}
       </div>
-      {stream && info && (
-        <>
-          <div className="card sp" style={{ fontSize: 14 }}>
-            <div>{t('Définition obtenue : {w} × {h} · {fps} images/s', { w: info.w, h: info.h, fps: info.fps })}</div>
-            <div className="muted">{info.w >= 3000 ? t('4K : un recadrage sur une moitié de terrain garde environ la qualité Full HD.') : t('Moins que la 4K : un recadrage sur une moitié de terrain sera nettement moins net.')}</div>
-          </div>
-          <div className="hstack">
-            <button className={`btn small ${auto ? '' : 'secondary'}`} disabled={!!rec} onClick={() => { setAuto(!auto); setCrop(false); }}>{auto ? t('Cadrage auto : oui') : t('Cadrage auto')}</button>
-            {!auto && <button className={`btn small ${crop ? '' : 'secondary'}`} onClick={() => setCrop(!crop)}>{crop ? t('Vue complète') : t('Aperçu recadré ×2')}</button>}
-            {zoomCap && zoomCap.max > zoomCap.min && <label className="hstack" style={{ flex: 1 }}><span className="muted" style={{ fontSize: 13 }}>{t('Zoom')} {zoom.toFixed(1)}×</span>
-              <input type="range" min={zoomCap.min} max={Math.min(zoomCap.max, 4)} step={zoomCap.step} value={zoom} onChange={(e) => applyZoom(+e.target.value)} style={{ flex: 1 }} /></label>}
-          </div>
-          {auto && <div className="seg">{([[0.4, 'Serré'], [0.5, 'Moyen'], [0.65, 'Large']] as const).map(([v, l]) => <button key={v} className={tight === v ? 'on' : ''} onClick={() => setTight(v)}>{t(l)}</button>)}</div>}
-          {auto && <p className="muted" style={{ fontSize: 13 }}>{t('Le cadre suit le mouvement sur le terrain. En enregistrant dans ce mode, c’est la vue recadrée qui est filmée (Full HD).')}</p>}
-          {!rec ? <button className="btn" onClick={record} disabled={!!file && false}>● {t('Démarrer l’enregistrement')}</button> : <button className="btn secondary" onClick={stop}>■ {t('Arrêter')}</button>}
-          {file && !rec && <div className="card sp">
-            <div>{t('Vidéo prête : {d}, {s}', { d: mmss(sec), s: mb(file.size) })}</div>
-            <button className="btn mt" onClick={save}>{t('Enregistrer sur le téléphone / partager')}</button>
-          </div>}
-        </>
-      )}
     </Screen>
   );
 }

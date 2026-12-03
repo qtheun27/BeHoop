@@ -1740,4 +1740,5 @@ export const NL: Record<string, string> = {
   "Moyen": "Middel",
   "Large": "Breed",
   "Le cadre suit le mouvement sur le terrain. En enregistrant dans ce mode, c’est la vue recadrée qui est filmée (Full HD).": "Het kader volgt de beweging op het veld. Als je in deze modus opneemt, wordt het uitgesneden beeld gefilmd (Full HD).",
+  "pas en 4K": "geen 4K",
 };

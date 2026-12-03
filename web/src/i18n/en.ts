@@ -1740,4 +1740,5 @@ export const EN: Record<string, string> = {
   "Moyen": "Medium",
   "Large": "Wide",
   "Le cadre suit le mouvement sur le terrain. En enregistrant dans ce mode, c’est la vue recadrée qui est filmée (Full HD).": "The frame follows the movement on the court. Recording in this mode films the cropped view (Full HD).",
+  "pas en 4K": "not 4K",
 };
