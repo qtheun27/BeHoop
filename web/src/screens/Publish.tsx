@@ -25,6 +25,9 @@ export function Publish() {
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(115deg,transparent 0 62%,#8a1e36 62% 70%,transparent 70% 72%,#3d8fdb 72% 75%,transparent 75%)', opacity: .8 }} />
         <div style={{ position: 'relative', color: '#fff' }}><div className="ill-tile sm on-dark" aria-hidden><Ico n="video" /></div><div style={{ fontFamily: 'Anton', fontSize: 30, textTransform: 'uppercase', marginTop: 6 }}>{t('Montage de match')}</div>
           <div style={{ opacity: .75 }}>{t('Envoie tes vidéos et photos : BeHoop monte la vidéo avec les planches animées.')}</div></div></a>
+      <a className="card" style={{ display: 'block', padding: 20, color: 'inherit' }} href="#/filmer">
+        <div className="ill-tile sm" aria-hidden><Ico n="video" /></div><div style={{ fontWeight: 700, fontSize: 20, marginTop: 6 }}>{t('Filmer (test)')}</div>
+        <div className="muted">{t('Filme le match depuis l’appli, sur un pied, et vérifie la qualité du recadrage.')}</div></a>
       {open && <Composer onClose={() => setOpen(false)} />}
     </Screen>
   );
