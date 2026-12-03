@@ -8,17 +8,18 @@ import { Conversation, type SupportThread } from '../ui/Help';
 import { Screen, Empty, Skeleton, useAsync, Avatar, Sheet, MoreList } from '../ui/kit';
 import { PostCard } from './Feed';
 import { t } from '../lib/i18n';
+import { usageItems, type UsageSnapshot, type UsageItem } from '../../../shared/usage';
 
 export default function Moderation() {
   const s = useSession();
   useEffect(() => { if (!s.isAdmin) return; try { if (sessionStorage.getItem('clean-resp')) return; sessionStorage.setItem('clean-resp', '1'); } catch { /* */ }
     api('/admin/clean-responsables', {}).catch(() => {}); }, [s.isAdmin]);
-  const [tab, setTab] = useState<'requests' | 'reports' | 'hidden' | 'teams' | 'users' | 'clubs' | 'support' | 'youtube'>(() => { const q = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab'); return q === 'support' || q === 'youtube' ? q : 'requests'; });
+  const [tab, setTab] = useState<'requests' | 'reports' | 'hidden' | 'teams' | 'users' | 'clubs' | 'support' | 'youtube' | 'costs'>(() => { const q = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab'); return q === 'support' || q === 'youtube' || q === 'costs' ? q : 'requests'; });
   if (!s.isAdmin) return <Screen title={t('Modération')} back="profil"><Empty ill="ban" title={t('Réservé au super admin')} /></Screen>;
   return (
     <Screen title={t('Modération')} back="profil">
-      <div className="seg mod-tabs">{([['requests', 'Demandes'], ['reports', 'Signalements'], ['hidden', 'Masqués'], ['teams', 'Équipes'], ['users', 'Comptes'], ['clubs', 'Clubs'], ['support', 'Messages'], ['youtube', 'YouTube']] as const).map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
-      {tab === 'requests' && <Requests />}{tab === 'reports' && <Reports />}{tab === 'hidden' && <Hidden />}{tab === 'teams' && <Teams />}{tab === 'users' && <Users />}{tab === 'clubs' && <><Clubs /><AllInvitations /></>}{tab === 'support' && <Support />}{tab === 'youtube' && <><GoogleSetup /><MusicSetup /></>}
+      <div className="seg mod-tabs">{([['requests', 'Demandes'], ['reports', 'Signalements'], ['hidden', 'Masqués'], ['teams', 'Équipes'], ['users', 'Comptes'], ['clubs', 'Clubs'], ['support', 'Messages'], ['youtube', 'YouTube'], ['costs', 'Coûts']] as const).map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
+      {tab === 'requests' && <Requests />}{tab === 'reports' && <Reports />}{tab === 'hidden' && <Hidden />}{tab === 'teams' && <Teams />}{tab === 'users' && <Users />}{tab === 'clubs' && <><Clubs /><AllInvitations /></>}{tab === 'support' && <Support />}{tab === 'youtube' && <><GoogleSetup /><MusicSetup /></>}{tab === 'costs' && <Costs />}
     </Screen>
   );
 }
@@ -394,4 +395,89 @@ function GoogleSetup() {
       <button className="btn" disabled={busy || !id.trim() || !secret.trim()} onClick={save}>{t('Enregistrer')}</button>
     </div>
   );
+}
+
+/* ---------- Coûts et limites ---------- */
+type UsageState = { snapshot: UsageSnapshot | null; cloudflare: boolean; anthropicKey: boolean; aiBudgetUsd: number };
+const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toLocaleString(undefined, { maximumFractionDigits: 2 })} Go` : `${Math.round(b / 1e6).toLocaleString()} Mo`);
+const fmtUsd = (n: number) => `${n < 0.01 && n > 0 ? '< 0,01' : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+const fmtVal = (i: UsageItem, v: number) => (i.kind === 'bytes' ? fmtBytes(v) : i.kind === 'usd' ? fmtUsd(v) : Math.round(v).toLocaleString());
+/** Dossiers du stockage R2 (voir worker/src/index.ts) */
+const R2_DIRS: Record<string, string> = { rushes: 'Vidéos brutes en attente de montage', videos: 'Montages terminés', photos: 'Photos', moments: 'Moments', clips: 'Extraits', avatars: 'Photos de profil', share: 'Images de partage' };
+
+/** Tableau des postes qui peuvent coûter ou bloquer, relevé 4 fois par jour (ops/usage.ts) avec alerte push près d'une limite */
+function Costs() {
+  const s = useSession();
+  const st = useAsync(() => api<UsageState>('/admin/usage', {}), []);
+  const [token, setToken] = useState(''), [budget, setBudget] = useState(''), [busy, setBusy] = useState(false);
+  const send = async (b: Record<string, unknown>, ok: string) => { setBusy(true); try { st.set(await api<UsageState>('/admin/usage', b)); s.toast(ok); } catch (e) { s.toast(String((e as Error).message || t('Refusé'))); } finally { setBusy(false); } };
+  if (st.loading && !st.data) return <Skeleton n={3} />;
+  if (!st.data) return <Empty ill="alert" title={t('Relevé indisponible')} />;
+  const { snapshot: snap, cloudflare, anthropicKey, aiBudgetUsd } = st.data;
+  const items = usageItems(snap, aiBudgetUsd);
+  const worst = items.some((i) => i.level === 'over') ? 'over' : items.some((i) => i.level === 'warn') || snap?.github?.private ? 'warn' : 'ok';
+  const billed = items.filter((i) => i.billed && i.costUsd != null).reduce((n, i) => n + (i.costUsd ?? 0), 0);
+  return (
+    <>
+      <div className={`group usage-head ${worst}`} style={{ padding: 14 }}>
+        <b>{!snap ? t('Pas encore de relevé') : worst === 'ok' ? t('✓ Tout est sous les limites gratuites') : worst === 'warn' ? t('⚠️ Un poste approche de sa limite') : t('⛔ Une limite est dépassée')}</b>
+        {snap && <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{t('Relevé du {d}', { d: new Date(snap.at).toLocaleString() })} · {t('Estimation des frais du mois : {c}', { c: fmtUsd(billed) })}</p>}
+        <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{t('Relevé automatique 4 fois par jour ; une notification t’avertit dès qu’un poste dépasse 80 % de sa limite.')}</p>
+        <button className="btn small secondary mt" disabled={busy} onClick={() => send({ refresh: true }, t('Relevé demandé : actualise cet onglet dans 2 à 3 minutes.'))}>{t('Actualiser maintenant')}</button>
+      </div>
+      <div className="group">
+        {items.map((i) => (
+          <div key={i.key} className="row" style={{ display: 'block' }}>
+            <div className="hstack"><span className="grow" style={{ fontWeight: 600 }}>{t(i.label)}</span>
+              <span className={`usage-lv ${i.level}`}>{i.ratio == null ? t('non mesuré') : `${Math.round(i.ratio * 100)} %`}</span></div>
+            {i.ratio != null && <div className="usage-bar"><i className={i.level} style={{ width: `${Math.min(100, i.ratio * 100)}%` }} /></div>}
+            <div className="sub">
+              {i.value != null ? `${fmtVal(i, i.value)} / ${fmtVal(i, i.limit)} ${i.key === 'ai' ? t('(budget que tu fixes ci-dessous)') : i.period === 'mois' ? t('gratuits par mois') : t('gratuites par jour')}` : unmeasured(i.key, snap, cloudflare, anthropicKey)}
+            </div>
+            <div className="sub">{i.key === 'ai' ? t('Facturé par Anthropic à l’usage (bien moins d’un centime par photo de tableau lue).')
+              : i.billed ? (i.costUsd ? t('Au-delà du gratuit : facturé, environ {c} ce mois-ci.', { c: fmtUsd(i.costUsd) }) : t('Au-delà du gratuit : facturé par Cloudflare.'))
+              : t('Au-delà : le service se bloque jusqu’au lendemain, rien n’est facturé.')}</div>
+          </div>
+        ))}
+        {snap?.github?.private && <div className="row" style={{ display: 'block' }}><b>{t('⚠️ Dépôt GitHub privé')}</b><div className="sub">{t('Les montages et mises à jour consomment alors les minutes GitHub Actions (2 000 gratuites par mois sur l’offre gratuite).')}</div></div>}
+      </div>
+      {snap?.r2 && (
+        <div className="group" style={{ padding: 14 }}>
+          <b>{t('Stockage par type ({n} fichiers)', { n: snap.r2.objects.toLocaleString() })}</b>
+          {Object.entries(snap.r2.byPrefix).sort((a, b) => b[1] - a[1]).map(([k, v]) => <div key={k} className="hstack" style={{ fontSize: 14, marginTop: 4 }}><span className="grow">{R2_DIRS[k] ? t(R2_DIRS[k]) : k}</span><span className="muted">{fmtBytes(v)}</span></div>)}
+          <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('Les vidéos brutes sont effacées 48 h après un montage réussi.')}</p>
+        </div>
+      )}
+      <div className="form mt">
+        <h3 style={{ margin: '0 0 4px' }}>{t('Statistiques Cloudflare')}</h3>
+        <p className="muted">{cloudflare ? t('✓ Jeton enregistré (lecture des statistiques seulement). Tu peux le remplacer ci-dessous.') : t('Pour mesurer les opérations R2 et les requêtes du serveur : sur dash.cloudflare.com, Gérer le compte → Jetons d’API → Créer un jeton personnalisé avec la seule permission « Compte · Account Analytics · Lecture », puis colle-le ici. Il est rangé sur le serveur et ne s’affiche plus ensuite.')}</p>
+        <label className="label">{t('Jeton Cloudflare')}</label><input className="field" value={token} onChange={(e) => setToken(e.target.value)} type="password" autoComplete="off" />
+        <button className="btn" disabled={busy || !token.trim()} onClick={async () => { await send({ cloudflareToken: token.trim(), refresh: true }, t('Jeton vérifié et enregistré : relevé en cours.')); setToken(''); }}>{t('Enregistrer')}</button>
+      </div>
+      <div className="form mt">
+        <h3 style={{ margin: '0 0 4px' }}>{t('Budget mensuel de l’IA')}</h3>
+        <p className="muted">{anthropicKey ? t('Seuil d’alerte pour la lecture automatique du score, en dollars par mois (actuellement {b} $). Pour un plafond strict, fixe aussi une limite de dépense dans la console Anthropic (Limits).', { b: aiBudgetUsd }) : t('Aucune clé IA configurée sur le serveur : la lecture automatique du score est désactivée et ne coûte rien.')}</p>
+        <label className="label">{t('Budget ($ par mois)')}</label><input className="field" value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" placeholder={String(aiBudgetUsd)} />
+        <button className="btn" disabled={busy || !budget.trim() || !Number.isFinite(Number(budget.replace(',', '.')))} onClick={async () => { await send({ aiBudget: Number(budget.replace(',', '.')) }, t('Budget enregistré.')); setBudget(''); }}>{t('Enregistrer')}</button>
+      </div>
+      <div className="group mt" style={{ padding: 14 }}>
+        <b>{t('Sans facturation possible')}</b>
+        <ul className="muted" style={{ fontSize: 14, margin: '6px 0 0', paddingLeft: 18 }}>
+          <li>{t('Firebase (formule Spark, gratuite) : au-delà des quotas, les opérations sont refusées jusqu’au lendemain ; aucune carte n’est liée.')}</li>
+          <li>{t('Serveur Cloudflare Workers sur l’offre gratuite (celle par défaut) : au-delà de 100 000 requêtes par jour, erreurs jusqu’à minuit UTC ; rien n’est facturé.')}</li>
+          <li>{t('GitHub Actions : gratuit tant que le dépôt est public.')}</li>
+          <li>{t('YouTube : quota quotidien gratuit ; s’il est atteint, les publications échouent jusqu’à sa remise à zéro le lendemain.')}</li>
+        </ul>
+        <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>{t('Seuls R2 (Cloudflare) et l’IA (Anthropic) peuvent être facturés, plus le renouvellement annuel du nom de domaine.')}</p>
+      </div>
+    </>
+  );
+}
+function unmeasured(key: string, snap: UsageSnapshot | null, cloudflare: boolean, anthropicKey: boolean) {
+  if (!snap) return t('En attente du premier relevé.');
+  if ((key === 'fsWrites' || key === 'fsDeletes') && snap.firestoreError) return t('Non mesuré (voir ci-dessus).');
+  if (key.startsWith('fs')) return snap.firestoreError ? t('Non mesuré : le compte de service n’a pas accès à Cloud Monitoring (Google Cloud → IAM → compte firebase-adminsdk → rôle « Lecteur Monitoring »). En attendant : console Firebase → Firestore → Utilisation.') : t('En attente du prochain relevé.');
+  if (key === 'ai') return anthropicKey ? t('En attente du prochain relevé.') : t('Pas de clé IA : rien n’est consommé.');
+  if (!cloudflare) return t('Non mesuré : enregistre un jeton Cloudflare ci-dessous.');
+  return snap.cfError ? t('Non mesuré : Cloudflare a refusé la demande ({e}).', { e: snap.cfError }) : t('En attente du prochain relevé.');
 }

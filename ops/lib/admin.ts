@@ -76,7 +76,7 @@ export class R2 {
           if (!r.ok) throw new Error(`R2 partie ${i + 1} → ${r.status}`);
           return r.headers.get('etag') ?? '';
         });
-        if ((i + 1) % 10 === 0 || i + 1 === n) console.log(`  envoi ${key} : ${i + 1}/${n} parties`);
+        if ((i + 1) % 10 === 0 || i + 1 === n) console.log(`  envoi en parties : ${i + 1}/${n}`);
       }
     } finally { await fh.close(); }
     const xml = `<CompleteMultipartUpload>${etags.map((e, i) => `<Part><PartNumber>${i + 1}</PartNumber><ETag>${e}</ETag></Part>`).join('')}</CompleteMultipartUpload>`;

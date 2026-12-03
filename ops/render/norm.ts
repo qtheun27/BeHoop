@@ -39,7 +39,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     rmSync(src, { force: true });
     await r2.upload(normKey(id, m.id), out, 'video/mp4', 'no-store');
     rmSync(out, { force: true });
-    console.log(`  ${m.name} (${Math.round(m.duration ?? 0)} s) prête en ${Math.round((Date.now() - t0) / 1000)} s`);
+    console.log(`  vidéo de ${Math.round(m.duration ?? 0)} s prête en ${Math.round((Date.now() - t0) / 1000)} s`);
     // Avancement commun à toutes les tâches (5 → 55 %) : vidéos déjà déposées, toutes tâches confondues
     const ready = new Set(all.map((v) => normKey(id, v.id)));
     const done = (await r2.list(`render-tmp/${id}/`).catch(() => [])).filter((x) => ready.has(x.key)).length;

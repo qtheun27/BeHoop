@@ -671,3 +671,10 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 /* Annonce d'une mise à jour des conditions / de la confidentialité (au-dessus de la barre d'onglets) */
 .legal-update { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tab-h) + 22px); max-width: 696px; margin: 0 auto; z-index: 80; }
 @media (min-width: 900px) { .legal-update { left: calc(var(--side-w) + 24px); } }
+/* Console admin : coûts et limites */
+.usage-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); margin: 6px 0 4px; overflow: hidden; }
+.usage-bar i { display: block; height: 100%; border-radius: 4px; background: #2fa866; }
+.usage-bar i.warn { background: #e0a100; } .usage-bar i.over { background: #d63a3a; }
+.usage-lv { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.usage-lv.warn { color: #b98500; } .usage-lv.over { color: #d63a3a; } .usage-lv.unknown { opacity: .6; font-weight: 500; }
+.usage-head.warn { box-shadow: inset 4px 0 0 #e0a100; } .usage-head.over { box-shadow: inset 4px 0 0 #d63a3a; } .usage-head.ok { box-shadow: inset 4px 0 0 #2fa866; }

@@ -35,7 +35,7 @@ function cors(req: Request, env: Env): Record<string, string> {
 
 /** Horloge des mises à jour (toutes les 15 min, heure UTC) → workflows GitHub :
  *  résultats rapides toutes les 15 min (8 h–1 h), notifications toutes les 30 min, actus toutes les 2 h,
- *  mise à jour complète à 6 h et 18 h. */
+ *  mise à jour complète à 6 h et 18 h, relevé des coûts et limites à 1 h 45, 7 h 45, 13 h 45 et 19 h 45. */
 export function dueWorkflows(d: Date): string[] {
   const h = d.getUTCHours(), m = Math.round(d.getUTCMinutes() / 15) * 15 % 60;
   const out: string[] = [];
@@ -43,6 +43,7 @@ export function dueWorkflows(d: Date): string[] {
   if (m === 0 || m === 30) out.push('notify.yml');
   if (h % 2 === 0 && m === 15) out.push('news.yml');
   if ((h === 6 || h === 18) && m === 0) out.push('update.yml');
+  if (h % 6 === 1 && m === 45) out.push('usage.yml');
   return out;
 }
 
@@ -144,20 +145,32 @@ async function serveDownload(req: Request, env: Env, url: URL): Promise<Response
 function withPrivate(r: Response) { const o = new Response(r.body, r); o.headers.set('Cache-Control', 'private, max-age=3600'); return o; }
 
 /* ---------------- Score automatique ---------------- */
-/** Lit le score sur une photo de tableau d'affichage (API Claude vision) ; null si indisponible ou illisible */
-async function readScoreboard(env: Env, bytes: ArrayBuffer): Promise<{ home: number; away: number } | null> {
+/** Lit le score sur une photo de tableau d'affichage (API Claude vision) ; null si indisponible ou illisible.
+ *  Chaque appel est compté (usage/anthropic-AAAA-MM : appels, jetons) pour le suivi des coûts de la console admin. */
+async function readScoreImage(env: Env, b64: string, type = 'image/jpeg'): Promise<{ home: number; away: number } | null> {
+  if (!env.ANTHROPIC_API_KEY) return null;
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    // Réflexion désactivée : réponse courte attendue, et la réflexion consommerait le plafond de jetons avant le JSON
+    body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 60, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: type, data: b64 } },
+      { type: 'text', text: 'Photo d’un tableau d’affichage de basket. Réponds uniquement en JSON {"home": <score équipe locale>, "away": <score visiteurs>}, ou null si illisible.' }] }] }),
+  });
+  const d = (await r.json().catch(() => null)) as any;
+  const u = d?.usage;
+  await new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT))
+    .increment(`usage/anthropic-${new Date().toISOString().slice(0, 7)}`, { calls: 1, errors: r.ok ? 0 : 1,
+      inputTokens: (u?.input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0), outputTokens: u?.output_tokens ?? 0 })
+    .catch((e) => console.error('compteur IA', String(e)));
+  if (!r.ok) return null;
+  const t = ((d?.content ?? []) as any[]).find((b) => b.type === 'text')?.text ?? 'null';
+  try { const j = JSON.parse(t.match(/\{[^}]*\}|null/)?.[0] ?? 'null'); return j && Number.isInteger(j.home) && Number.isInteger(j.away) ? j : null; } catch { return null; }
+}
+async function readScoreboard(env: Env, bytes: ArrayBuffer) {
   if (!env.ANTHROPIC_API_KEY || bytes.byteLength > 3_500_000) return null;
   const u8 = new Uint8Array(bytes); let bin = '';
   for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 50, messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: btoa(bin) } },
-      { type: 'text', text: 'Photo d’un tableau d’affichage de basket. Réponds uniquement en JSON {"home": <score équipe locale>, "away": <score visiteurs>}, ou null si illisible.' }] }] }),
-  });
-  if (!r.ok) return null;
-  const t = ((await r.json()) as any).content?.[0]?.text ?? 'null';
-  try { const j = JSON.parse(t.match(/\{[^}]*\}|null/)?.[0] ?? 'null'); return j && Number.isInteger(j.home) && Number.isInteger(j.away) ? j : null; } catch { return null; }
+  return readScoreImage(env, btoa(bin));
 }
 /** Scores cumulés complétés sans rien écraser : photos du marquoir marquées (fin de quart, score final), puis résultat officiel
  *  pour le score final. Une valeur lue n'est gardée que si la suite reste cohérente (jamais de score qui redescend). */
@@ -488,6 +501,28 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const c = await googleConfig(fs);
     return json({ configured: !!c, clientId: c?.clientId ?? null });
   }
+  // ----- Coûts et limites (console admin) : relevé calculé par ops/usage.ts (usage.yml, 4 fois par jour), jeton Cloudflare
+  // en lecture seule des statistiques (rangé côté serveur, jamais relisible), budget mensuel de l'IA, relevé à la demande.
+  if (path === '/admin/usage') {
+    if (!isAdmin) throw new Error('FORBIDDEN');
+    if (body.cloudflareToken) {
+      const token = String(body.cloudflareToken).trim();
+      if (!/^[\w-]{30,80}$/.test(token)) return fail('Jeton Cloudflare invalide');
+      const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'query($a: string!) { viewer { accounts(filter: { accountTag: $a }) { r2StorageAdaptiveGroups(limit: 1, filter: { datetime_geq: "' + new Date(Date.now() - 864e5).toISOString() + '" }) { max { payloadSize } } } } }', variables: { a: env.R2_ACCOUNT_ID } }) });
+      const d = (await r.json().catch(() => null)) as any;
+      if (!r.ok || d?.errors?.length || !d?.data?.viewer?.accounts?.length) return fail('Jeton refusé par Cloudflare : il faut la permission « Account Analytics : Read » sur ce compte.');
+      await fs.set('config/cloudflare', { token, at: Date.now() }, false);
+    }
+    if (body.aiBudget != null) {
+      const b = Number(body.aiBudget);
+      if (!Number.isFinite(b) || b < 0 || b > 1000) return fail('Budget invalide');
+      await fs.set('config/usageSettings', { aiBudgetUsd: b });
+    }
+    if (body.refresh) await dispatch(env, 'usage.yml', {});
+    const [snap, cf, set] = await Promise.all([fs.get<any>('config/usage'), fs.get<any>('config/cloudflare'), fs.get<any>('config/usageSettings')]);
+    return json({ snapshot: snap ? { ...snap, notified: undefined } : null, cloudflare: !!cf?.token, anthropicKey: !!env.ANTHROPIC_API_KEY, aiBudgetUsd: set?.aiBudgetUsd ?? 5 });
+  }
   // ----- Bande son des Moments : catalogue de musique libre (Jamendo), mis à jour tout seul (morceaux populaires de la semaine)
   if (path === '/admin/jamendo') {
     if (!isAdmin) throw new Error('FORBIDDEN');
@@ -636,15 +671,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   // ----- Lecture auto du score (API Claude vision) — optionnelle
   if (path === '/score-ocr') {
     if (!env.ANTHROPIC_API_KEY) return json(null);
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 50, messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: String(body.image).slice(0, 4_000_000) } },
-        { type: 'text', text: 'Photo d’un tableau d’affichage de basket. Réponds uniquement en JSON {"home": <score équipe locale>, "away": <score visiteurs>}, ou null si illisible.' }] }] }),
-    });
-    if (!r.ok) return json(null);
-    const t = ((await r.json()) as any).content?.[0]?.text ?? 'null';
-    try { const j = JSON.parse(t.match(/\{[^}]*\}|null/)?.[0] ?? 'null'); return json(j && Number.isInteger(j.home) && Number.isInteger(j.away) ? j : null); } catch { return json(null); }
+    return json(await readScoreImage(env, String(body.image ?? '').slice(0, 4_000_000)));
   }
 
   // ----- Notifications déclenchées par l'appli

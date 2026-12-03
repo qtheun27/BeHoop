@@ -46,6 +46,12 @@ export class Firestore {
     return this.req(`${path}?currentDocument.exists=false`, { method: 'PATCH', body: JSON.stringify({ fields: (toValue(data as Json) as any).mapValue.fields }) }).catch((e) => { if (String(e).includes('409') || String(e).includes('ALREADY_EXISTS') || String(e).includes('FAILED_PRECONDITION')) return null; throw e; });
   }
   async delete(path: string) { return this.req(path, { method: 'DELETE' }); }
+  /** Ajoute des valeurs entières à des champs (document créé s'il n'existe pas) : compteurs sans relecture. */
+  async increment(path: string, by: Record<string, number>) {
+    const name = `projects/${this.project}/databases/(default)/documents/${path}`;
+    return this.req(`${this.base}:commit`, { method: 'POST', body: JSON.stringify({ writes: [{ update: { name, fields: {} }, updateMask: { fieldPaths: [] },
+      updateTransforms: Object.entries(by).map(([fieldPath, n]) => ({ fieldPath, increment: { integerValue: String(Math.round(n)) } })) }] }) });
+  }
   /** Requête structurée : where = [[champ, op, valeur]] ; parent = « » ou chemin d'un document. */
   async query(collection: string, where: [string, string, Json][], opts: { allDescendants?: boolean; parent?: string; limit?: number } = {}) {
     const filters = where.map(([f, op, v]) => ({ fieldFilter: { field: { fieldPath: f }, op, value: toValue(v) } }));

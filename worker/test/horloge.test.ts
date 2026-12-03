@@ -14,5 +14,10 @@ describe('horloge des mises à jour', () => {
     expect(at(18, 0)).toEqual(['live.yml', 'notify.yml', 'update.yml']);
     expect(at(6, 0)).toEqual(['notify.yml', 'update.yml']);
   });
+  it('relevé des coûts 4 fois par jour (1 h 45, 7 h 45, 13 h 45, 19 h 45)', () => {
+    expect(at(7, 45)).toEqual(['usage.yml']);
+    expect(at(19, 45)).toEqual(['live.yml', 'usage.yml']);
+    expect(at(8, 45)).toEqual(['live.yml']);
+  });
   it('tolère un léger retard du déclenchement', () => expect(at(10, 16)).toEqual(['live.yml', 'news.yml']));
 });
