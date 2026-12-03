@@ -15,6 +15,7 @@ import { enableNotifications, needsInstallForPush, pushSupported } from '../lib/
 import { ACCENTS, DEFAULT_THEME, clubColors, type ThemePrefs } from '../lib/theme';
 import { Disc } from '../ui/kit';
 import { t, tn } from '../lib/i18n';
+import { YtTerms } from '../ui/YtTerms';
 import { Ico, type IconName } from '../ui/icons';
 
 export function Profile() {
@@ -228,6 +229,6 @@ function YoutubeRow() {
       if (!d.connected) { try { location.href = (await api<{ url: string }>('/youtube/start', { back: '#/profil' })).url; } catch { s.toast(t('Connexion à YouTube indisponible pour le moment.')); } return; }
       if (!confirm(t('Déconnecter la chaîne {c} ? BeHoop ne pourra plus y publier.', { c: d.channelTitle ?? '' }))) return;
       await api('/youtube/disconnect', {}).catch(() => {}); st.reload(); s.toast(t('Chaîne YouTube déconnectée.'));
-    }}><div className="grow">{t('Chaîne YouTube')}<div className="sub">{d.connected ? t('{c} · touche pour déconnecter', { c: d.channelTitle ?? '' }) : t('Connecter pour publier tes vidéos de match')}</div></div><span className="chev">›</span></button>
+    }}><div className="grow">{t('Chaîne YouTube')}<div className="sub">{d.connected ? t('{c} · touche pour déconnecter', { c: d.channelTitle ?? '' }) : t('Connecter pour publier tes vidéos de match')}{!d.connected && <> · <YtTerms link={false} /></>}</div></div><span className="chev">›</span></button>
   );
 }

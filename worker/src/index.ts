@@ -49,6 +49,9 @@ export function dueWorkflows(d: Date): string[] {
 export default {
   async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext) {
     for (const w of dueWorkflows(new Date(ev.scheduledTime))) ctx.waitUntil(dispatch(env, w, {}).catch((e) => console.error('horloge', w, String(e))));
+    // Chaque nuit (3 h UTC) : autorisations YouTube retirées depuis le compte Google → données effacées ; sinon chaîne mise à jour
+    const now = new Date(ev.scheduledTime);
+    if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) ctx.waitUntil(ytSweep(env).catch((e) => console.error('youtube', String(e))));
   },
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
@@ -180,6 +183,29 @@ export async function autoScores(env: Env, v: any): Promise<{ scores: [number, n
     if (g && g.hs != null && g.as != null) { scores[3] = [g.hs, g.as]; official = true; }
   }
   return { scores, read, official };
+}
+
+/** Toutes les données YouTube d'un utilisateur effacées tout de suite (règles YouTube : 7 jours au plus) : autorisation révoquée
+ *  chez Google, jeton + nom / identifiant / image de la chaîne, et liens des vidéos qu'il a publiées depuis BeHoop */
+async function forgetYouTube(fs: Firestore, uid: string) {
+  const tk = await fs.get<any>(`ytTokens/${uid}`).catch(() => null);
+  if (tk?.refreshToken) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(tk.refreshToken)}`, { method: 'POST' }).catch(() => {});
+  await fs.delete(`ytTokens/${uid}`);
+  for (const c of ['matchVideos', 'moments']) for (const d of await fs.query(c, [['youtube.uid', 'EQUAL', uid]])) await fs.set(d._path, { youtube: null });
+}
+/** Contrôle quotidien des chaînes reliées : accès retiré depuis le compte Google → tout est effacé ; sinon nom et image de la chaîne remis à jour */
+async function ytSweep(env: Env) {
+  const fs = new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT));
+  const c = await googleConfig(fs); if (!c) return;
+  for (const tk of await fs.query('ytTokens', [])) {
+    const uid = String(tk._path).split('/').pop()!;
+    try {
+      const at = await ytAccess(c, tk.refreshToken);
+      const ch: any = await (await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { Authorization: `Bearer ${at}` } })).json().catch(() => ({}));
+      const sn = ch.items?.[0]?.snippet;
+      if (sn) await fs.set(`ytTokens/${uid}`, { channelTitle: sn.title ?? '', channelThumb: sn.thumbnails?.default?.url ?? '', at: Date.now() });
+    } catch (e) { if (String((e as Error).message) === 'YT_RECONNECT' || !tk.refreshToken) await forgetYouTube(fs, uid).catch(() => {}); }
+  }
 }
 
 /* ---------------- API ---------------- */
@@ -471,15 +497,13 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json({ url: `https://accounts.google.com/o/oauth2/v2/auth?${q}` });
   }
   if (path === '/youtube/disconnect') {
-    const tk = await fs.get<any>(`ytTokens/${user.uid}`);
-    if (tk?.refreshToken) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(tk.refreshToken)}`, { method: 'POST' }).catch(() => {});
-    await fs.delete(`ytTokens/${user.uid}`);
+    await forgetYouTube(fs, user.uid);
     return json({ ok: true });
   }
   if (path === '/youtube/playlists') {
     const c = await googleConfig(fs), tk = await fs.get<any>(`ytTokens/${user.uid}`);
     if (!c || !tk?.refreshToken) return fail('Chaîne YouTube non connectée', 409);
-    const at = await ytAccess(c, tk.refreshToken).catch((e) => { throw new Error(String(e.message) === 'YT_RECONNECT' ? 'FORBIDDEN' : e.message); });
+    const at = await ytAccess(c, tk.refreshToken).catch(async (e) => { if (String(e.message) === 'YT_RECONNECT') { await forgetYouTube(fs, user.uid).catch(() => {}); throw new Error('FORBIDDEN'); } throw e; });
     const out: { id: string; title: string }[] = []; let page = '';
     for (let i = 0; i < 4; i++) {
       const j: any = await (await fetch(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50${page ? `&pageToken=${page}` : ''}`, { headers: { Authorization: `Bearer ${at}` } })).json();
@@ -752,9 +776,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     }
     await fs.delete(`legalAcceptances/${user.uid}`);
     // Chaîne YouTube reliée : autorisation retirée chez Google et effacée
-    const yt = await fs.get<any>(`ytTokens/${user.uid}`).catch(() => null);
-    if (yt?.refreshToken) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(yt.refreshToken)}`, { method: 'POST' }).catch(() => {});
-    await fs.delete(`ytTokens/${user.uid}`).catch(() => {});
+    await forgetYouTube(fs, user.uid).catch(() => {});
     await fs.delete(`profiles/${user.uid}`);
     return json({ ok: true });
   }

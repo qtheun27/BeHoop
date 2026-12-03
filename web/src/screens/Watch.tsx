@@ -11,6 +11,7 @@ import { store, haptic, setReturnTo } from '../lib/util';
 import { quarterAt, scoreAtQuarterStart, type Chapter } from '../../../shared/chapters';
 import { proposeMoment, type Highlight } from '../../../shared/highlights';
 import { t } from '../lib/i18n';
+import { YtTerms } from '../ui/YtTerms';
 import { Ico } from '../ui/icons';
 import { qs } from '../lib/router';
 import { teamIndex, teamLabel } from '../lib/data';
@@ -247,7 +248,7 @@ function YtPublish({ id, mv, youth, parentsOk, desc, moment }: { id: string; mv:
   useEffect(() => { const r = qs().get('yt'); if (r && r !== 'ok') s.toast(t('Connexion à YouTube non terminée ({r}).', { r })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!st.data?.available) return null;
   if (!st.data.connected) return (
-    <><p className="hint" style={{ margin: 0 }}>{t('Publie directement sur ta chaîne YouTube : BeHoop envoie la vidéo depuis ses serveurs, en 1080p, sans rien télécharger sur ton téléphone.')}</p>
+    <><p className="hint" style={{ margin: 0 }}>{t('Publie directement sur ta chaîne YouTube : BeHoop envoie la vidéo depuis ses serveurs, en 1080p, sans rien télécharger sur ton téléphone.')} <YtTerms /></p>
       <button className="btn" onClick={async () => { try { location.href = (await api<{ url: string }>('/youtube/start', { back: moment ? `#/video/${id}/m-${moment.id}?pub=1` : `#/video/${id}?pub=1` })).url; } catch { s.toast(t('Connexion à YouTube indisponible pour le moment.')); } }}><Ico n="video" />{t('Connecter ma chaîne YouTube')}</button></>
   );
   if (running) return (
@@ -1005,3 +1006,4 @@ function Moments({ id, mv }: { id: string; mv: MatchVideo }) {
     </>
   );
 }
+

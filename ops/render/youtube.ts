@@ -62,7 +62,8 @@ try {
   if (process.env.YT_CHECK === '1') {
     if (!yt.videoId) throw new Error('aucune vidéo YouTube enregistrée');
     const v = await gapi(`https://www.googleapis.com/youtube/v3/videos?part=status,processingDetails,fileDetails,suggestions&id=${yt.videoId}`);
-    console.log(JSON.stringify(v.items?.[0] ?? v, null, 2));
+    const x = v.items?.[0]; // état seulement (aucun identifiant ni titre dans les journaux)
+    console.log(JSON.stringify(x ? { upload: x.status?.uploadStatus, privacy: x.status?.privacyStatus, processing: x.processingDetails?.processingStatus } : 'introuvable'));
     process.exit(0);
   }
 
@@ -81,7 +82,7 @@ try {
   if (!playlistId && yt.newPlaylist) {
     const p = await gapi('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', { method: 'POST',
       body: JSON.stringify({ snippet: { title: yt.newPlaylist }, status: { privacyStatus: yt.privacy === 'public' ? 'public' : 'unlisted' } }) });
-    playlistId = p.id; console.log('playlist créée', playlistId);
+    playlistId = p.id; console.log('playlist créée');
   }
 
   // 3. Envoi reprenable : session, puis morceaux de 32 Mo (reprise au dernier octet reçu après une coupure)
@@ -117,7 +118,7 @@ try {
       if (pct >= lastPct + 5) { lastPct = pct; await set({ progress: pct }); console.log(`  envoyé ${pct} %`); }
     }
   } finally { await fh.close(); }
-  console.log('vidéo YouTube', video.id);
+  console.log('vidéo envoyée sur YouTube');
 
   // 4. Playlist et vignette (affiche de fin de match) : facultatives, une erreur ici n'annule pas la publication
   if (playlistId) await gapi('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', { method: 'POST',
