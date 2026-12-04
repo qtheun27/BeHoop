@@ -381,3 +381,59 @@ describe('Identité et certificat médical', () => {
     await assertFails(setDoc(doc(as('coach'), 'players', 'enfant', 'private', 'autre'), ok('coach')));
   });
 });
+
+describe('Événements du club', () => {
+  const ev = (o: Record<string, unknown> = {}) => ({ club_id: 'c1', teams: [], title: 'Souper du club', date: '2027-01-20', created_by: 'admin', rsvp: true, links: [{ label: 'Billets', url: 'https://exemple.be' }], ...o });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'parent'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'dehors'), { role: 'parent', club_id: 'c2' });
+      await setDoc(doc(db, 'users', 'coach2'), { role: 'coach', club_id: 'c1', team_ids: ['t2'] });
+      await setDoc(doc(db, 'clubEvents', 'e0'), ev());
+    });
+  });
+  it('admin : tout le club ; coach : ses équipes seulement', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'clubEvents', 'e1'), ev()));
+    await assertFails(setDoc(doc(as('coach'), 'clubEvents', 'e2'), ev({ created_by: 'coach' })));
+    await assertSucceeds(setDoc(doc(as('coach'), 'clubEvents', 'e3'), ev({ created_by: 'coach', teams: ['t1'] })));
+    await assertFails(setDoc(doc(as('coach'), 'clubEvents', 'e4'), ev({ created_by: 'coach', teams: ['t1', 't2'] })));
+    await assertFails(setDoc(doc(as('parent'), 'clubEvents', 'e5'), ev({ created_by: 'parent', teams: ['t1'] })));
+    // un coach ne modifie pas un événement de tout le club
+    await assertFails(updateDoc(doc(as('coach'), 'clubEvents', 'e0'), { title: 'x' }));
+  });
+  it('liens http(s) seulement, champs connus', async () => {
+    await assertFails(setDoc(doc(as('admin'), 'clubEvents', 'e6'), ev({ links: [{ label: 'x', url: 'javascript:alert(1)' }] })));
+    await assertFails(setDoc(doc(as('admin'), 'clubEvents', 'e7'), ev({ autre: 1 })));
+  });
+  it('lecture : membres du club seulement', async () => {
+    await assertSucceeds(getDoc(doc(as('parent'), 'clubEvents', 'e0')));
+    await assertSucceeds(getDocs(query(collection(as('parent'), 'clubEvents'), where('club_id', '==', 'c1'))));
+    await assertFails(getDoc(doc(as('dehors'), 'clubEvents', 'e0')));
+  });
+  it('réponses : chacun la sienne ; le créateur les voit', async () => {
+    await assertSucceeds(setDoc(doc(as('parent'), 'clubEvents', 'e0', 'replies', 'parent'), { s: 'p', n: 3, name: 'Marie' }));
+    await assertFails(setDoc(doc(as('parent'), 'clubEvents', 'e0', 'replies', 'coach'), { s: 'p' }));
+    await assertFails(setDoc(doc(as('dehors'), 'clubEvents', 'e0', 'replies', 'dehors'), { s: 'p' }));
+    await assertSucceeds(getDocs(collection(as('admin'), 'clubEvents', 'e0', 'replies')));
+    await assertFails(getDocs(collection(as('parent'), 'clubEvents', 'e0', 'replies')));
+  });
+  it('affiche : JPEG seulement, écrite par qui gère', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'clubEvents', 'e0', 'media', 'poster'), { data: 'data:image/jpeg;base64,AAAA', by: 'admin' }));
+    await assertFails(setDoc(doc(as('parent'), 'clubEvents', 'e0', 'media', 'poster'), { data: 'data:image/jpeg;base64,AAAA', by: 'parent' }));
+    await assertFails(setDoc(doc(as('admin'), 'clubEvents', 'e0', 'media', 'poster'), { data: 'data:image/svg+xml;base64,AAAA', by: 'admin' }));
+    await assertSucceeds(getDoc(doc(as('parent'), 'clubEvents', 'e0', 'media', 'poster')));
+  });
+});
+
+describe('Observations libres sur un joueur', () => {
+  const n = (o: Record<string, unknown> = {}) => ({ teamId: 't1', pid: 'p1', text: 'Bon repli défensif', kind: 'training', date: '2026-12-03', by: 'coach', ...o });
+  it('coach de l’équipe seulement ; lecture coach ou super admin', async () => {
+    await assertSucceeds(setDoc(doc(as('coach'), 'playerNotes', 'n1'), n()));
+    await assertFails(setDoc(doc(as('admin'), 'playerNotes', 'n2'), n({ by: 'admin' })));
+    await assertFails(setDoc(doc(as('coach'), 'playerNotes', 'n3'), n({ teamId: 't2' })));
+    await assertFails(setDoc(doc(as('coach'), 'playerNotes', 'n4'), n({ kind: 'autre' })));
+    await assertSucceeds(getDocs(query(collection(as('coach'), 'playerNotes'), where('teamId', '==', 't1'), where('pid', '==', 'p1'))));
+    await assertFails(getDoc(doc(as('admin'), 'playerNotes', 'n1')));
+  });
+});

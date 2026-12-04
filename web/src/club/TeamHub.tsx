@@ -21,6 +21,7 @@ import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
 import { PlayerCardNba } from './StatBoard';
 import { TH0, thOf, type Th } from './thresholds';
 import { IdentityCard } from './IdentityCard';
+import { Observations } from './Observations';
 import { photoOf, photosOf } from './identity';
 import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
 import { PreviewError } from '../lib/preview';
@@ -318,6 +319,7 @@ export function PlayerCard({ pid }: { pid: string }) {
         <h2 className="hstack" style={{ alignItems: 'center', gap: 12 }}>{photo.data && <img className="hero-photo" src={photo.data} alt="" />}{playerName(pl)}</h2>
         <p>{tm ? <a href={`#/espace/equipe/${tm.id}`}>{teamName(tm)}</a> : t('sans équipe')} · {pl.account_uid ? t('a son compte') : pl.parent_uids.length ? t('géré par un parent') : t('sans compte')}</p>
       </section>
+      {teamId && (k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin') && <Observations pid={pid} teamId={teamId} name={pl.prenom || playerName(pl)} canWrite={!noteRo} matchNotes={notes.data ?? null} onEditMatch={setEdit} />}
       <div className="kpis">
         <div><b>{se ? avg(se.tot.pts, se.gp) : '–'}</b><span>{t('pts / match')}</span></div>
         <div><b>{se?.gp ?? 0}</b><span>{t('matchs (feuilles)')}</span></div>
@@ -352,16 +354,6 @@ export function PlayerCard({ pid }: { pid: string }) {
         <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}` : undefined}>
           <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
           <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
-      </>}
-      {notes.data && <>
-        <h3 className="group-title mt">{t('Observations du coach')}</h3>
-        {(() => {
-          const mine = notes.data.filter((n) => n.players?.[pid]).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
-          return !mine.length ? <p className="hint">{t('Aucune observation. Ajoute-les depuis Équipe › Matchs (bouton ✎ d’un match joué).')}</p>
-            : <div className="group">{mine.map((n) => <button key={n.id} className="row note-row" onClick={() => !noteRo && setEdit(n)}>
-              <span className="grow"><span className="sub">{n.date ? fmtDay(n.date) : ''}{n.opp ? ` · ${t('contre {o}', { o: n.opp })}` : ''}</span><span className="note-txt">{n.players![pid]}</span></span>{!noteRo && <Ico n="edit" />}</button>)}</div>;
-        })()}
-        <p className="hint">{t('Visibles seulement par les coachs de l’équipe (et par l’administrateur BeHoop, en lecture).')}{noteRo ? ` ${t('Lecture seule : seuls les coachs de l’équipe écrivent les observations.')}` : ''}</p>
       </>}
       {edit && <NoteSheet n={edit} pid={pid} name={playerName(pl)} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); notes.reload(); }} />}
       <h3 className="group-title mt">Hoop Camp</h3>

@@ -274,6 +274,69 @@ service cloud.firestore {
       allow delete: if connecte() && (estSuperAdmin() || estCoachDeLequipe(resource.data.get('team_id', '')) || estAdminDuClub(resource.data.get('club_id', '')));
     }
 
+    // --- Événements du club (clubEvents/{id}) : tout le club ou plusieurs équipes -----------------
+    // Lus par les membres du club (joueurs, parents, coachs, admins). Créés par l'admin du club (tout le club ou des équipes)
+    // ou par un coach pour SES équipes seulement. Affiche en petit (thumb) dans le document, en grand dans media/poster.
+    function evtDoc(id) {
+      return get(/databases/$(database)/documents/clubEvents/$(id)).data;
+    }
+    function evtGere(clubId, teams) {
+      return estSuperAdmin() || estAdminDuClub(clubId)
+        || (teams.size() > 0 && estStaffDuClub(clubId) && teams.toSet().difference(monProfil().get('coach_team_ids', []).toSet().union(monRole() == 'coach' ? monProfil().get('team_ids', []).toSet() : [].toSet())).size() == 0);
+    }
+    function lienOk(l) {
+      return l is map && l.keys().hasOnly(['label', 'url']) && l.get('label', '') is string && l.get('label', '').size() <= 60
+        && l.url is string && l.url.size() <= 500 && l.url.matches('https?://[^ ]+');
+    }
+    match /clubEvents/{id} {
+      allow read: if connecte() && (estDuClub(resource.data.get('club_id', '')) || estSuperAdmin());
+      allow create, update: if connecte()
+                    && request.resource.data.get('club_id', '') is string && request.resource.data.get('teams', null) is list
+                    && request.resource.data.teams.size() <= 40
+                    && evtGere(request.resource.data.club_id, request.resource.data.teams)
+                    && request.resource.data.keys().hasOnly(['club_id', 'teams', 'title', 'date', 'end_date', 'time', 'end_time', 'location', 'desc', 'links', 'thumb', 'poster', 'rsvp', 'created_by', 'by_name', 'created_at', 'updated_at'])
+                    && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+                    && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                    && request.resource.data.get('end_date', '') is string && request.resource.data.get('time', '') is string && request.resource.data.get('end_time', '') is string
+                    && request.resource.data.get('location', '') is string && request.resource.data.get('location', '').size() <= 150
+                    && request.resource.data.get('desc', '') is string && request.resource.data.get('desc', '').size() <= 3000
+                    && request.resource.data.get('by_name', '') is string && request.resource.data.get('by_name', '').size() <= 60
+                    && request.resource.data.get('links', []) is list && request.resource.data.get('links', []).size() <= 5
+                    && (request.resource.data.get('links', []).size() < 1 || lienOk(request.resource.data.links[0]))
+                    && (request.resource.data.get('links', []).size() < 2 || lienOk(request.resource.data.links[1]))
+                    && (request.resource.data.get('links', []).size() < 3 || lienOk(request.resource.data.links[2]))
+                    && (request.resource.data.get('links', []).size() < 4 || lienOk(request.resource.data.links[3]))
+                    && (request.resource.data.get('links', []).size() < 5 || lienOk(request.resource.data.links[4]))
+                    && request.resource.data.get('thumb', '') is string && request.resource.data.get('thumb', '').size() < 60000
+                    && (request.resource.data.get('thumb', '') == '' || request.resource.data.thumb.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+                    && request.resource.data.get('poster', false) is bool && request.resource.data.get('rsvp', false) is bool
+                    && (resource == null ? request.resource.data.created_by == request.auth.uid
+                        : (resource.data.club_id == request.resource.data.club_id && resource.data.created_by == request.resource.data.created_by
+                           && evtGere(resource.data.club_id, resource.data.teams)));
+      allow delete: if connecte() && evtGere(resource.data.get('club_id', ''), resource.data.get('teams', []));
+      // Affiche en grand : même lecture que l'événement ; écrite par qui gère l'événement
+      match /media/{m} {
+        allow read: if connecte() && (estDuClub(evtDoc(id).get('club_id', '')) || estSuperAdmin());
+        allow create, update: if connecte() && m == 'poster' && evtGere(evtDoc(id).get('club_id', ''), evtDoc(id).get('teams', []))
+                    && request.resource.data.keys().hasOnly(['data', 'by', 'at'])
+                    && request.resource.data.data is string && request.resource.data.data.size() < 600000
+                    && request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+                    && request.resource.data.by == request.auth.uid;
+        allow delete: if connecte() && evtGere(evtDoc(id).get('club_id', ''), evtDoc(id).get('teams', []));
+      }
+      // Réponses « je viens / je ne viens pas » : une par compte. Lues par la personne et par qui gère l'événement.
+      match /replies/{uid} {
+        allow read: if connecte() && (request.auth.uid == uid || evtGere(evtDoc(id).get('club_id', ''), evtDoc(id).get('teams', [])));
+        allow create, update: if connecte() && request.auth.uid == uid && evtDoc(id).get('rsvp', false) == true
+                    && estDuClub(evtDoc(id).get('club_id', ''))
+                    && request.resource.data.keys().hasOnly(['s', 'n', 'name', 'at'])
+                    && request.resource.data.s in ['p', 'a']
+                    && request.resource.data.get('n', 1) is int && request.resource.data.get('n', 1) >= 0 && request.resource.data.get('n', 1) <= 9
+                    && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 40;
+        allow delete: if connecte() && (request.auth.uid == uid || evtGere(evtDoc(id).get('club_id', ''), evtDoc(id).get('teams', [])));
+      }
+    }
+
     // --- Présences aux entraînements (attendance/{entraînement}) ------------
     // Données de mineurs : lues et écrites par le coach de l'équipe, l'admin du club ou le super admin seulement.
     // marks : { idFicheJoueur: 'p' (présent) | 'a' (absent) | 'e' (excusé) | 'r' (retard) }.
@@ -346,6 +409,24 @@ service cloud.firestore {
                     && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 3000
                     && request.resource.data.get('players', {}) is map && request.resource.data.get('players', {}).size() <= 40
                     && request.resource.data.get('keys', {}) is map && request.resource.data.get('keys', {}).size() <= 40;
+    }
+
+    // --- Observations du coach sur un joueur, hors feuille de stats (playerNotes/{id}) ----
+    // Générales ou liées à un entraînement, un match, un amical, un tournoi. Mêmes droits que coachNotes :
+    // écrites par les coachs de l'équipe SEULEMENT ; le super admin peut les lire, sans écrire.
+    match /playerNotes/{id} {
+      allow read: if connecte() && (estCoachDeLequipe(resource.data.get('teamId', '')) || estSuperAdmin());
+      allow delete: if connecte() && estCoachDeLequipe(resource.data.get('teamId', ''));
+      allow create, update: if connecte()
+                    && request.resource.data.get('teamId', '') is string && estCoachDeLequipe(request.resource.data.teamId)
+                    && (resource == null || (resource.data.teamId == request.resource.data.teamId && resource.data.pid == request.resource.data.pid))
+                    && request.resource.data.keys().hasOnly(['teamId', 'pid', 'text', 'kind', 'date', 'by', 'by_name', 'at'])
+                    && request.resource.data.get('pid', '') is string && request.resource.data.pid.size() > 0
+                    && request.resource.data.get('text', '') is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1500
+                    && request.resource.data.get('kind', '') in ['general', 'training', 'match', 'friendly', 'tournament']
+                    && request.resource.data.get('date', '') is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                    && request.resource.data.get('by_name', '') is string && request.resource.data.get('by_name', '').size() <= 40
+                    && request.resource.data.by == request.auth.uid;
     }
 
     // --- Statistiques joueurs (référencent players/{id} via player_id) ----

@@ -174,6 +174,13 @@ test('Espace Club : observations du coach sur un match, retrouvées sur la fiche
   await page.locator('a[href^="#/espace/joueur/"]', { hasText: name }).first().click();
   await expect(page.getByText('Observations du coach')).toBeVisible();
   await expect(page.getByText('Boxer avant le rebond.')).toBeVisible();
+  // Observation libre, sans match : directement depuis la fiche
+  await page.getByRole('button', { name: /Écrire une observation/ }).click();
+  await page.getByRole('radio', { name: 'Entraînement' }).click();
+  await page.locator('.sheet textarea').fill('Très bon travail de pieds au tir.');
+  await page.locator('.sheet').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Observation enregistrée.')).toBeVisible();
+  await expect(page.locator('.obs .note-row', { hasText: 'Très bon travail de pieds au tir.' })).toContainText('Entraînement');
 });
 
 test('Convocation : le coach convoque, le joueur répond, le coach voit la réponse', async ({ page, browser }) => {
