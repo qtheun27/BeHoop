@@ -47,23 +47,51 @@ service cloud.firestore {
       return connecte() && ((request.auth.token.email == 'q.theuninck@gmail.com' && request.auth.token.email_verified == true) || monRole() == 'super_admin');
     }
 
+    // Plusieurs rôles par compte : users/{uid}.spaces (clé « club~rôle ») liste TOUS les espaces (coach d'une équipe,
+    // parent dans une autre, admin d'un club…). Les règles accordent les droits de chacun, pas seulement de l'espace actif
+    // (role/club_id à plat). coach_team_ids et admin_club_ids sont des résumés tenus à jour par le serveur (worker).
+    // Ces champs ne sont modifiables que par le serveur ou le super admin (voir users.update).
+    function aEspace(clubId, role) {
+      return (string(clubId) + '~' + role) in monProfil().get('spaces', {});
+    }
+
     function estAdminDuClub(clubId) {
-      return connecte() && monRole() == 'club_admin' && monClub() == clubId;
+      return connecte() && ((monRole() == 'club_admin' && monClub() == clubId) || aEspace(clubId, 'club_admin'));
     }
 
     function estCoachDeLequipe(teamId) {
-      return connecte() && monRole() == 'coach'
-        && monProfil().get('team_ids', []).hasAny([teamId]);
+      return connecte() && (
+        (monRole() == 'coach' && monProfil().get('team_ids', []).hasAny([teamId]))
+        || monProfil().get('coach_team_ids', []).hasAny([teamId]));
     }
 
-    function estParent() {
-      return connecte() && monRole() == 'parent';
+    // Parent dans ce club (espace actif ou un autre de ses espaces)
+    function estParentDuClub(clubId) {
+      return connecte() && ((monRole() == 'parent' && monClub() == clubId) || aEspace(clubId, 'parent'));
+    }
+
+    // Coach ou admin dans ce club (préparation des séances, schémas tactiques)
+    function estStaffDuClub(clubId) {
+      return connecte() && (((monRole() == 'coach' || monRole() == 'club_admin') && monClub() == clubId)
+        || aEspace(clubId, 'coach') || aEspace(clubId, 'club_admin'));
     }
 
     // Tout membre rattache au club (coach, joueur, parent, admin) : sert aux
     // contenus partages a l'echelle du club, comme les schemas tactiques.
     function estDuClub(clubId) {
-      return connecte() && monClub() == clubId;
+      return connecte() && (monClub() == clubId || monProfil().get('club_ids', []).hasAny([clubId]));
+    }
+
+    // L'équipe appartient à ce club (ou fiche équipe pas encore créée et je suis du club)
+    function equipeDuClub(teamId, clubId) {
+      return clubDeLequipe(teamId) == clubId || (clubDeLequipe(teamId) == '' && estDuClub(clubId));
+    }
+
+    // Champs de rôle d'un compte : écrits par le serveur (worker) uniquement
+    function rolesInchanges() {
+      return request.resource.data.get('role', '') == resource.data.get('role', '')
+        && request.resource.data.get('club_id', '') == resource.data.get('club_id', '')
+        && unchanged(['spaces', 'club_ids', 'team_ids', 'coach_team_ids', 'admin_club_ids', 'clubs']);
     }
 
     // Club auquel appartient une equipe, ou '' si la fiche equipe n'existe
@@ -111,7 +139,8 @@ service cloud.firestore {
                     || estAdminDuClub(resource.data.get('club_id', ''))
                     // Compte avec plusieurs espaces (rôles, clubs) : visible par l'admin de chacun de ses clubs
                     || (monRole() == 'club_admin' && monClub() in resource.data.get('club_ids', []))
-                    || (monRole() == 'coach' && resource.data.get('team_id', '') in monProfil().team_ids)
+                    || resource.data.get('club_ids', []).hasAny(monProfil().get('admin_club_ids', []))
+                    || (monRole() == 'coach' && resource.data.get('team_id', '') in monProfil().get('team_ids', []))
                   );
 
       // Création du profil UNIQUEMENT si une invitation valide existe pour
@@ -125,11 +154,11 @@ service cloud.firestore {
                         || (request.resource.data.get('role', '') == 'parent' && get(/databases/$(database)/documents/invitations/$(monEmail())).data.role == 'player'))
                     && request.resource.data.get('club_id', '') == get(/databases/$(database)/documents/invitations/$(monEmail())).data.club_id;
 
-      allow update: if request.auth.uid == uid
-                      && request.resource.data.get('role', '') == resource.data.get('role', '')
-                      && request.resource.data.get('club_id', '') == resource.data.get('club_id', '')
+      // Rôles et espaces : seulement via le serveur (worker) ou le super admin. Le compte lui-même (nom, enfants liés)
+      // et l'admin de son club ne changent pas ces champs.
+      allow update: if (request.auth.uid == uid && rolesInchanges())
                     || estSuperAdmin()
-                    || estAdminDuClub(resource.data.get('club_id', ''));
+                    || (estAdminDuClub(resource.data.get('club_id', '')) && rolesInchanges());
 
       allow delete: if estSuperAdmin() || estAdminDuClub(resource.data.get('club_id', ''));
     }
@@ -151,10 +180,9 @@ service cloud.firestore {
                     || (connecte() && request.resource.data.get('account_uid', '') == request.auth.uid)
                     // Un parent qui ajoute un enfant depuis son espace
                     || (
-                         estParent()
+                         estParentDuClub(request.resource.data.get('club_id', ''))
                          && request.auth.uid in request.resource.data.get('parent_uids', [])
                          && request.resource.data.get('account_uid', '') == ''
-                         && request.resource.data.get('club_id', '') == monClub()
                        );
 
       allow update: if estSuperAdmin()
@@ -165,8 +193,7 @@ service cloud.firestore {
                     // Un parent qui se lie lui-même à un enfant déjà créé
                     // (sans compte, sans parent) depuis son propre espace.
                     || (
-                         estParent()
-                         && resource.data.get('club_id', '') == monClub()
+                         estParentDuClub(resource.data.get('club_id', ''))
                          && resource.data.get('account_uid', '') == ''
                          && resource.data.get('parent_uids', []).size() == 0
                          && request.auth.uid in request.resource.data.get('parent_uids', [])
@@ -203,6 +230,25 @@ service cloud.firestore {
                     || resource.data.get('created_by', '') == request.auth.uid;
     }
 
+    // --- Présences aux entraînements (attendance/{entraînement}) ------------
+    // Données de mineurs : lues et écrites par le coach de l'équipe, l'admin du club ou le super admin seulement.
+    // marks : { idFicheJoueur: 'p' (présent) | 'a' (absent) | 'e' (excusé) | 'r' (retard) }.
+    function presEquipe(trainingId) {
+      return exists(/databases/$(database)/documents/trainings/$(trainingId))
+        ? get(/databases/$(database)/documents/trainings/$(trainingId)).data.get('team_id', '') : '';
+    }
+    function presGere(teamId) {
+      return estSuperAdmin() || estCoachDeLequipe(teamId) || estAdminDuClub(clubDeLequipe(teamId));
+    }
+    match /attendance/{trainingId} {
+      allow read, delete: if connecte() && presGere(resource.data.get('team_id', ''));
+      allow create, update: if connecte()
+                    && request.resource.data.get('team_id', '') == presEquipe(trainingId)
+                    && presGere(request.resource.data.get('team_id', ''))
+                    && request.resource.data.keys().hasOnly(['team_id', 'date', 'marks', 'updated', 'by'])
+                    && request.resource.data.get('marks', {}) is map && request.resource.data.get('marks', {}).size() <= 60;
+    }
+
     // --- Statistiques joueurs (référencent players/{id} via player_id) ----
     match /player_stats/{statId} {
       allow read: if connecte() && (
@@ -227,12 +273,12 @@ service cloud.firestore {
     match /drills/{drillId} {
       allow read: if estSuperAdmin() || estDuClub(resource.data.get('club_id', ''));
       allow create: if estSuperAdmin()
-                    || ((monRole() == 'coach' || monRole() == 'club_admin') && estDuClub(request.resource.data.get('club_id', ''))
+                    || (estStaffDuClub(request.resource.data.get('club_id', ''))
                         && request.resource.data.get('created_by', '') == request.auth.uid
                         && request.resource.data.get('name', '') is string && request.resource.data.name.size() <= 80
                         && request.resource.data.get('desc', '') is string && request.resource.data.desc.size() <= 2000);
       allow update, delete: if estSuperAdmin()
-                    || ((monRole() == 'coach' || monRole() == 'club_admin') && estDuClub(resource.data.get('club_id', '')));
+                    || estStaffDuClub(resource.data.get('club_id', ''));
     }
 
     // --- Vidéo d'explication épinglée par chaque utilisateur pour lui-même (id : {uid}_{exercice}) ---
@@ -263,12 +309,10 @@ service cloud.firestore {
                   || estCoachDeLequipe(resource.data.get('team_id', ''));
 
       allow create: if estSuperAdmin()
-                    || ((monRole() == 'coach' || monRole() == 'club_admin')
-                        && estDuClub(request.resource.data.get('club_id', '')));
+                    || estStaffDuClub(request.resource.data.get('club_id', ''));
 
       allow update, delete: if estSuperAdmin()
-                    || ((monRole() == 'coach' || monRole() == 'club_admin')
-                        && estDuClub(resource.data.get('club_id', '')))
+                    || estStaffDuClub(resource.data.get('club_id', ''))
                     || estCoachDeLequipe(resource.data.get('team_id', ''))
                     // Repli : l'auteur du schema peut toujours le gerer.
                     || resource.data.get('created_by', '') == request.auth.uid;
@@ -323,7 +367,7 @@ service cloud.firestore {
     match /joinCodes/{code} {
       allow get: if connecte();
       allow list: if estSuperAdmin() || estDuClub(resource.data.get('club_id', ''));
-      allow create: if (estCoachDeLequipe(request.resource.data.get('team_id', '')) && request.resource.data.get('club_id', '') == monClub())
+      allow create: if (estCoachDeLequipe(request.resource.data.get('team_id', '')) && equipeDuClub(request.resource.data.get('team_id', ''), request.resource.data.get('club_id', '')))
                     || estAdminDuClub(request.resource.data.get('club_id', '')) || estSuperAdmin();
       allow delete: if estCoachDeLequipe(resource.data.get('team_id', '')) || estAdminDuClub(resource.data.get('club_id', '')) || estSuperAdmin();
     }
@@ -333,7 +377,7 @@ service cloud.firestore {
     match /hoopcamp_assign/{id} {
       allow read: if estSuperAdmin() || estDuClub(resource.data.get('club_id', ''));
       allow create: if estSuperAdmin()
-                    || (estCoachDeLequipe(request.resource.data.get('team_id', '')) && request.resource.data.get('club_id', '') == monClub())
+                    || (estCoachDeLequipe(request.resource.data.get('team_id', '')) && equipeDuClub(request.resource.data.get('team_id', ''), request.resource.data.get('club_id', '')))
                     || estAdminDuClub(request.resource.data.get('club_id', ''));
       allow update, delete: if estSuperAdmin()
                     || estCoachDeLequipe(resource.data.get('team_id', ''))

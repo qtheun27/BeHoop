@@ -180,8 +180,8 @@ function SpaceEntry() {
   return (
     <a className="space-entry" href="#/espace">
       <span className="se-court" aria-hidden />
-      <span className="grow"><span className="se-badge">{t('Espace Club')}</span><b>{t('Gérer mon club et mes équipes')}</b>
-        <small>{t('Effectif, séances, Hoop Camp, Playbook.')}</small></span>
+      <span className="grow"><span className="se-badge">{t('Espace Club')}</span><b>{t('Ton espace coach est dans l’Espace Club')}</b>
+        <small>{t('Joueurs, matchs et stats, agenda et présences, Hoop Camp, Playbook. Ici, le Vestiaire reste ton côté famille et supporter.')}</small></span>
       <span className="chev">›</span>
     </a>
   );

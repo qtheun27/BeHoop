@@ -68,4 +68,6 @@ await db.doc(`hoopcamp/${uid.joueur}/days/${iso(2)}`).set({ date: iso(2), progra
 await db.doc(`hoopcamp/${uid.joueur}/days/${iso(1)}`).set({ date: iso(1), program: 'camp-1', team_id: T, items: [it('ech-talons-fesses', 'echauffement'), it('dri-crossover-sur-place', 'technique'), it('fin-mikan', 'technique'), it('ret-ischios', 'retour')],
   checks: { 'ech-talons-fesses': 1, 'dri-crossover-sur-place': 1, 'fin-mikan': 1 } });
 await db.collection('trainings').doc('demo-tr').set({ team_id: T, date: iso(-2), start_time: '18:00', end_time: '19:30', location: 'Salle de Loncin', created_by: uid.responsable });
+// Entraînement passé (il y a 3 jours) : présences à prendre
+await db.collection('trainings').doc('demo-tr-passe').set({ team_id: T, date: iso(3), start_time: '18:00', end_time: '19:30', location: 'Salle de Loncin', created_by: uid.responsable });
 console.log('✅ Démo chargée :', Object.entries(users).filter(([k]) => k !== '_note').map(([k, u]: any) => `${k} = ${u.email}`).join(' · '));

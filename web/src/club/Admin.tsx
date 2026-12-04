@@ -55,7 +55,7 @@ function Invitations({ clubId }: { clubId: string }) {
   return (
     <>
       {/* Les membres entrent par la demande d'accès BeHoop ou le QR code d'équipe ; l'invitation e-mail reste pour le super admin */}
-      {!s.isAdmin ? <p className="hint">{t('Joueurs, parents et coachs rejoignent le club en demandant l’accès à leur équipe sur BeHoop, ou avec le QR code de l’équipe (Effectif). Tu acceptes les demandes ici et dans le Vestiaire.')}</p> : (
+      {!s.isAdmin ? <p className="hint">{t('Joueurs, parents et coachs rejoignent le club en demandant l’accès à leur équipe sur BeHoop, ou avec le QR code de l’équipe (Équipe › Joueurs). Tu acceptes les demandes sur le Banc et dans le Vestiaire.')}</p> : (
       <div className="form card-form">
         <input className="field" type="email" inputMode="email" placeholder={t('Adresse e-mail')} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as A.Role })}>

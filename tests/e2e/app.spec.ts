@@ -108,9 +108,30 @@ test('Espace Club : le joueur coche, le coach valide', async ({ page }) => {
 test('Espace Club : le coach voit l’assiduité et valide', async ({ page }) => {
   await login(page, 'responsable');
   await page.goto('/app/#/espace/equipe/51656');
+  await page.getByRole('tab', { name: 'Hoop Camp' }).click();
   await expect(page.getByText('Assiduité (4 dernières semaines)')).toBeVisible();
   await page.getByRole('link', { name: 'À valider' }).first().click();
   await expect(page.getByText('Validation du soir')).toBeVisible();
   await page.getByRole('button', { name: 'Maîtrisé' }).first().click();
   await expect(page.getByRole('button', { name: 'Maîtrisé', pressed: true }).first()).toBeVisible();
+});
+
+test('Espace Club : le coach prend les présences et ouvre la fiche d’un joueur', async ({ page }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace');
+  await expect(page.getByText('À faire')).toBeVisible();
+  await expect(page.getByText('1 entraînement sans présences')).toBeVisible();
+  await page.goto('/app/#/espace/agenda');
+  await page.getByRole('button', { name: 'Voir les 3 dernières semaines' }).click();
+  await page.getByRole('button', { name: 'Présences', exact: true }).click();
+  await page.getByRole('button', { name: 'Tous présents' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Présences enregistrées.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '✓ 2/2' })).toBeVisible();
+  // Équipe › Joueurs → fiche joueur (présences comptées)
+  await page.goto('/app/#/espace/equipe/51656');
+  await page.getByRole('tab', { name: 'Joueurs' }).click();
+  await page.locator('a[href^="#/espace/joueur/"]').first().click();
+  await expect(page.getByText('Fiche joueur')).toBeVisible();
+  await expect(page.getByText('1/1')).toBeVisible();
 });

@@ -1,4 +1,5 @@
-// Espace coach d'une équipe : joueurs, entraînements, Hoop Camp (envoyer un programme, assiduité, classement facultatif).
+// Morceaux de l'espace Équipe (TeamHub) : liste des joueurs, entraînements (Agenda), Hoop Camp de l'équipe (envoyer un programme,
+// assiduité, classement facultatif), QR code d'équipe.
 import { useEffect, useMemo, useState } from 'react';
 import { useSession } from '../lib/session';
 import { t, tn, locale } from '../lib/i18n';
@@ -14,37 +15,13 @@ import * as A from './api';
 import { useClub, playerName } from './ctx';
 import { ProgCard } from './HoopCamp';
 import { pendingOf } from './Validate';
+import type { PlayerSeason } from './teamStats';
 import { TrainingSheet, planMin } from './Prep';
 import qrcode from 'qrcode-generator';
 
 const GOAL_FR: Record<Goal, string> = { main_faible: 'Main faible', dribble: 'Dribble', tir: 'Tir', finition: 'Finitions', passe: 'Passes', defense: 'Défense',
   physique: 'Physique', coordination: 'Coordination', jeu: 'Comprendre le jeu' };
 export const fmtDay = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
-
-export function TeamSpace({ teamId }: { teamId: string }) {
-  const k = useClub();
-  const tm = k.team(teamId);
-  const [tab, setTab] = useState<'joueurs' | 'entrainements' | 'hoopcamp'>('hoopcamp');
-  const players = useAsync(() => A.playersOfTeam(teamId), [teamId]);
-  const canEdit = k.me?.role === 'coach' ? (k.me.team_ids ?? []).includes(teamId) : k.me?.role === 'club_admin' || k.me?.role === 'super_admin';
-  return (
-    <>
-      <section className="hc-hero small">
-        <div className="hc-kick"><Ico n="users" />{t('Mon équipe')}</div>
-        <h2>{tm?.cat ?? teamId}</h2>
-        <p><a href={`#/equipe/${teamId}`}>{t('Voir l’équipe sur BeHoop (matchs, classement)')} ›</a></p>
-        <p><a href={`#/stats-saison/${teamId}`}>{t('Stats de la saison')} ›</a></p>
-      </section>
-      <NextGame teamId={teamId} />
-      <div className="seg work-seg" role="tablist">
-        {([['hoopcamp', 'Hoop Camp'], ['joueurs', 'Joueurs'], ['entrainements', 'Entraînements']] as const).map(([id, l]) => <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => setTab(id)}>{t(l)}</button>)}
-      </div>
-      {tab === 'joueurs' && <Roster teamId={teamId} players={players.data} reload={players.reload} canEdit={canEdit} />}
-      {tab === 'entrainements' && <Trainings teamIds={[teamId]} canEdit={canEdit} />}
-      {tab === 'hoopcamp' && (players.data ? <TeamCamp teamId={teamId} players={players.data} canEdit={canEdit} /> : <Skeleton n={2} />)}
-    </>
-  );
-}
 
 /** Prochain match de l'équipe (données BeHoop) */
 export function NextGame({ teamId }: { teamId: string }) {
@@ -64,7 +41,7 @@ export function NextGame({ teamId }: { teamId: string }) {
   );
 }
 
-function Roster({ teamId, players, reload, canEdit }: { teamId: string; players?: A.Player[]; reload: () => void; canEdit: boolean }) {
+export function Roster({ teamId, players, reload, canEdit, season }: { teamId: string; players?: A.Player[]; reload: () => void; canEdit: boolean; season?: Map<string, PlayerSeason> }) {
   const s = useSession();
   const k = useClub();
   const [add, setAdd] = useState(false);
@@ -76,8 +53,8 @@ function Roster({ teamId, players, reload, canEdit }: { teamId: string; players?
       {!players.length && <Empty ill="users" title={t('Aucun joueur pour l’instant')} text={t('Les joueurs apparaissent quand l’admin du club les invite, ou ajoute-les ici.')} />}
       <div className="group">
         {players.sort((a, b) => playerName(a).localeCompare(playerName(b))).map((p) => (
-          <a key={p.id} className="row" href={`#/espace/hoopcamp/${p.id}`}>
-            <span className="grow"><span className="nm">{playerName(p)}</span><span className="sub">{p.account_uid ? t('a son compte') : p.parent_uids.length ? t('géré par un parent') : t('sans compte')}</span></span>
+          <a key={p.id} className="row" href={`#/espace/joueur/${p.id}`}>
+            <span className="grow"><span className="nm">{playerName(p)}</span><span className="sub">{season?.get(p.id) ? `${t('{p} pts / match', { p: (season.get(p.id)!.tot.pts / season.get(p.id)!.gp).toFixed(1).replace('.0', '') })} · ${tn(season.get(p.id)!.gp, '{n} match', '{n} matchs')} · ` : ''}{p.account_uid ? t('a son compte') : p.parent_uids.length ? t('géré par un parent') : t('sans compte')}</span></span>
             <span className="chev">›</span>
           </a>
         ))}
@@ -133,7 +110,7 @@ export function Trainings({ teamIds, canEdit }: { teamIds: string[]; canEdit: bo
 }
 
 // ---------- Hoop Camp de l'équipe ----------
-function TeamCamp({ teamId, players, canEdit }: { teamId: string; players: A.Player[]; canEdit: boolean }) {
+export function TeamCamp({ teamId, players, canEdit }: { teamId: string; players: A.Player[]; canEdit: boolean }) {
   const k = useClub();
   const as = useAsync(() => A.assignsOf(k.me!.club_id, teamId), [teamId]);
   const [send, setSend] = useState(false);

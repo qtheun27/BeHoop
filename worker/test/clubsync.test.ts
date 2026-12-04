@@ -70,3 +70,13 @@ describe('rôles du club → équipes BeHoop, dans les deux sens', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('Résumés multi-rôle (lus par les règles Firestore)', () => {
+  it('équipes coachées et clubs administrés de tous les espaces', async () => {
+    const { summary } = await import('../src/club');
+    expect(summary({
+      'c1~parent': { club_id: 'c1', role: 'parent' }, 'c1~coach': { club_id: 'c1', role: 'coach', team_ids: ['t2', 't3'] },
+      'c2~coach': { club_id: 'c2', role: 'coach', team_ids: ['t9'] }, 'c4~club_admin': { club_id: 'c4', role: 'club_admin' }, 'c5~player': { club_id: 'c5', role: 'player' },
+    })).toEqual({ club_ids: ['c1', 'c2', 'c4', 'c5'], coach_team_ids: ['t2', 't3', 't9'], admin_club_ids: ['c4'] });
+  });
+});

@@ -164,3 +164,59 @@ describe('Préparation des séances', () => {
     await assertFails(setDoc(doc(as('joueur'), 'exvideos', 'joueur_h-d'), { uid: 'joueur', ref: 'h-d', url: 'clip:clips/coach/abc123.mp4' }));
   });
 });
+
+describe('Plusieurs rôles sur un même compte (tous les espaces comptent)', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      // Espace actif : parent dans c1 ; aussi coach de t2 (c1), joueur dans c3, admin de c4
+      await setDoc(doc(db, 'users', 'multi'), { role: 'parent', club_id: 'c1', team_ids: [], club_ids: ['c1', 'c3', 'c4'],
+        spaces: { 'c1~parent': { club_id: 'c1', role: 'parent' }, 'c1~coach': { club_id: 'c1', role: 'coach', team_ids: ['t2'] },
+          'c3~player': { club_id: 'c3', role: 'player' }, 'c4~club_admin': { club_id: 'c4', role: 'club_admin' } },
+        coach_team_ids: ['t2'], admin_club_ids: ['c4'] });
+      await setDoc(doc(db, 'teams', 't2'), { club_id: 'c1', coach_uids: ['multi'] });
+      await setDoc(doc(db, 'teams', 't4'), { club_id: 'c4' });
+      await setDoc(doc(db, 'players', 'p2'), { club_id: 'c1', team_id: 't2', account_uid: '', parent_uids: [] });
+      await setDoc(doc(db, 'players', 'p1'), { club_id: 'c1', team_id: 't1', account_uid: '', parent_uids: [] });
+      await setDoc(doc(db, 'trainings', 'tr2'), { team_id: 't2', date: '2026-12-10' });
+      await setDoc(doc(db, 'trainings', 'tr1'), { team_id: 't1', date: '2026-12-10' });
+      await setDoc(doc(db, 'trainings', 'tr4'), { team_id: 't4', date: '2026-12-10' });
+    });
+  });
+  it('coach de t2 même si l’espace actif est parent', async () => {
+    await assertSucceeds(getDoc(doc(as('multi'), 'players', 'p2')));
+    await assertSucceeds(setDoc(doc(as('multi'), 'trainings', 'trx'), { team_id: 't2', created_by: 'multi' }));
+    await assertFails(setDoc(doc(as('multi'), 'trainings', 'try'), { team_id: 't1', created_by: 'multi' }));
+    await assertFails(getDoc(doc(as('multi'), 'players', 'p1')));
+  });
+  it('admin de c4 même si l’espace actif est ailleurs ; pas admin de c1', async () => {
+    await assertSucceeds(updateDoc(doc(as('multi'), 'teams', 't4'), { name: 'U16' }));
+    await assertFails(updateDoc(doc(as('multi'), 'teams', 't2'), { name: 'U16' }));
+  });
+  it('parent dans c1 : lie une fiche enfant libre de son club seulement', async () => {
+    await assertSucceeds(updateDoc(doc(as('multi'), 'players', 'p1'), { parent_uids: ['multi'] }));
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'players', 'p9'), { club_id: 'c9', team_id: 't9', account_uid: '', parent_uids: [] }));
+    await assertFails(updateDoc(doc(as('multi'), 'players', 'p9'), { parent_uids: ['multi'] }));
+  });
+  it('personne ne s’ajoute un rôle ou une équipe lui-même (ni l’admin du club)', async () => {
+    await assertFails(updateDoc(doc(as('coach'), 'users', 'coach'), { team_ids: ['t1', 't9'] }));
+    await assertFails(updateDoc(doc(as('coach'), 'users', 'coach'), { coach_team_ids: ['t9'] }));
+    await assertFails(updateDoc(doc(as('coach'), 'users', 'coach'), { spaces: { 'c1~club_admin': { club_id: 'c1', role: 'club_admin' } } }));
+    await assertFails(updateDoc(doc(as('multi'), 'users', 'multi'), { admin_club_ids: ['c4', 'c1'] }));
+    await assertFails(updateDoc(doc(as('admin'), 'users', 'coach'), { team_ids: ['t1', 't9'] }));
+    await assertSucceeds(updateDoc(doc(as('coach'), 'users', 'coach'), { display_name: 'Coach Max' }));
+  });
+  it('présences : coach de l’équipe et admin du club seulement', async () => {
+    const m = { team_id: 't2', date: '2026-12-10', marks: { p2: 'p' } };
+    await assertSucceeds(setDoc(doc(as('multi'), 'attendance', 'tr2'), m));
+    await assertSucceeds(getDoc(doc(as('multi'), 'attendance', 'tr2')));
+    await assertFails(setDoc(doc(as('multi'), 'attendance', 'tr1'), { ...m, team_id: 't1' }));
+    // équipe qui ne correspond pas à l'entraînement
+    await assertFails(setDoc(doc(as('multi'), 'attendance', 'tr1'), m));
+    await assertFails(getDoc(doc(as('coach'), 'attendance', 'tr2')));
+    await assertSucceeds(setDoc(doc(as('admin'), 'attendance', 'tr1'), { team_id: 't1', date: '2026-12-10', marks: { p1: 'a' } }));
+    await assertFails(setDoc(doc(as('admin'), 'attendance', 'tr4'), { ...m, team_id: 't4' }));
+    await assertSucceeds(setDoc(doc(as('multi'), 'attendance', 'tr4'), { ...m, team_id: 't4' }));
+    await assertFails(setDoc(doc(as('multi'), 'attendance', 'tr2'), { ...m, extra: 1 }));
+  });
+});

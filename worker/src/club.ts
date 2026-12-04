@@ -9,6 +9,16 @@ export interface Space { club_id: string; role: string; club_name?: string; team
 const ROLES = ['club_admin', 'coach', 'player', 'parent', 'super_admin'];
 export const key = (club: string, role: string) => `${club}~${role}`;
 
+/** Résumés lus par les règles Firestore pour accorder les droits de TOUS les espaces d'un compte (pas seulement l'actif) */
+export function summary(spaces: Record<string, Space>) {
+  const v = Object.values(spaces);
+  return {
+    club_ids: [...new Set(v.map((s) => s.club_id))],
+    coach_team_ids: [...new Set(v.filter((s) => s.role === 'coach').flatMap((s) => (s.team_ids ?? []).map(String)))],
+    admin_club_ids: [...new Set(v.filter((s) => s.role === 'club_admin').map((s) => s.club_id))],
+  };
+}
+
 /** Tous les espaces d'un compte (anciens formats compris : un seul rôle à plat, ou `clubs` par club) */
 export function spacesOf(u: any): Record<string, Space> {
   const out: Record<string, Space> = {};
@@ -28,11 +38,11 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
   const save = async (uid: string, u: any, spaces: Record<string, Space>, active: string | null, extra: Record<string, unknown> = {}) => {
     const keys = Object.keys(spaces);
     // Plus aucun espace : le compte reste (sans rôle), pour pouvoir lui en redonner un
-    if (!keys.length) { await fs.set(`users/${uid}`, { role: '', club_id: '', club_name: '', team_ids: [], children_player_ids: [], spaces: {}, club_ids: [], email: u?.email ?? extra.email ?? '', display_name: u?.display_name || extra.name || '' } as any, false); return; }
+    if (!keys.length) { await fs.set(`users/${uid}`, { role: '', club_id: '', club_name: '', team_ids: [], children_player_ids: [], spaces: {}, club_ids: [], coach_team_ids: [], admin_club_ids: [], email: u?.email ?? extra.email ?? '', display_name: u?.display_name || extra.name || '' } as any, false); return; }
     const a = spaces[active && spaces[active] ? active : keys.includes(key(String(u?.club_id), u?.role)) ? key(String(u.club_id), u.role) : keys[0]];
     await fs.set(`users/${uid}`, {
       role: a.role, club_id: a.club_id, club_name: a.club_name ?? '', team_ids: a.team_ids ?? [], children_player_ids: a.children_player_ids ?? [],
-      spaces: spaces as any, club_ids: [...new Set(keys.map((k) => spaces[k].club_id))],
+      spaces: spaces as any, ...summary(spaces),
       email: u?.email ?? extra.email ?? '', display_name: u?.display_name || extra.name || '', ...(u ? {} : { created_at: new Date() }),
     } as any, false);
   };
@@ -50,6 +60,12 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
   const sync = async (uid: string) => {
     const u = await fs.get<any>(`users/${uid}`);
     const sp = Object.values(spacesOf(u));
+    // Comptes enregistrés avant les résumés multi-rôle : on les complète (même contenu, aucun droit en plus)
+    if (u?.role && sp.length) {
+      const sum = summary(spacesOf(u)), same = (a: unknown, b: string[]) => Array.isArray(a) && a.length === b.length && b.every((x) => a.map(String).includes(x));
+      if (!same(u.coach_team_ids, sum.coach_team_ids) || !same(u.admin_club_ids, sum.admin_club_ids) || !same(u.club_ids, sum.club_ids) || !u.spaces)
+        await fs.set(`users/${uid}`, { ...sum, spaces: spacesOf(u) } as any);
+    }
     const want = new Map<string, { role: 'responsable' | 'membre'; relation: string }>();
     let complete = true;
     for (const s of sp) if (s.role === 'coach') for (const t of s.team_ids ?? []) want.set(String(t), { role: 'responsable', relation: 'coach' });

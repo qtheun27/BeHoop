@@ -105,13 +105,14 @@ export function HoopCampPage({ pid }: { pid: string }) {
   const isSelf = pv ? pv.role === 'player' : p.account_uid === uid;
   const isParent = pv ? pv.role === 'parent' : p.parent_uids.includes(uid);
   const canCheck = isSelf || (isParent && !p.account_uid);
-  const canValidate = isParent || k.me?.role === 'coach';
+  // Coach de l'équipe du joueur (aussi quand il est en plus admin du club, ou parent d'un autre enfant)
+  const isCoach = !!p.team_id && k.coachTeamIds.includes(p.team_id);
+  const canValidate = isParent || isCoach;
   const team = k.team(p.team_id);
   // Profil et programme : le joueur lui-même, un parent lié ou le coach de son équipe
-  const isCoach = k.me?.role === 'coach' && !!p.team_id && (k.me.team_ids ?? []).includes(p.team_id);
   const canSetup = isSelf || isParent || isCoach;
   if ((!c.camp?.profile || !c.prog) && !canSetup) return <Empty ill="lock" title={t('{n} n’a pas encore commencé de Hoop Camp', { n: p.prenom })}
-    text={k.me?.role === 'coach' ? t('Envoie-lui un programme depuis ton équipe : il le démarrera avec son profil.') : t('Le joueur ou son parent le démarre depuis son compte. Pour essayer, invite-toi comme parent avec une autre adresse ou utilise le QR code de l’équipe.')} />;
+    text={k.coachTeamIds.length ? t('Envoie-lui un programme depuis ton équipe : il le démarrera avec son profil.') : t('Le joueur ou son parent le démarre depuis son compte. Pour essayer, invite-toi comme parent avec une autre adresse ou utilise le QR code de l’équipe.')} />;
   if (!c.camp?.profile || !c.prog || (edit && canSetup)) return <Setup p={p} camp={c.camp ?? null} defAge={ageOfTeam(team) ?? 'U14'} by={uid} from={isSelf ? 'player' : isParent ? 'parent' : 'coach'} onDone={() => setEdit(false)} onCancel={c.camp?.profile ? () => setEdit(false) : undefined} />;
   const { day, st } = c;
   const exists = !!c.exists;

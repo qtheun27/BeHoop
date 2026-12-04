@@ -251,7 +251,8 @@ function Roster({ st, keeper, staff, teamId, clubSpace, onSave }: { st: LiveStat
   const save = async (next: RosterPlayer[]) => {
     const sorted = [...next].sort((a, b) => (+a.n || 999) - (+b.n || 999));
     setR(sorted); await onSave(sorted);
-    await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }).catch(() => {});
+    // merge : garde les liens nom → fiche joueur faits par le coach dans l'Espace Club (links)
+    await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
   };
   const add = () => {
     const nn = n.trim().slice(0, 3), nm = name.trim().slice(0, 30);
@@ -338,7 +339,8 @@ function ImportOfficial({ st, us, them, official, gameId, teamId, onClose, onSav
     const sorted = [...roster].sort((a, b) => (+a.n || 999) - (+b.n || 999));
     try {
       await onSave({ roster: sorted, ev: ev.slice(0, 1500), imported: true, shots: has.att || !!st.shots, quarters: { us: teams[side]?.quarters ?? [], them: teams[1 - side]?.quarters ?? [] } });
-      await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }).catch(() => {});
+      // merge : garde les liens nom → fiche joueur faits par le coach dans l'Espace Club (links)
+    await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
     } catch { setPhase('review'); }
   };
   const num = (v: number, f: (n: number) => void, label: string) => <input className="field" inputMode="numeric" aria-label={label} value={v} onChange={(e) => f(Math.max(0, Math.min(99, Number(e.target.value.replace(/\D/g, '')) || 0)))} />;

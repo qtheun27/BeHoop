@@ -17,8 +17,14 @@ interface ClubCtx {
   club: Club | null;
   /** Mes joueurs : ma propre fiche (joueur) ou mes enfants (parent) */
   players: A.Player[];
-  /** Équipes qui me concernent (coach : les siennes ; joueur/parent : celles des joueurs ; admin : toutes) */
+  /** Équipes qui me concernent (coach : les siennes ; joueur/parent : celles des joueurs ; admin : toutes, les miennes d'abord) */
   teamIds: string[];
+  /** Équipes que je coache dans ce club (un admin peut aussi être coach) */
+  coachTeamIds: string[];
+  /** Je gère tout le club (admin du club ou super admin) */
+  isClubAdmin: boolean;
+  /** Je peux gérer cette équipe (coach de l'équipe, admin du club) */
+  canEdit: (teamId: string | null | undefined) => boolean;
   team: (id: string | null | undefined) => Team | undefined;
   clubName: (id: string) => string;
   reload: () => Promise<void>;
@@ -38,16 +44,23 @@ export const useClub = () => useContext(Ctx);
 export function ClubProvider({ children }: { children: ReactNode }) {
   const s = useSession();
   const [preview, setPrev] = useState<Preview | null>(() => readJson<Preview>(PREVIEW_KEY));
-  const [st, set] = useState<Omit<ClubCtx, 'reload' | 'team' | 'preview' | 'setPreview' | 'manageClub'>>({ loading: true, me: null, inv: null, club: null, players: [], teamIds: [], clubName: (id) => id });
+  const [st, set] = useState<Omit<ClubCtx, 'reload' | 'team' | 'preview' | 'setPreview' | 'manageClub' | 'canEdit'>>({ loading: true, me: null, inv: null, club: null, players: [], teamIds: [], coachTeamIds: [], isClubAdmin: false, clubName: (id) => id });
   const load = useCallback(async () => {
     const u = s.user;
-    if (!u) { set({ loading: false, me: null, inv: null, club: null, players: [], teamIds: [], clubName: (id) => id }); return; }
+    if (!u) { set({ loading: false, me: null, inv: null, club: null, players: [], teamIds: [], coachTeamIds: [], isClubAdmin: false, clubName: (id) => id }); return; }
     const real = await A.getMe(u.uid).catch(() => null);
     // Super admin : toujours en mode « tous les clubs », séparé de ses rôles personnels (parent, joueur… qui sont dans le Vestiaire).
     // Il choisit le club à gérer (gardé sur l'appareil) ; club_id vide = écran de choix du club. Aucun rôle n'est ajouté à son compte.
     let manage = ''; try { manage = sessionStorage.getItem(MANAGE_KEY) ?? localStorage.getItem(MANAGE_KEY) ?? ''; } catch { /* */ }
     const pv = s.isAdmin && manage ? preview : null;
     let me: A.ClubUser | null = s.isAdmin ? { ...(real ?? {}), uid: u.uid, role: 'super_admin', club_id: manage, team_ids: [], children_player_ids: [], spaces: A.spacesOf(real) } as A.ClubUser : real;
+    // Plusieurs rôles dans le même club (admin ET coach, coach ET parent…) : l'Espace Club réunit les rôles de gestion du club
+    // actif (admin : tout le club ; coach : ses équipes, de tous ses espaces coach du club). Parent et joueur restent au Vestiaire.
+    if (me && !s.isAdmin) {
+      const here = Object.values(A.spacesOf(me)).filter((x) => x.club_id === me!.club_id);
+      const adm = here.some((x) => x.role === 'club_admin'), coached = [...new Set(here.filter((x) => x.role === 'coach').flatMap((x) => x.team_ids ?? []))];
+      if (adm || coached.length || here.some((x) => x.role === 'coach')) me = { ...me, role: adm ? 'club_admin' : 'coach', team_ids: coached } as A.ClubUser;
+    }
     // Aperçu « Voir comme » : le club tel que le voit ce rôle (lecture seule)
     if (me && pv) me = { ...me, role: pv.role, team_ids: pv.role === 'coach' && pv.team ? [pv.team] : [], display_name: pv.label ?? '' } as A.ClubUser;
     // Invitation en attente (aussi pour un compte déjà dans un autre club : il pourra rejoindre ce club en plus)
@@ -61,10 +74,12 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     if (pv && (pv.role === 'player' || pv.role === 'parent')) { const p = pv.player ? await A.getPlayer(pv.player).catch(() => null) : null; players = p ? [p] : []; }
     else if (me?.role === 'player') players = (await A.myPlayerCards(u.uid).catch(() => [])).filter((p) => p.club_id === me.club_id);
     if (me?.role === 'parent') players = (await A.childrenOf(u.uid).catch(() => [])).filter((p) => p.club_id === me.club_id);
-    const teamIds = me?.role === 'coach' ? me.team_ids ?? []
-      : me?.role === 'club_admin' || me?.role === 'super_admin' ? (club?.teams ?? []).map((t) => String(t.id))
+    const coachTeamIds = me?.role === 'coach' || me?.role === 'club_admin' ? (me.team_ids ?? []).map(String) : [];
+    const isClubAdmin = me?.role === 'club_admin' || me?.role === 'super_admin';
+    const teamIds = me?.role === 'coach' ? coachTeamIds
+      : isClubAdmin ? [...new Set([...coachTeamIds, ...(club?.teams ?? []).map((t) => String(t.id))])]
         : [...new Set(players.map((p) => p.team_id).filter((x): x is string => !!x))];
-    set({ loading: false, me, inv, club, players, teamIds, clubName: (id: string) => clubs.find((c) => String(c.id) === id)?.name ?? Object.values(A.spacesOf(me)).find((x) => x.club_id === id)?.club_name ?? id });
+    set({ loading: false, me, inv, club, players, teamIds, coachTeamIds, isClubAdmin, clubName: (id: string) => clubs.find((c) => String(c.id) === id)?.name ?? Object.values(A.spacesOf(me)).find((x) => x.club_id === id)?.club_name ?? id });
     // Liens Espace Club → Équipes BeHoop (coach = responsable, joueur/parent = membre), une fois par session
     if (me && !s.isAdmin) { const k = `club-sync-${u.uid}`; let done = false; try { done = !!sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch { /* */ }
       if (!done) api('/club/sync', {}).then(() => s.refresh()).catch(() => {}); }
@@ -78,7 +93,8 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     setPrev(null); load();
   }, [load]);
   const team = useCallback((id: string | null | undefined) => (id ? st.club?.teams.find((t) => String(t.id) === String(id)) : undefined), [st.club]);
-  const v = useMemo(() => ({ ...st, reload: load, team, preview: s.isAdmin ? preview : null, setPreview, manageClub }), [st, load, team, preview, setPreview, manageClub, s.isAdmin]);
+  const canEdit = useCallback((id: string | null | undefined) => !!id && (st.isClubAdmin ? st.teamIds.includes(String(id)) : st.coachTeamIds.includes(String(id))), [st.isClubAdmin, st.teamIds, st.coachTeamIds]);
+  const v = useMemo(() => ({ ...st, reload: load, team, canEdit, preview: s.isAdmin ? preview : null, setPreview, manageClub }), [st, load, team, canEdit, preview, setPreview, manageClub, s.isAdmin]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
 

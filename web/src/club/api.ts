@@ -136,6 +136,18 @@ export const addTraining = (t: Omit<Training, 'id'>) => addDoc(collection(db, 't
 export const deleteTraining = (id: string) => deleteDoc(doc(db, 'trainings', id));
 export const updateTraining = (id: string, patch: Partial<Omit<Training, 'id'>>) => updateDoc(doc(db, 'trainings', id), clean({ ...patch, updated_at: serverTimestamp() }) as DocumentData);
 
+// ---------- Présences aux entraînements (attendance/{entraînement} : coach de l'équipe et admin du club seulement) ----------
+/** p présent, a absent, e excusé, r en retard */
+export type Mark = 'p' | 'a' | 'e' | 'r';
+export interface Attendance { id: string; team_id: string; date: string; marks: Record<string, Mark> }
+export async function attendanceOf(teamIds: string[]): Promise<Attendance[]> {
+  const out: Attendance[] = [];
+  for (const t of teamIds) out.push(...await list<Attendance>(query(collection(db, 'attendance'), where('team_id', '==', t))).catch(() => []));
+  return out;
+}
+export const saveAttendance = (tr: Training, marks: Record<string, Mark>, by: string) =>
+  setDoc(doc(db, 'attendance', tr.id), { team_id: tr.team_id, date: tr.date, marks, by, updated: serverTimestamp() });
+
 // ---------- Exercices du club et vidéos épinglées ----------
 export const clubDrills = (clubId: string) => list<ClubDrill>(query(collection(db, 'drills'), where('club_id', '==', clubId)));
 export const addClubDrill = (d: Omit<ClubDrill, 'id'>) => addDoc(collection(db, 'drills'), { ...d, created_at: serverTimestamp() });
