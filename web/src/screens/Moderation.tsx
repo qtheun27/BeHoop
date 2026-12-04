@@ -9,6 +9,7 @@ import { Screen, Empty, Skeleton, useAsync, Avatar, Sheet, MoreList } from '../u
 import { PostCard } from './Feed';
 import { t } from '../lib/i18n';
 import { usageItems, type UsageSnapshot, type UsageItem } from '../../../shared/usage';
+import { AI_MODELS, AI_USES, type AiUse } from '../../../shared/aiModels';
 
 export default function Moderation() {
   const s = useSession();
@@ -398,7 +399,7 @@ function GoogleSetup() {
 }
 
 /* ---------- Coûts et limites ---------- */
-type UsageState = { snapshot: UsageSnapshot | null; cloudflare: boolean; anthropicKey: boolean; aiBudgetUsd: number };
+type UsageState = { snapshot: UsageSnapshot | null; cloudflare: boolean; anthropicKey: boolean; anthropicKeySource?: 'admin' | 'worker' | null; aiModels?: Record<string, string>; aiBudgetUsd: number };
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toLocaleString(undefined, { maximumFractionDigits: 2 })} Go` : `${Math.round(b / 1e6).toLocaleString()} Mo`);
 const fmtUsd = (n: number) => `${n < 0.01 && n > 0 ? '< 0,01' : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
 const fmtVal = (i: UsageItem, v: number) => (i.kind === 'bytes' ? fmtBytes(v) : i.kind === 'usd' ? fmtUsd(v) : Math.round(v).toLocaleString());
@@ -409,11 +410,11 @@ const R2_DIRS: Record<string, string> = { rushes: 'Vidéos brutes en attente de 
 function Costs() {
   const s = useSession();
   const st = useAsync(() => api<UsageState>('/admin/usage', {}), []);
-  const [token, setToken] = useState(''), [budget, setBudget] = useState(''), [busy, setBusy] = useState(false);
+  const [token, setToken] = useState(''), [aiKey, setAiKey] = useState(''), [budget, setBudget] = useState(''), [busy, setBusy] = useState(false);
   const send = async (b: Record<string, unknown>, ok: string) => { setBusy(true); try { st.set(await api<UsageState>('/admin/usage', b)); s.toast(ok); } catch (e) { s.toast(String((e as Error).message || t('Refusé'))); } finally { setBusy(false); } };
   if (st.loading && !st.data) return <Skeleton n={3} />;
   if (!st.data) return <Empty ill="alert" title={t('Relevé indisponible')} />;
-  const { snapshot: snap, cloudflare, anthropicKey, aiBudgetUsd } = st.data;
+  const { snapshot: snap, cloudflare, anthropicKey, anthropicKeySource, aiModels, aiBudgetUsd } = st.data;
   const items = usageItems(snap, aiBudgetUsd);
   const worst = items.some((i) => i.level === 'over') ? 'over' : items.some((i) => i.level === 'warn') || snap?.github?.private ? 'warn' : 'ok';
   const billed = items.filter((i) => i.billed && i.costUsd != null).reduce((n, i) => n + (i.costUsd ?? 0), 0);
@@ -434,7 +435,7 @@ function Costs() {
             <div className="sub">
               {i.value != null ? `${fmtVal(i, i.value)} / ${fmtVal(i, i.limit)} ${i.key === 'ai' ? t('(budget que tu fixes ci-dessous)') : i.period === 'mois' ? t('gratuits par mois') : t('gratuites par jour')}` : unmeasured(i.key, snap, cloudflare, anthropicKey)}
             </div>
-            <div className="sub">{i.key === 'ai' ? t('Facturé par Anthropic à l’usage (bien moins d’un centime par photo de tableau lue).')
+            <div className="sub">{i.key === 'ai' ? t('Facturé par Anthropic à l’usage, selon le modèle choisi pour chaque usage (voir ci-dessous).')
               : i.billed ? (i.costUsd ? t('Au-delà du gratuit : facturé, environ {c} ce mois-ci.', { c: fmtUsd(i.costUsd) }) : t('Au-delà du gratuit : facturé par Cloudflare.'))
               : t('Au-delà : le service se bloque jusqu’au lendemain, rien n’est facturé.')}</div>
           </div>
@@ -455,8 +456,30 @@ function Costs() {
         <button className="btn" disabled={busy || !token.trim()} onClick={async () => { await send({ cloudflareToken: token.trim(), refresh: true }, t('Jeton vérifié et enregistré : relevé en cours.')); setToken(''); }}>{t('Enregistrer')}</button>
       </div>
       <div className="form mt">
+        <h3 style={{ margin: '0 0 4px' }}>{t('IA (API Claude d’Anthropic)')}</h3>
+        <p className="muted">{anthropicKeySource === 'admin' ? t('✓ Clé enregistrée ici (rangée sur le serveur, elle ne s’affiche plus). Tu peux la remplacer ou la retirer.')
+          : anthropicKeySource === 'worker' ? t('✓ Clé configurée comme secret du serveur (Cloudflare). Une clé enregistrée ici la remplace.')
+          : t('Colle ici ta clé d’API (console.anthropic.com → API Keys, elle commence par « sk-ant- »). Elle est vérifiée auprès d’Anthropic, rangée sur le serveur et ne s’affiche plus ensuite.')}</p>
+        <label className="label">{t('Clé d’API Anthropic')}</label><input className="field" value={aiKey} onChange={(e) => setAiKey(e.target.value)} type="password" autoComplete="off" placeholder="sk-ant-…" />
+        <div className="hstack">
+          <button className="btn" disabled={busy || !aiKey.trim()} onClick={async () => { await send({ anthropicKey: aiKey.trim() }, t('Clé vérifiée et enregistrée.')); setAiKey(''); }}>{t('Enregistrer')}</button>
+          {anthropicKeySource === 'admin' && <button className="btn secondary" disabled={busy} onClick={() => confirm(t('Retirer la clé enregistrée ici ?')) && send({ removeAnthropicKey: true }, t('Clé retirée.'))}>{t('Retirer')}</button>}
+        </div>
+        {aiModels && <>
+          <p className="muted mt">{t('Modèle utilisé pour chaque usage. Prix Anthropic en dollars par million de jetons (entrée / sortie) ; un modèle plus capable lit mieux les documents difficiles mais coûte plus cher.')}</p>
+          {(Object.keys(AI_USES) as AiUse[]).map((u) => (
+            <div key={u}>
+              <label className="label" htmlFor={`ai-model-${u}`}>{t(AI_USES[u].label)}</label>
+              <select id={`ai-model-${u}`} className="field" value={aiModels[u]} disabled={busy} onChange={(e) => send({ aiModels: { ...aiModels, [u]: e.target.value } }, t('Modèle enregistré.'))}>
+                {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{`${m.name} · ${t(m.note)} · ${m.input} / ${m.output} $${m.id === AI_USES[u].def ? ` · ${t('par défaut')}` : ''}`}</option>)}
+              </select>
+            </div>
+          ))}
+        </>}
+      </div>
+      <div className="form mt">
         <h3 style={{ margin: '0 0 4px' }}>{t('Budget mensuel de l’IA')}</h3>
-        <p className="muted">{anthropicKey ? t('Seuil d’alerte pour la lecture automatique du score, en dollars par mois (actuellement {b} $). Pour un plafond strict, fixe aussi une limite de dépense dans la console Anthropic (Limits).', { b: aiBudgetUsd }) : t('Aucune clé IA configurée sur le serveur : la lecture automatique du score est désactivée et ne coûte rien.')}</p>
+        <p className="muted">{anthropicKey ? t('Seuil d’alerte pour l’IA (lecture du score et des feuilles de match), en dollars par mois (actuellement {b} $). Pour un plafond strict, fixe aussi une limite de dépense dans la console Anthropic (Limits).', { b: aiBudgetUsd }) : t('Aucune clé IA configurée : la lecture automatique du score et des feuilles de match est désactivée et ne coûte rien.')}</p>
         <label className="label">{t('Budget ($ par mois)')}</label><input className="field" value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" placeholder={String(aiBudgetUsd)} />
         <button className="btn" disabled={busy || !budget.trim() || !Number.isFinite(Number(budget.replace(',', '.')))} onClick={async () => { await send({ aiBudget: Number(budget.replace(',', '.')) }, t('Budget enregistré.')); setBudget(''); }}>{t('Enregistrer')}</button>
       </div>

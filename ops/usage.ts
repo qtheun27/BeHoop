@@ -106,7 +106,8 @@ await Promise.all([
   firestoreOps().then((x) => { snap.firestore = x; }).catch((e) => { snap.firestore = null; snap.firestoreError = short(e); }),
   githubPrivate().then((p) => { snap.github = p == null ? null : { private: p }; }).catch(() => { snap.github = null; }),
 ]);
-snap.ai = { month: now.toISOString().slice(0, 7), calls: aiDoc?.calls ?? 0, errors: aiDoc?.errors ?? 0, inputTokens: aiDoc?.inputTokens ?? 0, outputTokens: aiDoc?.outputTokens ?? 0 };
+snap.ai = { month: now.toISOString().slice(0, 7), calls: aiDoc?.calls ?? 0, errors: aiDoc?.errors ?? 0, inputTokens: aiDoc?.inputTokens ?? 0, outputTokens: aiDoc?.outputTokens ?? 0,
+  costUsd: (aiDoc?.costMicro ?? 0) / 1e6, pricedIn: aiDoc?.pricedIn ?? 0, pricedOut: aiDoc?.pricedOut ?? 0 };
 
 const items = usageItems(snap, settings?.aiBudgetUsd ?? 5);
 const keys = alertKeys(items, now);

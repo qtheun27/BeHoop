@@ -14,7 +14,8 @@ export interface UsageSnapshot {
   cfError?: string | null;
   firestore?: { reads: number; writes: number; deletes: number; readsToday: number; writesToday: number; deletesToday: number } | null;
   firestoreError?: string | null;
-  ai?: { month: string; calls: number; errors: number; inputTokens: number; outputTokens: number } | null;
+  /** costUsd : coût calculé à chaque appel selon le modèle choisi ; pricedIn / pricedOut : jetons déjà comptés dedans */
+  ai?: { month: string; calls: number; errors: number; inputTokens: number; outputTokens: number; costUsd?: number; pricedIn?: number; pricedOut?: number } | null;
   github?: { private: boolean } | null;
   alerts?: string[];
 }
@@ -53,7 +54,9 @@ export function r2OpClass(actionType: string): 'A' | 'B' | 'free' {
   return CLASS_A.includes(a) ? 'A' : FREE_OPS.includes(a) ? 'free' : 'B';
 }
 
-export const aiCostUsd = (ai: { inputTokens: number; outputTokens: number }) => ai.inputTokens * HAIKU_PRICE.input + ai.outputTokens * HAIKU_PRICE.output;
+/** Coût du mois : coûts calculés par appel (selon le modèle), et au prix Haiku les jetons d'avant ce calcul */
+export const aiCostUsd = (ai: { inputTokens: number; outputTokens: number; costUsd?: number; pricedIn?: number; pricedOut?: number }) =>
+  (ai.costUsd ?? 0) + Math.max(0, ai.inputTokens - (ai.pricedIn ?? 0)) * HAIKU_PRICE.input + Math.max(0, ai.outputTokens - (ai.pricedOut ?? 0)) * HAIKU_PRICE.output;
 
 function item(key: string, label: string, value: number | null | undefined, limit: number, kind: UsageKind, period: 'mois' | 'jour', billed: boolean, costUsd: number | null = null): UsageItem {
   const v = value == null || !Number.isFinite(value) ? null : value;
