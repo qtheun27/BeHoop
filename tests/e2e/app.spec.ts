@@ -417,6 +417,8 @@ test('Messages : le coach publie une annonce aux parents de son équipe, le pare
   await p2.goto('/app/#/messages');
   await p2.getByRole('tab', { name: 'Discussions' }).click();
   await p2.locator('.disc-row').first().click();
+  // Bandeau « politique mise à jour » : on le ferme (sinon il recouvre la zone d'écriture)
+  const ok = p2.getByRole('button', { name: 'J’ai compris' }); if (await ok.isVisible()) await ok.click();
   await p2.getByPlaceholder(/Écris un message/).fill('Bonjour coach, Léo sera en retard jeudi.');
   await p2.getByRole('button', { name: 'Envoyer' }).click();
   await expect(p2.locator('.bubble.me')).toContainText('Léo sera en retard');
@@ -458,7 +460,7 @@ test('Vie du club : le coach demande des bénévoles, le parent s’inscrit ; l�
 
   // Raccourci « Envoyer une annonce » depuis l'accueil de l'Espace Club
   await p3.goto('/app/#/espace');
-  await p3.getByRole('link', { name: /Envoyer une annonce/ }).click();
+  await p3.locator('.quick-acts').getByRole('link', { name: 'Nouvelle annonce' }).click();
   await expect(p3.locator('.sheet')).toContainText('Nouvelle annonce');
   await p3.goto('/app/#/espace/club');
   await p3.getByRole('tab', { name: 'Accueil' }).click();

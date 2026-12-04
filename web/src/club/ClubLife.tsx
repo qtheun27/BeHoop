@@ -1,7 +1,7 @@
 // Vie du club : bénévoles (créneaux publiés par l'admin du club ou par un coach pour ses équipes ; les adultes du club
 // s'inscrivent, prénom + initiale) et documents du club (lien ou PDF, publiés par l'admin, lus par les membres).
 // Route #/club-vie (onglet « benevoles » ou « docs »).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSession } from '../lib/session';
 import { t, tn, locale } from '../lib/i18n';
 import { PreviewError } from '../lib/preview';
@@ -11,6 +11,7 @@ import { Ico } from '../ui/icons';
 import { today } from '../hoopcamp/engine';
 import * as L from './clublife';
 import { useMyClubs, ADULT, short, type MyClub } from './myClubs';
+import { Frame, NewBtn } from './frame';
 import './space.css';
 
 type Tab = 'benevoles' | 'docs';
@@ -18,26 +19,21 @@ type TeamInfo = { id: number | string; cat: string };
 const canSlots = (c: MyClub) => c.roles.has('club_admin') || c.coachTeams.size > 0;
 const dayOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
-export default function ClubLife({ tab: t0 }: { tab?: string }) {
+export default function ClubLife({ tab: t0, work }: { tab?: string; work?: boolean }) {
   const s = useSession();
   const clubs = useMyClubs();
   const [tab, setTab] = useState<Tab>(t0 === 'docs' ? 'docs' : 'benevoles');
-  useEffect(() => { document.title = `${t('Vie du club')} · BeHoop`; }, []);
-  if (!s.user) return <main className="screen"><Empty ill="lock" title={t('Connecte-toi pour voir la vie du club')} action={<button className="btn volt" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} /></main>;
-  if (clubs.loading) return <main className="screen"><Skeleton n={4} /></main>;
+  const F = (c: React.ReactNode) => <Frame work={work} title={t('Vie du club')} head={t('Bénévoles et documents')} icon="folder" back="equipes">{c}</Frame>;
+  if (!s.user) return F(<Empty ill="lock" title={t('Connecte-toi pour voir la vie du club')} action={<button className="btn go" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} />);
+  if (clubs.loading) return F(<Skeleton n={4} />);
   const my = clubs.data ?? [];
-  return (
-    <main className="screen inbox">
-      <header className="inbox-head"><h1>{t('Vie du club')}</h1></header>
-      {!my.length ? <Empty ill="users" title={t('Pas encore de club')} text={t('Les bénévoles et les documents de ton club arrivent ici dès que tu en fais partie.')} /> : <>
-        <div className="seg" role="tablist">
-          <button role="tab" className={tab === 'benevoles' ? 'on' : ''} aria-selected={tab === 'benevoles'} onClick={() => setTab('benevoles')}>{t('Bénévoles')}</button>
-          <button role="tab" className={tab === 'docs' ? 'on' : ''} aria-selected={tab === 'docs'} onClick={() => setTab('docs')}>{t('Documents')}</button>
-        </div>
-        {tab === 'benevoles' ? <Slots clubs={my} /> : <Docs clubs={my} />}
-      </>}
-    </main>
-  );
+  return F(!my.length ? <Empty ill="users" title={t('Pas encore de club')} text={t('Les bénévoles et les documents de ton club arrivent ici dès que tu en fais partie.')} /> : <>
+    <div className="seg" role="tablist">
+      <button role="tab" className={tab === 'benevoles' ? 'on' : ''} aria-selected={tab === 'benevoles'} onClick={() => setTab('benevoles')}>{t('Bénévoles')}</button>
+      <button role="tab" className={tab === 'docs' ? 'on' : ''} aria-selected={tab === 'docs'} onClick={() => setTab('docs')}>{t('Documents')}</button>
+    </div>
+    {tab === 'benevoles' ? <Slots clubs={my} /> : <Docs clubs={my} />}
+  </>);
 }
 
 /** Équipes de chaque club (pour les noms de catégories) */
@@ -66,7 +62,7 @@ function Slots({ clubs }: { clubs: MyClub[] }) {
   const act = async (f: () => Promise<unknown>, ok: string) => { try { await f(); s.toast(ok); d.reload(); } catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Accès refusé.')); } };
   return (
     <>
-      {pub.length > 0 && <button className="obs-new" onClick={() => setEdit(true)}><Ico n="users" /><span><b>{t('Demander des bénévoles')}</b><small>{t('Bar, table de marque, transport, arbitrage…')}</small></span><Ico n="plus" /></button>}
+      {pub.length > 0 && <NewBtn icon="users" title={t('Demander des bénévoles')} sub={t('Bar, table de marque, transport, arbitrage…')} onClick={() => setEdit(true)} />}
       {d.loading ? <Skeleton n={3} /> : !d.data?.length ? <Empty ill="users" title={t('Aucun créneau à venir')} text={t('Quand le club ou un coach cherche de l’aide (bar, table de marque, transport…), les créneaux apparaissent ici.')} /> : (
         <div className="ann-list">{d.data.map(({ x, c, ins }) => {
           const mine = ins.some((i) => i.uid === uid), full = ins.length >= x.need;
@@ -85,7 +81,7 @@ function Slots({ clubs }: { clubs: MyClub[] }) {
                 {manage && i.uid !== uid && <button className="slot-x" aria-label={t('Retirer {n}', { n: i.name })} onClick={() => confirm(t('Retirer {n} de ce créneau ?', { n: i.name })) && act(() => L.leaveSlot(x.id, i.uid), t('Retiré.'))}>×</button>}</span>)}</div>}
               <div className="hstack">
                 {adult && (mine ? <button className="btn small secondary" onClick={() => act(() => L.leaveSlot(x.id, uid), t('Désinscription faite.'))}>{t('Me désinscrire')}</button>
-                  : !full && <button className="btn small volt" onClick={() => act(() => L.joinSlot(x.id, uid, name), t('Merci ! Tu es inscrit·e.'))}><Ico n="check" />{t('Je m’inscris')}</button>)}
+                  : !full && <button className="btn small go" onClick={() => act(() => L.joinSlot(x.id, uid, name), t('Merci ! Tu es inscrit·e.'))}><Ico n="check" />{t('Je m’inscris')}</button>)}
                 {manage && <button className="btn small ghost danger" onClick={() => confirm(t('Supprimer ce créneau et ses inscriptions ?')) && act(() => L.deleteSlot(x.id), t('Créneau supprimé.'))}>{t('Supprimer')}</button>}
               </div>
             </section>);
@@ -132,7 +128,7 @@ function SlotSheet({ clubs, teams, onClose, onSaved }: { clubs: MyClub[]; teams:
         </div>
         <label className="lbl">{t('Combien de personnes ?')}<input className="field" type="number" min={1} max={30} value={f.need} onChange={(e) => setF({ ...f, need: Math.max(1, Math.min(30, Number(e.target.value) || 1)) })} /></label>
         <textarea className="field" rows={3} placeholder={t('Précisions (facultatif)')} value={f.note} maxLength={300} onChange={(e) => setF({ ...f, note: e.target.value })} />
-        <button className="btn volt" disabled={!ok || busy} onClick={save}>{t('Publier le créneau')}</button>
+        <button className="btn go" disabled={!ok || busy} onClick={save}>{t('Publier le créneau')}</button>
       </div>
     </Sheet>
   );
@@ -151,7 +147,7 @@ function Docs({ clubs }: { clubs: MyClub[] }) {
   const del = async (x: L.ClubDoc) => { if (!confirm(t('Supprimer « {t} » ?', { t: x.title }))) return; try { await L.deleteClubDoc(x); d.reload(); } catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Accès refusé.')); } };
   return (
     <>
-      {adm.length > 0 && <button className="obs-new" onClick={() => setAdd(true)}><Ico n="folder" /><span><b>{t('Ajouter un document')}</b><small>{t('Règlement, formulaire, calendrier… (lien ou PDF)')}</small></span><Ico n="plus" /></button>}
+      {adm.length > 0 && <NewBtn icon="folder" title={t('Ajouter un document')} sub={t('Règlement, formulaire, calendrier… (lien ou PDF)')} onClick={() => setAdd(true)} />}
       {d.loading ? <Skeleton n={3} /> : !d.data?.length ? <Empty ill="folder" title={t('Aucun document')} text={t('Le règlement, les formulaires et autres documents du club apparaîtront ici.')} /> : (
         <div className="group">{d.data.map(({ x, c }) => (
           <div key={x.id} className="row">
@@ -197,7 +193,7 @@ function DocSheet({ clubs, onClose, onSaved }: { clubs: MyClub[]; onClose: () =>
           <input className={`field${url.trim() && !urlOk ? ' bad' : ''}`} inputMode="url" placeholder="https://…" value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} />
         </>}
         <p className="hint" style={{ marginTop: 0 }}>{t('Visible par tous les membres du club. Pas de données personnelles (listes de noms, adresses, certificats…).')}</p>
-        <button className="btn volt" disabled={!ok || busy} onClick={save}>{t('Ajouter')}</button>
+        <button className="btn go" disabled={!ok || busy} onClick={save}>{t('Ajouter')}</button>
       </div>
     </Sheet>
   );

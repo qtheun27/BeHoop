@@ -2556,4 +2556,6 @@ export const NL: Record<string, string> = {
   "Export par le club": "Export door de club",
   "L'admin du club peut télécharger, pour la gestion du club, un fichier (CSV, lisible dans Excel) avec la liste des membres (nom, adresse e-mail des adultes, rôles, équipes, prénom des enfants), la liste des joueurs (prénom, nom, équipe, numéro, compte et parents reliés) et les cotisations. Ce fichier ne doit servir qu'à la gestion du club. Une fois téléchargé, il est conservé par le club, sous sa responsabilité.": "De clubbeheerder kan voor het clubbeheer een bestand downloaden (csv, leesbaar in Excel) met de ledenlijst (naam, e-mailadres van de volwassenen, rollen, ploegen, voornaam van de kinderen), de spelerslijst (voornaam, naam, ploeg, nummer, account en gekoppelde ouders) en de lidgelden. Dit bestand mag alleen voor het clubbeheer gebruikt worden. Eenmaal gedownload wordt het door de club bewaard, onder haar verantwoordelijkheid.",
   "Envoyer une annonce": "Aankondiging versturen",
+  "Annonces et discussions": "Aankondigingen en gesprekken",
+  "Bénévoles et documents": "Vrijwilligers en documenten",
 };

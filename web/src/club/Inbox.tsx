@@ -10,24 +10,24 @@ import { Ico } from '../ui/icons';
 import * as E from './events';
 import * as T from './talk';
 import { useMyClubs, ADULT, short, when, type MyClub } from './myClubs';
+import { Frame, NewBtn, useHref } from './frame';
 import './space.css';
 
-export default function Inbox({ id }: { id?: string }) {
+export default function Inbox({ id, work }: { id?: string; work?: boolean }) {
   const s = useSession();
   const clubs = useMyClubs();
   const [tab, setTab] = useState<'ann' | 'disc'>(() => { try { return (sessionStorage.getItem('bh-inbox') as 'ann' | 'disc') || 'ann'; } catch { return 'ann'; } });
-  useEffect(() => { document.title = `${t('Messages')} · BeHoop`; }, []);
-  if (!s.user) return <main className="screen"><Empty ill="lock" title={t('Connecte-toi pour voir tes messages')} action={<button className="btn volt" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} /></main>;
-  if (clubs.loading) return <main className="screen"><Skeleton n={4} /></main>;
+  const F = (c: React.ReactNode) => <Frame work={work} title={t('Messages')} head={t('Annonces et discussions')} icon="comment" back="equipes">{c}</Frame>;
+  if (!s.user) return F(<><Empty ill="lock" title={t('Connecte-toi pour voir tes messages')} action={<button className="btn go" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} /></>);
+  if (clubs.loading) return F(<><Skeleton n={4} /></>);
   const my = clubs.data ?? [];
   const adult = my.some((c) => ADULT.some((r) => c.roles.has(r)));
-  if (id === 'nouvelle') return <main className="screen inbox"><header className="inbox-head"><h1>{t('Messages')}</h1></header><AnnList clubs={my} openNew /></main>;
-  if (id?.startsWith('a-')) return <main className="screen inbox"><AnnonceView id={id.slice(2)} clubs={my} /></main>;
-  if (id && adult) return <main className="screen inbox thread-screen"><Thread id={id} /></main>;
+  if (id === 'nouvelle') return F(<><AnnList clubs={my} openNew /></>);
+  if (id?.startsWith('a-')) return F(<><AnnonceView id={id.slice(2)} clubs={my} /></>);
+  if (id && adult) return F(<><div className="thread-screen"><Thread id={id} /></div></>);
   const go = (x: 'ann' | 'disc') => { setTab(x); try { sessionStorage.setItem('bh-inbox', x); } catch { /* */ } };
-  return (
-    <main className="screen inbox">
-      <header className="inbox-head"><h1>{t('Messages')}</h1></header>
+  return F(
+    <>
       {!my.length ? <Empty ill="users" title={t('Pas encore de club')} text={t('Les annonces et les messages de ton club arrivent ici dès que tu en fais partie.')} /> : <>
         {adult && <div className="seg" role="tablist">
           <button role="tab" className={tab === 'ann' ? 'on' : ''} aria-selected={tab === 'ann'} onClick={() => go('ann')}>{t('Annonces')}</button>
@@ -35,7 +35,7 @@ export default function Inbox({ id }: { id?: string }) {
         </div>}
         {tab === 'disc' && adult ? <DiscList clubs={my} /> : <AnnList clubs={my} />}
       </>}
-    </main>
+    </>
   );
 }
 
@@ -52,6 +52,7 @@ const canPublish = (c: MyClub) => c.roles.has('club_admin') || c.coachTeams.size
 
 function AnnList({ clubs, openNew }: { clubs: MyClub[]; openNew?: boolean }) {
   const s = useSession();
+  const h = useHref();
   const uid = s.user!.uid;
   const [edit, setEdit] = useState(!!openNew && clubs.some(canPublish));
   const d = useAsync(async () => {
@@ -61,22 +62,23 @@ function AnnList({ clubs, openNew }: { clubs: MyClub[]; openNew?: boolean }) {
   const pub = clubs.filter(canPublish);
   return (
     <>
-      {pub.length > 0 && <button className="obs-new" onClick={() => setEdit(true)}><Ico n="bell" /><span><b>{t('Nouvelle annonce')}</b><small>{t('À tout le club, à des équipes, aux parents, aux coachs…')}</small></span><Ico n="plus" /></button>}
+      {pub.length > 0 && <NewBtn icon="bell" title={t('Nouvelle annonce')} sub={t('À tout le club, à des équipes, aux parents, aux coachs…')} onClick={() => setEdit(true)} />}
       {d.loading ? <Skeleton n={3} /> : !d.data?.length ? <Empty ill="bell" title={t('Aucune annonce')} text={t('Les annonces de ton club et de ton équipe apparaîtront ici.')} /> : (
         <div className="ann-list">{d.data.map(({ a, c }) => (
-          <a key={a.id} className="ann-card" href={`#/messages/a-${a.id}`}>
+          <a key={a.id} className="ann-card" href={h(`messages/a-${a.id}`)}>
             {a.thumb && <img src={a.thumb} alt="" />}
             <span className="grow"><small>{clubs.length > 1 ? `${c.name} · ` : ''}{a.by_name}{a.created_at ? ` · ${when(a.created_at)}` : ''}</small>
               <b>{a.title}</b>{a.text && <span className="ann-prev">{a.text}</span>}
               {a.ack && <span className="ann-ack">{t('Confirmation demandée')}</span>}</span>
           </a>))}</div>)}
-      {edit && pub.length > 0 && <AnnSheet clubs={pub} onClose={() => { setEdit(false); if (openNew) location.hash = '/messages'; }} onSaved={() => d.reload()} />}
+      {edit && pub.length > 0 && <AnnSheet clubs={pub} onClose={() => { setEdit(false); if (openNew) location.hash = h('messages').slice(1); }} onSaved={() => d.reload()} />}
     </>
   );
 }
 
 function AnnonceView({ id, clubs }: { id: string; clubs: MyClub[] }) {
   const s = useSession();
+  const h = useHref();
   const uid = s.user!.uid;
   const a = useAsync(() => T.annonceOf(id), [id]);
   const mine = useAsync(() => T.myLu(id, uid), [id, uid]);
@@ -86,20 +88,19 @@ function AnnonceView({ id, clubs }: { id: string; clubs: MyClub[] }) {
   const name = short(s.profile?.displayName);
   useEffect(() => { if (a.data && !mine.loading && !mine.data && a.data.created_by !== uid) T.setLu(id, uid, name, false).catch(() => {}); }, [a.data, mine.loading]); // eslint-disable-line react-hooks/exhaustive-deps
   if (a.loading) return <Skeleton n={3} />;
-  if (!a.data) return <Empty ill="bell" title={t('Annonce introuvable')} text={t('Elle a peut-être été supprimée.')} action={<a className="btn secondary" href="#/messages">{t('Retour')}</a>} />;
+  if (!a.data) return <Empty ill="bell" title={t('Annonce introuvable')} text={t('Elle a peut-être été supprimée.')} action={<a className="btn secondary" href={h('messages')}>{t('Retour')}</a>} />;
   const x = a.data;
   const aud = [x.to_parent && t('parents'), x.to_player && t('joueurs'), x.to_coach && t('coachs'), x.to_admin && t('admins')].filter(Boolean).join(', ');
-  const del = async () => { if (!confirm(t('Supprimer cette annonce ?'))) return; try { await T.deleteAnnonce(id); location.hash = '/messages'; } catch { s.toast(t('Accès refusé.')); } };
+  const del = async () => { if (!confirm(t('Supprimer cette annonce ?'))) return; try { await T.deleteAnnonce(id); location.hash = h('messages').slice(1); } catch { s.toast(t('Accès refusé.')); } };
   return (
     <article className="ann-view">
-      <a className="back-link" href="#/messages">‹ {t('Messages')}</a>
       {x.thumb && <img className="ann-img" src={x.thumb} alt="" />}
       <small className="muted">{c?.name}{x.by_name ? ` · ${x.by_name}` : ''}{x.created_at ? ` · ${when(x.created_at)}` : ''}</small>
       <h2>{x.title}</h2>
       {x.text && <p className="ann-text">{x.text}</p>}
       {!!x.links?.length && <div className="ev-links">{x.links.map((l, i) => <a key={i} className="btn secondary" href={l.url} target="_blank" rel="noopener noreferrer nofollow"><Ico n="external" />{l.label || new URL(l.url).hostname}</a>)}</div>}
       {x.ack && x.created_by !== uid && (mine.data?.ok ? <p className="ann-ok"><Ico n="checkCircle" />{t('Tu as confirmé avoir bien reçu cette annonce.')}</p>
-        : <button className="btn volt" onClick={async () => { await T.setLu(id, uid, name, true); mine.reload(); }}><Ico n="check" />{t('Bien reçu')}</button>)}
+        : <button className="btn go" onClick={async () => { await T.setLu(id, uid, name, true); mine.reload(); }}><Ico n="check" />{t('Bien reçu')}</button>)}
       {manage && <section className="ann-stats">
         <small className="muted">{t('Pour : {a}', { a: aud })}{x.teams.length ? ` · ${tn(x.teams.length, '{n} équipe', '{n} équipes')}` : ` · ${t('tout le club')}`}</small>
         {lus.loading ? <Skeleton n={1} /> : <>
@@ -169,7 +170,7 @@ function AnnSheet({ clubs, onClose, onSaved }: { clubs: MyClub[]; onClose: () =>
         <label className="hstack" style={{ fontSize: 14 }}><input type="checkbox" checked={f.ack} onChange={(e) => setF({ ...f, ack: e.target.checked })} />{t('Demander une confirmation « bien reçu »')}</label>
         <label className="hstack" style={{ fontSize: 14 }}><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t('Prévenir par notification')}</label>
         <p className="hint" style={{ marginTop: 0 }}>{t('Pas de photo d’enfant reconnaissable sans l’accord de ses parents.')}</p>
-        <button className="btn volt" disabled={!ok || busy} onClick={save}>{t('Publier l’annonce')}</button>
+        <button className="btn go" disabled={!ok || busy} onClick={save}>{t('Publier l’annonce')}</button>
       </div>
     </Sheet>
   );
@@ -178,6 +179,7 @@ function AnnSheet({ clubs, onClose, onSaved }: { clubs: MyClub[]; onClose: () =>
 // ---------- Discussions ----------
 function DiscList({ clubs }: { clubs: MyClub[] }) {
   const s = useSession();
+  const h = useHref();
   const uid = s.user!.uid;
   const [l, setL] = useState<T.Disc[] | null>(null);
   const [nw, setNw] = useState(false);
@@ -185,12 +187,12 @@ function DiscList({ clubs }: { clubs: MyClub[] }) {
   const adultClubs = clubs.filter((c) => ADULT.some((r) => c.roles.has(r)));
   return (
     <>
-      <button className="obs-new" onClick={() => setNw(true)}><Ico n="comment" /><span><b>{t('Nouvelle discussion')}</b><small>{t('Avec un coach, un parent, l’admin du club…')}</small></span><Ico n="plus" /></button>
+      <NewBtn icon="comment" title={t('Nouvelle discussion')} sub={t('Avec un coach, un parent, l’admin du club…')} onClick={() => setNw(true)} />
       {l === null ? <Skeleton n={3} /> : !l.length ? <Empty ill="users" title={t('Aucune discussion')} text={t('Discussions privées entre adultes du club : coachs, admins et parents.')} /> : (
         <div className="group">{l.map((d) => {
           const un = T.unread(d, uid), title = T.discTitle(d, uid);
           return (
-            <a key={d.id} className={`row disc-row${un ? ' un' : ''}`} href={`#/messages/${d.id}`}>
+            <a key={d.id} className={`row disc-row${un ? ' un' : ''}`} href={h(`messages/${d.id}`)}>
               <span className="mem-av">{d.kind === 'direct' ? (title[0] ?? '?').toUpperCase() : <Ico n="users" />}</span>
               <span className="grow"><span className="nm">{title}</span><span className="sub">{d.last ? `${d.last.by === uid ? t('Toi') : d.last.name ?? ''} : ${d.last.text}` : t('Pas encore de message')}</span></span>
               <span className="disc-meta"><small>{when(d.last?.at ?? d.at)}</small>{un && <i className="disc-dot" />}</span>
@@ -204,6 +206,7 @@ function DiscList({ clubs }: { clubs: MyClub[] }) {
 
 function NewDisc({ clubs, onClose }: { clubs: MyClub[]; onClose: () => void }) {
   const s = useSession();
+  const h = useHref();
   const [cid, setCid] = useState(clubs[0]?.id ?? '');
   const c = clubs.find((x) => x.id === cid);
   const ct = useAsync(() => (cid ? T.contactsOf(cid) : Promise.resolve([] as T.Contact[])), [cid]);
@@ -218,7 +221,7 @@ function NewDisc({ clubs, onClose }: { clubs: MyClub[]; onClose: () => void }) {
   const shown = (ct.data ?? []).filter((x) => !q.trim() || x.name.toLowerCase().includes(q.trim().toLowerCase()));
   const open = async (p: Parameters<typeof T.newDisc>[1]) => {
     setBusy(true);
-    try { const id = await T.newDisc(cid, p); onClose(); location.hash = `/messages/${id}`; } catch { s.toast(t('Accès refusé.')); } finally { setBusy(false); }
+    try { const id = await T.newDisc(cid, p); onClose(); location.hash = h(`messages/${id}`).slice(1); } catch { s.toast(t('Accès refusé.')); } finally { setBusy(false); }
   };
   return (
     <Sheet title={t('Nouvelle discussion')} onClose={onClose}>
@@ -239,7 +242,7 @@ function NewDisc({ clubs, onClose }: { clubs: MyClub[]; onClose: () => void }) {
             </button>;
           })}</div>)}
         {sel.length > 1 && <input className="field" placeholder={t('Nom du groupe (facultatif)')} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />}
-        <button className="btn volt" disabled={!sel.length || busy} onClick={() => open({ uids: sel, title: title.trim() || undefined })}>{sel.length > 1 ? t('Créer le groupe ({n})', { n: sel.length + 1 }) : t('Écrire')}</button>
+        <button className="btn go" disabled={!sel.length || busy} onClick={() => open({ uids: sel, title: title.trim() || undefined })}>{sel.length > 1 ? t('Créer le groupe ({n})', { n: sel.length + 1 }) : t('Écrire')}</button>
       </div>
     </Sheet>
   );
@@ -247,6 +250,7 @@ function NewDisc({ clubs, onClose }: { clubs: MyClub[]; onClose: () => void }) {
 
 function Thread({ id }: { id: string }) {
   const s = useSession();
+  const h = useHref();
   const uid = s.user!.uid;
   const [d, setD] = useState<T.Disc | null | undefined>(undefined);
   const [msgs, setMsgs] = useState<T.Msg[] | null>(null);
@@ -257,7 +261,7 @@ function Thread({ id }: { id: string }) {
   useEffect(() => { if (msgs?.length) { end.current?.scrollIntoView({ block: 'end' }); if (d && T.unread(d, uid)) T.markSeen(id, uid); } }, [msgs?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = useMemo(() => (d ? T.discTitle(d, uid) : ''), [d, uid]);
   if (d === undefined) return <Skeleton n={4} />;
-  if (d === null) return <Empty ill="users" title={t('Discussion introuvable')} text={t('Tu n’en fais plus partie, ou elle n’existe plus.')} action={<a className="btn secondary" href="#/messages">{t('Retour')}</a>} />;
+  if (d === null) return <Empty ill="users" title={t('Discussion introuvable')} text={t('Tu n’en fais plus partie, ou elle n’existe plus.')} action={<a className="btn secondary" href={h('messages')}>{t('Retour')}</a>} />;
   const send = async () => {
     const x = txt;
     if (!x.trim()) return;
@@ -265,12 +269,11 @@ function Thread({ id }: { id: string }) {
     setTxt('');
     try { await T.sendMsg(id, uid, short(s.profile?.displayName) || '—', x); } catch (e) { setTxt((cur) => (cur ? `${x}\n${cur}` : x)); if (!(e instanceof PreviewError)) s.toast(t('Envoi impossible.')); }
   };
-  const leave = async () => { if (!confirm(t('Quitter cette discussion ? Tu ne verras plus ses messages.'))) return; try { await T.leaveDisc(d, uid); location.hash = '/messages'; } catch { s.toast(t('Accès refusé.')); } };
+  const leave = async () => { if (!confirm(t('Quitter cette discussion ? Tu ne verras plus ses messages.'))) return; try { await T.leaveDisc(d, uid); location.hash = h('messages').slice(1); } catch { s.toast(t('Accès refusé.')); } };
   const others = d.members.filter((u) => u !== uid).map((u) => d.names?.[u] ?? '—');
   return (
     <>
       <header className="thread-head">
-        <a className="back-link" href="#/messages" aria-label={t('Messages')}>‹</a>
         <span className="grow"><b>{title}</b>{d.kind !== 'direct' && <small>{tn(d.members.length, '{n} participant', '{n} participants')} · {others.join(', ')}</small>}</span>
         <button className="btn small ghost" onClick={leave}>{t('Quitter')}</button>
       </header>
@@ -290,7 +293,7 @@ function Thread({ id }: { id: string }) {
       <div className="thread-input">
         <textarea className="field" rows={1} placeholder={t('Écris un message…')} maxLength={2000} value={txt} onChange={(e) => setTxt(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); send(); } }} />
-        <button className="btn volt" disabled={!txt.trim()} onClick={send} aria-label={t('Envoyer')}><Ico n="chevRight" /></button>
+        <button className="btn go" disabled={!txt.trim()} onClick={send} aria-label={t('Envoyer')}><Ico n="chevRight" /></button>
       </div>
     </>
   );

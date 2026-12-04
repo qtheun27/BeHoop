@@ -574,12 +574,11 @@
 .fee-copy b { grid-column: 1; font-family: ui-monospace, monospace; font-size: 15px; word-break: break-all; }
 .fee-copy .fee-cp { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; font-weight: 700; color: var(--accent); }
 /* Messages : annonces et discussions */
-.inbox-head h1 { margin: 4px 0 12px; }
-.inbox .seg { margin-bottom: 12px; }
+.ib .seg { margin-bottom: 12px; }
 .inbox-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: #d64545; color: #fff; font-size: 12px; font-weight: 800; }
 .inbox-link { margin: 0 0 12px; }
 .ann-list { display: grid; gap: 10px; }
-.ann-card { display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--glass-border); color: var(--text); text-decoration: none; }
+.ann-card { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--radius); background: var(--bg2); box-shadow: var(--shadow); color: var(--text); text-decoration: none; }
 .ann-card img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; flex: none; }
 .ann-card .grow { display: grid; gap: 3px; min-width: 0; }
 .ann-card small { color: var(--text2); font-size: 12px; }
@@ -592,7 +591,7 @@
 .ann-text { white-space: pre-wrap; margin: 0; line-height: 1.5; }
 .ann-ok { display: flex; gap: 8px; align-items: center; color: #138a4b; font-weight: 600; margin: 0; }
 .ann-ok svg { width: 20px; height: 20px; }
-.ann-stats { display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: var(--bg2); border: 1px solid var(--glass-border); }
+.ann-stats { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--radius); background: var(--bg2); box-shadow: var(--shadow); }
 .back-link { color: var(--accent); text-decoration: none; font-weight: 600; }
 .disc-row.un .nm { font-weight: 800; }
 .disc-row .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -602,7 +601,7 @@
 .mem-av svg { width: 18px; height: 18px; }
 .contact-list .row.on { background: #2f5bff14; }
 .contact-list .row.on .mem-av { background: #138a4b; }
-main.screen.thread-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 120px); }
+.thread-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 230px); }
 .thread-head { display: flex; align-items: center; gap: 10px; padding: 6px 0 10px; border-bottom: 1px solid var(--glass-border); }
 .thread-head .back-link { font-size: 28px; line-height: 1; padding: 0 6px; }
 .thread-head .grow { flex: 1; display: grid; min-width: 0; }
@@ -610,23 +609,25 @@ main.screen.thread-screen { display: flex; flex-direction: column; min-height: c
 .thread-msgs { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 12px 0; }
 .thread-note { display: flex; align-items: center; gap: 6px; justify-content: center; color: var(--text2); font-size: 12px; margin: 0 0 8px; text-align: center; }
 .thread-note svg { width: 14px; height: 14px; flex: none; }
-.bubble { align-self: flex-start; max-width: 82%; display: grid; gap: 2px; padding: 8px 12px; border-radius: 18px 18px 18px 6px; background: var(--bg2); border: 1px solid var(--glass-border); }
+.bubble { align-self: flex-start; max-width: 82%; display: grid; gap: 2px; padding: 8px 12px; border-radius: 18px 18px 18px 6px; background: var(--bg2); box-shadow: var(--shadow); }
 .bubble.me { align-self: flex-end; border-radius: 18px 18px 6px 18px; background: var(--accent); color: #fff; border-color: transparent; }
 .bubble-who { font-size: 12px; font-weight: 700; color: var(--accent); }
 .bubble-txt { white-space: pre-wrap; word-break: break-word; line-height: 1.4; }
 .bubble-at { justify-self: end; font-size: 11px; opacity: .7; display: flex; gap: 6px; align-items: center; }
 .bubble-del { background: none; border: 0; color: inherit; font-size: 15px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: .8; }
-.thread-input { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: flex; gap: 8px; align-items: flex-end; padding: 8px 0; background: var(--bg); }
+.thread-input { position: sticky; bottom: calc(var(--tab-h) + 34px); display: flex; gap: 8px; align-items: flex-end; padding: 8px 0; background: var(--bg); }
 .thread-input textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; }
 .thread-input .btn { flex: none; width: 48px; padding: 0; }
-@media (min-width: 900px) { .thread-input { bottom: 0; } }
+/* Espace Club : barre d'onglets sans ballon au milieu */
+:root[data-space="work"] .thread-input { bottom: calc(var(--tab-h) + 8px); }
+@media (min-width: 1100px) { .thread-input, :root[data-space="work"] .thread-input { bottom: 0; } }
 
 /* Vie du club : créneaux de bénévoles et documents */
-.slot-card { display: grid; gap: 4px; padding: 14px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--glass-border); color: var(--text); }
+.slot-card { display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--radius); background: var(--bg2); box-shadow: var(--shadow); color: var(--text); }
 .slot-title { font-size: 17px; }
 .slot-note { margin: 2px 0; font-size: 14px; white-space: pre-wrap; }
-.slot-bar { height: 6px; border-radius: 3px; background: var(--glass-border); overflow: hidden; margin-top: 6px; }
-.slot-bar i { display: block; height: 100%; background: var(--volt); border-radius: 3px; }
+.slot-bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; margin-top: 6px; }
+.slot-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .slot-count { font-size: 13px; font-weight: 600; }
 .slot-who { display: inline-flex; align-items: center; gap: 4px; }
 .slot-x { border: 0; background: none; font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; color: inherit; }
@@ -634,4 +635,23 @@ main.screen.thread-screen { display: flex; flex-direction: column; min-height: c
 .doc-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 
 .quick-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
-.quick-acts .btn { justify-content: center; font-size: 14px; padding-left: 8px; padding-right: 8px; }
+.quick-acts .btn { justify-content: center; font-size: 14px; padding-left: 8px; padding-right: 8px; white-space: nowrap; min-height: 44px; }
+
+/* Messages et Vie du club : base BeHoop (Vestiaire) ; habillage Espace Club quand on les ouvre depuis l'Espace Club */
+.cta-new { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 16px; padding: 14px 16px; border-radius: var(--radius); text-align: left;
+  background: var(--bg2); color: var(--text); box-shadow: var(--shadow); }
+.cta-new > svg { width: 22px; height: 22px; color: var(--accent); flex: none; }
+.cta-new > svg:last-child { width: 20px; height: 20px; }
+.cta-new span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.cta-new small { color: var(--text2); font-size: 14px; }
+.ib .hint { margin-left: 16px; margin-right: 16px; }
+:root[data-space="work"] .cta-new { margin: 8px 0 10px; padding: 14px; border-radius: 18px; background: var(--ink); color: #fff; box-shadow: var(--card-shadow); }
+:root[data-space="work"] .cta-new > svg { color: var(--volt); }
+:root[data-space="work"] .cta-new small { color: rgba(255,255,255,.7); font-size: 13px; }
+:root[data-space="work"] .btn.go { background: var(--volt); color: var(--volt-ink); box-shadow: 0 8px 20px rgba(160,200,30,.35); }
+:root[data-space="work"] .btn.go:disabled { opacity: .45; box-shadow: none; }
+:root[data-space="work"] .ann-card, :root[data-space="work"] .ann-stats, :root[data-space="work"] .slot-card { border-radius: 18px; box-shadow: none; border: 1px solid var(--glass-border); }
+:root[data-space="work"] .bubble { box-shadow: none; border: 1px solid var(--glass-border); }
+:root[data-space="work"] .slot-bar { background: var(--glass-border); }
+:root[data-space="work"] .slot-bar i { background: var(--volt); }
+:root[data-space="work"] .ib .hint { margin-left: 4px; margin-right: 4px; }

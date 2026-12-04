@@ -2556,4 +2556,6 @@ export const EN: Record<string, string> = {
   "Export par le club": "Export by the club",
   "L'admin du club peut télécharger, pour la gestion du club, un fichier (CSV, lisible dans Excel) avec la liste des membres (nom, adresse e-mail des adultes, rôles, équipes, prénom des enfants), la liste des joueurs (prénom, nom, équipe, numéro, compte et parents reliés) et les cotisations. Ce fichier ne doit servir qu'à la gestion du club. Une fois téléchargé, il est conservé par le club, sous sa responsabilité.": "The club admin can download, for club management, a file (CSV, readable in Excel) with the member list (name, email address of adults, roles, teams, children’s first names), the player list (first name, last name, team, number, account and linked parents) and the fees. This file must only be used for club management. Once downloaded, it is kept by the club, under its responsibility.",
   "Envoyer une annonce": "Send an announcement",
+  "Annonces et discussions": "Announcements and conversations",
+  "Bénévoles et documents": "Volunteers and documents",
 };

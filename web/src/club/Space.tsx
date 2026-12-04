@@ -1,6 +1,6 @@
 // Espace Club (#/espace/…) : l'espace « travail » de BeHoop. Même appli, mêmes composants, mais une autre ambiance
 // (tableau du coach au lieu du parquet, couleurs d'entraînement) et sa propre navigation, selon le rôle.
-import { lazy, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSession } from '../lib/session';
 import { t, tn } from '../lib/i18n';
 import { loadClub, loadIndex, type Game } from '../lib/data';
@@ -29,6 +29,8 @@ import './space.css';
 // Feuille de stats ouverte depuis l'Espace Club : affichée ici, dans l'Espace Club (chargée à la demande)
 const StatSheet = lazy(() => import('../screens/StatSheet').then((m) => ({ default: m.StatSheet })));
 const StatsSeason = lazy(() => import('../screens/StatsSeason'));
+const Inbox = lazy(() => import('./Inbox'));
+const ClubLife = lazy(() => import('./ClubLife'));
 
 export default function Space({ sub, arg }: { sub?: string; arg?: string }) {
   return <ClubProvider><Shell sub={sub} arg={arg} /></ClubProvider>;
@@ -128,6 +130,8 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
     case 'stats-saison': el = <StatsSeason key={arg} teamId={Number(arg)} club />; break;
     case 'tactique': el = <Tactique />; break;
     case 'compte': el = <Account />; break;
+    case 'messages': el = <Suspense fallback={<Loader />}><Inbox key={arg ?? ''} id={arg} work /></Suspense>; break;
+    case 'club-vie': el = <Suspense fallback={<Loader />}><ClubLife key={arg ?? ''} tab={arg} work /></Suspense>; break;
     default: el = <Home />;
   }
   return (
@@ -276,8 +280,8 @@ function Home() {
       </section>
       {k.inv && <OtherClubInvite />}
       <Upcoming />
-      {!k.preview && <InboxLink adult={me.role !== 'player'} />}
-      {!k.preview && <ClubLifeLink />}
+      {!k.preview && <InboxLink work adult={me.role !== 'player'} />}
+      {!k.preview && <ClubLifeLink work />}
       {me.role === 'player' && (k.players[0] ? <HoopCampCard p={k.players[0]} viewer="player" /> : <Empty ill="user" title={t('Ta fiche joueur n’existe pas encore')} text={t('Demande à ton coach ou à l’admin du club de t’ajouter.')} />)}
       {me.role === 'parent' && <ParentHome />}
       {(me.role === 'coach' || me.role === 'club_admin' || me.role === 'super_admin') && <WorkHome />}
@@ -369,8 +373,8 @@ function WorkHome() {
   return (
     <>
       {!k.preview && (k.coachTeamIds.length > 0 || k.isClubAdmin || k.me?.role === 'super_admin') && <div className="quick-acts">
-        <a className="btn secondary" href="#/messages/nouvelle"><Ico n="bell" />{t('Envoyer une annonce')}</a>
-        <a className="btn secondary" href="#/club-vie"><Ico n="users" />{t('Demander des bénévoles')}</a>
+        <a className="btn secondary" href="#/espace/messages/nouvelle"><Ico n="bell" />{t('Nouvelle annonce')}</a>
+        <a className="btn secondary" href="#/espace/club-vie"><Ico n="users" />{t('Bénévoles')}</a>
       </div>}
       {(k.coachTeamIds.length > 0 || k.me?.role === 'club_admin') && <Todo />}
       {k.coachTeamIds.length > 0 && <><h3 className="group-title mt">{t('Mes équipes')}</h3>
