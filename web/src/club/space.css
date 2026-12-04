@@ -88,7 +88,7 @@
   background: var(--ink); color: var(--volt); box-shadow: inset 0 0 0 1px rgba(200,245,60,.35); }
 :root[data-space="work"][data-theme="dark"] .work-badge { background: var(--volt); color: var(--volt-ink); }
 @media (prefers-color-scheme: dark) { :root[data-space="work"]:not([data-theme="light"]) .work-badge { background: var(--volt); color: var(--volt-ink); } }
-@media (min-width: 1100px) { .work-bar .work-exit, .work-bar .top-av { display: none; } .work-bar::before { display: none; } .work-bar { position: static; padding-top: 14px; } }
+@media (min-width: 1100px) { .work-bar .work-exit:not(.back), .work-bar .top-av { display: none; } .work-bar .work-exit.back .bk-txt { display: inline; } .work-bar::before { display: none; } .work-bar { position: static; padding-top: 14px; } }
 
 /* Navigation : la barre du bas de l'espace travail */
 .work-tabs { box-shadow: 0 10px 30px rgba(15,30,90,.18), inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 25%, transparent); }
@@ -385,6 +385,8 @@
 .screen.work .group + .btn.mt { margin-top: 0; }
 .work-exit.back { border: 0; background: transparent; padding: 4px 12px 4px 4px; }
 .work-exit.back .ex-arrow { font-size: 34px; }
+.work-exit.back .bk-txt { display: none; font-weight: 600; color: var(--accent); }
+.work-exit.back { cursor: pointer; }
 
 /* ---------- Préparation des séances (Prep.tsx) ---------- */
 .prep-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px; border-radius: 16px; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 7%, var(--bg2)); color: var(--text); }

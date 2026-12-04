@@ -136,7 +136,7 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
       <main className="screen work">
         <div className="col-main">
           <header className="work-bar">
-            {sub ? <button className="work-exit back" onClick={goBack} aria-label={t('Retour')}><span className="ex-arrow">‹</span></button>
+            {sub ? <button className="work-exit back" onClick={goBack} aria-label={t('Retour')}><span className="ex-arrow">‹</span><span className="bk-txt">{t('Retour')}</span></button>
               : <a className="work-exit" href="#/fil" aria-label={t('Revenir à BeHoop')}><span className="ex-arrow">‹</span><Logo size={26} /></a>}
             <div className="work-id"><span className="work-badge" title={t('Espace Club')}><Ico n="bolt" /><span className="wb-txt">{t('Espace Club')}</span></span>{k.club && (manageClubs(k.me).length > 1 || s.isAdmin
               ? <button className="ellipsis club-switch" onClick={() => setSw(true)}>{k.club.short || k.club.name} ▾</button>

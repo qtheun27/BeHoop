@@ -74,7 +74,9 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     if (pv && (pv.role === 'player' || pv.role === 'parent')) { const p = pv.player ? await A.getPlayer(pv.player).catch(() => null) : null; players = p ? [p] : []; }
     else if (me?.role === 'player') players = (await A.myPlayerCards(u.uid).catch(() => [])).filter((p) => p.club_id === me.club_id);
     if (me?.role === 'parent') players = (await A.childrenOf(u.uid).catch(() => [])).filter((p) => p.club_id === me.club_id);
-    const coachTeamIds = me?.role === 'coach' || me?.role === 'club_admin' ? (me.team_ids ?? []).map(String) : [];
+    // Super admin qui est aussi coach d'équipes de ce club (rôle ajouté dans Club › Membres) : il les gère comme un coach (observations…)
+    const superCoach = [...new Set(Object.values(A.spacesOf(real)).filter((x) => x.role === 'coach' && String(x.club_id) === String(manage)).flatMap((x) => (x.team_ids ?? []).map(String)))];
+    const coachTeamIds = me?.role === 'coach' || me?.role === 'club_admin' ? (me.team_ids ?? []).map(String) : me?.role === 'super_admin' ? superCoach : [];
     const isClubAdmin = me?.role === 'club_admin' || me?.role === 'super_admin';
     const teamIds = me?.role === 'coach' ? coachTeamIds
       : isClubAdmin ? [...new Set([...coachTeamIds, ...(club?.teams ?? []).map((t) => String(t.id))])]
