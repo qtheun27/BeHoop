@@ -72,14 +72,15 @@ export function ScoreCard({ p, live }: { p: ScorePayload; live?: boolean }) {
 
 const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** Vidéo du match sous la carte de résultat (une seule carte par match dans le fil) */
+/** Vidéo du match : bandeau sous la carte de résultat (même style, une seule carte par match). L'affiche de la vidéo est l'écran
+ *  « Score final » du film : on ne la répète pas sous le score. */
 export function ScoreVideo({ v }: { v: GameVideo }) {
-  useEffect(() => { if (v.team) ensureMediaCookie(); }, [v.team]);
   return (
     <a className="score-video" href={`#/video/${v.id}`} aria-label={t('Voir la vidéo du match')}>
-      <div className="sv-img" style={{ backgroundImage: v.posterKey ? `url(${mediaUrl(v.posterKey)})` : undefined }} />
-      <span className="sv-play">▶</span>
-      <span className="sv-cap">{v.team && <><Ico n="lock" /> </>}{t('Vidéo du match')}{v.duration ? ` · ${fmtDur(v.duration)}` : ''}</span>
+      <span className="sv-play" aria-hidden>▶</span>
+      <span className="sv-cap">{t('Vidéo du match')}{v.duration ? <small> · {fmtDur(v.duration)}</small> : null}</span>
+      {v.team && <span className="sv-lock"><Ico n="lock" /> {t('Équipe')}</span>}
+      <span className="chev" aria-hidden>›</span>
     </a>
   );
 }

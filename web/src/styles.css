@@ -207,9 +207,12 @@ input.field::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .more-btn { display: flex; margin: -12px auto 18px; }
 
 /* Vidéo du match dans la carte de résultat */
-.score-video { display: block; position: relative; color: #fff; text-decoration: none; overflow: hidden; }
+.score-video { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #0a0c12; color: #fff; text-decoration: none; border-top: 1px solid rgba(255,255,255,.08); font-family: Oswald, sans-serif; }
 .card .score-video { margin: 0; }
-.score-video .sv-img { aspect-ratio: 16/9; background: #0a0c12 center/cover no-repeat; }
-.score-video .sv-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; border-radius: 30px; background: rgba(0,0,0,.55); backdrop-filter: blur(10px); display: grid; place-items: center; font-size: 24px; }
-.score-video .sv-cap { position: absolute; left: 12px; bottom: 10px; font-family: Oswald, sans-serif; font-weight: 700; text-shadow: 0 2px 8px #000; display: inline-flex; align-items: center; gap: 4px; }
-.mt > .score-video { border-radius: 12px; }
+.score-video .sv-play { width: 30px; height: 30px; border-radius: 15px; background: #f2c14e; color: #0a0c12; display: grid; place-items: center; font-size: 12px; flex: none; padding-left: 2px; }
+.score-video .sv-cap { flex: 1; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 14px; }
+.score-video .sv-cap small { font-weight: 400; opacity: .7; font-size: 13px; }
+.score-video .sv-lock { display: inline-flex; align-items: center; gap: 4px; font-family: Inter, system-ui, sans-serif; font-size: 12px; opacity: .75; }
+.score-video .sv-lock svg { width: 13px; height: 13px; }
+.score-video .chev { opacity: .6; font-size: 20px; }
+.mt > .score-video { border-radius: 12px; border-top: 0; }
