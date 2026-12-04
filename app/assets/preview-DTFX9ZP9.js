@@ -1,0 +1,1 @@
+var e=!1,t=null,n=()=>e;function r(n,r){e=n,t=r??null}var i=class extends Error{constructor(){super(`preview`)}};function a(){return t?.(),Promise.reject(new i)}typeof window<`u`&&window.addEventListener(`unhandledrejection`,e=>{e.reason instanceof i&&e.preventDefault()});export{r as i,a as n,n as r,i as t};
