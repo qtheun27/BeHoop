@@ -632,3 +632,6 @@ main.screen.thread-screen { display: flex; flex-direction: column; min-height: c
 .slot-x { border: 0; background: none; font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; color: inherit; }
 .slot-card .hstack { margin-top: 6px; flex-wrap: wrap; }
 .doc-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+
+.quick-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+.quick-acts .btn { justify-content: center; font-size: 14px; padding-left: 8px; padding-right: 8px; }

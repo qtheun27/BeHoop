@@ -456,6 +456,10 @@ test('Vie du club : le coach demande des bénévoles, le parent s’inscrit ; l�
   await expect(p2.getByText('Règlement du club')).toBeVisible();
   await expect(p2.getByRole('button', { name: /Ajouter un document/ })).toHaveCount(0);
 
+  // Raccourci « Envoyer une annonce » depuis l'accueil de l'Espace Club
+  await p3.goto('/app/#/espace');
+  await p3.getByRole('link', { name: /Envoyer une annonce/ }).click();
+  await expect(p3.locator('.sheet')).toContainText('Nouvelle annonce');
   await p3.goto('/app/#/espace/club');
   await p3.getByRole('tab', { name: 'Accueil' }).click();
   const dl = p3.waitForEvent('download');

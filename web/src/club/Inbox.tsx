@@ -21,6 +21,7 @@ export default function Inbox({ id }: { id?: string }) {
   if (clubs.loading) return <main className="screen"><Skeleton n={4} /></main>;
   const my = clubs.data ?? [];
   const adult = my.some((c) => ADULT.some((r) => c.roles.has(r)));
+  if (id === 'nouvelle') return <main className="screen inbox"><header className="inbox-head"><h1>{t('Messages')}</h1></header><AnnList clubs={my} openNew /></main>;
   if (id?.startsWith('a-')) return <main className="screen inbox"><AnnonceView id={id.slice(2)} clubs={my} /></main>;
   if (id && adult) return <main className="screen inbox thread-screen"><Thread id={id} /></main>;
   const go = (x: 'ann' | 'disc') => { setTab(x); try { sessionStorage.setItem('bh-inbox', x); } catch { /* */ } };
@@ -49,12 +50,12 @@ function UnreadDot() {
 /** Ce que je peux gérer : admin du club (tout), coach (ses équipes) */
 const canPublish = (c: MyClub) => c.roles.has('club_admin') || c.coachTeams.size > 0;
 
-function AnnList({ clubs }: { clubs: MyClub[] }) {
+function AnnList({ clubs, openNew }: { clubs: MyClub[]; openNew?: boolean }) {
   const s = useSession();
   const uid = s.user!.uid;
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(!!openNew && clubs.some(canPublish));
   const d = useAsync(async () => {
-    const all = (await Promise.all(clubs.map(async (c) => (await T.annoncesOf(c.id, [...c.roles], uid)).filter((a) => a.created_by === uid || c.roles.has('club_admin') || !a.teams.length || a.teams.some((x) => c.teams.has(x))).map((a) => ({ a, c }))))).flat();
+    const all = (await Promise.all(clubs.map(async (c) => (await T.annoncesOf(c.id, [...c.roles], uid, s.isAdmin)).filter((a) => a.created_by === uid || c.roles.has('club_admin') || !a.teams.length || a.teams.some((x) => c.teams.has(x))).map((a) => ({ a, c }))))).flat();
     return all.sort((x, y) => (y.a.created_at?.toMillis?.() ?? Date.now()) - (x.a.created_at?.toMillis?.() ?? Date.now()));
   }, [clubs.map((c) => c.id).join(), uid]);
   const pub = clubs.filter(canPublish);
@@ -69,7 +70,7 @@ function AnnList({ clubs }: { clubs: MyClub[] }) {
               <b>{a.title}</b>{a.text && <span className="ann-prev">{a.text}</span>}
               {a.ack && <span className="ann-ack">{t('Confirmation demandée')}</span>}</span>
           </a>))}</div>)}
-      {edit && <AnnSheet clubs={pub} onClose={() => setEdit(false)} onSaved={() => d.reload()} />}
+      {edit && pub.length > 0 && <AnnSheet clubs={pub} onClose={() => { setEdit(false); if (openNew) location.hash = '/messages'; }} onSaved={() => d.reload()} />}
     </>
   );
 }

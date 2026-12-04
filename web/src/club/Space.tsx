@@ -368,6 +368,10 @@ function WorkHome() {
   const others = k.isClubAdmin ? k.teamIds.filter((x) => !k.coachTeamIds.includes(x)) : [];
   return (
     <>
+      {!k.preview && (k.coachTeamIds.length > 0 || k.isClubAdmin || k.me?.role === 'super_admin') && <div className="quick-acts">
+        <a className="btn secondary" href="#/messages/nouvelle"><Ico n="bell" />{t('Envoyer une annonce')}</a>
+        <a className="btn secondary" href="#/club-vie"><Ico n="users" />{t('Demander des bénévoles')}</a>
+      </div>}
       {(k.coachTeamIds.length > 0 || k.me?.role === 'club_admin') && <Todo />}
       {k.coachTeamIds.length > 0 && <><h3 className="group-title mt">{t('Mes équipes')}</h3>
         <div className="team-cards">{k.coachTeamIds.map((id) => <CoachTeamCard key={id} id={id} />)}</div></>}

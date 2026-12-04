@@ -3,6 +3,7 @@ import { useSession } from '../lib/session';
 import { locale } from '../lib/i18n';
 import { useAsync } from '../ui/kit';
 import * as A from './api';
+import { managedClub } from './ctx';
 
 export const ADULT: A.Role[] = ['club_admin', 'coach', 'parent'];
 export interface MyClub { id: string; name: string; roles: Set<A.Role>; coachTeams: Set<string>; teams: Set<string> }
@@ -28,6 +29,9 @@ export function useMyClubs() {
       if (sp.role === 'coach') for (const x of sp.team_ids ?? []) { c.coachTeams.add(String(x)); c.teams.add(String(x)); }
     }
     for (const p of [...cards, ...kids]) if (p.club_id) { const c = get(String(p.club_id)); if (p.team_id) c.teams.add(String(p.team_id)); }
+    // Super admin : il agit comme admin du club qu'il gère dans l'Espace Club (les règles l'y autorisent)
+    const mc = s.isAdmin ? managedClub() : '';
+    if (mc) get(mc).roles.add('club_admin');
     return [...m.values()].filter((c) => c.roles.size);
-  }, [uid]);
+  }, [uid, s.isAdmin]);
 }

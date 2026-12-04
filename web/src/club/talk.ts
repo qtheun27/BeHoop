@@ -15,7 +15,8 @@ export interface Lu { uid: string; name?: string; ok?: boolean }
 const ms = (x?: { toMillis?: () => number } | null) => x?.toMillis?.() ?? Date.now();
 
 /** Annonces que je peux lire dans un club : une requête par rôle que j'y ai, plus les miennes */
-export async function annoncesOf(club: string, roles: Role[], me: string): Promise<Annonce[]> {
+export async function annoncesOf(club: string, roles: Role[], me: string, all = false): Promise<Annonce[]> {
+  if (all) return ((await getDocs(query(collection(db, 'annonces'), where('club_id', '==', club))).catch(() => null))?.docs ?? []).map((d) => ({ id: d.id, ...d.data() } as Annonce)).sort((a, b) => ms(b.created_at) - ms(a.created_at));
   const qs = [...new Set(roles.filter((r): r is Aud => r in AUD_FIELD))].map((r) => query(collection(db, 'annonces'), where('club_id', '==', club), where(AUD_FIELD[r], '==', true)));
   qs.push(query(collection(db, 'annonces'), where('club_id', '==', club), where('created_by', '==', me)));
   const res = await Promise.all(qs.map((q) => getDocs(q).catch(() => null)));

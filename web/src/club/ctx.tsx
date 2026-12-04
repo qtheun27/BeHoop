@@ -37,6 +37,8 @@ interface ClubCtx {
 /** Aperçu d'un rôle : coach d'une équipe, joueur ou parent d'une fiche joueur, admin du club */
 export interface Preview { role: 'club_admin' | 'coach' | 'player' | 'parent'; team?: string; player?: string; label?: string }
 const PREVIEW_KEY = 'espace-voir', MANAGE_KEY = 'espace-gerer';
+/** Club que le super admin gère dans l'Espace Club (gardé sur l'appareil) */
+export const managedClub = () => { try { return sessionStorage.getItem(MANAGE_KEY) ?? localStorage.getItem(MANAGE_KEY) ?? ''; } catch { return ''; } };
 const readJson = <T,>(k: string): T | null => { try { return JSON.parse(sessionStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } };
 const Ctx = createContext<ClubCtx>(null as unknown as ClubCtx);
 export const useClub = () => useContext(Ctx);
