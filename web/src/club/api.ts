@@ -6,6 +6,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 import { previewOn, blocked } from '../lib/preview';
+import type { Game } from '../lib/data';
 // Écritures : refusées pendant l'aperçu « Voir comme » du super admin (lecture seule)
 const setDoc = ((...a: unknown[]) => (previewOn() ? blocked() : (fsSet as (...x: unknown[]) => Promise<void>)(...a))) as typeof fsSet;
 const updateDoc = ((...a: unknown[]) => (previewOn() ? blocked() : (fsUpdate as (...x: unknown[]) => Promise<void>)(...a))) as typeof fsUpdate;
@@ -221,3 +222,34 @@ export async function createJoinCode(c: Omit<JoinCode, 'expires'>) {
   return code;
 }
 export async function getJoinCode(code: string) { const s = await getDoc(doc(db, 'joinCodes', code)).catch(() => null); return s?.exists() ? (s.data() as JoinCode) : null; }
+
+// ---------- Matchs hors calendrier officiel (amicaux, tournois) ----------
+/** gid : identifiant numérique de la feuille de stats (liveStats/{gid}_{équipe}), au-delà de tous les identifiants officiels */
+export interface ExtraGame { id: string; team_id: string; club_id: string; kind: 'amical' | 'tournoi'; date: string; time?: string; opp: string; home: boolean;
+  location?: string; tournament?: string; us?: number | null; them?: number | null; gid: number; created_by?: string }
+export const EXTRA_MIN = 8_000_000_000_000_000;
+export const isExtraId = (gid: number) => gid >= EXTRA_MIN;
+export const newGid = () => EXTRA_MIN + Date.now() * 100 + Math.floor(Math.random() * 100);
+export async function extraGamesOf(teamIds: string[]): Promise<ExtraGame[]> {
+  const out: ExtraGame[] = [];
+  for (let i = 0; i < teamIds.length; i += 30) out.push(...await list<ExtraGame>(query(collection(db, 'extraGames'), where('team_id', 'in', teamIds.slice(i, i + 30)))));
+  return out.sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
+}
+export async function extraGameByGid(gid: number): Promise<ExtraGame | null> {
+  return (await list<ExtraGame>(query(collection(db, 'extraGames'), where('gid', '==', gid))))[0] ?? null;
+}
+export const saveExtraGame = async (g: Omit<ExtraGame, 'id'> & { id?: string }) => {
+  if (previewOn()) return blocked();
+  const { id, ...d } = g;
+  if (id) return updateDoc(doc(db, 'extraGames', id), clean({ ...d, updated_at: serverTimestamp() }) as DocumentData);
+  return addDoc(collection(db, 'extraGames'), clean({ ...d, created_at: serverTimestamp() }));
+};
+export const deleteExtraGame = (id: string) => (previewOn() ? blocked() : deleteDoc(doc(db, 'extraGames', id)));
+
+/** Match amical / de tournoi vu comme un match du calendrier (même feuille de stats) ; s = 0 */
+export function extraAsGame(x: ExtraGame, teamLabel: string): Game {
+  const tid = Number(x.team_id), played = x.us != null && x.them != null;
+  return { id: x.gid, d: x.date, t: x.time ?? '', s: 0, sn: x.kind === 'tournoi' ? (x.tournament || 'Tournoi') : 'Amical', h: x.home ? tid : 0, a: x.home ? 0 : tid,
+    hn: x.home ? teamLabel : x.opp, an: x.home ? x.opp : teamLabel, hs: played ? (x.home ? x.us! : x.them!) : null, as: played ? (x.home ? x.them! : x.us!) : null,
+    v: x.location ?? '', adr: '', ty: x.kind };
+}

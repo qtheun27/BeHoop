@@ -230,6 +230,23 @@ service cloud.firestore {
                     || resource.data.get('created_by', '') == request.auth.uid;
     }
 
+    // --- Matchs hors calendrier officiel (amicaux, tournois) : extraGames/{id} ---
+    // Ajoutés dans l'Agenda par le coach de l'équipe ou l'admin du club. gid : identifiant numérique de la feuille de stats
+    // (≥ 8e15, jamais un identifiant AWBB / VBL), fixé à la création.
+    match /extraGames/{id} {
+      allow read: if connecte();
+      allow create, update: if connecte()
+                    && request.resource.data.get('team_id', '') is string && request.resource.data.get('club_id', '') is string
+                    && equipeDuClub(request.resource.data.team_id, request.resource.data.club_id)
+                    && (estSuperAdmin() || estCoachDeLequipe(request.resource.data.team_id) || estAdminDuClub(request.resource.data.club_id))
+                    && request.resource.data.keys().hasOnly(['team_id', 'club_id', 'kind', 'date', 'time', 'opp', 'home', 'location', 'tournament', 'us', 'them', 'gid', 'created_by', 'created_at', 'updated_at'])
+                    && request.resource.data.get('kind', '') in ['amical', 'tournoi']
+                    && request.resource.data.get('gid', 0) is int && request.resource.data.gid >= 8000000000000000
+                    && request.resource.data.get('opp', '') is string && request.resource.data.get('opp', '').size() <= 80
+                    && (resource == null || (resource.data.gid == request.resource.data.gid && resource.data.team_id == request.resource.data.team_id));
+      allow delete: if connecte() && (estSuperAdmin() || estCoachDeLequipe(resource.data.get('team_id', '')) || estAdminDuClub(resource.data.get('club_id', '')));
+    }
+
     // --- Présences aux entraînements (attendance/{entraînement}) ------------
     // Données de mineurs : lues et écrites par le coach de l'équipe, l'admin du club ou le super admin seulement.
     // marks : { idFicheJoueur: 'p' (présent) | 'a' (absent) | 'e' (excusé) | 'r' (retard) }.

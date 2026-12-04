@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { haptic } from '../lib/util';
-import { loadSerie, isPlayed, type Game } from '../lib/data';
+import { loadSerie, isPlayed, teamIndex, type Game } from '../lib/data';
 import { Screen, Empty, Tabs, Sheet as Modal, useAsync } from '../ui/kit';
 import { api } from '../lib/api';
 import { autoLink } from '../club/teamStats';
@@ -38,12 +38,18 @@ export function useStatAccess(teams: number[]) {
 }
 
 export function StatSheet({ serie, id }: { serie: number; id: number }) {
-  const d = useAsync(async () => (await loadSerie(serie)).games.find((x) => x.id === id) ?? null, [serie, id]);
+  // serie 0 : match amical / de tournoi ajouté dans l'Agenda de l'Espace Club (extraGames)
+  const d = useAsync(async () => {
+    if (serie !== 0) return (await loadSerie(serie)).games.find((x) => x.id === id) ?? null;
+    const x = await A.extraGameByGid(id); if (!x) return null;
+    const tm = (await teamIndex()).get(Number(x.team_id))?.team;
+    return A.extraAsGame(x, tm ? (tm.name || tm.cat) : t('Nous'));
+  }, [serie, id]);
   const g = d.data ?? null;
   const acc = useStatAccess(g ? [g.h, g.a] : []);
   if ((!d.data && !d.error) || !acc.ready) return <Screen title={t('Feuille de stats')} back="matchs"><div className="muted center">{t('Chargement…')}</div></Screen>;
   if (!g) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="ball" title={t('Match introuvable')} /></Screen>;
-  if (!statsSource(g.id)) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="stats" title={t('Pas de feuille de stats pour ce match')} text={t('La feuille de stats est prévue pour les matchs des championnats belges (AWBB, Basketbal Vlaanderen) de tes équipes.')} /></Screen>;
+  if (!statsSource(g.id) && !A.isExtraId(g.id)) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="stats" title={t('Pas de feuille de stats pour ce match')} text={t('La feuille de stats est prévue pour les matchs des championnats belges (AWBB, Basketbal Vlaanderen) de tes équipes.')} /></Screen>;
   if (!acc.teamId) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="lock" title={t('Réservé à l’équipe')} text={t('La feuille de stats est tenue par un membre de l’équipe. Les stats complètes sont visibles du coach ; chaque joueur et ses parents voient les siennes.')} /></Screen>;
   return <Sheet g={g} teamId={acc.teamId} staff={acc.staff} clubSpace={acc.clubSpace} />;
 }
@@ -51,6 +57,7 @@ export function StatSheet({ serie, id }: { serie: number; id: number }) {
 function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff: boolean; clubSpace: A.Space | null }) {
   const s = useSession();
   const side: 'h' | 'a' = g.h === teamId ? 'h' : 'a';
+  const extra = A.isExtraId(g.id); // amical / tournoi : pas de score en direct public, stats séparées du championnat
   const after = isPlayed(g); // saisie après match (vidéo, notes) : pas de score en direct
   const official = after ? { us: side === 'h' ? g.hs! : g.as!, them: side === 'h' ? g.as! : g.hs! } : null;
   const us = side === 'h' ? g.hn : g.an, them = side === 'h' ? g.an : g.hn;
@@ -69,7 +76,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
 
   const write = async (next: Partial<LiveStats>) => {
     const base: LiveStats = st ?? { gameId: g.id, teamId, roster: [], ev: [], q: 1, keeper: uid, keeperName: name, status: 'live' };
-    const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, updatedAt: D.serverTimestamp() };
+    const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, ...(extra ? { friendly: true } : {}), updatedAt: D.serverTimestamp() };
     try { await D.setDoc(ref, doc); } catch { s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); throw new Error('stats'); }
     if (doc.status === 'final' && (next.ev || next.roster || next.status)) await publish(doc).catch(() => s.toast(t('Lignes des joueurs non publiées : réessaie « Terminer la feuille ».')));
     return doc;
@@ -80,7 +87,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
     for (const p of doc.roster) {
       const raw = by.get(p.k); if (!raw) continue;
       const line = shotsKnown(doc) ? raw : noAttempts(raw);
-      const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mins?.has(p.k) ? { min: mins.get(p.k)! } : {}) };
+      const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mins?.has(p.k) ? { min: mins.get(p.k)! } : {}), ...(extra ? { friendly: true } : {}) };
       await D.setDoc(D.doc(D.db, 'statLines', `${g.id}_${teamId}_${p.k}`), l);
     }
     // Chaque nom de la feuille rejoint la fiche du joueur dans l'Espace Club (créée si besoin) : tout arrive chez le coach
@@ -88,7 +95,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   };
   // Score en direct : nos points = somme de la feuille ; ceux de l'adversaire = boutons +1/+2/+3
   const sync = async (ev: StatEvent[], q: number, opp?: number, status: 'live' | 'final' = 'live') => {
-    if (after) return; // match déjà joué : le score officiel fait foi, rien n'est envoyé au score en direct
+    if (after || extra) return; // match déjà joué : le score officiel fait foi ; amical : pas de score en direct public
     const ours = points(ev), theirs = opp ?? (live ? (side === 'h' ? live.away : live.home) : 0);
     await pushScore(g, g.hn, g.an, live, { home: side === 'h' ? ours : theirs, away: side === 'h' ? theirs : ours, quarter: Math.min(q, 4), status }, uid, name);
   };

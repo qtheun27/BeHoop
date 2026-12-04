@@ -23,9 +23,11 @@ export interface LiveStats {
   shots?: boolean;
   /** Temps de jeu (shared/minutes.ts) : début / fin des quarts-temps, entrées / sorties, durée d'un QT ; minutes importées d'un fichier */
   qt?: QMark[]; sub?: Sub[]; qlen?: number; mins?: Record<string, number>;
+  /** Match amical ou de tournoi (hors calendrier officiel) : compté à part du championnat */
+  friendly?: boolean;
 }
 /** Ligne d'un joueur pour un match, lisible par lui / ses parents : statLines/{match}_{équipe}_{clé} */
-export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number; /** minutes jouées (si suivies) */ min?: number }
+export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number; /** minutes jouées (si suivies) */ min?: number; /** amical / tournoi */ friendly?: boolean }
 
 export interface Line { pts: number; m2: number; a2: number; m3: number; a3: number; m1: number; a1: number; ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number }
 export const emptyLine = (): Line => ({ pts: 0, m2: 0, a2: 0, m3: 0, a3: 0, m1: 0, a1: 0, ro: 0, rd: 0, r: 0, pd: 0, in: 0, bp: 0, ct: 0, f: 0 });
