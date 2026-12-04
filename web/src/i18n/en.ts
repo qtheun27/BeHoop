@@ -2229,4 +2229,6 @@ export const EN: Record<string, string> = {
   "Oui, supprimer": "Yes, delete",
   "Oui, corriger": "Yes, fix",
   "Non, revenir": "No, go back",
+  "Observations de {n} match non enregistrées : seuls les coachs de l’équipe peuvent les écrire. Ajoute-toi comme coach de l’équipe puis réimporte le fichier.": "Notes for {n} game not saved: only the team’s coaches can write them. Add yourself as a coach of the team, then import the file again.",
+  "Observations de {n} matchs non enregistrées : seuls les coachs de l’équipe peuvent les écrire. Ajoute-toi comme coach de l’équipe puis réimporte le fichier.": "Notes for {n} games not saved: only the team’s coaches can write them. Add yourself as a coach of the team, then import the file again.",
 };

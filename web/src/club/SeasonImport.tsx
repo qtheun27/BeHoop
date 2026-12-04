@@ -32,7 +32,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
   const [phase, setPhase] = useState<'pick' | 'read' | 'review' | 'save' | 'done'>('pick');
   const [err, setErr] = useState('');
   const [items, setItems] = useState<Item[]>([]);
-  const [result, setResult] = useState<{ games: number; created: number; ambiguous: string[]; linked: boolean } | null>(null);
+  const [result, setResult] = useState<{ games: number; created: number; ambiguous: string[]; linked: boolean; notesLost: number } | null>(null);
   const tid = Number(teamId);
   // Matchs joués de l'équipe (calendrier officiel) avec notre score et l'adversaire
   const cal = useMemo(() => games.filter((g) => isPlayed(g) && statsSource(g.id)).sort((a, b) => b.d.localeCompare(a.d)).map((g) => {
@@ -81,7 +81,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
       // Effectif commun à la saison (mêmes clés que les feuilles déjà faites) : un joueur = une seule ligne de saison
       const rd = await teamRosterDoc(teamId);
       let roster: RosterPlayer[] = [...rd.roster.map((p) => ({ ...p })), ...sheets.flatMap((x) => x.roster).filter((p, i, a) => !rd.roster.some((r) => r.k === p.k) && a.findIndex((y) => y.k === p.k) === i)];
-      let n = 0;
+      let n = 0, notesLost = 0;
       for (const it of ready) {
         // Absent du calendrier officiel : match amical ajouté à l'agenda, stats comptées à part du championnat
         let c: { id: number; d: string; opp: string; g: { s: number } }, friendly = false;
@@ -111,12 +111,12 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
         }
         // Observations du fichier : notes du coach, privées (coachs de l'équipe seulement) ; reliées aux fiches par le serveur
         const obs = Object.fromEntries(rows.map((r, i) => [m.keys[i], r.obs]).filter(([, x]) => x));
-        if (Object.keys(obs).length || it.x.note) await saveNotes(teamId, c.id, { ...(it.x.note ? { note: it.x.note } : {}), keys: obs, date: c.d, opp: c.opp }, uid).catch(() => {});
+        if (Object.keys(obs).length || it.x.note) await saveNotes(teamId, c.id, { ...(it.x.note ? { note: it.x.note } : {}), keys: obs, date: c.d, opp: c.opp }, uid).catch((e) => { if (e instanceof PreviewError) throw e; notesLost++; });
         n++;
       }
       await D.setDoc(D.doc(D.db, 'teamRosters', teamId), { teamId: tid, roster: roster.slice(0, 30), updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
       const r = await autoLink(teamId);
-      setResult({ games: n, created: r?.created ?? 0, ambiguous: r?.ambiguous ?? [], linked: !!r });
+      setResult({ games: n, created: r?.created ?? 0, ambiguous: r?.ambiguous ?? [], linked: !!r, notesLost });
       setPhase('done');
     } catch (e) {
       if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.'));
@@ -170,7 +170,8 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
           <div className="card sp"><b>{tn(result.games, '{n} match importé', '{n} matchs importés')}</b>
             {result.linked ? <div className="muted" style={{ fontSize: 14 }}>{result.created ? tn(result.created, 'Stats reliées aux fiches · {n} fiche créée', 'Stats reliées aux fiches · {n} fiches créées') : t('Stats reliées aux fiches des joueurs.')}</div>
               : <div className="muted" style={{ fontSize: 14 }}>{t('Les noms seront reliés aux fiches à ta prochaine visite.')}</div>}
-            {result.ambiguous.length > 0 && <div style={{ fontSize: 14, color: '#d64545' }}>{t('À vérifier (plusieurs fiches au même prénom) : {l}', { l: result.ambiguous.join(', ') })}</div>}</div>
+            {result.ambiguous.length > 0 && <div style={{ fontSize: 14, color: '#d64545' }}>{t('À vérifier (plusieurs fiches au même prénom) : {l}', { l: result.ambiguous.join(', ') })}</div>}
+            {result.notesLost > 0 && <div style={{ fontSize: 14, color: '#d64545' }}>{tn(result.notesLost, 'Observations de {n} match non enregistrées : seuls les coachs de l’équipe peuvent les écrire. Ajoute-toi comme coach de l’équipe puis réimporte le fichier.', 'Observations de {n} matchs non enregistrées : seuls les coachs de l’équipe peuvent les écrire. Ajoute-toi comme coach de l’équipe puis réimporte le fichier.')}</div>}</div>
           <button className="btn volt" onClick={onDone}>{t('Voir les stats')}</button>
         </>}
       </div>
