@@ -38,7 +38,8 @@ if (nowBxl.getHours() === 18 && nowBxl.getMinutes() < 30) {
 console.log(`${n} notification(s) envoyée(s)`);
 
 // 3. Discussions entre adultes du club : messages effacés après 12 mois ; discussion sans plus aucun participant effacée
-{
+
+try {
   const year = new Date(Date.now() - 365 * 864e5);
   let n2 = 0;
   for (;;) {
@@ -52,7 +53,7 @@ console.log(`${n} notification(s) envoyée(s)`);
     await d.ref.delete();
   }
   if (n2) console.log(`${n2} ancien(s) message(s) effacé(s)`);
-}
+} catch (e) { console.error('Purge des messages reportée :', (e as Error).message); }
 
 // 3b. Bénévoles : créneaux passés depuis plus de 3 mois effacés avec leurs inscriptions (prénom + initiale)
 {
