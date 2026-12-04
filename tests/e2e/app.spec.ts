@@ -279,3 +279,14 @@ test('Feuille de stats : corriger une action ancienne, avec confirmation', async
   await page.getByRole('button', { name: 'Oui, supprimer' }).click();
   await expect(page.getByText('Action supprimée.')).toBeVisible();
 });
+
+test('Club : l’admin peut donner une casquette de plus à un membre', async ({ page }) => {
+  await login(page, 'admin');
+  await page.goto('/app/#/espace/club');
+  await page.getByRole('tab', { name: 'Membres' }).click();
+  await page.getByRole('button', { name: new RegExp(users.responsable.name) }).first().click();
+  await expect(page.getByText('Ajouter une casquette')).toBeVisible();
+  await page.locator('.sheet').getByRole('button', { name: 'Admin du club', exact: true }).click();
+  await expect(page.getByText(/Remplacer son rôle actuel \(Coach\)/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ajouter ce rôle' })).toBeEnabled();
+});

@@ -91,8 +91,11 @@ function Members({ clubId }: { clubId: string }) {
   const [sel, setSel] = useState<string[]>([]);
   if (us.loading) return <Skeleton n={3} />;
   const order: A.Role[] = ['club_admin', 'coach', 'parent', 'player', 'super_admin'];
+  const meIn = (us.data ?? []).some((x) => x.uid === s.user?.uid);
   return (
     <>
+      {s.isAdmin && !meIn && s.user && <button className="row-card" onClick={() => setEdit({ uid: s.user!.uid, id: `${s.user!.uid}~none`, role: 'super_admin', club_id: clubId, team_ids: [], email: s.user!.email ?? '', display_name: s.profile?.displayName ?? '' } as A.ClubUser & { id: string })}>
+        <Ico n="userAdd" /><span className="grow"><b>{t('Me donner un rôle dans ce club')}</b><small>{t('Par exemple coach d’une équipe, pour écrire les observations')}</small></span><span className="chev">›</span></button>}
       {order.map((r) => {
         const l = (us.data ?? []).filter((u) => u.role === r);
         if (!l.length) return null;
@@ -103,7 +106,7 @@ function Members({ clubId }: { clubId: string }) {
               {l.map((u) => (
                 <button key={u.id} className="row" onClick={() => { setEdit(u); setSel(u.team_ids ?? []); }}>
                   <span className="grow"><span className="nm">{u.display_name || u.email}</span>
-                    <span className="sub">{u.email}{u.role === 'coach' ? ` · ${(u.team_ids ?? []).map((id) => k.team(id)?.cat ?? id).join(', ') || t('aucune équipe')}` : ''}</span></span>
+                    <span className="sub">{u.email}{(() => { const o = (us.data ?? []).filter((x) => x.uid === u.uid && x.role !== u.role).map((x) => t(ROLE_LABEL[x.role])); return o.length ? ` · ${t('aussi {l}', { l: o.join(', ') })}` : ''; })()}{u.role === 'coach' ? ` · ${(u.team_ids ?? []).map((id) => k.team(id)?.cat ?? id).join(', ') || t('aucune équipe')}` : ''}</span></span>
                   <span className="chev">›</span>
                 </button>
               ))}
@@ -114,7 +117,7 @@ function Members({ clubId }: { clubId: string }) {
       {edit && (
         <Sheet title={edit.display_name || edit.email || ''} onClose={() => setEdit(null)}>
           <div className="form">
-            <p className="hint">{t(ROLE_LABEL[edit.role])} · {edit.email}</p>
+            {!edit.id.endsWith('~none') && <p className="hint">{t(ROLE_LABEL[edit.role])} · {edit.email}</p>}
             {edit.role === 'player' && <PlayerTeam clubId={clubId} uid={edit.uid} name={edit.display_name || ''} onDone={() => { setEdit(null); us.reload(); }} />}
             {edit.role === 'coach' && (
               <>
@@ -123,7 +126,8 @@ function Members({ clubId }: { clubId: string }) {
                 <button className="btn volt" onClick={async () => { try { await A.setMember({ uid: edit.uid, club_id: clubId, role: 'coach', old_role: 'coach', team_ids: sel }); setEdit(null); us.reload(); } catch { s.toast(t('Accès refusé.')); } }}>{t('Enregistrer')}</button>
               </>
             )}
-            {(edit.uid !== s.user?.uid || edit.role !== 'club_admin') && <button className="btn danger mt" onClick={async () => { if (confirm(t('Retirer ce rôle ? Son compte BeHoop reste actif.'))) { await A.setMember({ uid: edit.uid, club_id: clubId, role: null, old_role: edit.role }); setEdit(null); us.reload(); } }}>{t('Retirer du club')}</button>}
+            <AddRole clubId={clubId} u={edit} held={(us.data ?? []).filter((x) => x.uid === edit.uid).map((x) => x.role)} onDone={() => { setEdit(null); us.reload(); }} />
+            {!edit.id.endsWith('~none') && (edit.uid !== s.user?.uid || edit.role !== 'club_admin') && <button className="btn danger mt" onClick={async () => { if (confirm(t('Retirer ce rôle ? Son compte BeHoop reste actif.'))) { await A.setMember({ uid: edit.uid, club_id: clubId, role: null, old_role: edit.role }); setEdit(null); us.reload(); } }}>{t('Retirer du club')}</button>}
           </div>
         </Sheet>
       )}
@@ -198,6 +202,45 @@ function PlayerTeam({ clubId, uid, name, onDone }: { clubId: string; uid: string
           s.toast(t('Enregistré.')); onDone();
         } catch { s.toast(t('Accès refusé.')); }
       }}>{t('Enregistrer')}</button>
+    </>
+  );
+}
+
+const ADDABLE: A.Role[] = ['coach', 'club_admin', 'parent', 'player'];
+/** Donner une casquette de plus à un membre (coach d'autres équipes, admin, parent, joueur), ou changer son rôle */
+function AddRole({ clubId, u, held, onDone }: { clubId: string; u: A.ClubUser & { id: string }; held: A.Role[]; onDone: () => void }) {
+  const s = useSession();
+  const k = useClub();
+  const free = ADDABLE.filter((r) => !held.includes(r));
+  const [role, setRole] = useState<A.Role | ''>('');
+  const [teams, setTeams] = useState<string[]>([]);
+  const [team, setTeam] = useState('');
+  const [swap, setSwap] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!free.length) return null;
+  const real = held.includes(u.role) && u.role !== 'super_admin';
+  const ok = !!role && (role !== 'coach' || teams.length > 0);
+  const save = async () => {
+    if (!role) return;
+    if (swap && real && !confirm(t('Remplacer « {a} » par « {b} » ?', { a: t(ROLE_LABEL[u.role]), b: t(ROLE_LABEL[role]) }))) return;
+    setBusy(true);
+    try {
+      await A.setMember({ uid: u.uid, club_id: clubId, role, ...(swap && real ? { old_role: u.role } : {}), ...(role === 'coach' ? { team_ids: teams } : {}), ...(role === 'player' ? { team_id: team || null, name: u.display_name || '' } : {}),
+        club_name: k.club?.name, email: u.email, name: u.display_name || '' } as Parameters<typeof A.setMember>[0]);
+      s.toast(t('Enregistré.')); onDone();
+    } catch { s.toast(t('Accès refusé.')); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <h3 className="group-title mt">{real ? t('Ajouter une casquette') : t('Rôle dans le club')}</h3>
+      <div className="chips wrap">{free.map((r) => <button key={r} className={`chip${role === r ? ' on' : ''}`} onClick={() => setRole(role === r ? '' : r)}>{t(ROLE_LABEL[r])}</button>)}</div>
+      {role === 'coach' && <><p className="hint" style={{ margin: 0 }}>{t('Équipes coachées')}</p>
+        <div className="chips wrap">{(k.club?.teams ?? []).map((tm) => { const id = String(tm.id); return <button key={id} className={`chip${teams.includes(id) ? ' on' : ''}`} onClick={() => setTeams(teams.includes(id) ? teams.filter((x) => x !== id) : [...teams, id])}>{tm.cat}</button>; })}</div></>}
+      {role === 'player' && <label className="lbl">{t('Équipe')}<TeamSelect value={team} onChange={setTeam} empty={t('Sans équipe')} /></label>}
+      {role === 'parent' && <p className="hint" style={{ margin: 0 }}>{t('Parent : depuis son compte, il ajoute son enfant ou se relie à sa fiche (« Ajouter un enfant »).')}</p>}
+      {role === 'club_admin' && <p className="hint" style={{ margin: 0 }}>{t('Admin : gère tout le club, comme toi.')}</p>}
+      {role && real && <label className="hstack" style={{ fontSize: 14 }}><input type="checkbox" checked={swap} onChange={(e) => setSwap(e.target.checked)} />{t('Remplacer son rôle actuel ({r}) au lieu de l’ajouter', { r: t(ROLE_LABEL[u.role]) })}</label>}
+      {role && <button className="btn volt" disabled={!ok || busy} onClick={save}>{swap && real ? t('Changer de rôle') : t('Ajouter ce rôle')}</button>}
     </>
   );
 }
