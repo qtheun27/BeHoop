@@ -1,6 +1,6 @@
 // Espace Club (#/espace/…) : l'espace « travail » de BeHoop. Même appli, mêmes composants, mais une autre ambiance
 // (tableau du coach au lieu du parquet, couleurs d'entraînement) et sa propre navigation, selon le rôle.
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { useSession } from '../lib/session';
 import { t, tn } from '../lib/i18n';
 import { loadClub, loadIndex, type Game } from '../lib/data';
@@ -23,6 +23,10 @@ import { teamSheets } from './teamStats';
 import { AdminSpace } from './Admin';
 import { Tactique } from './Tactique';
 import './space.css';
+
+// Feuille de stats ouverte depuis l'Espace Club : affichée ici, dans l'Espace Club (chargée à la demande)
+const StatSheet = lazy(() => import('../screens/StatSheet').then((m) => ({ default: m.StatSheet })));
+const StatsSeason = lazy(() => import('../screens/StatsSeason'));
 
 export default function Space({ sub, arg }: { sub?: string; arg?: string }) {
   return <ClubProvider><Shell sub={sub} arg={arg} /></ClubProvider>;
@@ -118,6 +122,8 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
     case 'joueur': el = <PlayerCard key={arg} pid={arg!} />; break;
     case 'club': el = k.isClubAdmin ? <AdminSpace /> : <Home />; break;
     case 'agenda': case 'calendrier': el = <Agenda />; break;
+    case 'stats': { const [se, gid] = (arg ?? '').split('-').map(Number); el = <StatSheet key={arg} serie={se} id={gid} club />; break; }
+    case 'stats-saison': el = <StatsSeason key={arg} teamId={Number(arg)} club />; break;
     case 'tactique': el = <Tactique />; break;
     case 'compte': el = <Account />; break;
     default: el = <Home />;
@@ -410,7 +416,7 @@ function Todo() {
       {nothing ? <p className="hint">✓ {t('Tout est à jour.')}</p> : <div className="group">
         {d.pending > 0 && <a className="row" href={`#/espace/equipe/${mine[0]}`} onClick={() => { try { sessionStorage.setItem('espace-equipe-onglet', 'hoopcamp'); } catch { /* */ } }}>
           <Ico n="bolt" /><span className="grow"><span className="nm">{tn(d.pending, '{n} exercice Hoop Camp à valider', '{n} exercices Hoop Camp à valider')}</span><span className="sub">{t('Cette semaine')}</span></span><span className="chev">›</span></a>}
-        {d.sheetMissing.slice(0, 3).map(({ g, id }) => <a key={`${g.id}_${id}`} className="row" href={`#/stats/${g.s}/${g.id}`}>
+        {d.sheetMissing.slice(0, 3).map(({ g, id }) => <a key={`${g.id}_${id}`} className="row" href={`#/espace/stats/${g.s}-${g.id}`}>
           <Ico n="stats" /><span className="grow"><span className="nm">{t('Feuille de stats à remplir')}</span><span className="sub ellipsis">{fmtDay(g.d)} · {g.hn} – {g.an}</span></span><span className="chev">›</span></a>)}
         {d.noAtt.length > 0 && <a className="row" href="#/espace/agenda"><Ico n="checkCircle" /><span className="grow"><span className="nm">{tn(d.noAtt.length, '{n} entraînement sans présences', '{n} entraînements sans présences')}</span><span className="sub">{t('Cette semaine')}</span></span><span className="chev">›</span></a>}
         {d.req.map((m) => <div key={`${m.teamId}_${m.uid}`} className="row"><Ico n="userAdd" />

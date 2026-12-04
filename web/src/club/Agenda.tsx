@@ -84,11 +84,11 @@ function GameItem({ g, ids, many }: { g: Game; ids: string[]; many: boolean }) {
   return (
     <div className="row ag-row">
       {chip(g.d)}
-      <a className="grow ag-main" href={`#/match/${g.s}/${g.id}`}>
+      <a className="grow ag-main" href={played && statsSource(g.id) ? `#/espace/stats/${g.s}-${g.id}` : `#/match/${g.s}/${g.id}`}>
         <span className="nm ellipsis"><span className="ag-kind game">{t('Match')}</span> {home ? t('vs {o}', { o: g.an }) : t('à {o}', { o: g.hn })}</span>
         <span className="sub">{played ? `${us! > them! ? t('V') : t('D')} ${us}-${them}` : g.t}{many ? ` · ${k.team(mine)?.cat ?? ''}` : ''}{g.v ? ` · ${g.v}` : ''}</span>
       </a>
-      {played && k.canEdit(mine) && statsSource(g.id) && <a className="prep-pill" href={`#/stats/${g.s}/${g.id}`}>{t('Stats')}</a>}
+      {played && k.canEdit(mine) && statsSource(g.id) && <a className="prep-pill" href={`#/espace/stats/${g.s}-${g.id}`}>{t('Stats')}</a>}
     </div>
   );
 }

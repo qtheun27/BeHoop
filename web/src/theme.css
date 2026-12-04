@@ -684,6 +684,9 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 
 /* Feuille de stats en direct (tablette) */
 .stat-score { display: flex; align-items: center; gap: 12px; }
+.stat-video-el { display: block; width: 100%; max-height: 62vh; margin-top: 10px; border-radius: 14px; background: #000; }
+/* Grand écran : la vidéo reste visible en haut pendant la saisie (on note en regardant) */
+@media (min-width: 1100px) { .stat-video { position: sticky; top: 8px; z-index: 5; } .stat-video .stat-video-el { max-height: 42vh; } }
 .stat-big { font-family: Anton, sans-serif; font-size: 48px; line-height: 1.05; }
 .stat-entry { display: flex; flex-direction: column; gap: 12px; }
 .stat-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }

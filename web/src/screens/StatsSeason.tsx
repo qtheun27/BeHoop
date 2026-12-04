@@ -19,7 +19,8 @@ const sum = (a: Line, b: Line) => { for (const k of Object.keys(a) as (keyof Lin
 const avg = (v: number, n: number) => (n ? (v / n).toFixed(1).replace('.0', '') : '–');
 const day = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 
-export default function StatsSeason({ teamId }: { teamId: number }) {
+export default function StatsSeason({ teamId, club = false }: { teamId: number; club?: boolean }) {
+  const sheetHref = (se: number, id: number) => (club ? `#/espace/stats/${se}-${id}` : `#/stats/${se}/${id}`);
   const s = useSession();
   const acc = useStatAccess([teamId]);
   const [per, setPer] = useState<'tot' | 'moy'>('moy');
@@ -40,8 +41,10 @@ export default function StatsSeason({ teamId }: { teamId: number }) {
   }, [acc.staff, teamId]);
 
   const title = t('Stats de la saison');
-  if (!d.data && !d.error) return <Screen title={title} back="equipes"><div className="muted center">{t('Chargement…')}</div></Screen>;
-  if (d.error || !d.data) return <Screen title={title} back="equipes"><Empty ill="lock" title={t('Réservé à l’équipe')} /></Screen>;
+  // Ouverte depuis l'Espace Club : affichée dans l'Espace Club (titre simple, liens vers les feuilles de l'Espace Club)
+  const wrap = (children: React.ReactNode) => (club ? <><h1 className="large-title">{title}</h1>{children}</> : <Screen title={title} back="equipes">{children}</Screen>);
+  if (!d.data && !d.error) return wrap(<><div className="muted center">{t('Chargement…')}</div></>);
+  if (d.error || !d.data) return wrap(<><Empty ill="lock" title={t('Réservé à l’équipe')} /></>);
 
   // Cumul par joueur
   const rows = new Map<string, Row>();
@@ -54,7 +57,7 @@ export default function StatsSeason({ teamId }: { teamId: number }) {
         const r = rows.get(p.k) ?? { k: p.k, label: `#${p.n} ${p.name}`, gp: 0, tot: emptyLine(), sh: emptyLine(), min: 0, minGp: 0, eff: 0, effGp: 0 };
         r.label = `#${p.n} ${p.name}`; r.gp++; sum(r.tot, l); sum(r.sh, forPct(known ? l : noAttempts(l))); more(r, mins?.get(p.k), known ? efficiency(l) : undefined); rows.set(p.k, r);
       }
-      games.push({ key: `${sh.gameId}`, date: sh.date, opp: sh.opp, pts: points(sh.ev), href: sh.serie ? `#/stats/${sh.serie}/${sh.gameId}` : undefined, final: sh.status === 'final' });
+      games.push({ key: `${sh.gameId}`, date: sh.date, opp: sh.opp, pts: points(sh.ev), href: sh.serie ? sheetHref(sh.serie, sh.gameId) : undefined, final: sh.status === 'final' });
     }
   } else {
     for (const l of d.data.lines) {
@@ -74,7 +77,7 @@ export default function StatsSeason({ teamId }: { teamId: number }) {
   ];
   const played = d.data.staff ? missing.data ?? [] : [], wins = played.filter((g) => (g.h === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
   return (
-    <Screen title={title} back="equipes">
+    wrap(<>
       {!list.length ? <Empty ill="stats" title={t('Pas encore de stats cette saison')} text={d.data.staff ? t('Les feuilles de stats tenues pendant ou après les matchs s’additionnent ici.') : t('Tes stats (ou celles de ton enfant) apparaissent ici quand le responsable a relié son nom à ton compte et que la feuille du match est terminée.')} /> : (
         <>
           {d.data.staff && <TeamDash sheets={d.data.sheets} record={played.length ? { w: wins, l: played.length - wins } : undefined} />}
@@ -97,10 +100,10 @@ export default function StatsSeason({ teamId }: { teamId: number }) {
         return todo.length > 0 && <>
           <div className="group-title">{t('Matchs joués sans feuille')}</div>
           <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>{t('Crée la feuille après coup : en regardant la vidéo, ou en important la photo de la feuille officielle.')}</p>
-          {todo.slice(0, 20).map((g) => <a key={g.id} className="card sp hstack" style={{ color: 'inherit' }} href={`#/stats/${g.s}/${g.id}`}>
-            <span style={{ flex: 1, minWidth: 0 }} className="ellipsis">{day(g.d)} · {g.h === teamId ? g.an : g.hn}</span><b>{g.h === teamId ? `${g.hs}–${g.as}` : `${g.as}–${g.hs}`}</b><span className="chev">›</span></a>)}
+          <div className="card-grid">{todo.slice(0, 20).map((g) => <a key={g.id} className="card sp hstack" style={{ color: 'inherit' }} href={sheetHref(g.s, g.id)}>
+            <span style={{ flex: 1, minWidth: 0 }} className="ellipsis">{day(g.d)} · {g.h === teamId ? g.an : g.hn}</span><b>{g.h === teamId ? `${g.hs}–${g.as}` : `${g.as}–${g.hs}`}</b><span className="chev">›</span></a>)}</div>
         </>;
       })()}
-    </Screen>
+    </>)
   );
 }

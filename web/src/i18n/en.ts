@@ -2088,4 +2088,7 @@ export const EN: Record<string, string> = {
   "Facultatif, pour les minutes jouées : « Changements », choisis les 5 sur le terrain, puis « Début du Q1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.": "Optional, for minutes played: “Subs”, pick the 5 on court, then “Start Q1”. At each change, “Subs” again. Minutes estimated in proportion to time on court.",
   "Min : minutes jouées, sur les matchs où le temps de jeu a été suivi. Eff : efficacité (points + rebonds + passes + interceptions + contres − tirs ratés − balles perdues), sur les matchs où les tirs ratés ont été notés.": "Min: minutes played, in games where playing time was tracked. Eff: efficiency (points + rebounds + assists + steals + blocks − missed shots − turnovers), in games where missed shots were recorded.",
   "Visibles seulement par les coachs de l’équipe.": "Only visible to the team’s coaches.",
+  "Aperçu : rien n’est enregistré. Quitte « Voir comme » pour importer.": "Preview: nothing is saved. Leave “View as” to import.",
+  "Ouvrir": "Open",
+  "Afficher": "Show",
 };

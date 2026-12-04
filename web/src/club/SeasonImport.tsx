@@ -14,6 +14,7 @@ import { boxScore, noAttempts, shotsKnown, minutes, type Kind, type LiveStats, t
 import { cleanSeason, matchGame, mergeByName, rowEvents, rowPoints, type SeasonGame } from '../../../shared/statsImport';
 import { Sheet } from '../ui/kit';
 import { Ico } from '../ui/icons';
+import { previewOn, PreviewError } from '../lib/preview';
 import { autoLink, teamRosterDoc, saveNotes } from './teamStats';
 
 interface Item { x: SeasonGame; gameId: number | 0; on: boolean; replace: boolean }
@@ -66,6 +67,8 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
   const names = useMemo(() => [...new Set(items.flatMap((x) => x.x.team.rows.map((r) => r.first).filter(Boolean)))].sort((a, b) => a.localeCompare(b)), [items]);
 
   const save = async () => {
+    // Aperçu « Voir comme » : rien n'est enregistré (sinon une partie des données partait quand même)
+    if (previewOn()) { s.toast(t('Aperçu : rien n’est enregistré. Quitte « Voir comme » pour importer.')); return; }
     setPhase('save');
     try {
       const uid = s.user!.uid, keeperName = s.profile?.displayName ?? '';
@@ -103,8 +106,8 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
       const r = await autoLink(teamId);
       setResult({ games: n, created: r?.created ?? 0, ambiguous: r?.ambiguous ?? [], linked: !!r });
       setPhase('done');
-    } catch {
-      s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.'));
+    } catch (e) {
+      if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.'));
       setPhase('review');
     }
   };

@@ -5,6 +5,7 @@ import {
   startAfter, serverTimestamp, deleteField, increment, onSnapshot, arrayUnion, Timestamp, type QueryDocumentSnapshot, type DocumentData,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { previewOn, blocked } from './preview';
 import { CGU_VERSION } from './config';
 import { uid as rid } from './util';
 import type { AgeGroup } from '../../../shared/types';
@@ -265,4 +266,8 @@ export const banUser = (uid: string, banned: boolean) => setDoc(profileRef(uid),
 /* ---------- Temps réel ---------- */
 export const watchDoc = <T,>(path: string, cb: (d: T | null) => void) =>
   onSnapshot(doc(db, path), (s) => cb(s.exists() ? (s.data() as T) : null), () => cb(null));
-export { deleteField, serverTimestamp, doc, db, setDoc, updateDoc, getDocs, query, collection, collectionGroup, where, orderBy, limit, onSnapshot, deleteDoc, getDoc, arrayUnion };
+// Écritures exportées : refusées pendant l'aperçu « Voir comme » de l'Espace Club (lecture seule, rien enregistré au nom d'un autre).
+// Sans ce garde-fou, un écran qui écrit directement (import de saison, feuille de stats) enregistrait une partie des données en aperçu.
+const guard = <F extends (...a: any[]) => Promise<any>>(f: F) => ((...a: Parameters<F>) => (previewOn() ? blocked() : f(...a))) as F;
+const setDocG = guard(setDoc) as typeof setDoc, updateDocG = guard(updateDoc) as typeof updateDoc, deleteDocG = guard(deleteDoc) as typeof deleteDoc;
+export { deleteField, serverTimestamp, doc, db, setDocG as setDoc, updateDocG as updateDoc, getDocs, query, collection, collectionGroup, where, orderBy, limit, onSnapshot, deleteDocG as deleteDoc, getDoc, arrayUnion };

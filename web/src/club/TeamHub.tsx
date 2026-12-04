@@ -123,9 +123,9 @@ function GameRow({ g, teamId, sheet, staff, note, onNote }: { g: Game; teamId: s
   return (
     <div className="row game-row">
       <span className="date-chip"><b>{+g.d.slice(8)}</b><small>{new Date(`${g.d}T12:00`).toLocaleDateString(locale(), { month: 'short' })}</small></span>
-      <a className="grow" href={`#/match/${g.s}/${g.id}`}><span className="nm ellipsis">{home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })}</span>
+      <a className="grow" href={played && statsSource(g.id) ? `#/espace/stats/${g.s}-${g.id}` : `#/match/${g.s}/${g.id}`}><span className="nm ellipsis">{home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })}</span>
         <span className="sub">{played ? <b className={win ? 'res-w' : 'res-l'}>{win ? t('V') : t('D')} {us}-{them}</b> : g.t}{g.sn ? ` · ${g.sn}` : ''}</span></a>
-      {played && staff && statsSource(g.id) && <a className={`prep-pill${sheet ? ' ok' : ''}`} href={`#/stats/${g.s}/${g.id}`}>{sheet ? `✓ ${t('Stats')}` : t('Feuille à faire')}</a>}
+      {played && staff && statsSource(g.id) && <a className={`prep-pill${sheet ? ' ok' : ''}`} href={`#/espace/stats/${g.s}-${g.id}`}>{sheet ? `✓ ${t('Stats')}` : t('Feuille à faire')}</a>}
       {played && note !== undefined && <button className={`prep-pill${hasNote(note) ? ' ok' : ''}`} onClick={onNote} aria-label={t('Observations')} title={t('Observations')}>{hasNote(note) ? '✓ ' : ''}<Ico n="edit" /></button>}
     </div>
   );
@@ -175,7 +175,7 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
   return (
     <>
       <TeamDash sheets={sheets} record={record} />
-      <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
+      <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
       {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
         <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à vérifier', '{n} noms de feuille à vérifier')}</b>
           <small>{t('Les noms des feuilles rejoignent seuls la fiche du joueur. Ceux-ci correspondent à plusieurs fiches (même prénom) : choisis la bonne.')}</small></span><span className="chev">›</span></button>}
@@ -192,7 +192,7 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
       </>}
       {missing.length > 0 && <>
         <h3 className="group-title mt">{t('Matchs joués sans feuille de stats')}</h3>
-        <div className="group">{missing.slice(0, 8).map((g) => <a key={g.id} className="row" href={`#/stats/${g.s}/${g.id}`}>
+        <div className="group">{missing.slice(0, 8).map((g) => <a key={g.id} className="row" href={`#/espace/stats/${g.s}-${g.id}`}>
           <span className="grow"><span className="nm ellipsis">{g.hn} – {g.an}</span><span className="sub">{fmtDay(g.d)} · {g.hs}-{g.as}</span></span><span className="prep-pill">{t('Feuille à faire')}</span></a>)}</div>
         <p className="hint">{t('Après le match : avec la vidéo, ou en important la feuille officielle (photo).')}</p>
       </>}
@@ -297,7 +297,7 @@ export function PlayerCard({ pid }: { pid: string }) {
         </div>
         <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(se.sh.m2, se.sh.a2), b: pct(se.sh.m3, se.sh.a3), c: pct(se.sh.m1, se.sh.a1) })}</p>
         <h3 className="group-title mt">{t('Match par match')}</h3>
-        <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie ? `#/stats/${g.serie}/${g.gameId}` : undefined}>
+        <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie ? `#/espace/stats/${g.serie}-${g.gameId}` : undefined}>
           <span className="grow"><span className="nm ellipsis">{g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
           <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
       </>}

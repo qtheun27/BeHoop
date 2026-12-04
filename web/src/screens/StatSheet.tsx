@@ -1,13 +1,13 @@
 // Feuille de stats (tablette) : une personne tient la feuille de son équipe ; en direct, les points alimentent le score en direct.
 // Feuille complète : responsable, coach (Espace Club), super admin et la personne qui la tient. Chaque joueur / parent : ses lignes
 // (statLines), publiées à la fin. Adversaire : score seulement.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
-import { haptic } from '../lib/util';
+import { haptic, store } from '../lib/util';
 import { loadSerie, isPlayed, teamIndex, type Game } from '../lib/data';
 import { Screen, Empty, Tabs, Sheet as Modal, useAsync } from '../ui/kit';
-import { api } from '../lib/api';
+import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
 import { autoLink } from '../club/teamStats';
 import { cleanTeams, pickTeam, mergeRoster, rowPoints, rowOk, rowEvents, replacedKinds, type ImportTeam, type ImportRow } from '../../../shared/statsImport';
 import { toPayload, ACCEPT, FileError } from '../lib/fileText';
@@ -17,6 +17,7 @@ import { useLive, pushScore } from './Live';
 import { useClubRoles } from '../club/roles';
 import * as A from '../club/api';
 import { statsSource } from '../lib/statsButton';
+import { PreviewError } from '../lib/preview';
 import { loadGameVideos } from '../lib/matchVideos';
 import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency } from '../lib/stats';
 
@@ -37,7 +38,20 @@ export function useStatAccess(teams: number[]) {
   return { ready: !!roles || !s.user, teamId, staff, clubSpace: sp ?? null };
 }
 
-export function StatSheet({ serie, id }: { serie: number; id: number }) {
+/** Feuille ouverte depuis l'Espace Club : elle s'affiche dans l'Espace Club (sa barre, sa navigation), pas dans BeHoop */
+const InClub = createContext(false);
+function Frame({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  const club = useContext(InClub);
+  useEffect(() => { if (club) document.title = `${t('Feuille de stats')} · ${t('Espace Club')}`; }, [club]);
+  if (!club) return <Screen title={t('Feuille de stats')} back="matchs" right={right}>{children}</Screen>;
+  return <><div className="hstack" style={{ alignItems: 'center' }}><h1 className="large-title" style={{ flex: 1, minWidth: 0 }}>{t('Feuille de stats')}</h1>{right}</div>{children}</>;
+}
+
+export function StatSheet({ serie, id, club = false }: { serie: number; id: number; club?: boolean }) {
+  return <InClub.Provider value={club}><StatSheetIn serie={serie} id={id} /></InClub.Provider>;
+}
+
+function StatSheetIn({ serie, id }: { serie: number; id: number }) {
   // serie 0 : match amical / de tournoi ajouté dans l'Agenda de l'Espace Club (extraGames)
   const d = useAsync(async () => {
     if (serie !== 0) return (await loadSerie(serie)).games.find((x) => x.id === id) ?? null;
@@ -47,15 +61,16 @@ export function StatSheet({ serie, id }: { serie: number; id: number }) {
   }, [serie, id]);
   const g = d.data ?? null;
   const acc = useStatAccess(g ? [g.h, g.a] : []);
-  if ((!d.data && !d.error) || !acc.ready) return <Screen title={t('Feuille de stats')} back="matchs"><div className="muted center">{t('Chargement…')}</div></Screen>;
-  if (!g) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="ball" title={t('Match introuvable')} /></Screen>;
-  if (!statsSource(g.id) && !A.isExtraId(g.id)) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="stats" title={t('Pas de feuille de stats pour ce match')} text={t('La feuille de stats est prévue pour les matchs des championnats belges (AWBB, Basketbal Vlaanderen) de tes équipes.')} /></Screen>;
-  if (!acc.teamId) return <Screen title={t('Feuille de stats')} back="matchs"><Empty ill="lock" title={t('Réservé à l’équipe')} text={t('La feuille de stats est tenue par un membre de l’équipe. Les stats complètes sont visibles du coach ; chaque joueur et ses parents voient les siennes.')} /></Screen>;
+  if ((!d.data && !d.error) || !acc.ready) return <Frame><div className="muted center">{t('Chargement…')}</div></Frame>;
+  if (!g) return <Frame><Empty ill="ball" title={t('Match introuvable')} /></Frame>;
+  if (!statsSource(g.id) && !A.isExtraId(g.id)) return <Frame><Empty ill="stats" title={t('Pas de feuille de stats pour ce match')} text={t('La feuille de stats est prévue pour les matchs des championnats belges (AWBB, Basketbal Vlaanderen) de tes équipes.')} /></Frame>;
+  if (!acc.teamId) return <Frame><Empty ill="lock" title={t('Réservé à l’équipe')} text={t('La feuille de stats est tenue par un membre de l’équipe. Les stats complètes sont visibles du coach ; chaque joueur et ses parents voient les siennes.')} /></Frame>;
   return <Sheet g={g} teamId={acc.teamId} staff={acc.staff} clubSpace={acc.clubSpace} />;
 }
 
 function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff: boolean; clubSpace: A.Space | null }) {
   const s = useSession();
+  const inClub = useContext(InClub);
   const side: 'h' | 'a' = g.h === teamId ? 'h' : 'a';
   const extra = A.isExtraId(g.id); // amical / tournoi : pas de score en direct public, stats séparées du championnat
   const after = isPlayed(g); // saisie après match (vidéo, notes) : pas de score en direct
@@ -77,7 +92,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   const write = async (next: Partial<LiveStats>) => {
     const base: LiveStats = st ?? { gameId: g.id, teamId, roster: [], ev: [], q: 1, keeper: uid, keeperName: name, status: 'live' };
     const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, ...(extra ? { friendly: true } : {}), updatedAt: D.serverTimestamp() };
-    try { await D.setDoc(ref, doc); } catch { s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); throw new Error('stats'); }
+    try { await D.setDoc(ref, doc); } catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); throw new Error('stats'); }
     if (doc.status === 'final' && (next.ev || next.roster || next.status)) await publish(doc).catch(() => s.toast(t('Lignes des joueurs non publiées : réessaie « Terminer la feuille ».')));
     return doc;
   };
@@ -142,22 +157,27 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
     if (!after || !uid) return null;
     const v = (await loadGameVideos([g.id], { uid, isAdmin: s.isAdmin, teams: s.privateTeams })).get(g.id);
     if (!v) return null;
-    const set = (await D.getDoc(D.doc(D.db, 'matchVideos', v.id)).catch(() => null))?.data()?.settings as { home?: { awbbTeamId?: number }; scores?: { home: number; away: number }[] } | undefined;
+    const doc = (await D.getDoc(D.doc(D.db, 'matchVideos', v.id)).catch(() => null))?.data();
+    const set = doc?.settings as { home?: { awbbTeamId?: number }; scores?: { home: number; away: number }[] } | undefined;
+    const hls = doc?.hls as { masterKey?: string; duration?: number; chapters?: { title?: string; start?: number }[] } | undefined;
+    const video = hls?.masterKey ? { id: v.id, masterKey: hls.masterKey, chapters: (Array.isArray(hls.chapters) ? hls.chapters : []).filter((c) => typeof c?.start === 'number' && /^(Q\d|Prol)/.test(c.title ?? '')).map((c) => ({ title: c.title!, start: c.start! })) } : null;
     const cum = (set?.scores ?? []).map((x) => [Number(x?.home), Number(x?.away)] as [number, number]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
-    if (!cum.length) return null;
+    if (!cum.length) return { q: null, video };
     const last = cum[cum.length - 1];
     // Côté de l'équipe locale du montage : identifiant AWBB, sinon le score final
     const swap = set?.home?.awbbTeamId ? set.home.awbbTeamId !== g.h : last[0] === g.as && last[1] === g.hs && g.hs !== g.as;
     const per = cum.map(([h, a], i) => (swap ? [a, h] : [h, a]).map((x, k) => x - (i ? (swap ? [cum[i - 1][1], cum[i - 1][0]] : cum[i - 1])[k] : 0)));
     const home = per.map((x) => x[0]), away = per.map((x) => x[1]);
-    return side === 'h' ? { us: home, them: away } : { us: away, them: home };
+    return { q: side === 'h' ? { us: home, them: away } : { us: away, them: home }, video };
   }, [g.id, after, uid]);
-  const quarters = st?.quarters && (st.quarters.us.length || st.quarters.them.length) ? { ...st.quarters, src: t('feuille importée') } : vq.data ? { ...vq.data, src: t('vidéo du match') } : null;
+  const video = vq.data?.video ?? null;
+  const quarters = st?.quarters && (st.quarters.us.length || st.quarters.them.length) ? { ...st.quarters, src: t('feuille importée') } : vq.data?.q ? { ...vq.data.q, src: t('vidéo du match') } : null;
   const box = st ? boxScore(st.ev) : null;
   const court = onCourt(st?.sub), mins = st ? minutes(st) : null;
   const ours = st ? points(st.ev) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
   return (
-    <Screen title={t('Feuille de stats')} back="matchs" right={<a className="btn small ghost" href={`#/stats-saison/${teamId}`}>{t('Saison')}</a>}>
+    <Frame right={inClub ? <a className="btn small ghost" href={`#/espace/equipe/${teamId}`} onClick={() => { try { sessionStorage.setItem('espace-equipe-onglet', 'stats'); } catch { /* */ } }}>{t('Saison')}</a> : <a className="btn small ghost" href={`#/stats-saison/${teamId}`}>{t('Saison')}</a>}>
+      {video && <MatchVideoInline v={video} />}
       {official ? <div className="card sp">
         {/* Match joué : score officiel des deux équipes, quarts-temps, et où en est la feuille par rapport au score */}
         <div className="stat-score">
@@ -217,7 +237,44 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
       )}
       {imp && st && <ImportOfficial st={st} us={us} them={them} official={official} gameId={g.id} teamId={teamId}
         onClose={() => setImp(false)} onSave={async (next) => { await write(next); setImp(false); setTab('fiche'); s.toast(t('Feuille pré-remplie')); }} />}
-    </Screen>
+    </Frame>
+  );
+}
+
+/** Vidéo du match au-dessus de la feuille : on note les stats en la regardant. Lecteur simple (HLS natif sur Safari, hls.js ailleurs),
+ *  position reprise comme dans le lecteur BeHoop, accès direct aux quarts-temps (chapitres du montage). */
+function MatchVideoInline({ v }: { v: { id: string; masterKey: string; chapters: { title: string; start: number }[] } }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (!open) return;
+    const el = ref.current; if (!el) return;
+    let h: { destroy: () => void } | null = null, gone = false;
+    const posKey = `behoop.pos.${v.id}`;
+    const resume = Number(store.get(posKey, 0)) || 0;
+    (async () => {
+      await ensureMediaCookie();
+      if (gone) return;
+      const src = mediaUrl(v.masterKey);
+      if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; el.currentTime = resume; return; }
+      const { default: Hls } = await import('hls.js');
+      if (gone || !Hls.isSupported()) return;
+      const x = new Hls({ xhrSetup: (r) => { r.withCredentials = true; }, startPosition: resume, capLevelToPlayerSize: true });
+      x.loadSource(src); x.attachMedia(el); h = x;
+    })();
+    const save = () => { if (el.currentTime > 0) store.set(posKey, el.currentTime); };
+    el.addEventListener('pause', save);
+    return () => { gone = true; save(); el.removeEventListener('pause', save); h?.destroy(); };
+  }, [v.id, v.masterKey, open]);
+  const go = (sec: number) => { const el = ref.current; if (el) { el.currentTime = sec; void el.play().catch(() => {}); } };
+  return (
+    <div className="card sp stat-video">
+      <div className="hstack"><b style={{ flex: 1 }}><Ico n="video" /> {t('Vidéo du match')}</b>
+        <a className="btn small ghost" href={`#/video/${v.id}`}>{t('Ouvrir')}</a>
+        <button className="btn small ghost" onClick={() => setOpen(!open)}>{open ? t('Masquer') : t('Afficher')}</button></div>
+      {open && <video ref={ref} className="stat-video-el" controls playsInline preload="metadata" />}
+      {open && v.chapters.length > 1 && <div className="seg mt">{v.chapters.map((c, i) => <button key={i} onClick={() => go(c.start)}>{c.title}</button>)}</div>}
+    </div>
   );
 }
 
