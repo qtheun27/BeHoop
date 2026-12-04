@@ -8,11 +8,13 @@ export const POINTS: Partial<Record<Kind, number>> = { '2+': 2, '3+': 3, '1+': 1
 
 /** uids : comptes du joueur ou de ses parents (voient ses lignes) ; pid : fiche joueur de l'Espace Club */
 export interface RosterPlayer { k: string; n: string; name: string; uids?: string[]; pid?: string }
-/** p : clé du joueur (k), '' = équipe ; q : quart-temps (5 et plus = prolongation) ; t : horodatage */
+/** p : clé du joueur (k), '' = équipe ; q : quart-temps (5 et plus = prolongation ; 0 = inconnu, import de la feuille officielle) ; t : horodatage */
 export interface StatEvent { p: string; k: Kind; q: number; t: number }
 export interface LiveStats {
   gameId: number; teamId: number; roster: RosterPlayer[]; ev: StatEvent[]; q: number;
   keeper: string; keeperName: string; status: 'live' | 'final'; updatedAt?: unknown; date?: string; opp?: string; serie?: number;
+  /** Pré-rempli depuis la feuille officielle (photo) : points et fautes ; scores par quart-temps relevés sur la feuille */
+  imported?: boolean; quarters?: { us: number[]; them: number[] };
 }
 /** Ligne d'un joueur pour un match, lisible par lui / ses parents : statLines/{match}_{équipe}_{clé} */
 export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number }
@@ -48,3 +50,16 @@ export const fouls = (ev: StatEvent[], p: string) => ev.filter((e) => e.p === p 
 /** Fautes d'équipe du quart-temps en cours (pénalité à partir de la 5e) */
 export const teamFouls = (ev: StatEvent[], q: number) => ev.filter((e) => e.k === 'f' && e.q === q).length;
 export const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)} %` : '–');
+
+/** Les tirs ratés sont-ils notés ? Non pour une feuille seulement importée (la feuille officielle ne donne que les paniers réussis) */
+export const shotsKnown = (st: Pick<LiveStats, 'imported' | 'ev'>) => !st.imported || st.ev.some((e) => e.k === '2-' || e.k === '3-' || e.k === '1-');
+/** Ligne sans tentatives connues : paniers réussis gardés pour les points, mais rien pour les pourcentages */
+export function noAttempts(l: Line): Line { return { ...l, a1: 0, a2: 0, a3: 0 }; }
+/** Pour les pourcentages de la saison : une paire réussis / tentés incohérente (tentatives inconnues) ne compte pas */
+export function forPct(l: Line): Line {
+  const o = { ...l };
+  if (o.a1 < o.m1) { o.m1 = 0; o.a1 = 0; }
+  if (o.a2 < o.m2) { o.m2 = 0; o.a2 = 0; }
+  if (o.a3 < o.m3) { o.m3 = 0; o.a3 = 0; }
+  return o;
+}

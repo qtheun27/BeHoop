@@ -166,6 +166,45 @@ async function readScoreImage(env: Env, b64: string, type = 'image/jpeg'): Promi
   const t = ((d?.content ?? []) as any[]).find((b) => b.type === 'text')?.text ?? 'null';
   try { const j = JSON.parse(t.match(/\{[^}]*\}|null/)?.[0] ?? 'null'); return j && Number.isInteger(j.home) && Number.isInteger(j.away) ? j : null; } catch { return null; }
 }
+/** Feuille de match officielle (photo de la feuille numérique AWBB / VBL ou d'une feuille papier) → données brutes pour pré-remplir
+ *  la feuille de stats. Seuls numéro, prénom et chiffres sont demandés (jamais le nom de famille). L'appli vérifie les totaux
+ *  et la personne corrige avant d'enregistrer. Rien n'est gardé côté serveur ; l'appel est compté comme les autres. */
+export const STATS_PROMPT = `Photo d'une feuille de match de basket (feuille numérique AWBB ou Basketbal Vlaanderen, ou feuille papier).
+Pour CHAQUE équipe de la feuille, relève :
+- name : nom de l'équipe tel qu'écrit ;
+- score : score final de l'équipe (nombre) ou null ;
+- quarters : points marqués par l'équipe dans chaque quart-temps, dans l'ordre (prolongations à la suite), [] si absents ;
+- players : un objet par joueur inscrit, dans l'ordre de la feuille :
+  n : numéro de maillot (texte) ; first : PRÉNOM seulement (jamais le nom de famille ; "" si illisible) ;
+  starter : true si le joueur est marqué comme cinq de base, sinon false ;
+  pts : total de points du joueur (nombre, 0 si vide) ;
+  c1, c2, c3 : les nombres écrits dans les colonnes des lancers francs / paniers à 2 / paniers à 3 (colonnes « +1 », « +2 », « +3 » sur la feuille numérique), recopiés tels quels, 0 si vide ;
+  fouls : nombre de fautes du joueur (compte chaque faute notée, P, P0, P1, P2, T, U, D…).
+N'invente rien : si une valeur est illisible, mets null.
+Réponds uniquement avec un objet JSON : {"teams":[{"name":"…","score":0,"quarters":[],"players":[{"n":"","first":"","starter":false,"pts":0,"c1":0,"c2":0,"c3":0,"fouls":0}]}]}`;
+async function countAI(env: Env, ok: boolean, u: any) {
+  await new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT))
+    .increment(`usage/anthropic-${new Date().toISOString().slice(0, 7)}`, { calls: 1, errors: ok ? 0 : 1,
+      inputTokens: (u?.input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0), outputTokens: u?.output_tokens ?? 0 })
+    .catch((e) => console.error('compteur IA', String(e)));
+}
+async function readStatSheet(env: Env, b64: string, type: string): Promise<{ teams: unknown[] } | null> {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    // Tableau dense : Sonnet (meilleure lecture que Haiku), réflexion adaptative à effort bas, de la marge pour le JSON
+    body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 8000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: type, data: b64 } }, { type: 'text', text: STATS_PROMPT }] }] }),
+  });
+  const d = (await r.json().catch(() => null)) as any;
+  await countAI(env, r.ok, d?.usage);
+  if (!r.ok) { console.error('stats-ocr', r.status, JSON.stringify(d?.error ?? '').slice(0, 300)); return null; }
+  return parseStatSheet(((d?.content ?? []) as any[]).filter((b) => b.type === 'text').map((b) => b.text).join(''));
+}
+export function parseStatSheet(text: string): { teams: unknown[] } | null {
+  const i = text.indexOf('{'), j = text.lastIndexOf('}');
+  if (i < 0 || j <= i) return null;
+  try { const o = JSON.parse(text.slice(i, j + 1)); return o && Array.isArray(o.teams) ? { teams: o.teams.slice(0, 2) } : null; } catch { return null; }
+}
 async function readScoreboard(env: Env, bytes: ArrayBuffer) {
   if (!env.ANTHROPIC_API_KEY || bytes.byteLength > 3_500_000) return null;
   const u8 = new Uint8Array(bytes); let bin = '';
@@ -672,6 +711,21 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/score-ocr') {
     if (!env.ANTHROPIC_API_KEY) return json(null);
     return json(await readScoreImage(env, String(body.image ?? '').slice(0, 4_000_000)));
+  }
+
+  // ----- Feuille de stats : lecture de la feuille officielle (photo) par celui qui tient la feuille du match
+  if (path === '/stats-ocr') {
+    if (!env.ANTHROPIC_API_KEY) return fail('IA indisponible', 503);
+    const sheetId = `${Number(body.gameId)}_${Number(body.teamId)}`;
+    const sh = /^[0-9]+_[0-9]+$/.test(sheetId) ? await fs.get<{ keeper?: string }>(`liveStats/${sheetId}`) : null;
+    if (sh?.keeper !== user.uid && !isAdmin) throw new Error('FORBIDDEN');
+    // 20 lectures par personne et par jour (coût maîtrisé)
+    const day = `usage/statsocr-${new Date().toISOString().slice(0, 10)}-${user.uid}`;
+    if (Number((await fs.get<{ n?: number }>(day))?.n ?? 0) >= 20) return fail('Limite du jour atteinte', 429);
+    await fs.increment(day, { n: 1 });
+    const type = ['image/jpeg', 'image/png', 'image/webp'].includes(body.type) ? body.type : 'image/jpeg';
+    const out = await readStatSheet(env, String(body.image ?? '').slice(0, 5_000_000), type);
+    return out ? json(out) : fail('Feuille illisible', 422);
   }
 
   // ----- Notifications déclenchées par l'appli

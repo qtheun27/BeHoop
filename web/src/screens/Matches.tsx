@@ -12,6 +12,7 @@ import { t } from '../lib/i18n';
 import { Ico } from '../ui/icons';
 import { ScoreVideo } from './Feed';
 import { useGameVideo } from '../lib/matchVideos';
+import { useStatsButton } from '../lib/statsButton';
 
 export function Matches() {
   const s = useSession();
@@ -67,8 +68,8 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
   const live = useLive(g.d === today && !played ? g.id : null);
   const mineHome = s.followedTeams.includes(g.h);
   const te = data.idx.get(mineHome ? g.h : g.a);
-  // Feuille de stats : membres de l'une des deux équipes et super admin (l'écran vérifie le reste)
-  const statsOk = !s.isChild && (s.isAdmin || s.memberships.some((m) => m.status === 'accepted' && (m.teamId === g.h || m.teamId === g.a)));
+  // Feuille de stats : matchs AWBB / VBL de mes équipes du Vestiaire (ou coachées dans l'Espace Club)
+  const statsOk = useStatsButton(g);
   // Covoiturage : seulement pour les déplacements (mon équipe joue à l'extérieur)
   const away = !mineHome && s.followedTeams.includes(g.a);
   const youth = te && te.team.ag === 'jeunes' ? te.team.id : null;

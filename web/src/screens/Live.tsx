@@ -8,6 +8,7 @@ import { haptic } from '../lib/util';
 import type { Game } from '../lib/data';
 import { t } from '../lib/i18n';
 import { Ico } from '../ui/icons';
+import { useStatsButton } from '../lib/statsButton';
 
 export interface LiveScore { home: number; away: number; quarter: number; status: 'live' | 'final'; updatedBy: string; updatedByName: string; updatedAt: unknown;
   history: { home: number; away: number; quarter: number; by: string; uid?: string; at: number }[]; editors?: string[]; gameId: number; teamIds: number[] }
@@ -44,6 +45,7 @@ export async function pushScore(g: Game, home: string, away: string, l: LiveScor
 
 export function LiveScoreSheet({ g, home, away, onClose }: { g: Game; home: string; away: string; onClose: () => void }) {
   const s = useSession();
+  const statsOk = useStatsButton(g);
   const l = useLive(g.id);
   const [h, setH] = useState(0), [a, setA] = useState(0), [q, setQ] = useState(1);
   useEffect(() => { if (l) { setH(l.home); setA(l.away); setQ(l.quarter); } }, [l]);
@@ -69,7 +71,7 @@ export function LiveScoreSheet({ g, home, away, onClose }: { g: Game; home: stri
       <div className="seg mt">{[1, 2, 3, 4].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => { setQ(n); save('live', h, a, n); }}>Q{n}</button>)}</div>
       <button className="btn" onClick={() => save('live')}>{t('Enregistrer')}</button>
       <button className="btn secondary mt" onClick={() => confirm(t('Score final {h}–{a} ?', { h, a })) && save('final')}>{t('Fin du match')}</button>
-      {s.memberships.some((m) => m.status === 'accepted' && (m.teamId === g.h || m.teamId === g.a)) && <a className="btn ghost mt" href={`#/stats/${g.s}/${g.id}`} onClick={onClose}><Ico n="stats" />{t('Feuille de stats (tablette)')}</a>}
+      {statsOk && <a className="btn ghost mt" href={`#/stats/${g.s}/${g.id}`} onClick={onClose}><Ico n="stats" />{t('Feuille de stats (tablette)')}</a>}
       {l?.history?.length ? <details className="mt"><summary className="muted">{t('Historique')} ({l.history.length})</summary>{[...l.history].reverse().slice(0, 30).map((x, i) => <div key={i} className="muted" style={{ fontSize: 14 }}>Q{x.quarter} · {x.home}–{x.away} · {x.by}</div>)}</details> : null}
     </Sheet>
   );

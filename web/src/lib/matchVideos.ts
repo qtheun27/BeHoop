@@ -27,12 +27,20 @@ export function loadGameVideos(gameIds: number[], who: { uid?: string; isAdmin: 
       qs.push(D.query(col, ...base, D.where('authorUid', '==', who.uid)));
       for (const tm of who.teams) qs.push(D.query(col, ...base, D.where('teamIdPrivate', '==', tm)));
     }
-    const out = new Map<number, GameVideo>();
+    const seen = new Set<string>(), cands: GameVideo[] = [];
     for (const d of (await Promise.all(qs.map(run))).flat()) {
       const v = d.data() as { matchAwbbId: number; title?: string; inFeed?: boolean; visibility?: string; hls?: { posterKey?: string; duration?: number } };
-      if (v.inFeed === false || out.has(v.matchAwbbId)) continue; // l'auteur l'a retirée du fil : on ne la remet pas sur la carte
-      out.set(v.matchAwbbId, { id: d.id, gameId: v.matchAwbbId, title: v.title ?? '', posterKey: v.hls?.posterKey, duration: v.hls?.duration, team: v.visibility === 'team' });
+      if (v.inFeed === false || seen.has(d.id)) continue; // l'auteur l'a retirée du fil : on ne la remet pas sur la carte
+      seen.add(d.id);
+      cands.push({ id: d.id, gameId: v.matchAwbbId, title: v.title ?? '', posterKey: v.hls?.posterKey, duration: v.hls?.duration, team: v.visibility === 'team' });
     }
+    // Publication de la vidéo masquée (modération, signalement, retrait par un parent, auteur) : jamais dans la carte de résultat.
+    // Publication illisible : on ne montre pas non plus (prudence).
+    const ok = await Promise.all(cands.map(async (c) => {
+      try { const p = await D.getDoc(D.doc(D.db, 'posts', `video-${c.id}`)); return !p.exists() || p.data().hidden !== true; } catch { return false; }
+    }));
+    const out = new Map<number, GameVideo>();
+    cands.forEach((c, i) => { if (ok[i] && !out.has(c.gameId)) out.set(c.gameId, c); });
     return out;
   })());
   return cache.get(key)!;

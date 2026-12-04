@@ -11,6 +11,7 @@ import { CompGameRow } from './CompPage';
 import { SocialBar } from '../ui/Social';
 import { useState } from 'react';
 import { useSession } from '../lib/session';
+import { useStatsButton } from '../lib/statsButton';
 import { CarpoolSheet, CarpoolBadge, useCarpoolAccess } from './Carpool';
 
 export function MatchPage({ serie, id }: { serie: number; id: number }) {
@@ -20,6 +21,7 @@ export function MatchPage({ serie, id }: { serie: number; id: number }) {
     const [s, comps, idx] = await Promise.all([loadSerie(serie), loadComps().catch(() => []), teamIndex()]);
     return { s, comp: comps.find((c) => c.series.includes(serie) && c.id !== 'lions' && c.id !== 'cats') ?? comps.find((c) => c.series.includes(serie)) ?? null, idx, g: s.games.find((x) => x.id === id) ?? null };
   }, [serie, id]);
+  const statsOk = useStatsButton(d.data?.g);
   if (d.error) return <Screen title={t('Match')} back="explorer"><ErrorBox msg={d.error} retry={d.reload} /></Screen>;
   if (!d.data) return <Screen title={t('Match')} back="explorer"><Skeleton h={180} n={1} /><Skeleton /></Screen>;
   const { s, comp, idx, g } = d.data;
@@ -64,7 +66,7 @@ export function MatchPage({ serie, id }: { serie: number; id: number }) {
       {!isDone(g) && (comp || awayTeam) && <div className="hstack" style={{ gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
         {awayTeam && <CarButton youth={youth} onOpen={() => setCar(true)} g={g} />}
         {comp && <CalendarButton comp={comp.id} label={t('Calendrier de la compétition')} />}</div>}
-      {!ses.isChild && (ses.isAdmin || ses.memberships.some((m) => m.status === 'accepted' && (m.teamId === g.h || m.teamId === g.a))) && <a className="row card" style={{ color: 'inherit', marginBottom: 14 }} href={`#/stats/${g.s}/${g.id}`}>
+      {statsOk && <a className="row card" style={{ color: 'inherit', marginBottom: 14 }} href={`#/stats/${g.s}/${g.id}`}>
         <Ico n="stats" size={22} style={{ color: 'var(--accent)' }} /><div className="grow"><b>{t('Feuille de stats')}</b><div className="sub">{played ? t('Noter ou revoir les stats de ce match (membres de l’équipe)') : t('À tenir pendant le match, sur tablette ou téléphone')}</div></div><span className="chev">›</span></a>}
       {car && <CarpoolSheet g={g} youthTeam={youth} onClose={() => setCar(false)} />}
       {h2h.length > 0 && <><div className="group-title">{t('Confrontations cette saison')}</div><div className="group">{h2h.map((x: Game) => <CompGameRow key={x.id} g={x} />)}</div></>}
