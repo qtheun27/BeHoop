@@ -1,0 +1,68 @@
+/* Événements du club : carte (Agenda, Vestiaire), détail, création */
+.ev-list { display: grid; gap: 10px; margin-bottom: 14px; }
+.ev-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px 10px 10px; text-align: left; color: var(--text);
+  border-radius: 18px; background: var(--bg2); border: 1px solid var(--glass-border); box-shadow: var(--card-shadow); position: relative; overflow: hidden; }
+.ev-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: linear-gradient(180deg, var(--volt), #5ad1ff); }
+.group .ev-card { border-radius: 0; box-shadow: none; border: 0; border-bottom: 1px solid var(--sep); background: color-mix(in srgb, var(--volt) 7%, transparent); }
+.ev-card.past { opacity: .7; }
+.ev-thumb { flex: none; width: 64px; height: 64px; object-fit: cover; border-radius: 12px; background: var(--fill); }
+.ev-date { flex: none; display: grid; place-content: center; justify-items: center; width: 64px; height: 64px; border-radius: 12px; background: var(--ink); color: #fff; line-height: 1.05; }
+.ev-date b { font: 600 24px Oswald, sans-serif; color: var(--volt); }
+.ev-date small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.ev-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ev-kick { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
+.ev-kick svg { width: 14px; height: 14px; }
+.ev-aud-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--ink); color: var(--volt); font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: none;
+  max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.ev-title { font-size: 16px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-sub { font-size: 13.5px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Détail */
+.ev-detail { gap: 14px; }
+.ev-poster { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 18px; background: var(--fill); cursor: zoom-in; }
+.ev-poster.ph { height: 220px; animation: pulse 1.2s ease-in-out infinite alternate; }
+.ev-facts { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--fill); font-size: 15px; }
+.ev-facts > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ev-facts svg { width: 18px; height: 18px; flex: none; color: var(--text2); }
+.ev-facts a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.ev-desc { margin: 0; white-space: pre-wrap; line-height: 1.5; font-size: 15px; }
+.ev-links { display: grid; gap: 8px; }
+.ev-links .btn { justify-content: flex-start; }
+.ev-rsvp { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--ink); color: #fff; }
+.ev-rsvp > b { font: 600 18px Oswald, sans-serif; letter-spacing: .02em; }
+.ev-rsvp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ev-rsvp-btns button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 14px; font-weight: 700; font-size: 15px;
+  background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.14); }
+.ev-rsvp-btns svg { width: 18px; height: 18px; }
+.ev-rsvp-btns .ev-yes.on { background: var(--volt); color: var(--volt-ink); border-color: var(--volt); }
+.ev-rsvp-btns .ev-no.on { background: #ff8a8a; color: #3a0000; border-color: #ff8a8a; }
+.ev-count { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.ev-count span { flex: 1; color: rgba(255,255,255,.75); }
+.ev-count .icon-btn { width: 38px; height: 38px; color: #fff; background: rgba(255,255,255,.12); font-size: 20px; font-weight: 700; }
+.ev-count b { min-width: 20px; text-align: center; font: 600 20px Oswald, sans-serif; color: var(--volt); }
+.ev-tally { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ev-tally span { display: grid; padding: 10px 12px; border-radius: 14px; background: var(--fill); font-size: 13px; color: var(--text2); }
+.ev-tally b { font: 600 26px Oswald, sans-serif; color: var(--text); }
+.ev-tally .yes b { color: #1f9d55; }
+.ev-names { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.ev-zoom { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.88); cursor: zoom-out; }
+.ev-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+
+/* Création */
+.lbl-t { font-size: 13px; font-weight: 700; color: var(--text2); margin-bottom: -4px; }
+.ev-aud { display: grid; gap: 6px; }
+.ev-aud .chip svg { width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; }
+.ev-title-in { font-size: 17px; font-weight: 600; }
+.ev-drop { display: grid; justify-items: center; gap: 4px; padding: 22px 12px; border-radius: 18px; border: 2px dashed var(--sep); background: var(--fill); cursor: pointer; text-align: center; }
+.ev-drop svg { width: 28px; height: 28px; color: var(--text2); }
+.ev-drop small { color: var(--text2); }
+.ev-poster-edit { display: grid; gap: 8px; }
+.ev-poster-edit img { width: 100%; max-height: 260px; object-fit: contain; border-radius: 14px; background: var(--fill); }
+.ev-link-edit { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 40px; gap: 6px; align-items: center; }
+.ev-link-edit .icon-btn { width: 40px; height: 40px; }
+.field.bad { border-color: #d64545; box-shadow: 0 0 0 1px #d64545; }
+.row-check { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--fill); cursor: pointer; }
+.row-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--volt-ink); }
+.row-check span { display: grid; gap: 2px; }
+.row-check small { color: var(--text2); font-size: 13px; }
+@media (max-width: 420px) { .ev-link-edit { grid-template-columns: minmax(0, 1fr) 40px; } .ev-link-edit .field:first-child { grid-column: 1 / -1; } }

@@ -13,10 +13,12 @@ import { useClub, playerName, teamName } from './ctx';
 import { TrainingSheet, planMin } from './Prep';
 import { ExtraSheet, ExtraRow } from './Extra';
 import { ConvokeSheet } from './Convoke';
+import { EventSheet, EventCard, EventDetail, useEvRights } from './ClubEvents';
+import { clubEventsOf, forTeams, type ClubEvent } from './events';
 import { convsOf, repliesOf, convId, marksFromReplies, type ConvEvent, type Convocation } from './convoc';
 
 const PAST = 21, AHEAD = 60;
-type Item = { kind: 'tr'; d: string; time: string; tr: A.Training } | { kind: 'game'; d: string; time: string; g: Game } | { kind: 'x'; d: string; time: string; x: A.ExtraGame };
+type Item = { kind: 'ev'; d: string; time: string; e: ClubEvent } | { kind: 'tr'; d: string; time: string; tr: A.Training } | { kind: 'game'; d: string; time: string; g: Game } | { kind: 'x'; d: string; time: string; x: A.ExtraGame };
 
 export function Agenda() {
   const k = useClub();
@@ -33,6 +35,11 @@ export function Agenda() {
   // Matchs amicaux, tournois et événements ajoutés par les coachs (hors calendrier officiel)
   const extra = useAsync(() => (ids.length ? A.extraGamesOf(ids) : Promise.resolve([])), [ids.join()]);
   const [xOpen, setXOpen] = useState<A.ExtraGame | 'new' | null>(null);
+  // Événements du club (tout le club ou plusieurs équipes)
+  const evR = useEvRights();
+  const evs = useAsync(() => (k.club ? clubEventsOf(String(k.club.id), from) : Promise.resolve([] as ClubEvent[])), [k.club?.id]);
+  const [evEdit, setEvEdit] = useState<ClubEvent | 'new' | null>(null);
+  const [evOpen, setEvOpen] = useState<ClubEvent | null>(null);
   const [open, setOpen] = useState<A.Training | 'new' | null>(null);
   const [pres, setPres] = useState<A.Training | null>(null);
   const [past, setPast] = useState(false);
@@ -44,13 +51,15 @@ export function Agenda() {
     const l: Item[] = (tr.data ?? []).map((x) => ({ kind: 'tr', d: x.date, time: x.start_time ?? '', tr: x }));
     for (const g of games.data ?? []) if ((ids.includes(String(g.h)) || ids.includes(String(g.a))) && g.d >= from && g.d <= addDays(today(), AHEAD)) l.push({ kind: 'game', d: g.d, time: g.t, g });
     for (const x of extra.data ?? []) if (x.date >= from) l.push({ kind: 'x', d: x.date, time: x.time ?? '', x });
+    for (const e of evs.data ?? []) if (forTeams(e, team ? [team] : all)) l.push({ kind: 'ev', d: (e.end_date && e.date < today() && e.end_date >= today()) ? today() : e.date, time: e.time ?? '', e });
     return l.sort((a, b) => (a.d + a.time).localeCompare(b.d + b.time));
-  }, [tr.data, games.data, extra.data, ids.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tr.data, games.data, extra.data, evs.data, ids.join(), team]); // eslint-disable-line react-hooks/exhaustive-deps
   const upcoming = items.filter((x) => x.d >= today()), before = items.filter((x) => x.d < today()).reverse();
   const todo = before.filter((x) => x.kind === 'tr' && k.canEdit(x.tr.team_id) && !(att.data ?? []).some((a) => a.id === x.tr.id)).length;
   if (!all.length) return <Empty ill="calendar" title={t('Aucune équipe liée à ton compte.')} text={t('L’admin du club t’attribue tes équipes.')} />;
   const convBtn = (ev: ConvEvent) => (ev.date >= today() && k.canEdit(ev.team_id) ? <ConvPill c={convOf(ev.team_id, ev.ref)} onClick={() => setConv(ev)} /> : null);
-  const row = (x: Item) => x.kind === 'tr' ? <TrainingRow key={`t${x.tr.id}`} x={x.tr} many={ids.length > 1} att={(att.data ?? []).find((a) => a.id === x.tr.id)} onOpen={() => setOpen(x.tr)} onPres={() => setPres(x.tr)} conv={convBtn(trEvent(x.tr))} />
+  const row = (x: Item) => x.kind === 'ev' ? <EventCard key={`e${x.e.id}`} e={x.e} onOpen={() => setEvOpen(x.e)} />
+    : x.kind === 'tr' ? <TrainingRow key={`t${x.tr.id}`} x={x.tr} many={ids.length > 1} att={(att.data ?? []).find((a) => a.id === x.tr.id)} onOpen={() => setOpen(x.tr)} onPres={() => setPres(x.tr)} conv={convBtn(trEvent(x.tr))} />
     : x.kind === 'x' ? <ExtraRow key={`x${x.x.id}`} x={x.x} many={ids.length > 1} onOpen={() => setXOpen(x.x)} conv={convBtn(xEvent(x.x))} />
     : <GameItem key={`g${x.g.id}`} g={x.g} ids={ids} many={ids.length > 1} conv={(mine) => convBtn(gEvent(x.g, mine))} />;
   return (
@@ -62,14 +71,17 @@ export function Agenda() {
         {all.map((id) => <button key={id} className={`chip${team === id ? ' on' : ''}`} onClick={() => pickTeam(id)}>{k.team(id)?.cat ?? id}</button>)}
       </div>}
       {editable.length > 0 && <div className="ag-add"><button className="btn volt" onClick={() => setOpen('new')}><Ico n="calendarAdd" />{t('Ajouter un entraînement')}</button>
-        <button className="btn secondary" onClick={() => setXOpen('new')}><Ico n="scoreboard" />{t('Match amical, tournoi, événement')}</button></div>}
+        <button className="btn secondary" onClick={() => setXOpen('new')}><Ico n="scoreboard" />{t('Match amical, tournoi, événement')}</button>
+        <button className="btn secondary" onClick={() => setEvEdit('new')}><Ico n="club" />{evR.admin ? t('Événement du club') : t('Événement pour mes équipes')}</button></div>}
       {todo > 0 && <button className="row-card mt" onClick={() => setPast(true)}><Ico n="checkCircle" /><span className="grow"><b>{tn(todo, '{n} entraînement sans présences', '{n} entraînements sans présences')}</b><small>{t('Dans les 3 dernières semaines')}</small></span><span className="chev">›</span></button>}
       <h3 className="group-title mt">{t('À venir')}</h3>
-      {tr.loading || games.loading || extra.loading ? <Skeleton n={3} /> : !upcoming.length ? <p className="hint">{t('Rien de prévu pour l’instant.')}</p> : <div className="group">{upcoming.map(row)}</div>}
+      {tr.loading || games.loading || extra.loading || evs.loading ? <Skeleton n={3} /> : !upcoming.length ? <p className="hint">{t('Rien de prévu pour l’instant.')}</p> : <div className="group">{upcoming.map(row)}</div>}
       <button className="btn small ghost mt" onClick={() => setPast(!past)}>{past ? t('Masquer le passé') : t('Voir les 3 dernières semaines')}</button>
       {past && (before.length ? <div className="group mt">{before.map(row)}</div> : <p className="hint">{t('Rien ces 3 dernières semaines.')}</p>)}
       {open && <TrainingSheet tr={open === 'new' ? undefined : open} teamIds={editable.length ? editable : ids} onClose={() => setOpen(null)} onSaved={() => tr.reload()} />}
       {xOpen && <ExtraSheet x={xOpen === 'new' ? undefined : xOpen} teamIds={editable.length ? editable : ids} onClose={() => setXOpen(null)} onSaved={() => extra.reload()} />}
+      {evEdit && <EventSheet ev={evEdit === 'new' ? undefined : evEdit} onClose={() => setEvEdit(null)} onSaved={() => evs.reload()} />}
+      {evOpen && <EventDetail e={evOpen} onClose={() => setEvOpen(null)} onEdit={() => { setEvEdit(evOpen); setEvOpen(null); }} />}
       {conv && <ConvokeSheet ev={conv} onClose={() => setConv(null)} onSaved={() => convs.reload()} />}
       {pres && <PresenceSheet tr={pres} cur={(att.data ?? []).find((a) => a.id === pres.id)} onClose={() => setPres(null)} onSaved={() => { setPres(null); att.reload(); }} />}
     </>

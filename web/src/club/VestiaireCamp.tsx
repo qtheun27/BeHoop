@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { t, tn } from '../lib/i18n';
 import { HoopCampCard } from './HoopCamp';
 import { MyConvocations } from './Convoke';
+import { MyClubEvents } from './ClubEvents';
 import { pendingOf } from './Validate';
 import { watchDays, type Player } from './api';
 import { addDays, today } from '../hoopcamp/engine';
@@ -12,6 +13,7 @@ export default function VestiaireCamp({ players }: { players: Player[] }) {
   return (
     <>
       <MyConvocations players={players} />
+      <MyClubEvents clubs={[...new Set(players.map((p) => String(p.club_id ?? '')).filter(Boolean))]} teams={[...new Set(players.map((p) => String(p.team_id ?? '')).filter(Boolean))]} />
       {players.map((p) => <CampBlock key={p.id} p={p} parent={!!p.parent_uids.length && !p.account_uid} />)}
       <a className="next-game" href="#/camp/playbook"><span className="grow"><b>Playbook</b><small>{t('Les systèmes et exercices de ton coach, animés')}</small></span><span className="chev">›</span></a>
     </>

@@ -937,6 +937,31 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json({ ok: true, sent: new Set(to).size });
   }
 
+  if (path === '/notify/club-event') {
+    // Événement du club enregistré (règles Firestore) : on prévient les membres concernés. Vérifié ici aussi :
+    // admin du club pour tout le club ; coach seulement pour ses équipes. Destinataires calculés ici, jamais envoyés par l'appli.
+    const id = String(body.id ?? '').replace(/[^\w-]/g, '').slice(0, 80);
+    const e = id ? await fs.get<any>(`clubEvents/${id}`) : null;
+    if (!e) return json({ ok: false }, 404);
+    const club = String(e.club_id ?? ''), teams: string[] = (Array.isArray(e.teams) ? e.teams : []).map(String).slice(0, 40);
+    const me = await fs.get<any>(`users/${user.uid}`), sp = Object.values(spacesOf(me));
+    const coached = new Set([...sp.filter((x) => x.role === 'coach').flatMap((x) => (x.team_ids ?? []).map(String)), ...(me?.coach_team_ids ?? []).map(String)]);
+    const ok = isAdmin || sp.some((x) => x.role === 'club_admin' && String(x.club_id) === club) || (teams.length > 0 && teams.every((t) => coached.has(t)));
+    if (!ok || !club) return json({ ok: false }, 403);
+    let to: string[] = [];
+    if (!teams.length) {
+      const [a, b] = await Promise.all([fs.query('users', [['club_ids', 'ARRAY_CONTAINS', club]], { limit: 1000 }), fs.query('users', [['club_id', 'EQUAL', club]], { limit: 1000 })]);
+      to = [...a, ...b].map((u: any) => String(u._path).split('/').pop()!);
+    } else for (const t of teams) {
+      const [ps, tm] = await Promise.all([fs.query('players', [['team_id', 'EQUAL', t]]), fs.get<any>(`teams/${t}`)]);
+      if (tm?.club_id && String(tm.club_id) !== club) continue;
+      to.push(...ps.flatMap((p: any) => [p.account_uid, ...(p.parent_uids ?? [])]), ...(tm?.coach_uids ?? []));
+    }
+    to = [...new Set(to.filter((u) => u && u !== user.uid))];
+    if (to.length) await sendToUsers(fs, env, to, { title: `📅 ${String(e.title ?? '').slice(0, 80)}`, body: N.clubEventBody(String(e.date ?? ''), e.time ? String(e.time).slice(0, 5) : undefined, e.location ? String(e.location).slice(0, 60) : undefined), url: '/app/#/equipes' }, 'clubEvent', null);
+    return json({ ok: true, sent: to.length });
+  }
+
   if (path === '/notify/hoopcamp') {
     // assign : un coach envoie un programme (joueurs et parents prévenus) ; done : séance finie → parents et coach ;
     // rated : séance validée → le joueur (ou le parent qui gère l'enfant). Vérifié côté serveur avec les liens de l'Espace Club.

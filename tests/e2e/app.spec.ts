@@ -297,3 +297,37 @@ test('Club : l’admin peut donner une casquette de plus à un membre', async ({
   await expect(page.getByText(/Remplacer son rôle actuel \(Coach\)/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter ce rôle' })).toBeEnabled();
 });
+
+test('Événement du club : l’admin publie pour tout le club, le parent le voit et répond', async ({ page, browser }) => {
+  await login(page, 'admin');
+  await page.goto('/app/#/espace/agenda');
+  await page.getByRole('button', { name: 'Événement du club', exact: true }).click();
+  const sh = page.locator('.sheet');
+  await expect(sh.getByRole('button', { name: 'Tout le club' })).toHaveClass(/on/);
+  await sh.getByPlaceholder(/Titre/).fill('Souper du club');
+  const d = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  await sh.locator('input[type=date]').first().fill(d);
+  await sh.getByPlaceholder(/Description/).fill('Boulettes sauce lapin');
+  await sh.getByRole('button', { name: 'Ajouter un lien' }).click();
+  await sh.getByPlaceholder('Texte du bouton').fill('Réserver');
+  await sh.getByPlaceholder('https://…').fill('javascript:alert(1)');
+  await expect(sh.getByText(/Adresse de lien invalide/)).toBeVisible();
+  await sh.getByPlaceholder('https://…').fill('www.exemple.be/souper');
+  await sh.getByText('Prévenir par notification').click(); // pas de serveur de notifications dans les tests
+  await sh.getByRole('button', { name: 'Publier l’événement' }).click();
+  await expect(page.locator('.ev-card', { hasText: 'Souper du club' })).toBeVisible();
+
+  const p2 = await (await browser.newContext()).newPage();
+  await login(p2, 'parent');
+  await p2.goto('/app/#/equipes');
+  await expect(p2.getByText('Événements du club')).toBeVisible();
+  await p2.locator('.ev-card', { hasText: 'Souper du club' }).click();
+  await expect(p2.getByText('Boulettes sauce lapin')).toBeVisible();
+  await expect(p2.getByRole('link', { name: 'Réserver' })).toHaveAttribute('href', 'https://www.exemple.be/souper');
+  await p2.getByRole('button', { name: 'Je viens', exact: true }).click();
+  await expect(p2.getByText('Nombre de personnes')).toBeVisible();
+  await p2.getByRole('button', { name: '+' }).click();
+
+  await page.locator('.ev-card', { hasText: 'Souper du club' }).click();
+  await expect(page.locator('.ev-tally .yes')).toContainText('2');
+});
