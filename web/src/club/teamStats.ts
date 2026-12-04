@@ -5,6 +5,9 @@ import * as D from '../lib/db';
 import { previewOn, blocked } from '../lib/preview';
 import { type LiveStats, type Line, type RosterPlayer, boxScore, emptyLine, forPct, noAttempts, shotsKnown } from '../lib/stats';
 import type { Player } from './api';
+import { api } from '../lib/api';
+import { USE_EMULATOR } from '../lib/config';
+import { matchPerson } from '../../../shared/names';
 
 export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string> }
 export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean }
@@ -69,14 +72,17 @@ export function sheetNames(sheets: LiveStats[], r: TeamRosterDoc): SheetName[] {
   return [...m.values()].filter((x) => x.name || x.n).sort((a, b) => (+a.n || 999) - (+b.n || 999) || a.name.localeCompare(b.name));
 }
 
-/** Fiche proposée pour un nom de feuille : même prénom (ou prénom + nom), une seule fiche possible */
+/** Fiche proposée pour un nom de feuille : même prénom (+ début du nom si homonymes), une seule fiche possible */
 export function suggest(name: string, players: Player[]): Player | undefined {
-  const nm = norm(name); if (!nm) return undefined;
-  const full = players.filter((p) => norm(`${p.prenom} ${p.nom}`) === nm || norm(`${p.nom} ${p.prenom}`) === nm);
-  if (full.length === 1) return full[0];
-  const first = nm.split(' ')[0];
-  const byFirst = players.filter((p) => norm(p.prenom).split(' ')[0] === first);
-  return byFirst.length === 1 ? byFirst[0] : undefined;
+  const m = matchPerson(name, players);
+  return m && m !== 'ambiguous' ? m : undefined;
+}
+
+/** Liaison automatique feuilles → fiches, faite par le serveur (fiches manquantes créées, homonymes laissés au coach).
+ *  Rien en aperçu « Voir comme » ni en local (émulateurs sans serveur). Résultat null si indisponible. */
+export async function autoLink(teamId: string | number): Promise<{ linked: number; created: number; ambiguous: string[]; writes: number } | null> {
+  if (previewOn() || USE_EMULATOR) return null;
+  return api<{ linked: number; created: number; ambiguous: string[]; writes: number }>('/club/link-stats', { teamId: Number(teamId) }).catch(() => null);
 }
 
 /** Comptes qui voient les lignes d'un joueur : son compte et ceux de ses parents (au plus 6, comme la règle statLines) */

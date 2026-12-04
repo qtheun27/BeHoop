@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { interpret, cleanTeams, pickTeam, mergeRoster, firstName, rowPoints, rowEvents, replacedKinds } from './statsImport';
+import { interpret, cleanTeams, pickTeam, mergeRoster, firstName, rowPoints, rowEvents, replacedKinds, mergeByName, cleanSeason, matchGame } from './statsImport';
 
 describe('Import feuille officielle', () => {
   it('colonnes en points (feuille numérique AWBB) : +2 = 4 → deux paniers', () => {
@@ -61,5 +61,36 @@ describe('Import feuille officielle', () => {
   it('feuille officielle : seuls points et fautes sont remplacés', () => {
     const [tm] = cleanTeams({ teams: [{ players: [{ n: '4', first: 'Léo', pts: 5, c1: 1, c2: 4, c3: 0, fouls: 2 }] }] });
     expect(replacedKinds(tm.has)).toEqual(['1+', '2+', '3+', 'f']);
+  });
+});
+
+describe('homonymes sur une feuille importée', () => {
+  it('prénom seul, sauf deux prénoms identiques : initiale du nom (lettres suivantes si même initiale)', () => {
+    const rows = cleanTeams({ teams: [{ players: [{ n: '4', first: 'Hugo', li: 'Dup', pts: 0 }, { n: '5', first: 'Hugo', li: 'Mar', pts: 0 }, { n: '6', first: 'Léa', li: 'Dur', pts: 0 },
+      { n: '7', first: 'Tom Durand', pts: 0 }, { n: '8', first: 'Tom Dupont', pts: 0 }] }] })[0].rows;
+    expect(rows.map((r) => r.first)).toEqual(['Hugo D.', 'Hugo M.', 'Léa', 'Tom Dur', 'Tom Dup']);
+  });
+});
+
+describe('import de plusieurs matchs', () => {
+  const cal = [
+    { id: 1, d: '2026-11-29', opp: 'JS Cuesmes', us: 65, them: 75 },
+    { id: 2, d: '2026-11-22', opp: 'CB Royale-Fraternité', us: 50, them: 40 },
+    { id: 3, d: '2026-11-15', opp: 'JS Fermoba Péruwelz', us: 30, them: 60 },
+  ];
+  it('retrouve le match du calendrier : date, date proche + adversaire, adversaire + score ; sinon rien', () => {
+    expect(matchGame({ date: '2026-11-29', opp: 'Cuesmes', us: null, them: null }, cal)?.id).toBe(1);
+    expect(matchGame({ date: '2026-11-14', opp: 'Fermoba Péruwelz', us: null, them: null }, cal)?.id).toBe(3);
+    expect(matchGame({ date: '', opp: 'Royale Fraternité', us: 50, them: 40 }, cal)?.id).toBe(2);
+    expect(matchGame({ date: '2026-10-01', opp: 'Amical Mons', us: 40, them: 40 }, cal)).toBeNull();
+  });
+  it('lignes de chaque match nettoyées ; un joueur garde la même clé d’un match à l’autre (par le nom)', () => {
+    const s = cleanSeason({ games: [{ date: '2026-11-29', opp: 'JS Cuesmes', us: 65, players: [{ n: '4', first: 'Hugo', pts: 4, m2: 2 }, { first: 'Henri', pts: 0 }] },
+      { date: 'hier', players: [{ n: '9', first: 'hugo', pts: 2, m2: 1 }] }, { date: '2026-11-01', players: [] }] });
+    expect(s).toHaveLength(2);
+    expect(s[1].date).toBe('');
+    const a = mergeByName([] as { k: string; n: string; name: string }[], s[0].team.rows, (i) => `a${i}`), b = mergeByName(a.roster, s[1].team.rows, (i) => `b${i}`);
+    expect(b.keys).toEqual(['a0']);
+    expect(b.roster.map((p) => p.name)).toEqual(['Hugo', 'Henri']);
   });
 });

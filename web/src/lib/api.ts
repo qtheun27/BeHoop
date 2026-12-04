@@ -10,7 +10,7 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
   const r = await fetch(`${WORKER_URL}/api${path}`, {
     method, credentials: 'include',
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(path.startsWith('/upload') ? 120_000 : path === '/stats-ocr' ? 90_000 : 15_000),
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(path.startsWith('/upload') ? 120_000 : path === '/stats-ocr' ? 90_000 : path === '/stats-season' ? 180_000 : 15_000),
   });
   if (!r.ok) throw new Error((await r.text().catch(() => '')) || `Erreur ${r.status}`);
   return r.json() as Promise<T>;

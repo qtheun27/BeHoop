@@ -1,0 +1,159 @@
+// Espace Club · Équipe › Stats : importer d'un coup les stats de plusieurs matchs (coach qui commence BeHoop en cours de saison).
+// Le fichier (tableur, PDF, photo… dans n'importe quelle mise en page) est lu par l'IA ; chaque match trouvé est rattaché au match
+// du calendrier officiel (date, adversaire, score), le coach vérifie, puis on écrit une feuille de stats par match (comme un import
+// de feuille officielle), les lignes des joueurs, et le serveur relie chaque nom à sa fiche (créée s'il le faut).
+import { useMemo, useRef, useState } from 'react';
+import { useSession } from '../lib/session';
+import { t, tn, locale } from '../lib/i18n';
+import { api } from '../lib/api';
+import * as D from '../lib/db';
+import { isPlayed, type Game } from '../lib/data';
+import { statsSource } from '../lib/statsButton';
+import { ACCEPT, FileError, toPayload } from '../lib/fileText';
+import { boxScore, noAttempts, shotsKnown, type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine } from '../lib/stats';
+import { cleanSeason, matchGame, mergeByName, rowEvents, rowPoints, type SeasonGame } from '../../../shared/statsImport';
+import { Sheet } from '../ui/kit';
+import { Ico } from '../ui/icons';
+import { autoLink, teamRosterDoc } from './teamStats';
+
+interface Item { x: SeasonGame; gameId: number | 0; on: boolean; replace: boolean }
+const day = (d: string) => (d ? new Date(`${d}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : t('date inconnue'));
+
+export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamId: string; games: Game[]; sheets: LiveStats[]; onClose: () => void; onDone: () => void }) {
+  const s = useSession();
+  const file = useRef<HTMLInputElement>(null);
+  const [phase, setPhase] = useState<'pick' | 'read' | 'review' | 'save' | 'done'>('pick');
+  const [err, setErr] = useState('');
+  const [items, setItems] = useState<Item[]>([]);
+  const [result, setResult] = useState<{ games: number; created: number; ambiguous: string[]; linked: boolean } | null>(null);
+  const tid = Number(teamId);
+  // Matchs joués de l'équipe (calendrier officiel) avec notre score et l'adversaire
+  const cal = useMemo(() => games.filter((g) => isPlayed(g) && statsSource(g.id)).sort((a, b) => b.d.localeCompare(a.d)).map((g) => {
+    const home = g.h === tid;
+    return { id: g.id, d: g.d, opp: home ? g.an : g.hn, us: home ? g.hs : g.as, them: home ? g.as : g.hs, home, g };
+  }), [games, tid]);
+  const sheetOf = (id: number) => sheets.find((x) => x.gameId === id);
+
+  const read = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(''); setPhase('read');
+    try {
+      const pl = await toPayload(f);
+      const found = cleanSeason(await api<{ games: unknown[] }>('/stats-season', { teamId: tid, kind: pl.kind, type: pl.type, data: pl.data, name: pl.name }));
+      if (!found.length) throw new Error(t('Aucun match avec des stats de joueurs trouvé dans le fichier.'));
+      const used = new Set<number>();
+      setItems(found.sort((a, b) => b.date.localeCompare(a.date)).map((x) => {
+        const m = matchGame(x, cal.filter((c) => !used.has(c.id)));
+        if (m) used.add(m.id);
+        return { x, gameId: m?.id ?? 0, on: !!m && !sheetOf(m.id), replace: false };
+      }));
+      setPhase('review');
+    } catch (e) {
+      const m = String((e as Error)?.message ?? '');
+      setErr(e instanceof FileError ? ({ format: t('Format non pris en charge. Utilise une photo, un PDF, un fichier Excel (.xlsx), LibreOffice (.ods), CSV, Word (.docx) ou texte.'),
+        size: t('Fichier trop lourd (10 Mo au plus). Envoie seulement la page des stats.'), empty: t('Le fichier est vide.'),
+        image: t('Image illisible par ton appareil. Fais une capture d’écran ou enregistre-la en JPEG.'), zip: t('Fichier abîmé ou protégé par mot de passe.') } as Record<string, string>)[m] ?? m
+        : /Limite/.test(m) ? t('Limite atteinte pour aujourd’hui (5 fichiers de saison). Réessaie demain.') : /indisponible/.test(m) ? t('Lecture automatique indisponible pour le moment.')
+        : /FORBIDDEN|403/.test(m) ? t('Réservé au coach de l’équipe et à l’admin du club.')
+        : m && !/^Erreur|Failed|abort|timed? ?out|illisible/i.test(m) ? m : t('Fichier illisible ou connexion interrompue.'));
+      setPhase('pick');
+    }
+  };
+
+  const set = (i: number, p: Partial<Item>) => setItems((l) => l.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const dup = (i: number) => !!items[i].gameId && items.some((x, j) => j < i && x.on && x.gameId === items[i].gameId);
+  const ready = items.filter((x, i) => x.on && x.gameId && !dup(i) && (!sheetOf(x.gameId) || x.replace));
+  const names = useMemo(() => [...new Set(items.flatMap((x) => x.x.team.rows.map((r) => r.first).filter(Boolean)))].sort((a, b) => a.localeCompare(b)), [items]);
+
+  const save = async () => {
+    setPhase('save');
+    try {
+      const uid = s.user!.uid, keeperName = s.profile?.displayName ?? '';
+      // Effectif commun à la saison (mêmes clés que les feuilles déjà faites) : un joueur = une seule ligne de saison
+      const rd = await teamRosterDoc(teamId);
+      let roster: RosterPlayer[] = [...rd.roster.map((p) => ({ ...p })), ...sheets.flatMap((x) => x.roster).filter((p, i, a) => !rd.roster.some((r) => r.k === p.k) && a.findIndex((y) => y.k === p.k) === i)];
+      let n = 0;
+      for (const it of ready) {
+        const c = cal.find((g) => g.id === it.gameId)!;
+        const rows = it.x.team.rows.filter((r) => r.n || r.first);
+        const m = mergeByName(roster, rows, (i) => `s${Date.now().toString(36)}${n}${i}`);
+        roster = m.roster;
+        const now = Date.now(), ev: StatEvent[] = [];
+        rows.forEach((r, i) => rowEvents(r, m.keys[i]).forEach((e) => ev.push({ p: e.p, k: e.k as Kind, q: 0, t: now + ev.length })));
+        const mine = new Set(m.keys);
+        const doc: LiveStats = { gameId: c.id, teamId: tid, roster: roster.filter((p) => mine.has(p.k)).sort((a, b) => (+a.n || 999) - (+b.n || 999)), ev: ev.slice(0, 1500), q: 1,
+          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att };
+        await D.setDoc(D.doc(D.db, 'liveStats', `${c.id}_${tid}`), { ...doc, updatedAt: D.serverTimestamp() });
+        // Feuille remplacée : les lignes de joueurs absents du fichier disparaissent (pas de doublon sur leurs fiches)
+        for (const p of sheetOf(c.id)?.roster ?? []) if (!mine.has(p.k)) await D.deleteDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`)).catch(() => {});
+        // Lignes des joueurs (lisibles par le joueur et ses parents une fois reliés à la fiche)
+        const { by } = boxScore(doc.ev);
+        for (const p of doc.roster) {
+          const raw = by.get(p.k); if (!raw) continue;
+          const l: StatLine = { gameId: c.id, teamId: tid, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line: shotsKnown(doc) ? raw : noAttempts(raw), date: c.d, opp: c.opp, serie: c.g.s, ...(p.pid ? { pid: p.pid } : {}) };
+          await D.setDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`), l);
+        }
+        n++;
+      }
+      await D.setDoc(D.doc(D.db, 'teamRosters', teamId), { teamId: tid, roster: roster.slice(0, 30), updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
+      const r = await autoLink(teamId);
+      setResult({ games: n, created: r?.created ?? 0, ambiguous: r?.ambiguous ?? [], linked: !!r });
+      setPhase('done');
+    } catch {
+      s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.'));
+      setPhase('review');
+    }
+  };
+
+  return (
+    <Sheet title={t('Importer plusieurs matchs')} onClose={phase === 'done' ? onDone : onClose}>
+      <div className="form">
+        {(phase === 'pick' || phase === 'read') && <>
+          <p className="hint" style={{ marginTop: 0 }}>{t('Tu commences BeHoop en cours de saison ? Envoie ton fichier de suivi (Excel, LibreOffice, CSV, PDF, Word ou photo), quelle que soit sa mise en page : chaque match est retrouvé dans le calendrier officiel, tu vérifies, puis les stats arrivent sur les fiches des joueurs.')}</p>
+          <p className="muted" style={{ fontSize: 13 }}>{t('Le fichier est lu par l’IA de notre prestataire (Anthropic) puis n’est pas gardé par BeHoop. On ne garde que les numéros, les prénoms (avec l’initiale du nom si deux joueurs ont le même prénom) et les chiffres.')}</p>
+          {err && <div className="card sp" style={{ color: '#d64545' }}>{err}</div>}
+          <input ref={file} type="file" accept={ACCEPT} hidden onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
+          <button className="btn volt" disabled={phase === 'read'} onClick={() => file.current?.click()}><Ico n="folder" />{phase === 'read' ? t('Lecture du fichier… (jusqu’à deux minutes)') : t('Choisir le fichier')}</button>
+        </>}
+
+        {(phase === 'review' || phase === 'save') && <>
+          <p className="hint" style={{ marginTop: 0 }}>{tn(items.length, '{n} match trouvé dans le fichier. Vérifie le match du calendrier choisi pour chacun.', '{n} matchs trouvés dans le fichier. Vérifie le match du calendrier choisi pour chacun.')}</p>
+          {items.map((it, i) => {
+            const c = cal.find((g) => g.id === it.gameId), total = it.x.team.rows.reduce((a, r) => a + rowPoints(r), 0), ex = it.gameId ? sheetOf(it.gameId) : undefined;
+            return (
+              <div key={i} className="card sp season-item">
+                <label className="hstack"><input type="checkbox" checked={it.on} disabled={!it.gameId} onChange={(e) => set(i, { on: e.target.checked })} />
+                  <b className="grow">{t('Fichier : {d}', { d: day(it.x.date) })}{it.x.opp ? ` · ${it.x.opp}` : ''}{it.x.us !== null && it.x.them !== null ? ` · ${it.x.us}-${it.x.them}` : ''}</b></label>
+                <select className="field mt" aria-label={t('Match du calendrier')} value={it.gameId} onChange={(e) => set(i, { gameId: Number(e.target.value), on: !!Number(e.target.value) && !sheetOf(Number(e.target.value)) })}>
+                  <option value={0}>{t('Pas dans le calendrier officiel : ne pas importer')}</option>
+                  {cal.map((g) => <option key={g.id} value={g.id}>{day(g.d)} · {g.home ? t('vs {o}', { o: g.opp }) : t('à {o}', { o: g.opp })} · {g.us}-{g.them}</option>)}
+                </select>
+                <small className="muted">{tn(it.x.team.rows.length, '{n} joueur', '{n} joueurs')} · {t('{n} pts', { n: total })}
+                  {c && c.us !== null && <span style={{ color: total === c.us ? '#1f9d55' : '#d64545' }}> · {total === c.us ? t('✓ égal au score officiel') : t('⚠ score officiel {n}', { n: c.us })}</span>}</small>
+                {dup(i) && <small style={{ color: '#d64545', display: 'block' }}>{t('Ce match est déjà choisi plus haut.')}</small>}
+                {ex && <label className="hstack" style={{ fontSize: 14 }}><input type="checkbox" checked={it.replace} onChange={(e) => set(i, { replace: e.target.checked, on: e.target.checked || it.on })} />
+                  {t('Une feuille de stats existe déjà pour ce match : la remplacer')}</label>}
+                <details><summary className="muted" style={{ fontSize: 13 }}>{t('Voir les lignes')}</summary>
+                  <div style={{ fontSize: 13 }}>{it.x.team.rows.map((r) => `${r.n ? `#${r.n} ` : ''}${r.first || '?'} ${rowPoints(r)}`).join(' · ')}</div></details>
+              </div>
+            );
+          })}
+          {items.some((x) => !x.gameId) && <p className="hint">{t('Un match absent du calendrier officiel (amical, tournoi) ne peut pas être importé : une feuille de stats est toujours liée à un match du calendrier.')}</p>}
+          <div className="card sp"><b>{tn(names.length, '{n} joueur trouvé', '{n} joueurs trouvés')}</b>
+            <div className="muted" style={{ fontSize: 14 }}>{names.join(', ')}</div>
+            <small className="muted">{t('Chacun est relié à sa fiche dans l’Espace Club (créée si elle n’existe pas). Si deux fiches ont le même prénom, tu choisis ensuite la bonne.')}</small></div>
+          <button className="btn volt" disabled={phase === 'save' || !ready.length} onClick={save}>{phase === 'save' ? t('Enregistrement…') : ready.length ? tn(ready.length, 'Importer {n} match', 'Importer {n} matchs') : t('Aucun match à importer')}</button>
+          <button className="btn secondary" disabled={phase === 'save'} onClick={() => { setItems([]); setPhase('pick'); }}>{t('Autre fichier')}</button>
+        </>}
+
+        {phase === 'done' && result && <>
+          <div className="card sp"><b>{tn(result.games, '{n} match importé', '{n} matchs importés')}</b>
+            {result.linked ? <div className="muted" style={{ fontSize: 14 }}>{result.created ? tn(result.created, 'Stats reliées aux fiches · {n} fiche créée', 'Stats reliées aux fiches · {n} fiches créées') : t('Stats reliées aux fiches des joueurs.')}</div>
+              : <div className="muted" style={{ fontSize: 14 }}>{t('Les noms seront reliés aux fiches à ta prochaine visite.')}</div>}
+            {result.ambiguous.length > 0 && <div style={{ fontSize: 14, color: '#d64545' }}>{t('À vérifier (plusieurs fiches au même prénom) : {l}', { l: result.ambiguous.join(', ') })}</div>}</div>
+          <button className="btn volt" onClick={onDone}>{t('Voir les stats')}</button>
+        </>}
+      </div>
+    </Sheet>
+  );
+}

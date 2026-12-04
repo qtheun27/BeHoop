@@ -4,6 +4,7 @@
 // et tous ses espaces dans `spaces` (clé « club~rôle »), plus club_ids (liste des clubs). Seul ce fichier écrit ces champs.
 import type { Firestore } from './firestore';
 import { accessToken, type FirebaseUser } from './google';
+import { matchPerson, splitName } from '../../shared/names';
 
 export interface Space { club_id: string; role: string; club_name?: string; team_ids?: string[]; children_player_ids?: string[] }
 const ROLES = ['club_admin', 'coach', 'player', 'parent', 'super_admin'];
@@ -100,18 +101,104 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
     await fs.set(`players/${id}`, { club_id: club, team_id: team, account_uid: d.account ?? '', parent_uids: d.parent ? [d.parent] : [], prenom: d.prenom, nom: d.nom ?? '', created_at: new Date() } as any);
     return id;
   };
+  const pidOfDoc = (d: any) => String(d._path ?? '').split('/').pop() as string;
+  const uidsOfCard = (p: any) => [p.account_uid, ...(p.parent_uids ?? [])].filter(Boolean).map(String);
+  /** Club d'une équipe : fiche équipe (écrite quand un coach y est nommé), sinon liste des clubs du site */
+  const clubOfTeam = async (team: string) => {
+    const tm = await fs.get<any>(`teams/${team}`);
+    if (tm?.club_id) return String(tm.club_id);
+    const idx: any = await fetch(`${env.SITE_URL}/app-data/index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const c = idx?.clubs?.find((x: any) => x.teams?.some((t: any) => String(t.id) === team));
+    return c ? String(c.id) : '';
+  };
+  /** Fiche existante de l'équipe pour quelqu'un qui s'inscrit (même prénom, et même nom s'il est donné) : jamais une fiche déjà
+   *  liée à un autre compte joueur. Plusieurs fiches possibles : aucune (le coach relie à la main). */
+  const findCard = async (team: string | null, label: string, forAccount: boolean) => {
+    if (!team || !label.trim()) return null;
+    const cards = (await fs.query('players', [['team_id', 'EQUAL', team]])).filter((p: any) => !forAccount || !p.account_uid);
+    const m = matchPerson(label, cards);
+    return m && m !== 'ambiguous' ? m : null;
+  };
+
+  /** Feuilles de stats d'une équipe ↔ fiches joueurs du club, automatiquement : chaque nom des feuilles (et de l'effectif gardé)
+   *  est relié à la fiche du même joueur (prénom, + nom si deux prénoms identiques) ; pas de fiche : elle est créée dans l'Espace
+   *  Club ; plusieurs fiches possibles : le coach choisit. Les comptes de la fiche (joueur, parents) reçoivent les lignes des matchs.
+   *  Un lien choisi par le coach (teamRosters.links) a toujours le dernier mot. Toutes les écritures en un seul envoi (limite Cloudflare). */
+  const linkStats = async (team: string) => {
+    const t = Number(team);
+    const [sheets, cards0, rd, lines] = await Promise.all([
+      fs.query('liveStats', [['teamId', 'EQUAL', t]]), fs.query('players', [['team_id', 'EQUAL', team]]),
+      fs.get<any>(`teamRosters/${team}`), fs.query('statLines', [['teamId', 'EQUAL', t]])]);
+    const cards = [...cards0], links: Record<string, string> = { ...(rd?.links ?? {}) };
+    const writes: { path: string; data: Record<string, any> }[] = [];
+    const names = new Map<string, { name: string; pid?: string }>();
+    for (const r of [rd?.roster ?? [], ...sheets.map((x: any) => x.roster ?? [])]) for (const p of r as any[]) {
+      const cur = names.get(p.k) ?? { name: '' };
+      if (!cur.name && p.name) cur.name = String(p.name);
+      if (!cur.pid && p.pid) cur.pid = String(p.pid);
+      names.set(p.k, cur);
+    }
+    let club = '', created = 0, linked = 0;
+    const ambiguous: string[] = [], pidOf = new Map<string, string>();
+    for (const [k, x] of names) {
+      if (k in links) { if (links[k]) pidOf.set(k, links[k]); continue; } // choix du coach ('' = pas de fiche)
+      if (x.pid) { pidOf.set(k, x.pid); continue; }
+      if (!splitName(x.name).first || /^\d+$/.test(x.name.trim())) continue;
+      const m = matchPerson(x.name, cards);
+      if (m === 'ambiguous') { ambiguous.push(x.name); continue; }
+      let id = m ? pidOfDoc(m) : '';
+      if (!m) {
+        // Nouvelle fiche dans le club de l'équipe (pas de club connu : on ne crée rien)
+        if (club === '') club = (await clubOfTeam(team)) || '-';
+        if (club === '-') continue;
+        const w = x.name.trim().split(/\s+/), card = { club_id: club, team_id: team, account_uid: '', parent_uids: [], prenom: w[0].slice(0, 40), nom: w.slice(1).join(' ').slice(0, 40), source: 'stats', created_at: new Date() };
+        id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+        writes.push({ path: `players/${id}`, data: card });
+        cards.push({ ...card, _path: `players/${id}` });
+        created++;
+      }
+      links[k] = id; pidOf.set(k, id); linked++;
+    }
+    // Comptes qui voient les lignes : ceux de la fiche (joueur, parents) + ceux déjà reliés à la main sur la feuille, au plus 6
+    const uidsFor = (k: string, cur: string[] = []) => { const c = cards.find((p) => pidOfDoc(p) === pidOf.get(k)); return [...new Set([...(c ? uidsOfCard(c) : []), ...cur])].slice(0, 6); };
+    const fix = (r: any[]) => r.map((p) => { if (!pidOf.has(p.k)) return p; const { _path, ...q } = p; return { ...q, pid: pidOf.get(p.k), uids: uidsFor(p.k, p.uids ?? []) }; });
+    const same = (a: any[], b: any[]) => JSON.stringify(a) === JSON.stringify(b);
+    const roster = fix(rd?.roster ?? []);
+    if (!rd || !same(roster, rd.roster ?? []) || JSON.stringify(links) !== JSON.stringify(rd.links ?? {})) writes.push({ path: `teamRosters/${team}`, data: { teamId: t, roster, links } });
+    for (const sh of sheets as any[]) { const r = fix(sh.roster ?? []); if (!same(r, sh.roster ?? [])) writes.push({ path: String(sh._path), data: { roster: r } }); }
+    for (const l of lines as any[]) {
+      if (!pidOf.has(l.k)) continue;
+      const uids = uidsFor(l.k, l.uids ?? []);
+      if (l.pid !== pidOf.get(l.k) || !same(uids, l.uids ?? [])) writes.push({ path: String(l._path), data: { pid: pidOf.get(l.k), uids } });
+    }
+    if (writes.length) await fs.commit(writes as any);
+    return { linked, created, ambiguous, writes: writes.length };
+  };
+  /** Après une inscription reliée à une fiche : les feuilles des équipes concernées se mettent à jour (lignes visibles) */
+  const relink = async (teams: (string | null | undefined)[]) => { for (const t of new Set(teams.filter((x): x is string => !!x && /^\d+$/.test(x)))) await linkStats(t).catch((e) => console.error('link-stats', t, String(e))); };
+
   /** Ajoute un espace (rejoindre par QR ou par invitation) et l'active */
   const join = async (club: string, clubName: string, role: string, team: string | null, child?: { prenom: string; nom: string }, name?: string) => {
     const u = await fs.get<any>(`users/${user.uid}`), sp = spacesOf(u), k = key(club, role);
     const s: Space = sp[k] ?? { club_id: club, role, club_name: clubName, team_ids: [], children_player_ids: [] };
     s.club_name = clubName || s.club_name;
     if (role === 'coach' && team) { s.team_ids = [...new Set([...(s.team_ids ?? []), team])]; await teamCoach(club, team, user.uid, true); }
-    if (role === 'parent' && child?.prenom) s.children_player_ids = [...(s.children_player_ids ?? []), await newPlayer(club, team, { parent: user.uid, ...child })];
-    if (role === 'player' && !(await fs.query('players', [['account_uid', 'EQUAL', user.uid]])).some((p: any) => p.club_id === club))
-      await newPlayer(club, team, { account: user.uid, prenom: name || u?.display_name || profile?.displayName || '' });
+    // Fiche déjà créée dans l'équipe (par le coach ou depuis une feuille de stats) : on s'y relie au lieu d'en créer une deuxième
+    if (role === 'parent' && child?.prenom) {
+      const card = await findCard(team, `${child.prenom} ${child.nom ?? ''}`, false);
+      if (card) await fs.set(card._path, { parent_uids: [...new Set([...(card.parent_uids ?? []), user.uid])], ...(!card.nom && child.nom ? { nom: child.nom } : {}) } as any);
+      const pid = card ? pidOfDoc(card) : await newPlayer(club, team, { parent: user.uid, ...child });
+      s.children_player_ids = [...new Set([...(s.children_player_ids ?? []), pid])];
+    }
+    if (role === 'player' && !(await fs.query('players', [['account_uid', 'EQUAL', user.uid]])).some((p: any) => p.club_id === club)) {
+      const nm = name || u?.display_name || profile?.displayName || '', card = await findCard(team, nm, true);
+      if (card) await fs.set(card._path, { account_uid: user.uid } as any);
+      else await newPlayer(club, team, { account: user.uid, prenom: nm });
+    }
     sp[k] = s;
     await save(user.uid, u, sp, k, { email: (user.email ?? '').toLowerCase(), name: name || profile?.displayName || '' });
     await sync(user.uid);
+    if (role === 'player' || role === 'parent') await relink([team]);
   };
 
   /** Ajouter, modifier (old_role → role) ou retirer (role null) un espace d'un compte */
@@ -135,7 +222,12 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
         const card = (await fs.query('players', [['account_uid', 'EQUAL', uid]])).find((p: any) => String(p.club_id) === club);
         const team = body.team_id === undefined ? undefined : body.team_id ? String(body.team_id) : null;
         if (card) { if (team !== undefined) await fs.set(card._path, { team_id: team } as any); }
-        else await newPlayer(club, team ?? null, { account: uid, prenom: String(body.name ?? u?.display_name ?? '').split(' ')[0] || String(body.name ?? '') });
+        else {
+          const nm = String(body.name ?? u?.display_name ?? ''), free = await findCard(team ?? null, nm, true);
+          if (free) await fs.set(free._path, { account_uid: uid } as any);
+          else await newPlayer(club, team ?? null, { account: uid, prenom: nm.split(' ')[0] || nm });
+        }
+        await relink([team || card?.team_id]);
       }
     }
     await save(uid, u, sp, k ?? (u ? key(String(u.club_id), u.role) : null), { email: String(body.email ?? ''), name: String(body.name ?? '') });
@@ -152,6 +244,22 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
   }
 
   if (path === '/club/sync') return json({ ok: true, teams: await sync(user.uid) });
+
+  if (path === '/club/link-stats') {
+    // Relier les feuilles de stats d'une équipe aux fiches joueurs : coach, admin du club, responsable, celui qui a tenu une feuille, super admin
+    const team = String(body.teamId ?? '').replace(/\D/g, '');
+    if (!team) return json({ ok: false }, 400);
+    let ok = isAdmin;
+    if (!ok) {
+      const sp = Object.values(spacesOf(await fs.get<any>(`users/${user.uid}`)));
+      ok = sp.some((s) => s.role === 'coach' && (s.team_ids ?? []).map(String).includes(team));
+      if (!ok && sp.some((s) => s.role === 'club_admin')) { const c = await clubOfTeam(team); ok = !!c && sp.some((s) => s.role === 'club_admin' && s.club_id === c); }
+      if (!ok) { const m = await fs.get<any>(`teamMembers/${team}/members/${user.uid}`); ok = m?.status === 'accepted' && m?.role === 'responsable'; }
+      if (!ok) ok = (await fs.query('liveStats', [['teamId', 'EQUAL', Number(team)], ['keeper', 'EQUAL', user.uid]], { limit: 1 })).length > 0;
+    }
+    if (!ok) return json({ ok: false }, 403);
+    return json({ ok: true, ...(await linkStats(team)) });
+  }
 
   if (path === '/club/switch') {
     const u = await fs.get<any>(`users/${user.uid}`), sp = spacesOf(u), k = String(body.key ?? (body.clubId ? Object.keys(sp).find((x) => x.startsWith(`${body.clubId}~`)) : ''));
@@ -267,6 +375,7 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
       await save(parent, u, sp, u ? key(String(u.club_id), u.role) : k, { email: String(body.email ?? ''), name: String(body.name ?? '') });
     }
     await sync(parent);
+    await relink([p.team_id]);
     return json({ ok: true });
   }
 

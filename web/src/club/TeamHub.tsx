@@ -14,7 +14,8 @@ import * as A from './api';
 import { useClub, playerName, teamName } from './ctx';
 import { NextGame, Roster, TeamCamp, fmtDay } from './Team';
 import { pendingOf } from './Validate';
-import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, type PlayerSeason, type TeamRosterDoc } from './teamStats';
+import { SeasonImport } from './SeasonImport';
+import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, type PlayerSeason, type TeamRosterDoc } from './teamStats';
 import type { LiveStats } from '../lib/stats';
 
 type TabId = 'joueurs' | 'matchs' | 'stats' | 'hoopcamp';
@@ -23,11 +24,21 @@ const avg = (v: number, n: number) => (n ? (v / n).toFixed(1).replace('.0', '') 
 
 /** Feuilles de stats et liens nom → fiche d'une équipe (staff seulement ; null si refusé) */
 export function useTeamStats(teamId: string, on: boolean) {
+  // Une fois par session et par équipe : le serveur relie les feuilles déjà faites (rattrapage), puis on recharge si ça a changé
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const key = `liaison-stats-${teamId}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* */ }
+    let live = true;
+    autoLink(teamId).then((r) => { if (live && r?.writes) setTick((x) => x + 1); });
+    return () => { live = false; };
+  }, [teamId, on]);
   return useAsync(async () => {
     if (!on) return null;
     const [sheets, roster] = await Promise.all([teamSheets(teamId).catch(() => null), teamRosterDoc(teamId).catch(() => ({ roster: [], links: {} }) as TeamRosterDoc)]);
     return sheets ? { sheets, roster } : null;
-  }, [teamId, on]);
+  }, [teamId, on, tick]);
 }
 
 export function TeamSpace({ teamId }: { teamId: string }) {
@@ -113,6 +124,7 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
   const games = useTeamGames(teamId);
   const [per, setPer] = useState<'moy' | 'tot'>('moy');
   const [link, setLink] = useState(false);
+  const [bulk, setBulk] = useState(false);
   const names = useMemo(() => sheetNames(sheets, roster), [sheets, roster]);
   const unlinked = names.filter((x) => !x.pid && x.games > 0);
   const missing = (games.data ?? []).filter((g) => isPlayed(g) && statsSource(g.id) && !sheets.some((x) => x.gameId === g.id)).sort((a, b) => b.d.localeCompare(a.d));
@@ -122,8 +134,8 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
     <>
       <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
       {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
-        <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à relier', '{n} noms de feuille à relier')}</b>
-          <small>{t('Relie chaque nom des feuilles de stats à la fiche du joueur : ses stats apparaissent sur sa fiche, matchs déjà joués compris.')}</small></span><span className="chev">›</span></button>}
+        <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à vérifier', '{n} noms de feuille à vérifier')}</b>
+          <small>{t('Les noms des feuilles rejoignent seuls la fiche du joueur. Ceux-ci correspondent à plusieurs fiches (même prénom) : choisis la bonne.')}</small></span><span className="chev">›</span></button>}
       {!rows.length ? <Empty ill="stats" title={t('Pas encore de stats sur les fiches')} text={sheets.length ? t('Relie les noms des feuilles aux fiches des joueurs.') : t('Tiens la feuille de stats d’un match (onglet Matchs) : les stats arrivent ici.')} /> : <>
         <div className="seg mini" role="tablist">
           <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
@@ -141,6 +153,9 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
           <span className="grow"><span className="nm ellipsis">{g.hn} – {g.an}</span><span className="sub">{fmtDay(g.d)} · {g.hs}-{g.as}</span></span><span className="prep-pill">{t('Feuille à faire')}</span></a>)}</div>
         <p className="hint">{t('Après le match : avec la vidéo, ou en important la feuille officielle (photo).')}</p>
       </>}
+      {canEdit && <button className="row-card mt" onClick={() => setBulk(true)}><Ico n="folder" /><span className="grow"><b>{t('Importer plusieurs matchs')}</b>
+        <small>{t('Ton fichier de suivi de la saison (Excel, PDF, photo…) : tous les matchs d’un coup.')}</small></span><span className="chev">›</span></button>}
+      {bulk && <SeasonImport teamId={teamId} games={games.data ?? []} sheets={sheets} onClose={() => setBulk(false)} onDone={() => { setBulk(false); reload(); }} />}
       {link && <LinkSheet teamId={teamId} sheets={sheets} roster={roster} players={players} canEdit={canEdit} onClose={() => setLink(false)} onSaved={() => { setLink(false); reload(); }} />}
     </>
   );
@@ -172,7 +187,7 @@ function LinkSheet({ teamId, sheets, roster, players, canEdit, onClose, onSaved 
   return (
     <Sheet title={t('Relier les feuilles aux fiches')} onClose={onClose}>
       <div className="form">
-        <p className="hint" style={{ marginTop: 0 }}>{t('Proposé d’après le prénom : vérifie et confirme. Le joueur et ses parents (s’ils ont un compte) verront ses stats, et seulement les siennes.')}</p>
+        <p className="hint" style={{ marginTop: 0 }}>{t('Chaque nom est relié tout seul à la fiche du même prénom (avec l’initiale du nom si deux joueurs ont le même prénom), et la fiche est créée si elle n’existe pas. Ici, tu corriges ou tu choisis quand plusieurs fiches sont possibles. Le joueur et ses parents (s’ils ont un compte) voient ses stats, et seulement les siennes.')}</p>
         {names.map((x) => {
           const sug = !x.pid ? suggest(x.name, players) : undefined;
           return (

@@ -460,3 +460,6 @@
 .pres-seg .pm.on.pm-r { background: #f2a51b; color: #fff; border-color: transparent; }
 .pres-seg .pm.on.pm-e { background: #6b7a90; color: #fff; border-color: transparent; }
 .pres-seg .pm.on.pm-a { background: #d64545; color: #fff; border-color: transparent; }
+.season-item { display: grid; gap: 6px; margin-bottom: 10px; }
+.season-item label.hstack { gap: 8px; align-items: center; }
+.season-item details summary { cursor: pointer; }

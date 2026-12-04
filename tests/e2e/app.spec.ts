@@ -135,3 +135,25 @@ test('Espace Club : le coach prend les présences et ouvre la fiche d’un joueu
   await expect(page.getByText('Fiche joueur')).toBeVisible();
   await expect(page.getByText('1/1')).toBeVisible();
 });
+
+test('Espace Club : le coach importe plusieurs matchs d’un coup (lecture IA simulée)', async ({ page }) => {
+  await page.route('**/api/stats-season', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ games: [
+    { date: '', opp: '', players: [{ n: '4', first: 'Hugo', li: 'Dup', pts: 4, m2: 2 }, { n: '5', first: 'Hugo', li: 'Mar', pts: 3, m1: 1, m2: 1 }, { n: '6', first: 'Henri', pts: 0 }] }] }) }));
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/equipe/51656');
+  await page.getByRole('tab', { name: 'Stats' }).click();
+  await page.getByRole('button', { name: /Importer plusieurs matchs/ }).click();
+  await page.locator('.sheet input[type=file], [role=dialog] input[type=file]').first().setInputFiles({ name: 'saison.csv', mimeType: 'text/csv', buffer: Buffer.from('Match;Joueur;PTS\n1;Hugo D;4\n') });
+  await expect(page.getByText('1 match trouvé dans le fichier', { exact: false })).toBeVisible();
+  // Homonymes départagés par l'initiale du nom
+  await page.getByText('Voir les lignes').click();
+  await expect(page.getByText('#4 Hugo D. 4 · #5 Hugo M. 3 · #6 Henri 0')).toBeVisible();
+  // Pas de date dans le fichier : le coach choisit le match du calendrier
+  await page.getByLabel('Match du calendrier').selectOption({ index: 1 });
+  const replace = page.getByText('la remplacer');
+  if (await replace.isVisible()) await replace.click();
+  await page.getByRole('button', { name: 'Importer 1 match' }).click();
+  await expect(page.getByText('1 match importé')).toBeVisible();
+  await page.getByRole('button', { name: 'Voir les stats' }).click();
+  await expect(page.getByText(/feuilles? de stats/).first()).toBeVisible();
+});

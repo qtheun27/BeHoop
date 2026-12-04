@@ -8,6 +8,7 @@ import { haptic } from '../lib/util';
 import { loadSerie, isPlayed, type Game } from '../lib/data';
 import { Screen, Empty, Tabs, Sheet as Modal, useAsync } from '../ui/kit';
 import { api } from '../lib/api';
+import { autoLink } from '../club/teamStats';
 import { cleanTeams, pickTeam, mergeRoster, rowPoints, rowOk, rowEvents, replacedKinds, type ImportTeam, type ImportRow } from '../../../shared/statsImport';
 import { toPayload, ACCEPT, FileError } from '../lib/fileText';
 import { Ico } from '../ui/icons';
@@ -81,6 +82,8 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
       const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}) };
       await D.setDoc(D.doc(D.db, 'statLines', `${g.id}_${teamId}_${p.k}`), l);
     }
+    // Chaque nom de la feuille rejoint la fiche du joueur dans l'Espace Club (créée si besoin) : tout arrive chez le coach
+    void autoLink(teamId);
   };
   // Score en direct : nos points = somme de la feuille ; ceux de l'adversaire = boutons +1/+2/+3
   const sync = async (ev: StatEvent[], q: number, opp?: number, status: 'live' | 'final' = 'live') => {
@@ -252,7 +255,8 @@ function Roster({ st, keeper, staff, teamId, clubSpace, onSave }: { st: LiveStat
     const sorted = [...next].sort((a, b) => (+a.n || 999) - (+b.n || 999));
     setR(sorted); await onSave(sorted);
     // merge : garde les liens nom → fiche joueur faits par le coach dans l'Espace Club (links)
-    await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
+      await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
+      void autoLink(teamId);
   };
   const add = () => {
     const nn = n.trim().slice(0, 3), nm = name.trim().slice(0, 30);
@@ -340,7 +344,8 @@ function ImportOfficial({ st, us, them, official, gameId, teamId, onClose, onSav
     try {
       await onSave({ roster: sorted, ev: ev.slice(0, 1500), imported: true, shots: has.att || !!st.shots, quarters: { us: teams[side]?.quarters ?? [], them: teams[1 - side]?.quarters ?? [] } });
       // merge : garde les liens nom → fiche joueur faits par le coach dans l'Espace Club (links)
-    await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
+      await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
+      void autoLink(teamId);
     } catch { setPhase('review'); }
   };
   const num = (v: number, f: (n: number) => void, label: string) => <input className="field" inputMode="numeric" aria-label={label} value={v} onChange={(e) => f(Math.max(0, Math.min(99, Number(e.target.value.replace(/\D/g, '')) || 0)))} />;
@@ -352,7 +357,7 @@ function ImportOfficial({ st, us, them, official, gameId, teamId, onClose, onSav
     <Modal title={t('Importer une feuille')} onClose={onClose}>
       {phase !== 'review' && phase !== 'save' ? <>
         <p>{t('Feuille de match officielle (écran de la feuille numérique ou papier) ou feuille de stats / de scouting faite ailleurs : photo, PDF, Excel, LibreOffice, CSV, Word ou texte. Tout ce que le fichier donne est pré-rempli (points, tirs, rebonds, passes, fautes…) ; tu vérifies avant d’enregistrer.')}</p>
-        <p className="muted" style={{ fontSize: 13 }}>{t('Le fichier est lu par l’IA de notre prestataire (Anthropic) puis n’est pas gardé par BeHoop. On ne garde que les numéros, les prénoms et les chiffres de ton équipe.')}</p>
+        <p className="muted" style={{ fontSize: 13 }}>{t('Le fichier est lu par l’IA de notre prestataire (Anthropic) puis n’est pas gardé par BeHoop. On ne garde que les numéros, les prénoms (avec l’initiale du nom si deux joueurs ont le même prénom) et les chiffres de ton équipe.')}</p>
         {err && <div className="card sp" style={{ color: '#d64545' }}>{err}</div>}
         <input ref={file} type="file" accept={ACCEPT} hidden onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
         <button className="btn" style={{ width: '100%' }} disabled={phase === 'read'} onClick={() => file.current?.click()}><Ico n="folder" />{phase === 'read' ? t('Lecture de la feuille… (jusqu’à une minute)') : t('Choisir un fichier ou prendre une photo')}</button>

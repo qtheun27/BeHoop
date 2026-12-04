@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseStatSheet, STATS_PROMPT, statBlock } from './index';
+import { parseStatSheet, parseSeason, SEASON_PROMPT, STATS_PROMPT, statBlock } from './index';
 
 describe('Lecture de la feuille officielle', () => {
   it('JSON extrait même entouré de texte ; deux équipes au plus', () => {
@@ -10,6 +10,7 @@ describe('Lecture de la feuille officielle', () => {
   });
   it('ne demande jamais le nom de famille', () => {
     expect(STATS_PROMPT).toMatch(/PRÉNOM seulement \(jamais le nom de famille/);
+    expect(STATS_PROMPT).toMatch(/3 premières lettres du nom de famille seulement/);
     expect(STATS_PROMPT).not.toMatch(/"last"/);
   });
   it('bloc de contenu selon le format', () => {
@@ -18,5 +19,14 @@ describe('Lecture de la feuille officielle', () => {
     const t = statBlock({ kind: 'text', data: 'N°\tPts', name: 'stats.xlsx' }) as { text: string };
     expect(t.text).toContain('<document>\nN°\tPts\n</document>');
     expect(t.text).toContain('« stats.xlsx »');
+  });
+});
+
+describe('Import de plusieurs matchs', () => {
+  it('liste des matchs extraite, mêmes champs joueurs que la feuille d’un match', () => {
+    expect(parseSeason('ok {"games":[{"date":"2026-11-29","players":[]}]}')).toEqual({ games: [{ date: '2026-11-29', players: [] }] });
+    expect(parseSeason('{"teams":[]}')).toBeNull();
+    expect(SEASON_PROMPT).toMatch(/PRÉNOM seulement \(jamais le nom de famille/);
+    expect(SEASON_PROMPT).toMatch(/tirs à 2 points/);
   });
 });

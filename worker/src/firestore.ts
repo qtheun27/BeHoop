@@ -52,6 +52,14 @@ export class Firestore {
     return this.req(`${this.base}:commit`, { method: 'POST', body: JSON.stringify({ writes: [{ update: { name, fields: {} }, updateMask: { fieldPaths: [] },
       updateTransforms: Object.entries(by).map(([fieldPath, n]) => ({ fieldPath, increment: { integerValue: String(Math.round(n)) } })) }] }) });
   }
+  /** Plusieurs écritures (fusion des champs donnés) en une seule requête (par lots de 400) : économise les sous-requêtes du worker */
+  async commit(writes: { path: string; data: Record<string, Json> }[]) {
+    for (let i = 0; i < writes.length; i += 400) {
+      const w = writes.slice(i, i + 400).map(({ path, data }) => ({ update: { name: `projects/${this.project}/databases/(default)/documents/${path}`, fields: (toValue(data as Json) as any).mapValue.fields },
+        updateMask: { fieldPaths: Object.keys(data).map((k) => '`' + k + '`') } }));
+      if (w.length) await this.req(`${this.base}:commit`, { method: 'POST', body: JSON.stringify({ writes: w }) });
+    }
+  }
   /** Requête structurée : where = [[champ, op, valeur]] ; parent = « » ou chemin d'un document. */
   async query(collection: string, where: [string, string, Json][], opts: { allDescendants?: boolean; parent?: string; limit?: number } = {}) {
     const filters = where.map(([f, op, v]) => ({ fieldFilter: { field: { fieldPath: f }, op, value: toValue(v) } }));

@@ -42,10 +42,19 @@ const colIndex = (ref: string) => { let c = 0; for (const ch of ref.replace(/\d+
 
 /** Excel : chaque feuille en lignes de valeurs séparées par des tabulations */
 async function xlsxText(buf: ArrayBuffer) {
-  const f = await unzip(buf, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const f = await unzip(buf, (n) => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  // Noms des feuilles (« Matchs », « Stats par match »…) : aident à comprendre le fichier
+  const names = new Map<string, string>();
+  try {
+    const rel = new Map(byTag(xml(f.get('xl/_rels/workbook.xml.rels') ?? '<r/>'), 'Relationship').map((r) => [r.getAttribute('Id') ?? '', (r.getAttribute('Target') ?? '').replace(/^\/?(xl\/)?/, 'xl/')]));
+    for (const sh of byTag(xml(f.get('xl/workbook.xml') ?? '<w/>'), 'sheet')) {
+      const id = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? sh.getAttribute('r:id') ?? '';
+      if (rel.get(id)) names.set(rel.get(id)!, (sh.getAttribute('name') ?? '').slice(0, 60));
+    }
+  } catch { /* noms facultatifs */ }
   const shared = f.has('xl/sharedStrings.xml') ? byTag(xml(f.get('xl/sharedStrings.xml')!), 'si').map((si) => byTag(si, 't').map((t) => t.textContent ?? '').join('')) : [];
   const sheets = [...f.keys()].filter((k) => k.startsWith('xl/worksheets/')).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
-  return sheets.map((k, i) => `## Feuille ${i + 1}\n` + byTag(xml(f.get(k)!), 'row').map((row) => {
+  return sheets.map((k, i) => `## Feuille ${i + 1}${names.get(k) ? ` « ${names.get(k)} »` : ''}\n` + byTag(xml(f.get(k)!), 'row').map((row) => {
     const cells: string[] = [];
     for (const c of byTag(row, 'c')) {
       const t = c.getAttribute('t'), v = byTag(c, 'v')[0]?.textContent ?? '';
