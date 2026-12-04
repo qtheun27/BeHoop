@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { Screen, Empty, useAsync } from '../ui/kit';
-import { t } from '../lib/i18n';
+import { t, tn } from '../lib/i18n';
 import { useStatAccess } from './StatSheet';
 import { type LiveStats, type Line, type StatLine, boxScore, emptyLine, pct, points, shotsKnown, noAttempts, forPct, reb, minutes, efficiency } from '../lib/stats';
 import { TeamDash } from '../club/TeamDash';
 import { loadClub, teamIndex, isPlayed } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
+import { teamSettingsOf } from '../club/teamStats';
+import type { TeamGame } from '../../../shared/teamStats';
 
 type Row = { k: string; label: string; gp: number; tot: Line; sh: Line; min: number; minGp: number; eff: number; effGp: number };
 /** Tirs ratés connus (sinon l'efficacité serait faussée) */
@@ -31,8 +33,13 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
       const q = await D.getDocs(D.query(D.collection(D.db, 'liveStats'), D.where('teamId', '==', teamId)));
       return { staff: true as const, sheets: q.docs.map((x) => x.data() as LiveStats).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')) };
     }
-    const q = await D.getDocs(D.query(D.collection(D.db, 'statLines'), D.where('uids', 'array-contains', s.user.uid)));
-    return { staff: false as const, lines: q.docs.map((x) => x.data() as StatLine).filter((l) => l.teamId === teamId).sort((a, b) => b.date.localeCompare(a.date)) };
+    // Joueur / parent : ce que le coach a choisi de montrer (ses stats ; bilan de l'équipe sans noms)
+    const set = await teamSettingsOf(teamId).catch(() => ({ team: false, players: true }));
+    const [q, ts] = await Promise.all([
+      set.players ? D.getDocs(D.query(D.collection(D.db, 'statLines'), D.where('uids', 'array-contains', s.user.uid), D.where('teamId', '==', teamId))) : null,
+      set.team ? D.getDoc(D.doc(D.db, 'teamStats', String(teamId))).catch(() => null) : null]);
+    return { staff: false as const, players: set.players, team: ts?.exists() ? ((ts.data().games ?? []) as TeamGame[]) : null,
+      lines: (q?.docs ?? []).map((x) => x.data() as StatLine).sort((a, b) => b.date.localeCompare(a.date)) };
   }, [acc.ready, acc.staff, teamId, s.user?.uid]);
   // Staff (responsable, coach) : matchs déjà joués de l'équipe sans feuille → la créer après coup (vidéo ou feuille officielle)
   const missing = useAsync(async () => {
@@ -48,7 +55,8 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
   if (d.error || !d.data) return wrap(<><Empty ill="lock" title={t('Réservé à l’équipe')} /></>);
 
   // Championnat par défaut ; matchs amicaux / tournois comptés à part
-  const anyFriendly = d.data.staff ? d.data.sheets.some((x) => x.friendly) : d.data.lines.some((x) => x.friendly);
+  const anyFriendly = d.data.staff ? d.data.sheets.some((x) => x.friendly) : d.data.lines.some((x) => x.friendly) || !!d.data.team?.some((x) => x.f);
+  const teamGames = !d.data.staff && d.data.team ? d.data.team.filter((x) => ok({ friendly: x.f })) : null;
   const ok = (x: { friendly?: boolean }) => scope === 'all' || (scope === 'amical') === !!x.friendly;
   // Cumul par joueur
   const rows = new Map<string, Row>();
@@ -84,7 +92,9 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
     wrap(<>
       {anyFriendly && <div className="seg mini" role="tablist" aria-label={t('Matchs comptés')}>{([['champ', 'Championnat'], ['amical', 'Amicaux et tournois'], ['all', 'Tout']] as const).map(([k, l]) =>
         <button key={k} role="tab" aria-selected={scope === k} className={scope === k ? 'on' : ''} onClick={() => setScope(k)}>{t(l)}</button>)}</div>}
-      {!list.length ? <Empty ill="stats" title={t('Pas encore de stats cette saison')} text={d.data.staff ? t('Les feuilles de stats tenues pendant ou après les matchs s’additionnent ici.') : t('Tes stats (ou celles de ton enfant) apparaissent ici quand le responsable a relié son nom à ton compte et que la feuille du match est terminée.')} /> : (
+      {teamGames && teamGames.length > 0 && <TeamBlock games={teamGames} />}
+      {!d.data.staff && !d.data.players ? <Empty ill="lock" title={t('Stats individuelles non affichées')} text={t('Le coach a choisi de ne pas montrer les stats de chaque joueur dans BeHoop.')} />
+      : !list.length ? <Empty ill="stats" title={t('Pas encore de stats cette saison')} text={d.data.staff ? t('Les feuilles de stats tenues pendant ou après les matchs s’additionnent ici.') : t('Tes stats (ou celles de ton enfant) apparaissent ici quand le responsable a relié son nom à ton compte et que la feuille du match est terminée.')} /> : (
         <>
           {d.data.staff && <TeamDash sheets={d.data.sheets.filter(ok)} record={played.length ? { w: wins, l: played.length - wins } : undefined} />}
           <div className="seg">{([['moy', 'Moyenne par match'], ['tot', 'Total']] as const).map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{t(l)}</button>)}</div>
@@ -112,4 +122,22 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
       })()}
     </>)
   );
+}
+
+/** Bilan de l'équipe (sans noms), visible des membres quand le coach active « Stats équipe » */
+function TeamBlock({ games }: { games: TeamGame[] }) {
+  const tot = emptyLine(), sh = emptyLine();
+  let known = 0;
+  for (const g of games) { sum(tot, g.l as Line); if (g.s) { sum(sh, forPct(g.l as Line)); known++; } }
+  const n = games.length, a = (x: number) => avg(x, n);
+  const tiles: [string, string][] = [[t('Pts'), a(tot.pts)], [t('Reb'), a(reb(tot))], [t('PD'), a(tot.pd)], [t('Int'), a(tot.in)], [t('BP'), a(tot.bp)],
+    ...(known ? [[t('2 pts'), pct(sh.m2, sh.a2)], [t('3 pts'), pct(sh.m3, sh.a3)], [t('LF'), pct(sh.m1, sh.a1)]] as [string, string][] : [])];
+  return (<>
+    <div className="group-title">{t('L’équipe')}</div>
+    <div className="card sp">
+      <div className="muted" style={{ fontSize: 13 }}>{tn(n, 'Moyenne par match · {n} match', 'Moyenne par match · {n} matchs')}</div>
+      <div className="team-tiles">{tiles.map(([l, v]) => <div key={l}><b>{v}</b><small>{l}</small></div>)}</div>
+    </div>
+    <div className="card-grid">{games.slice(0, 12).map((g) => <div key={g.g} className="card sp hstack"><span style={{ flex: 1, minWidth: 0 }} className="ellipsis">{day(g.d)} · {g.o}</span><b>{g.l.pts} pts</b></div>)}</div>
+  </>);
 }

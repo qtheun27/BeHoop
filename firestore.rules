@@ -663,13 +663,31 @@ service cloud.firestore {
         && (resource == null || (resource.data.teamId == request.resource.data.teamId && resource.data.gameId == request.resource.data.gameId
             && (resource.data.keeper == uid() || statsStaff(resource.data.teamId))));
     }
+    // Visibilité des stats dans BeHoop, réglée par le coach : players (chacun voit ses stats, oui par défaut),
+    // team (les membres voient le bilan de l'équipe, non par défaut). Le bilan teamStats est calculé par le serveur.
+    function teamSettingsDoc(teamId) { return /databases/$(database)/documents/teamSettings/$(string(teamId)); }
+    function playerStatsOn(teamId) { return !exists(teamSettingsDoc(teamId)) || get(teamSettingsDoc(teamId)).data.get('players', true) != false; }
+    function teamStatsOn(teamId) { return exists(teamSettingsDoc(teamId)) && get(teamSettingsDoc(teamId)).data.get('team', false) == true; }
+    match /teamSettings/{teamId} {
+      allow read: if signedIn() && teamId.matches('[0-9]+') && (isMember(int(teamId)) || statsStaff(int(teamId)));
+      allow write: if adult() && teamId.matches('[0-9]+') && statsStaff(int(teamId))
+        && request.resource.data.keys().hasOnly(['teamId', 'team', 'players', 'by', 'updatedAt'])
+        && request.resource.data.teamId == int(teamId) && request.resource.data.team is bool && request.resource.data.players is bool
+        && request.resource.data.by == uid();
+    }
+    match /teamStats/{teamId} {
+      allow read: if signedIn() && teamId.matches('[0-9]+') && (statsStaff(int(teamId)) || (isMember(int(teamId)) && teamStatsOn(int(teamId))));
+      allow write: if false;
+    }
     match /teamRosters/{teamId} {
       allow read: if statsStaff(int(teamId)) || isMember(int(teamId));
       allow write: if adult() && (isMember(int(teamId)) || estCoachDeLequipe(teamId)) && request.resource.data.teamId == int(teamId) && validStatRoster(request.resource.data.roster);
     }
     // Ligne d'un joueur pour un match : id {match}_{équipe}_{clé joueur}
     match /statLines/{id} {
-      allow read: if signedIn() && (uid() in resource.data.get('uids', []) || statsStaff(resource.data.teamId));
+      // Le joueur (et ses parents) voient leurs lignes, sauf si le coach a coupé « Stats joueur » (teamSettings.players == false).
+      // Requête côté joueur : filtrer aussi sur teamId (la règle lit le réglage de l'équipe).
+      allow read: if signedIn() && ((uid() in resource.data.get('uids', []) && playerStatsOn(resource.data.teamId)) || statsStaff(resource.data.teamId));
       allow create, update: if adult() && request.resource.data.teamId is int
         && id.matches(string(request.resource.data.gameId) + '_' + string(request.resource.data.teamId) + '_[A-Za-z0-9]+')
         && request.resource.data.uids is list && request.resource.data.uids.size() <= 6

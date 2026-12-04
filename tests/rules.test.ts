@@ -197,7 +197,28 @@ describe('Feuille de stats (option : stats des joueurs réservées)', () => {
     await assertSucceeds(getDoc(doc(as('bob'), 'statLines', `123_${U12}_p1`)));
     await assertSucceeds(getDoc(doc(as('resp'), 'statLines', `123_${U12}_p1`)));
     await assertFails(getDoc(doc(as('carol'), 'statLines', `123_${U12}_p1`)));
-    await assertSucceeds(getDocs(query(collection(as('bob'), 'statLines'), where('uids', 'array-contains', 'bob'))));
+    await assertSucceeds(getDocs(query(collection(as('bob'), 'statLines'), where('uids', 'array-contains', 'bob'), where('teamId', '==', U12))));
+  });
+  it('visibilité des stats : réglée par le responsable ; « Stats joueur » coupé → le joueur ne voit plus ses lignes', async () => {
+    await assertSucceeds(setDoc(doc(as('alice'), 'liveStats', `123_${U12}`), sheet('alice')));
+    await assertSucceeds(setDoc(doc(as('alice'), 'statLines', `123_${U12}_p1`), line));
+    const set = { teamId: U12, team: true, players: false };
+    await assertFails(setDoc(doc(as('alice'), 'teamSettings', String(U12)), { ...set, by: 'alice' })); // simple membre
+    await assertFails(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { ...set, by: 'alice' }));
+    await assertSucceeds(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { ...set, by: 'resp' }));
+    await assertSucceeds(getDoc(doc(as('alice'), 'teamSettings', String(U12))));
+    await assertFails(getDoc(doc(as('carol'), 'teamSettings', String(U12)))); // pas encore acceptée
+    await assertFails(getDoc(doc(as('bob'), 'statLines', `123_${U12}_p1`)));
+    await assertFails(getDocs(query(collection(as('bob'), 'statLines'), where('uids', 'array-contains', 'bob'), where('teamId', '==', U12))));
+    await assertSucceeds(getDoc(doc(as('resp'), 'statLines', `123_${U12}_p1`)));
+    // Bilan de l'équipe : lisible par les membres quand « Stats équipe » est activé ; jamais écrit par l'appli
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'teamStats', String(U12)), { teamId: U12, games: [] }));
+    await assertSucceeds(getDoc(doc(as('alice'), 'teamStats', String(U12))));
+    await assertFails(getDoc(doc(as('bob'), 'teamStats', String(U12))));
+    await assertFails(setDoc(doc(as('resp'), 'teamStats', String(U12)), { teamId: U12 }));
+    await assertSucceeds(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { teamId: U12, team: false, players: true, by: 'resp' }));
+    await assertFails(getDoc(doc(as('alice'), 'teamStats', String(U12))));
+    await assertSucceeds(getDoc(doc(as('bob'), 'statLines', `123_${U12}_p1`)));
   });
   it('effectif : membres seulement', async () => {
     const r = { teamId: U12, roster: [{ k: 'p1', n: '7', name: 'Léo' }] };

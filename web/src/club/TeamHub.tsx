@@ -16,7 +16,8 @@ import { NextGame, Roster, TeamCamp, fmtDay } from './Team';
 import { pendingOf } from './Validate';
 import { SeasonImport } from './SeasonImport';
 import { TeamDash } from './TeamDash';
-import { inScope, type Scope } from './teamStats';
+import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
+import { PreviewError } from '../lib/preview';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
 import type { LiveStats } from '../lib/stats';
 
@@ -206,6 +207,7 @@ function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, ca
           <span className="grow"><span className="nm ellipsis">{g.hn} – {g.an}</span><span className="sub">{fmtDay(g.d)} · {g.hs}-{g.as}</span></span><span className="prep-pill">{t('Feuille à faire')}</span></a>)}</div>
         <p className="hint">{t('Après le match : avec la vidéo, ou en important la feuille officielle (photo).')}</p>
       </>}
+      {canEdit && <Visibility teamId={teamId} />}
       {canEdit && <button className="row-card mt" onClick={() => setBulk(true)}><Ico n="folder" /><span className="grow"><b>{t('Importer plusieurs matchs')}</b>
         <small>{t('Ton fichier de suivi de la saison (Excel, PDF, photo…) : tous les matchs d’un coup.')}</small></span><span className="chev">›</span></button>}
       {bulk && <SeasonImport teamId={teamId} games={games.data ?? []} sheets={sheets} onClose={() => setBulk(false)} onDone={() => { setBulk(false); reload(); }} />}
@@ -361,4 +363,29 @@ function ScopeSeg({ sheets, scope, set }: { sheets: LiveStats[]; scope: Scope; s
   if (!sheets.some((x) => x.friendly)) return null;
   return <div className="seg mini" role="tablist" aria-label={t('Matchs comptés')}>{([['champ', 'Championnat'], ['amical', 'Amicaux et tournois'], ['all', 'Tout']] as const).map(([k, l]) =>
     <button key={k} role="tab" aria-selected={scope === k} className={scope === k ? 'on' : ''} onClick={() => set(k)}>{t(l)}</button>)}</div>;
+}
+
+/** Ce que joueurs et parents voient des stats dans BeHoop (Vestiaire › Stats de la saison) */
+function Visibility({ teamId }: { teamId: string }) {
+  const s = useSession();
+  const cur = useAsync(() => teamSettingsOf(teamId), [teamId]);
+  const [v, setV] = useState<TeamSettings | null>(null);
+  const val = v ?? cur.data;
+  if (!val) return null;
+  const put = async (p: Partial<TeamSettings>) => {
+    const next = { ...val, ...p };
+    setV(next);
+    try { await saveTeamSettings(teamId, next, s.user!.uid); if (next.team) void autoLink(teamId); }
+    catch (e) { setV(val); if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); }
+  };
+  return (<>
+    <h3 className="group-title mt">{t('Visibilité dans BeHoop')}</h3>
+    <div className="group">
+      <label className="row"><span className="grow"><b>{t('Stats joueur')}</b><span className="sub">{t('Chaque joueur (et ses parents) voit ses propres stats. Jamais celles des autres.')}</span></span>
+        <input type="checkbox" className="switch" checked={val.players} onChange={(e) => put({ players: e.target.checked })} /></label>
+      <label className="row"><span className="grow"><b>{t('Stats équipe')}</b><span className="sub">{t('Les membres de l’équipe voient le bilan de l’équipe (points, rebonds, passes… par match), sans aucun nom de joueur.')}</span></span>
+        <input type="checkbox" className="switch" checked={val.team} onChange={(e) => put({ team: e.target.checked })} /></label>
+    </div>
+    <p className="hint">{t('Le tableau de tous les joueurs reste réservé au staff de l’équipe (coachs, responsable).')}</p>
+  </>);
 }

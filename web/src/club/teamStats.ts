@@ -141,3 +141,16 @@ export async function saveNotes(teamId: string, gameId: number, patch: { note?: 
   if (previewOn()) return blocked();
   await D.setDoc(D.doc(D.db, 'coachNotes', `${gameId}_${teamId}`), { teamId: Number(teamId), gameId, ...patch, updated: D.serverTimestamp(), by }, { merge: true });
 }
+
+/** Visibilité des stats dans BeHoop, réglée par le coach : players = chacun voit ses stats (oui par défaut) ;
+ *  team = les membres voient le bilan de l'équipe, sans noms (non par défaut). */
+export interface TeamSettings { team: boolean; players: boolean }
+export async function teamSettingsOf(teamId: string | number): Promise<TeamSettings> {
+  const s = await D.getDoc(D.doc(D.db, 'teamSettings', String(teamId))).catch(() => null);
+  const d = s?.exists() ? s.data() : {};
+  return { team: d.team === true, players: d.players !== false };
+}
+export async function saveTeamSettings(teamId: string | number, v: TeamSettings, by: string) {
+  if (previewOn()) return blocked();
+  await D.setDoc(D.doc(D.db, 'teamSettings', String(teamId)), { teamId: Number(teamId), team: v.team, players: v.players, by, updatedAt: D.serverTimestamp() });
+}
