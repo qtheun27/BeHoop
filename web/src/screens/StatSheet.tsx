@@ -87,6 +87,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   const [sel, setSel] = useState<string | null>(null);
   const [subMode, setSubMode] = useState(false);
   const [imp, setImp] = useState(false);
+  const [fix, setFix] = useState(false);
   const uid = s.user?.uid ?? '', name = s.profile?.displayName ?? '';
   const keeper = !!st && st.keeper === uid;
 
@@ -130,6 +131,17 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
     const ev = st.ev.slice(0, -1);
     await write({ ev });
     if (last.k.endsWith('+')) await sync(ev, st.q);
+  };
+  // Corriger une action plus ancienne (joueur, action, quart-temps) ou la supprimer ; l'action est retrouvée par son heure
+  const correct = async (old: StatEvent, next: StatEvent | null) => {
+    if (!st) return false;
+    const i = st.ev.findIndex((e) => e.t === old.t && e.p === old.p && e.k === old.k && e.q === old.q);
+    if (i < 0) { s.toast(t('Cette action a changé entre-temps : rouvre la liste.')); return false; }
+    const ev = next ? st.ev.map((e, j) => (j === i ? next : e)) : st.ev.filter((_, j) => j !== i);
+    await write({ ev });
+    if (old.k.endsWith('+') || next?.k.endsWith('+')) await sync(ev, st.q);
+    s.toast(next ? t('Action corrigée.') : t('Action supprimée.'));
+    return true;
   };
   const opp = async (n: number) => { haptic(); if (!st) return; const cur = live ? (side === 'h' ? live.away : live.home) : 0; await sync(st.ev, st.q, Math.max(0, cur + n)); };
   // Changer de quart-temps arrête le chrono du quart-temps en cours (le suivant démarre avec « Début »)
@@ -239,7 +251,8 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
                 <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire')}</b>{[1, 2, 3].map((n) => <button key={n} className="btn small" onClick={() => opp(n)}>+{n}</button>)}<button className="btn small ghost" onClick={() => opp(-1)}>−1</button></div>
               </div>}
               <div className="hstack mt"><button className="stat-a" style={{ flex: 1 }} disabled={!st.ev.length} onClick={undo}>↶ {t('Annuler la dernière action')}</button></div>
-              {st.ev.length > 0 && <div className="card sp muted" style={{ fontSize: 14 }}>{[...st.ev].reverse().slice(0, 6).map((e, i) => <div key={i}>{qLabel(e.q)} · {who(e.p)} · {label(e.k)}</div>)}</div>}
+              {st.ev.length > 0 && <div className="card sp muted" style={{ fontSize: 14 }}>{[...st.ev].reverse().slice(0, 6).map((e, i) => <div key={i}>{qLabel(e.q)} · {who(e.p)} · {label(e.k)}</div>)}
+                <button className="btn small ghost mt" onClick={() => setFix(true)}><Ico n="edit" />{t('Corriger une action plus ancienne')}</button></div>}
               <button className="stat-a mt" onClick={finish}>{after ? t('Terminer la feuille') : t('Fin du match')}</button>
             </div>
           )}
@@ -247,9 +260,65 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
           {view === 'effectif' && <Roster st={st} keeper={keeper} staff={staff} teamId={teamId} clubSpace={clubSpace} onSave={(roster) => write({ roster })} />}
         </>
       )}
+      {fix && st && <FixActions st={st} who={who} onClose={() => setFix(false)} onSave={correct} />}
       {imp && st && <ImportOfficial st={st} us={us} them={them} official={official} gameId={g.id} teamId={teamId}
         onClose={() => setImp(false)} onSave={async (next) => { await write(next); setImp(false); setTab('fiche'); s.toast(t('Feuille pré-remplie')); }} />}
     </Frame>
+  );
+}
+
+/** Corriger une action déjà notée : liste complète (filtrable par joueur), puis changement ou suppression,
+ *  toujours avec un écran de confirmation « avant → après » pour ne rien changer par erreur. */
+function FixActions({ st, who, onClose, onSave }: { st: LiveStats; who: (p: string) => string; onClose: () => void; onSave: (old: StatEvent, next: StatEvent | null) => Promise<boolean> }) {
+  const [only, setOnly] = useState<string | null>(null);
+  const [cur, setCur] = useState<StatEvent | null>(null);
+  const [draft, setDraft] = useState<StatEvent | null>(null);
+  const [ask, setAsk] = useState<'edit' | 'delete' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const list = [...st.ev].reverse().filter((e) => only === null || e.p === only);
+  // Feuille importée : quart-temps inconnu (0)
+  const qName = (q: number) => (q === 0 ? t('Quart-temps inconnu') : qLabel(q));
+  const desc = (e: StatEvent) => `${qName(e.q)} · ${who(e.p)} · ${label(e.k)}`;
+  const same = !!cur && !!draft && cur.p === draft.p && cur.k === draft.k && cur.q === draft.q;
+  const go = async () => {
+    if (!cur) return;
+    setBusy(true);
+    try { if (await onSave(cur, ask === 'delete' ? null : draft)) { setCur(null); setDraft(null); setAsk(null); } } catch { /* message déjà affiché */ } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={t('Corriger une action')} onClose={onClose}>
+      <div className="form">
+        {!cur ? <>
+          <div className="chips wrap"><button className={`chip${only === null ? ' on' : ''}`} onClick={() => setOnly(null)}>{t('Tous')}</button>
+            {st.roster.map((p) => <button key={p.k} className={`chip${only === p.k ? ' on' : ''}`} onClick={() => setOnly(p.k)}>#{p.n} {p.name}</button>)}
+            <button className={`chip${only === '' ? ' on' : ''}`} onClick={() => setOnly('')}>{t('Équipe')}</button></div>
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('De la plus récente à la plus ancienne. Touche l’action à corriger.')}</p>
+          <div className="group">{list.map((e, i) => <button key={`${e.t}_${i}`} className="row" onClick={() => { setCur(e); setDraft(e); setAsk(null); }}>
+            <span className="grow">{desc(e)}</span><Ico n="edit" /></button>)}
+            {!list.length && <div className="row muted">{t('Aucune action.')}</div>}</div>
+        </> : !ask ? <>
+          <div className="card sp"><small className="muted">{t('Action notée')}</small><div><b>{desc(cur)}</b></div></div>
+          <label className="lbl">{t('Joueur')}<select className="field" value={draft!.p} onChange={(e) => setDraft({ ...draft!, p: e.target.value })}>
+            {st.roster.map((p) => <option key={p.k} value={p.k}>#{p.n} {p.name}</option>)}<option value="">{t('Équipe')}</option></select></label>
+          <label className="lbl">{t('Action')}<select className="field" value={draft!.k} onChange={(e) => setDraft({ ...draft!, k: e.target.value as Kind })}>
+            {ACTIONS.map(([k]) => <option key={k} value={k}>{label(k)}</option>)}{cur.k === 'r' && <option value="r">{label('r')}</option>}</select></label>
+          <label className="lbl">{t('Quart-temps')}<select className="field" value={draft!.q} onChange={(e) => setDraft({ ...draft!, q: Number(e.target.value) })}>
+            {[...(cur.q === 0 ? [0] : []), 1, 2, 3, 4, 5, 6].map((q) => <option key={q} value={q}>{qName(q)}</option>)}</select></label>
+          <button className="btn volt" disabled={same} onClick={() => setAsk('edit')}>{t('Corriger…')}</button>
+          <button className="btn danger" onClick={() => setAsk('delete')}>{t('Supprimer cette action…')}</button>
+          <button className="btn ghost" onClick={() => { setCur(null); setDraft(null); }}>{t('Retour à la liste')}</button>
+        </> : <>
+          {/* Sécurité : on montre exactement ce qui va changer, il faut confirmer */}
+          <div className="card sp fix-confirm">
+            <small className="muted">{t('Avant')}</small><div><b>{desc(cur)}</b></div>
+            <small className="muted">{t('Après')}</small><div><b>{ask === 'delete' ? t('Action supprimée') : desc(draft!)}</b></div>
+          </div>
+          <p className="hint">{t('Le score, les stats du joueur et la fiche du match seront recalculés.')}</p>
+          <button className={`btn ${ask === 'delete' ? 'danger' : 'volt'}`} disabled={busy} onClick={go}>{ask === 'delete' ? t('Oui, supprimer') : t('Oui, corriger')}</button>
+          <button className="btn ghost" disabled={busy} onClick={() => setAsk(null)}>{t('Non, revenir')}</button>
+        </>}
+      </div>
+    </Modal>
   );
 }
 

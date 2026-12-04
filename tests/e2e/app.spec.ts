@@ -262,3 +262,20 @@ test('Numéro : corrigé dans l’effectif d’une feuille et sur la fiche joueu
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('#5 Léo D.')).toBeVisible();
 });
+
+test('Feuille de stats : corriger une action ancienne, avec confirmation', async ({ page }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/stats/6357-465464'); await ready(page);
+  await page.getByRole('button', { name: 'Modifier la feuille' }).click();
+  await page.getByRole('tab', { name: 'Saisie' }).click();
+  await page.getByRole('button', { name: 'Corriger une action plus ancienne' }).click();
+  await page.locator('.chips .chip', { hasText: 'Léo' }).click();
+  await page.locator('.form .group .row').last().click(); // la plus ancienne de Léo
+  await page.getByLabel('Joueur').selectOption({ label: '#7 Noah' });
+  await page.getByRole('button', { name: 'Corriger…' }).click();
+  await expect(page.getByText('Avant')).toBeVisible();
+  await page.getByRole('button', { name: 'Non, revenir' }).click();
+  await page.getByRole('button', { name: 'Supprimer cette action…' }).click();
+  await page.getByRole('button', { name: 'Oui, supprimer' }).click();
+  await expect(page.getByText('Action supprimée.')).toBeVisible();
+});
