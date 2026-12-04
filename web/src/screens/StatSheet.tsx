@@ -8,20 +8,21 @@ import { haptic } from '../lib/util';
 import { loadSerie, isPlayed, type Game } from '../lib/data';
 import { Screen, Empty, Tabs, Sheet as Modal, useAsync } from '../ui/kit';
 import { api } from '../lib/api';
-import { cleanTeams, pickTeam, mergeRoster, rowPoints, type ImportTeam, type ImportRow } from '../../../shared/statsImport';
+import { cleanTeams, pickTeam, mergeRoster, rowPoints, rowOk, rowEvents, replacedKinds, type ImportTeam, type ImportRow } from '../../../shared/statsImport';
+import { toPayload, ACCEPT, FileError } from '../lib/fileText';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
 import { useLive, pushScore } from './Live';
 import { useClubRoles } from '../club/roles';
 import * as A from '../club/api';
 import { statsSource } from '../lib/statsButton';
-import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct, shotsKnown, noAttempts } from '../lib/stats';
+import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct, shotsKnown, noAttempts, reb } from '../lib/stats';
 
 const ACTIONS: [Kind, string, string][] = [
   ['2+', '2 pts', 'ok'], ['2-', '2 pts', 'ko'], ['3+', '3 pts', 'ok'], ['3-', '3 pts', 'ko'], ['1+', 'LF', 'ok'], ['1-', 'LF', 'ko'],
   ['ro', 'Rebond off.', ''], ['rd', 'Rebond déf.', ''], ['pd', 'Passe déc.', ''], ['in', 'Interception', ''], ['bp', 'Balle perdue', ''], ['ct', 'Contre', ''], ['f', 'Faute', ''],
 ];
-const label = (k: Kind) => { const a = ACTIONS.find((x) => x[0] === k)!; return `${t(a[1])}${a[2] === 'ok' ? ' ✓' : a[2] === 'ko' ? ' ✗' : ''}`; };
+const label = (k: Kind) => { const a = ACTIONS.find((x) => x[0] === k) ?? (['r', 'Rebond', ''] as const); return `${t(a[1])}${a[2] === 'ok' ? ' ✓' : a[2] === 'ko' ? ' ✗' : ''}`; };
 const qLabel = (q: number) => (q <= 4 ? `Q${q}` : `${t('Prol.')} ${q - 4}`);
 
 /** Accès à la feuille d'une équipe : membre accepté, coach / admin de l'Espace Club, super admin. staff = voit tout et peut reprendre. */
@@ -132,7 +133,8 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
       {denied ? <Empty ill="lock" title={t('Feuille tenue par un autre membre')} text={t('Les stats complètes sont visibles du coach et du responsable. Chaque joueur et ses parents verront les siennes à la fin du match.')} /> : st === undefined ? null : !st ? (
         <Empty ill="stats" title={t('Pas encore de feuille pour ce match')} text={after ? t('Match déjà joué : note les stats après coup, par exemple en regardant la vidéo. Le score officiel ne change pas.') : t('Une seule personne tient la feuille, sur une tablette ou un téléphone. Les points notés mettent à jour le score en direct.')}
           action={<div style={{ display: 'grid', gap: 8 }}><button className="btn" onClick={start}>{t('Tenir la feuille de stats')}</button>
-            {after && <button className="btn secondary" onClick={openImport}><Ico n="camera" />{t('Importer la feuille officielle (photo)')}</button>}</div>} />
+            {after && <button className="btn secondary" onClick={openImport}><Ico n="folder" />{t('Importer une feuille de match ou de stats')}</button>}
+            {after && <div className="muted" style={{ fontSize: 13 }}>{t('Photo, PDF, Excel, CSV, Word…')}</div>}</div>} />
       ) : (
         <>
           {!keeper && staff && (
@@ -142,8 +144,8 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
           <Tabs value={tab} onChange={setTab} items={[['saisie', 'edit', 'Saisie'], ['fiche', 'stats', 'Fiche'], ['effectif', 'users', 'Effectif']] as const} />
           {tab === 'saisie' && (keeper && st.status === 'live' ? (
             <div className="stat-entry">
-              {after && <button className="btn secondary" onClick={() => setImp(true)}><Ico n="camera" />{st.imported ? t('Réimporter la feuille officielle') : t('Pré-remplir avec la feuille officielle (photo)')}</button>}
-              {st.imported && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Points et fautes repris de la feuille officielle (quart-temps inconnu). Tu peux ajouter rebonds, passes, tirs ratés… en regardant la vidéo.')}</p>}
+              {after && <button className="btn secondary" onClick={() => setImp(true)}><Ico n="folder" />{st.imported ? t('Importer à nouveau une feuille') : t('Pré-remplir avec une feuille (photo, PDF, Excel…)')}</button>}
+              {st.imported && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Stats reprises d’une feuille importée (quart-temps inconnu). Tu peux compléter ce qui manque en regardant la vidéo.')}</p>}
               <div className="seg">{[1, 2, 3, 4, 5].map((q) => <button key={q} className={st.q === q ? 'on' : ''} onClick={() => setQ(q)}>{qLabel(q)}</button>)}</div>
               <div className="stat-players">
                 {st.roster.map((p) => (
@@ -183,7 +185,7 @@ function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
   const known = shotsKnown(st), sh = (m: number, a: number) => (known ? `${m}/${a}` : `${m}`);
   const cols: [string, (l: ReturnType<typeof boxScore>['tot']) => string | number][] = [
     ['Pts', (l) => l.pts], ['2 pts', (l) => sh(l.m2, l.a2)], ['3 pts', (l) => sh(l.m3, l.a3)], ['LF', (l) => sh(l.m1, l.a1)],
-    ['Reb', (l) => l.ro + l.rd], ['PD', (l) => l.pd], ['Int', (l) => l.in], ['BP', (l) => l.bp], ['Ct', (l) => l.ct], ['F', (l) => l.f],
+    ['Reb', (l) => reb(l)], ['PD', (l) => l.pd], ['Int', (l) => l.in], ['BP', (l) => l.bp], ['Ct', (l) => l.ct], ['F', (l) => l.f],
   ];
   return (
     <>
@@ -194,8 +196,8 @@ function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
           <tr className="tot"><td>{t('Total')}</td>{cols.map(([c, f]) => <td key={c}>{f(tot)}</td>)}</tr></tbody>
       </table></div>
       {known ? <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(tot.m2, tot.a2), b: pct(tot.m3, tot.a3), c: pct(tot.m1, tot.a1) })}</p>
-        : <p className="muted" style={{ fontSize: 13 }}>{t('Paniers réussis seulement : la feuille officielle ne donne pas les tirs ratés.')}</p>}
-      {q > 0 && st.imported && <p className="muted" style={{ fontSize: 13 }}>{t('Les points et fautes importés de la feuille officielle ne sont comptés que dans « Match » (quart-temps inconnu).')}</p>}
+        : <p className="muted" style={{ fontSize: 13 }}>{t('Paniers réussis seulement : la feuille importée ne donne pas les tirs ratés.')}</p>}
+      {q > 0 && st.imported && <p className="muted" style={{ fontSize: 13 }}>{t('Les stats importées d’une feuille ne sont comptées que dans « Match » (quart-temps inconnu).')}</p>}
       {st.quarters && (st.quarters.us.length > 0 || st.quarters.them.length > 0) && <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Feuille officielle')}</th>{Array.from({ length: Math.max(st.quarters.us.length, st.quarters.them.length) }, (_, i) => <th key={i}>{qLabel(i + 1)}</th>)}</tr></thead>
         <tbody>{([[t('Nous'), st.quarters.us], [st.opp ?? t('Adversaire'), st.quarters.them]] as const).map(([n, l], j) => <tr key={j}><td className="ellipsis">{n}</td>{Array.from({ length: Math.max(st.quarters!.us.length, st.quarters!.them.length) }, (_, i) => <td key={i}>{l[i] ?? '–'}</td>)}</tr>)}</tbody>
@@ -252,16 +254,8 @@ function Roster({ st, keeper, staff, teamId, clubSpace, onSave }: { st: LiveStat
   );
 }
 
-/** Photo → JPEG d'au plus 2400 px de côté (lisible, léger à envoyer) */
-async function photoB64(f: File): Promise<string> {
-  const bmp = await createImageBitmap(f);
-  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
-}
-
-/** Importer la feuille de match officielle : photo → lecture → vérification (tout est modifiable) → pré-remplissage */
+/** Importer une feuille faite ailleurs (feuille officielle, stats ou scouting : photo, PDF, tableur, Word, texte) :
+ *  lecture par l'IA → vérification (tout est modifiable) → pré-remplissage. Les stats que le fichier ne donne pas sont gardées. */
 function ImportOfficial({ st, us, them, official, gameId, teamId, onClose, onSave }: {
   st: LiveStats; us: string; them: string; official: { us: number; them: number } | null; gameId: number; teamId: number;
   onClose: () => void; onSave: (next: Partial<LiveStats>) => Promise<void>;
@@ -276,49 +270,56 @@ function ImportOfficial({ st, us, them, official, gameId, teamId, onClose, onSav
     if (!f) return;
     setErr(''); setPhase('read');
     try {
-      const image = await photoB64(f);
-      const tm = cleanTeams(await api<{ teams: unknown[] }>('/stats-ocr', { gameId, teamId, image, type: 'image/jpeg' }));
-      if (!tm.length || !tm.some((x) => x.rows.length)) throw new Error(t('Aucun joueur trouvé sur la photo.'));
+      const pl = await toPayload(f);
+      const tm = cleanTeams(await api<{ teams: unknown[] }>('/stats-ocr', { gameId, teamId, kind: pl.kind, type: pl.type, data: pl.data, name: pl.name }));
+      if (!tm.length || !tm.some((x) => x.rows.length)) throw new Error(t('Aucun joueur trouvé dans le fichier.'));
       const i = pickTeam(tm, us, them);
       setTeams(tm); setSide(i); setRows(tm[i].rows); setPhase('review');
     } catch (e) {
       const m = String((e as Error)?.message ?? '');
-      setErr(/Limite/.test(m) ? t('Limite de lectures atteinte pour aujourd’hui (20). Réessaie demain.') : /indisponible/.test(m) ? t('Lecture automatique indisponible pour le moment.') : m && !/^Erreur|Failed|abort|timed? ?out/i.test(m) ? m : t('Photo illisible ou connexion interrompue. Réessaie avec une photo nette, bien cadrée et de face.'));
+      setErr(e instanceof FileError ? ({ format: t('Format non pris en charge. Utilise une photo, un PDF, un fichier Excel (.xlsx), LibreOffice (.ods), CSV, Word (.docx) ou texte.'),
+        size: t('Fichier trop lourd (10 Mo au plus). Envoie seulement la page des stats.'), empty: t('Le fichier est vide.'),
+        image: t('Image illisible par ton appareil. Fais une capture d’écran ou enregistre-la en JPEG.'), zip: t('Fichier abîmé ou protégé par mot de passe.') } as Record<string, string>)[m] ?? m
+        : /Limite/.test(m) ? t('Limite de lectures atteinte pour aujourd’hui (20). Réessaie demain.') : /indisponible/.test(m) ? t('Lecture automatique indisponible pour le moment.')
+        : m && !/^Erreur|Failed|abort|timed? ?out|illisible/i.test(m) ? m : t('Fichier illisible ou connexion interrompue. Pour une photo : nette, bien cadrée et de face.'));
       setPhase('pick');
     }
   };
   const chooseSide = (i: number) => { setSide(i); setRows(teams[i].rows); };
   const set = (i: number, patch: Partial<ImportRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const has = teams[side]?.has ?? { att: false, reb: false, pd: false, in: false, bp: false, ct: false, f: true };
   const total = rows.reduce((a, r) => a + rowPoints(r), 0);
   const sheetScore = teams[side]?.score ?? null;
   const target = official?.us ?? sheetScore;
-  const already = st.ev.some((e) => e.k === '1+' || e.k === '2+' || e.k === '3+' || e.k === 'f');
+  const kinds = replacedKinds(has);
+  const already = st.ev.some((e) => kinds.includes(e.k));
   const save = async () => {
-    if (already && !confirm(t('Les points et fautes déjà notés seront remplacés par ceux de la feuille officielle. Les autres actions (rebonds, passes, tirs ratés…) sont gardées. Continuer ?'))) return;
+    if (already && !confirm(t('Les stats déjà notées que le fichier donne aussi seront remplacées par celles du fichier ; les autres sont gardées. Continuer ?'))) return;
     setPhase('save');
     const keep = rows.filter((r) => r.n || r.first);
     const { roster, keys } = mergeRoster(st.roster, keep, (i) => `p${Date.now().toString(36)}${i}`);
     const now = Date.now();
-    const ev: StatEvent[] = st.ev.filter((e) => !(e.k === '1+' || e.k === '2+' || e.k === '3+' || e.k === 'f'));
-    keep.forEach((r, i) => {
-      const add = (k: Kind, n: number) => { for (let j = 0; j < n; j++) ev.push({ p: keys[i], k, q: 0, t: now + ev.length }); };
-      add('2+', r.m2); add('3+', r.m3); add('1+', r.ft); add('f', r.f);
-    });
+    const ev: StatEvent[] = st.ev.filter((e) => !kinds.includes(e.k));
+    keep.forEach((r, i) => rowEvents(r, keys[i]).forEach((e) => ev.push({ p: e.p, k: e.k as Kind, q: 0, t: now + ev.length })));
     const sorted = [...roster].sort((a, b) => (+a.n || 999) - (+b.n || 999));
     try {
-      await onSave({ roster: sorted, ev: ev.slice(0, 1500), imported: true, quarters: { us: teams[side]?.quarters ?? [], them: teams[1 - side]?.quarters ?? [] } });
+      await onSave({ roster: sorted, ev: ev.slice(0, 1500), imported: true, shots: has.att || !!st.shots, quarters: { us: teams[side]?.quarters ?? [], them: teams[1 - side]?.quarters ?? [] } });
       await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }).catch(() => {});
     } catch { setPhase('review'); }
   };
-  const num = (v: number, f: (n: number) => void, label: string) => <input className="field" inputMode="numeric" aria-label={label} value={v} onChange={(e) => f(Math.max(0, Math.min(40, Number(e.target.value.replace(/\D/g, '')) || 0)))} />;
+  const num = (v: number, f: (n: number) => void, label: string) => <input className="field" inputMode="numeric" aria-label={label} value={v} onChange={(e) => f(Math.max(0, Math.min(99, Number(e.target.value.replace(/\D/g, '')) || 0)))} />;
+  // Tir : réussis, et tentés quand le fichier les donne
+  const shot = (r: ImportRow, i: number, m: 'ft' | 'm2' | 'm3', a: 'a1' | 'a2' | 'a3', label: string) => <td><div className="shot">
+    {num(r[m], (v) => set(i, { [m]: v }), t('{x} réussis', { x: label }))}{has.att && <>/{num(r[a] ?? r[m], (v) => set(i, { [a]: v }), t('{x} tentés', { x: label }))}</>}</div></td>;
+  const extra = ([['ro', 'RO', has.reb], ['rd', 'RD', has.reb], ['r', 'Reb', has.reb && rows.some((r) => r.r > 0)], ['pd', 'PD', has.pd], ['in', 'Int', has.in], ['bp', 'BP', has.bp], ['ct', 'Ct', has.ct]] as const).filter((c) => c[2]);
   return (
-    <Modal title={t('Feuille officielle')} onClose={onClose}>
+    <Modal title={t('Importer une feuille')} onClose={onClose}>
       {phase !== 'review' && phase !== 'save' ? <>
-        <p>{t('Prends en photo la feuille de match (écran de la feuille numérique ou feuille papier), bien à plat, de face et nette. Les points, paniers, lancers francs et fautes de tes joueurs seront pré-remplis ; tu vérifies avant d’enregistrer.')}</p>
-        <p className="muted" style={{ fontSize: 13 }}>{t('La photo est lue par l’IA de notre prestataire (Anthropic) puis n’est pas gardée par BeHoop. On ne garde que les numéros, les prénoms et les chiffres de ton équipe.')}</p>
+        <p>{t('Feuille de match officielle (écran de la feuille numérique ou papier) ou feuille de stats / de scouting faite ailleurs : photo, PDF, Excel, LibreOffice, CSV, Word ou texte. Tout ce que le fichier donne est pré-rempli (points, tirs, rebonds, passes, fautes…) ; tu vérifies avant d’enregistrer.')}</p>
+        <p className="muted" style={{ fontSize: 13 }}>{t('Le fichier est lu par l’IA de notre prestataire (Anthropic) puis n’est pas gardé par BeHoop. On ne garde que les numéros, les prénoms et les chiffres de ton équipe.')}</p>
         {err && <div className="card sp" style={{ color: '#d64545' }}>{err}</div>}
-        <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
-        <button className="btn" style={{ width: '100%' }} disabled={phase === 'read'} onClick={() => file.current?.click()}><Ico n="camera" />{phase === 'read' ? t('Lecture de la feuille… (jusqu’à une minute)') : t('Prendre ou choisir la photo')}</button>
+        <input ref={file} type="file" accept={ACCEPT} hidden onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
+        <button className="btn" style={{ width: '100%' }} disabled={phase === 'read'} onClick={() => file.current?.click()}><Ico n="folder" />{phase === 'read' ? t('Lecture de la feuille… (jusqu’à une minute)') : t('Choisir un fichier ou prendre une photo')}</button>
       </> : <>
         {teams.length > 1 && <><div className="muted" style={{ fontSize: 13 }}>{t('Ton équipe sur la feuille :')}</div>
           <div className="seg">{teams.map((tm, i) => <button key={i} className={side === i ? 'on' : ''} onClick={() => chooseSide(i)}>{tm.name || t('Équipe {n}', { n: i + 1 })}</button>)}</div></>}
@@ -329,23 +330,22 @@ function ImportOfficial({ st, us, them, official, gameId, teamId, onClose, onSav
           {official && sheetScore !== null && sheetScore !== official.us && <div className="muted" style={{ fontSize: 13, color: '#d64545' }}>{t('La feuille lue indique {a} pour cette équipe, le résultat officiel {b} : vérifie que tu as choisi la bonne équipe.', { a: sheetScore, b: official.us })}</div>}
         </div>
         <div className="stat-table-wrap"><table className="stat-table stat-import">
-          <thead><tr><th>{t('N°')}</th><th>{t('Prénom')}</th><th>{t('LF')}</th><th>{t('2 pts')}</th><th>{t('3 pts')}</th><th>{t('F')}</th><th>{t('Pts')}</th><th /></tr></thead>
-          <tbody>{rows.map((r, i) => { const ok = r.pts === null ? r.ok : rowPoints(r) === r.pts; return (
+          <thead><tr><th>{t('N°')}</th><th>{t('Prénom')}</th><th>{t('LF')}</th><th>{t('2 pts')}</th><th>{t('3 pts')}</th>{extra.map(([, l]) => <th key={l}>{t(l)}</th>)}<th>{t('F')}</th><th>{t('Pts')}</th><th /></tr></thead>
+          <tbody>{rows.map((r, i) => { const ok = rowOk(r) && (r.pts !== null || r.ok); return (
             <tr key={i} className={ok ? '' : 'warn'}>
               <td><input className="field" value={r.n} aria-label={t('Numéro')} onChange={(e) => set(i, { n: e.target.value.slice(0, 3) })} /></td>
               <td><input className="field name" value={r.first} aria-label={t('Prénom')} onChange={(e) => set(i, { first: e.target.value.slice(0, 30) })} /></td>
-              <td>{num(r.ft, (v) => set(i, { ft: v }), t('Lancers francs réussis'))}</td>
-              <td>{num(r.m2, (v) => set(i, { m2: v }), t('Paniers à 2 points'))}</td>
-              <td>{num(r.m3, (v) => set(i, { m3: v }), t('Paniers à 3 points'))}</td>
+              {shot(r, i, 'ft', 'a1', t('Lancers francs'))}{shot(r, i, 'm2', 'a2', t('Tirs à 2 points'))}{shot(r, i, 'm3', 'a3', t('Tirs à 3 points'))}
+              {extra.map(([k, l]) => <td key={k}>{num(r[k], (v) => set(i, { [k]: v }), t(l))}</td>)}
               <td>{num(r.f, (v) => set(i, { f: Math.min(v, 6) }), t('Fautes'))}</td>
-              <td title={r.pts !== null ? t('Feuille : {n}', { n: r.pts }) : undefined}><b>{rowPoints(r)}</b>{!ok && r.pts !== null && <div style={{ fontSize: 11, color: '#d64545' }}>{t('feuille {n}', { n: r.pts })}</div>}</td>
+              <td title={r.pts !== null ? t('Feuille : {n}', { n: r.pts }) : undefined}><b>{rowPoints(r)}</b>{r.pts !== null && rowPoints(r) !== r.pts && <div style={{ fontSize: 11, color: '#d64545' }}>{t('feuille {n}', { n: r.pts })}</div>}</td>
               <td><button className="btn small ghost" aria-label={t('Retirer')} onClick={() => setRows((x) => x.filter((_, j) => j !== i))}><Ico n="close" /></button></td>
             </tr>); })}</tbody>
         </table></div>
-        <p className="muted" style={{ fontSize: 13 }}>{t('LF, 2 pts, 3 pts : nombre de paniers réussis. Les lignes en rouge ne retombent pas sur les points de la feuille : corrige-les.')}</p>
+        <p className="muted" style={{ fontSize: 13 }}>{has.att ? t('Tirs : réussis / tentés. Les lignes en rouge ne retombent pas sur les points de la feuille, ou ont plus de tirs réussis que tentés : corrige-les.') : t('LF, 2 pts, 3 pts : nombre de paniers réussis. Les lignes en rouge ne retombent pas sur les points de la feuille : corrige-les.')}</p>
         <div className="mt" style={{ display: 'grid', gap: 8 }}>
           <button className="btn" disabled={phase === 'save' || !rows.length} onClick={save}>{phase === 'save' ? t('Enregistrement…') : t('Pré-remplir la feuille')}</button>
-          <button className="btn secondary" onClick={() => { setPhase('pick'); setTeams([]); }}>{t('Autre photo')}</button></div>
+          <button className="btn secondary" onClick={() => { setPhase('pick'); setTeams([]); }}>{t('Autre fichier')}</button></div>
       </>}
     </Modal>
   );

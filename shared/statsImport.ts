@@ -1,11 +1,17 @@
 // Import de la feuille de match officielle (lue sur photo) : interprétation des colonnes, choix de l'équipe, fusion avec l'effectif.
 // Fonctions pures (testées dans statsImport.test.ts) ; l'écran laisse toujours la personne vérifier et corriger avant d'enregistrer.
 
-export interface RawPlayer { n?: unknown; first?: unknown; starter?: unknown; pts?: unknown; c1?: unknown; c2?: unknown; c3?: unknown; fouls?: unknown }
+export interface RawPlayer { [k: string]: unknown }
 export interface RawTeam { name?: unknown; score?: unknown; quarters?: unknown; players?: unknown }
-/** Ligne à vérifier : lancers francs réussis, paniers à 2 et à 3 réussis, fautes */
-export interface ImportRow { n: string; first: string; starter: boolean; pts: number | null; ft: number; m2: number; m3: number; f: number; ok: boolean }
-export interface ImportTeam { name: string; score: number | null; quarters: number[]; rows: ImportRow[] }
+/** Ligne à vérifier. Tirs : réussis (ft = lancers francs) et tentés (null = inconnu). Autres stats : 0 si absentes. */
+export interface ImportRow {
+  n: string; first: string; starter: boolean; pts: number | null;
+  ft: number; a1: number | null; m2: number; a2: number | null; m3: number; a3: number | null;
+  ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number; ok: boolean;
+}
+/** Ce que le fichier contient (colonnes à montrer et à remplacer) */
+export interface ImportHas { att: boolean; reb: boolean; pd: boolean; in: boolean; bp: boolean; ct: boolean; f: boolean }
+export interface ImportTeam { name: string; score: number | null; quarters: number[]; rows: ImportRow[]; has: ImportHas }
 
 const int = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v.trim()) : null);
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v) : '');
@@ -27,17 +33,59 @@ export function interpret(pts: number | null, c1: number, c2: number, c3: number
   return { ...best, ok: false };
 }
 
+const cap = (v: number | null) => (v === null ? null : Math.min(v, 99));
+/** Lignes cohérentes : tentés ≥ réussis ; total des tirs = points de la feuille quand on les a */
+export const rowOk = (r: ImportRow) => (r.pts === null || rowPoints(r) === r.pts) && [[r.ft, r.a1], [r.m2, r.a2], [r.m3, r.a3]].every(([m, a]) => a === null || a >= (m ?? 0));
+
 export function cleanTeams(raw: { teams?: unknown } | null): ImportTeam[] {
   const teams = Array.isArray(raw?.teams) ? (raw!.teams as RawTeam[]) : [];
-  return teams.slice(0, 2).map((tm) => ({
-    name: str(tm?.name, 80),
-    score: int(tm?.score),
-    quarters: (Array.isArray(tm?.quarters) ? tm.quarters : []).map(int).filter((x): x is number => x !== null).slice(0, 8),
-    rows: (Array.isArray(tm?.players) ? (tm.players as RawPlayer[]) : []).slice(0, 30).map((p) => {
-      const pts = int(p?.pts), r = interpret(pts, int(p?.c1) ?? 0, int(p?.c2) ?? 0, int(p?.c3) ?? 0);
-      return { n: str(p?.n, 3), first: firstName(p?.first), starter: p?.starter === true, pts, ft: r.ft, m2: r.m2, m3: r.m3, f: Math.min(int(p?.fouls) ?? 0, 6), ok: r.ok };
-    }).filter((r) => r.n || r.first),
-  }));
+  return teams.slice(0, 2).map((tm) => {
+    const has: ImportHas = { att: false, reb: false, pd: false, in: false, bp: false, ct: false, f: false };
+    const rows = (Array.isArray(tm?.players) ? (tm.players as RawPlayer[]) : []).slice(0, 30).map((p): ImportRow => {
+      const g = (k: string) => cap(int(p?.[k]));
+      const pts = g('pts');
+      // Feuille complète (réussis / tentés) ou feuille officielle à colonnes +1 / +2 / +3
+      const made = g('m1') !== null || g('m2') !== null || g('m3') !== null;
+      const sh = made ? { ft: g('m1') ?? 0, m2: g('m2') ?? 0, m3: g('m3') ?? 0 } : interpret(pts, g('c1') ?? 0, g('c2') ?? 0, g('c3') ?? 0);
+      const att = { a1: g('a1'), a2: g('a2'), a3: g('a3') };
+      if (att.a1 !== null || att.a2 !== null || att.a3 !== null) has.att = true;
+      const ro = g('ro'), rd = g('rd'), rb = g('reb');
+      if (ro !== null || rd !== null || rb !== null) has.reb = true;
+      const o = (k: 'pd' | 'in' | 'bp' | 'ct') => { const v = g(k); if (v !== null) has[k] = true; return v ?? 0; };
+      const f = g('fouls'); if (f !== null) has.f = true;
+      const row: ImportRow = { n: str(p?.n, 3), first: firstName(p?.first), starter: p?.starter === true, pts,
+        ft: sh.ft, m2: sh.m2, m3: sh.m3, ...att, ro: ro ?? 0, rd: rd ?? 0, r: ro === null && rd === null ? rb ?? 0 : 0,
+        pd: o('pd'), in: o('in'), bp: o('bp'), ct: o('ct'), f: Math.min(f ?? 0, 6), ok: true };
+      // Sans total de points, seule une feuille complète (réussis donnés) est sûre ; colonnes +1/+2/+3 ambiguës → à vérifier
+      row.ok = rowOk(row) && (pts !== null || made);
+      return row;
+    }).filter((r) => r.n || r.first);
+    if (rows.some((r) => r.f)) has.f = true;
+    // Fichier avec les tentatives : une tentative absente vaut les réussis (aucun raté noté pour ce tir)
+    if (has.att) for (const r of rows) { r.a1 ??= r.ft; r.a2 ??= r.m2; r.a3 ??= r.m3; r.ok = rowOk(r) && (r.pts !== null || r.ok); }
+    return { name: str(tm?.name, 80), score: int(tm?.score), quarters: (Array.isArray(tm?.quarters) ? tm.quarters : []).map(int).filter((x): x is number => x !== null).slice(0, 8), rows, has };
+  });
+}
+
+/** Actions de la feuille de stats pour une ligne importée (quart-temps inconnu : q = 0) */
+export function rowEvents(r: ImportRow, p: string): { p: string; k: string }[] {
+  const ev: { p: string; k: string }[] = [];
+  const add = (k: string, n: number) => { for (let i = 0; i < Math.max(0, n); i++) ev.push({ p, k }); };
+  add('2+', r.m2); add('3+', r.m3); add('1+', r.ft);
+  if (r.a2 !== null) add('2-', r.a2 - r.m2);
+  if (r.a3 !== null) add('3-', r.a3 - r.m3);
+  if (r.a1 !== null) add('1-', r.a1 - r.ft);
+  add('ro', r.ro); add('rd', r.rd); add('r', r.r); add('pd', r.pd); add('in', r.in); add('bp', r.bp); add('ct', r.ct); add('f', r.f);
+  return ev;
+}
+/** Actions remplacées par l'import (celles que le fichier donne) ; les autres déjà notées sont gardées */
+export function replacedKinds(h: ImportHas) {
+  const k = ['1+', '2+', '3+'];
+  if (h.att) k.push('1-', '2-', '3-');
+  if (h.reb) k.push('ro', 'rd', 'r');
+  for (const x of ['pd', 'in', 'bp', 'ct'] as const) if (h[x]) k.push(x);
+  if (h.f) k.push('f');
+  return k;
 }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

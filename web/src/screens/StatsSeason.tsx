@@ -6,12 +6,12 @@ import * as D from '../lib/db';
 import { Screen, Empty, useAsync } from '../ui/kit';
 import { t } from '../lib/i18n';
 import { useStatAccess } from './StatSheet';
-import { type LiveStats, type Line, type StatLine, boxScore, emptyLine, pct, points, shotsKnown, noAttempts, forPct } from '../lib/stats';
+import { type LiveStats, type Line, type StatLine, boxScore, emptyLine, pct, points, shotsKnown, noAttempts, forPct, reb } from '../lib/stats';
 import { loadClub, teamIndex, isPlayed } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
 
 type Row = { k: string; label: string; gp: number; tot: Line; sh: Line };
-const sum = (a: Line, b: Line) => { for (const k of Object.keys(a) as (keyof Line)[]) a[k] += b[k]; return a; };
+const sum = (a: Line, b: Line) => { for (const k of Object.keys(a) as (keyof Line)[]) a[k] += b[k] ?? 0; return a; };
 const avg = (v: number, n: number) => (n ? (v / n).toFixed(1).replace('.0', '') : '–');
 const day = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 
@@ -62,7 +62,7 @@ export default function StatsSeason({ teamId }: { teamId: number }) {
   const list = [...rows.values()].sort((a, b) => b.tot.pts - a.tot.pts);
   const v = (r: Row, x: number) => (per === 'tot' ? x : avg(x, r.gp));
   const cols: [string, (r: Row) => string | number][] = [
-    ['MJ', (r) => r.gp], ['Pts', (r) => v(r, r.tot.pts)], ['Reb', (r) => v(r, r.tot.ro + r.tot.rd)], ['PD', (r) => v(r, r.tot.pd)], ['Int', (r) => v(r, r.tot.in)],
+    ['MJ', (r) => r.gp], ['Pts', (r) => v(r, r.tot.pts)], ['Reb', (r) => v(r, reb(r.tot))], ['PD', (r) => v(r, r.tot.pd)], ['Int', (r) => v(r, r.tot.in)],
     ['BP', (r) => v(r, r.tot.bp)], ['Ct', (r) => v(r, r.tot.ct)], ['F', (r) => v(r, r.tot.f)],
     ['2 pts', (r) => pct(r.sh.m2, r.sh.a2)], ['3 pts', (r) => pct(r.sh.m3, r.sh.a3)], ['LF', (r) => pct(r.sh.m1, r.sh.a1)],
   ];

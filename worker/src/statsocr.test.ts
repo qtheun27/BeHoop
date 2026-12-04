@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseStatSheet, STATS_PROMPT } from './index';
+import { parseStatSheet, STATS_PROMPT, statBlock } from './index';
 
 describe('Lecture de la feuille officielle', () => {
   it('JSON extrait même entouré de texte ; deux équipes au plus', () => {
@@ -11,5 +11,12 @@ describe('Lecture de la feuille officielle', () => {
   it('ne demande jamais le nom de famille', () => {
     expect(STATS_PROMPT).toMatch(/PRÉNOM seulement \(jamais le nom de famille/);
     expect(STATS_PROMPT).not.toMatch(/"last"/);
+  });
+  it('bloc de contenu selon le format', () => {
+    expect(statBlock({ kind: 'pdf', data: 'QUJD' })).toEqual({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'QUJD' } });
+    expect(statBlock({ kind: 'image', type: 'image/jpeg', data: 'x' }).type).toBe('image');
+    const t = statBlock({ kind: 'text', data: 'N°\tPts', name: 'stats.xlsx' }) as { text: string };
+    expect(t.text).toContain('<document>\nN°\tPts\n</document>');
+    expect(t.text).toContain('« stats.xlsx »');
   });
 });

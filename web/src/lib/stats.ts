@@ -1,8 +1,9 @@
 // Feuille de stats (tablette) : un document par match et par équipe, lisible par le staff de l'équipe et la personne qui la tient.
 // liveStats/{gameId}_{teamId} ; effectif réutilisé d'un match à l'autre : teamRosters/{teamId}.
 
-/** Actions notées : tirs (réussi « + » / raté « - »), rebonds offensifs/défensifs, passes décisives, interceptions, balles perdues, contres, fautes */
-export const KINDS = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'pd', 'in', 'bp', 'ct', 'f'] as const;
+/** Actions notées : tirs (réussi « + » / raté « - »), rebonds offensifs/défensifs (r : rebond non précisé, import d'une feuille
+ *  qui ne donne que le total), passes décisives, interceptions, balles perdues, contres, fautes */
+export const KINDS = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'r', 'pd', 'in', 'bp', 'ct', 'f'] as const;
 export type Kind = (typeof KINDS)[number];
 export const POINTS: Partial<Record<Kind, number>> = { '2+': 2, '3+': 3, '1+': 1 };
 
@@ -15,12 +16,14 @@ export interface LiveStats {
   keeper: string; keeperName: string; status: 'live' | 'final'; updatedAt?: unknown; date?: string; opp?: string; serie?: number;
   /** Pré-rempli depuis la feuille officielle (photo) : points et fautes ; scores par quart-temps relevés sur la feuille */
   imported?: boolean; quarters?: { us: number[]; them: number[] };
+  /** Fichier importé avec les tirs tentés : les pourcentages sont fiables */
+  shots?: boolean;
 }
 /** Ligne d'un joueur pour un match, lisible par lui / ses parents : statLines/{match}_{équipe}_{clé} */
 export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number }
 
-export interface Line { pts: number; m2: number; a2: number; m3: number; a3: number; m1: number; a1: number; ro: number; rd: number; pd: number; in: number; bp: number; ct: number; f: number }
-export const emptyLine = (): Line => ({ pts: 0, m2: 0, a2: 0, m3: 0, a3: 0, m1: 0, a1: 0, ro: 0, rd: 0, pd: 0, in: 0, bp: 0, ct: 0, f: 0 });
+export interface Line { pts: number; m2: number; a2: number; m3: number; a3: number; m1: number; a1: number; ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number }
+export const emptyLine = (): Line => ({ pts: 0, m2: 0, a2: 0, m3: 0, a3: 0, m1: 0, a1: 0, ro: 0, rd: 0, r: 0, pd: 0, in: 0, bp: 0, ct: 0, f: 0 });
 
 export function addTo(l: Line, k: Kind) {
   switch (k) {
@@ -30,7 +33,7 @@ export function addTo(l: Line, k: Kind) {
     case '3-': l.a3++; break;
     case '1+': l.m1++; l.a1++; l.pts += 1; break;
     case '1-': l.a1++; break;
-    default: l[k]++;
+    default: l[k] = (l[k] ?? 0) + 1; // lignes publiées avant l'ajout de « r » : champ absent
   }
 }
 
@@ -52,7 +55,9 @@ export const teamFouls = (ev: StatEvent[], q: number) => ev.filter((e) => e.k ==
 export const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)} %` : '–');
 
 /** Les tirs ratés sont-ils notés ? Non pour une feuille seulement importée (la feuille officielle ne donne que les paniers réussis) */
-export const shotsKnown = (st: Pick<LiveStats, 'imported' | 'ev'>) => !st.imported || st.ev.some((e) => e.k === '2-' || e.k === '3-' || e.k === '1-');
+export const shotsKnown = (st: Pick<LiveStats, 'imported' | 'ev' | 'shots'>) => !st.imported || !!st.shots || st.ev.some((e) => e.k === '2-' || e.k === '3-' || e.k === '1-');
+/** Total des rebonds (offensifs, défensifs, non précisés) */
+export const reb = (l: Line) => l.ro + l.rd + (l.r ?? 0);
 /** Ligne sans tentatives connues : paniers réussis gardés pour les points, mais rien pour les pourcentages */
 export function noAttempts(l: Line): Line { return { ...l, a1: 0, a2: 0, a3: 0 }; }
 /** Pour les pourcentages de la saison : une paire réussis / tentés incohérente (tentatives inconnues) ne compte pas */

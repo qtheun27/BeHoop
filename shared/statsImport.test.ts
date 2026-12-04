@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { interpret, cleanTeams, pickTeam, mergeRoster, firstName, rowPoints } from './statsImport';
+import { interpret, cleanTeams, pickTeam, mergeRoster, firstName, rowPoints, rowEvents, replacedKinds } from './statsImport';
 
 describe('Import feuille officielle', () => {
   it('colonnes en points (feuille numérique AWBB) : +2 = 4 → deux paniers', () => {
@@ -23,7 +23,8 @@ describe('Import feuille officielle', () => {
     ] }, { name: 'Union Mons-Hainaut', score: 97 }, { name: 'trop' }] });
     expect(t).toHaveLength(2);
     expect(t[0].rows).toHaveLength(2);
-    expect(t[0].rows[0]).toEqual({ n: '7', first: 'Noah', starter: true, pts: 10, ft: 2, m2: 4, m3: 0, f: 3, ok: true });
+    expect(t[0].rows[0]).toMatchObject({ n: '7', first: 'Noah', starter: true, pts: 10, ft: 2, m2: 4, m3: 0, a1: null, a2: null, a3: null, f: 3, ok: true });
+    expect(t[0].has).toMatchObject({ att: false, reb: false, f: true });
     expect(t[0].rows[1]).toMatchObject({ n: '12', first: 'Tom', pts: null, ok: false, f: 6 });
     expect(rowPoints(t[0].rows[0])).toBe(10);
     expect(cleanTeams(null)).toEqual([]);
@@ -40,5 +41,25 @@ describe('Import feuille officielle', () => {
     expect(m.keys).toEqual(['a', 'new1']);
     expect(m.roster[0]).toEqual({ k: 'a', n: '7', name: 'Noé', uids: ['u1'] });
     expect(m.roster[1]).toEqual({ k: 'new1', n: '9', name: 'Tom' });
+  });
+  it('feuille complète (tableur / scouting) : réussis, tentés, rebonds, passes…', () => {
+    const [tm] = cleanTeams({ teams: [{ name: 'Nous', players: [
+      { n: '5', first: 'Emma', pts: 12, m1: 2, a1: 4, m2: 2, a2: 6, m3: 2, a3: 5, ro: 1, rd: 3, pd: 4, in: 2, bp: 3, ct: 0, fouls: 2 },
+      { n: '8', first: 'Lou', pts: 4, m2: 2, a2: null, reb: 6, fouls: 1 },
+      { n: '9', first: 'Mia', pts: 2, m2: 1, a2: 0 },
+    ] }] });
+    expect(tm.has).toEqual({ att: true, reb: true, pd: true, in: true, bp: true, ct: true, f: true });
+    expect(tm.rows[0]).toMatchObject({ ft: 2, a1: 4, m2: 2, a2: 6, m3: 2, a3: 5, ro: 1, rd: 3, r: 0, pd: 4, ok: true });
+    expect(tm.rows[1]).toMatchObject({ m2: 2, a2: 2, r: 6, ro: 0, ok: true }); // tentatives absentes pour lui : aucun raté
+    expect(tm.rows[2].ok).toBe(false); // 1 réussi pour 0 tenté : à corriger
+    const ev = rowEvents(tm.rows[0], 'p5');
+    const n = (k: string) => ev.filter((e) => e.k === k).length;
+    expect([n('2+'), n('2-'), n('3+'), n('3-'), n('1+'), n('1-'), n('ro'), n('rd'), n('pd'), n('in'), n('bp'), n('f')]).toEqual([2, 4, 2, 3, 2, 2, 1, 3, 4, 2, 3, 2]);
+    expect(rowEvents(tm.rows[1], 'p8').filter((e) => e.k === 'r')).toHaveLength(6);
+    expect(replacedKinds(tm.has)).toEqual(['1+', '2+', '3+', '1-', '2-', '3-', 'ro', 'rd', 'r', 'pd', 'in', 'bp', 'ct', 'f']);
+  });
+  it('feuille officielle : seuls points et fautes sont remplacés', () => {
+    const [tm] = cleanTeams({ teams: [{ players: [{ n: '4', first: 'Léo', pts: 5, c1: 1, c2: 4, c3: 0, fouls: 2 }] }] });
+    expect(replacedKinds(tm.has)).toEqual(['1+', '2+', '3+', 'f']);
   });
 });

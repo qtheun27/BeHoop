@@ -729,3 +729,4 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .stat-import th:first-child, .stat-import td:first-child { position: static; }
 .stat-import tr.warn td { background: color-mix(in srgb, #d64545 12%, transparent); }
 .stat-import tr.warn td:first-child { background: color-mix(in srgb, #d64545 12%, var(--bg)); }
+.stat-import .shot { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 2px; }
