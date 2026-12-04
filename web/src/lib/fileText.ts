@@ -2,6 +2,8 @@
 // Tableurs (.xlsx, .ods), Word (.docx) : archives zip de XML, converties en texte tabulé dans le navigateur
 // (décompression native DecompressionStream, sans bibliothèque). CSV / TSV / TXT : lus tels quels.
 
+import { excelDate, isDateFormat } from '../../../shared/excelDate';
+
 export type Payload = { kind: 'image' | 'pdf'; type: string; data: string; name: string } | { kind: 'text'; type: 'text/plain'; data: string; name: string };
 
 const MAX_TEXT = 150_000, MAX_PDF = 10_000_000;
@@ -40,9 +42,10 @@ const xml = (s: string) => new DOMParser().parseFromString(s, 'application/xml')
 const byTag = (el: Element | Document, tag: string) => Array.from(el.getElementsByTagNameNS('*', tag));
 const colIndex = (ref: string) => { let c = 0; for (const ch of ref.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
 
-/** Excel : chaque feuille en lignes de valeurs séparées par des tabulations */
+/** Excel : chaque feuille en lignes de valeurs séparées par des tabulations. Les dates (stockées comme des nombres) sont écrites
+ *  en AAAA-MM-JJ : sinon l'IA doit convertir elle-même le numéro de série et peut se tromper de plusieurs semaines. */
 async function xlsxText(buf: ArrayBuffer) {
-  const f = await unzip(buf, (n) => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const f = await unzip(buf, (n) => n === 'xl/sharedStrings.xml' || n === 'xl/styles.xml' || n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
   // Noms des feuilles (« Matchs », « Stats par match »…) : aident à comprendre le fichier
   const names = new Map<string, string>();
   try {
@@ -52,13 +55,25 @@ async function xlsxText(buf: ArrayBuffer) {
       if (rel.get(id)) names.set(rel.get(id)!, (sh.getAttribute('name') ?? '').slice(0, 60));
     }
   } catch { /* noms facultatifs */ }
+  // Styles de cellule qui sont des dates
+  const dateStyle = new Set<number>();
+  let d1904 = false;
+  try {
+    const st = xml(f.get('xl/styles.xml') ?? '<s/>');
+    const custom = new Map(byTag(st, 'numFmt').map((n) => [Number(n.getAttribute('numFmtId')), n.getAttribute('formatCode') ?? '']));
+    const xfs = byTag(st, 'cellXfs')[0];
+    if (xfs) byTag(xfs, 'xf').forEach((x, i) => { const id = Number(x.getAttribute('numFmtId') ?? 0); if (isDateFormat(id, custom.get(id))) dateStyle.add(i); });
+    d1904 = /date1904="(1|true)"/.test(f.get('xl/workbook.xml') ?? '');
+  } catch { /* sans styles : nombres tels quels */ }
   const shared = f.has('xl/sharedStrings.xml') ? byTag(xml(f.get('xl/sharedStrings.xml')!), 'si').map((si) => byTag(si, 't').map((t) => t.textContent ?? '').join('')) : [];
   const sheets = [...f.keys()].filter((k) => k.startsWith('xl/worksheets/')).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
   return sheets.map((k, i) => `## Feuille ${i + 1}${names.get(k) ? ` « ${names.get(k)} »` : ''}\n` + byTag(xml(f.get(k)!), 'row').map((row) => {
     const cells: string[] = [];
     for (const c of byTag(row, 'c')) {
       const t = c.getAttribute('t'), v = byTag(c, 'v')[0]?.textContent ?? '';
-      const val = t === 's' ? shared[Number(v)] ?? '' : t === 'inlineStr' ? byTag(c, 't').map((x) => x.textContent).join('') : v;
+      const num = (!t || t === 'n') && v !== '' && Number.isFinite(Number(v));
+      const val = t === 's' ? shared[Number(v)] ?? '' : t === 'inlineStr' ? byTag(c, 't').map((x) => x.textContent).join('')
+        : t === 'd' ? v.slice(0, 10) : num && dateStyle.has(Number(c.getAttribute('s') ?? -1)) && Number(v) > 0 && Number(v) < 2958466 ? excelDate(Number(v), d1904) : v;
       cells[c.getAttribute('r') ? colIndex(c.getAttribute('r')!) : cells.length] = val.replace(/\s+/g, ' ').trim();
     }
     return Array.from(cells, (x) => x ?? '').join('\t');

@@ -139,11 +139,25 @@ export function mergeByName<P extends { k: string; n: string; name: string }>(ro
 
 export interface SeasonGame { date: string; opp: string; home: boolean | null; us: number | null; them: number | null; team: ImportTeam; /** commentaire du coach sur le match */ note: string }
 /** Réponse de la lecture « saison » → matchs propres (lignes vérifiées comme pour un match) */
+/** Fichier de suivi : la colonne PTS fait foi. Si les tirs réussis ne retombent pas sur ce total (erreur de saisie dans le fichier),
+ *  on ajuste les paniers à 2 points (puis les lancers francs) sans dépasser les tentatives notées ; sinon la ligne reste à vérifier. */
+export function fitPoints(r: ImportRow) {
+  if (r.pts === null || rowPoints(r) === r.pts) return;
+  const rest = r.pts - r.ft - 3 * r.m3;
+  if (rest >= 0 && rest % 2 === 0 && (r.a2 === null || rest / 2 <= r.a2)) r.m2 = rest / 2;
+  else {
+    const ft = r.pts - 2 * r.m2 - 3 * r.m3;
+    if (ft >= 0 && (r.a1 === null || ft <= r.a1)) r.ft = ft; else return;
+  }
+  r.ok = rowOk(r);
+}
+
 export function cleanSeason(raw: { games?: unknown } | null): SeasonGame[] {
   const games = Array.isArray(raw?.games) ? (raw!.games as Record<string, unknown>[]) : [];
   return games.slice(0, 60).map((g) => {
     const date = typeof g?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.date) ? g.date : '';
     const [team] = cleanTeams({ teams: [{ name: '', score: g?.us, players: g?.players }] });
+    team?.rows.forEach(fitPoints);
     return { date, opp: str(g?.opp, 80), home: typeof g?.home === 'boolean' ? g.home : null, us: int(g?.us), them: int(g?.them), team, note: str(g?.note, 3000) };
   }).filter((g) => g.team?.rows.length);
 }
@@ -161,6 +175,15 @@ export function matchGame<G extends { id: number; d: string; opp: string; us: nu
     const near = games.filter((g) => days(g) <= 3 && (opp(g) > 0 || score(g)));
     if (near.length) return best(near);
   }
-  const byOpp = games.filter((g) => opp(g) > 0 && score(g));
-  return byOpp.length === 1 ? byOpp[0] : null;
+  const byOppScore = games.filter((g) => opp(g) > 0 && score(g));
+  if (byOppScore.length === 1) return byOppScore[0];
+  // Adversaire seul : un seul match contre lui dans le calendrier, ou le plus proche de la date (7 jours max)
+  const byOpp = games.filter((g) => opp(g) > 0);
+  if (byOpp.length === 1) return byOpp[0];
+  if (x.date && byOpp.length > 1) {
+    const days = (g: G) => Math.abs((Date.parse(g.d) - Date.parse(x.date)) / 864e5);
+    const near = byOpp.filter((g) => days(g) <= 7).sort((p, q) => days(p) - days(q));
+    if (near.length && (near.length === 1 || days(near[0]) < days(near[1]))) return near[0];
+  }
+  return null;
 }
