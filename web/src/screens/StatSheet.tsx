@@ -48,11 +48,11 @@ function Frame({ children, right }: { children: ReactNode; right?: ReactNode }) 
   return <><div className="hstack" style={{ alignItems: 'center' }}><h1 className="large-title" style={{ flex: 1, minWidth: 0 }}>{t('Feuille de stats')}</h1>{right}</div>{children}</>;
 }
 
-export function StatSheet({ serie, id, club = false }: { serie: number; id: number; club?: boolean }) {
-  return <InClub.Provider value={club}><StatSheetIn serie={serie} id={id} /></InClub.Provider>;
+export function StatSheet({ serie, id, club = false, hl }: { serie: number; id: number; club?: boolean; /** fiche du joueur à mettre en avant (venu de sa fiche) */ hl?: string }) {
+  return <InClub.Provider value={club}><StatSheetIn serie={serie} id={id} hl={hl} /></InClub.Provider>;
 }
 
-function StatSheetIn({ serie, id }: { serie: number; id: number }) {
+function StatSheetIn({ serie, id, hl }: { serie: number; id: number; hl?: string }) {
   // serie 0 : match amical / de tournoi ajouté dans l'Agenda de l'Espace Club (extraGames)
   const d = useAsync(async () => {
     if (serie !== 0) return (await loadSerie(serie)).games.find((x) => x.id === id) ?? null;
@@ -66,10 +66,10 @@ function StatSheetIn({ serie, id }: { serie: number; id: number }) {
   if (!g) return <Frame><Empty ill="ball" title={t('Match introuvable')} /></Frame>;
   if (!statsSource(g.id) && !A.isExtraId(g.id)) return <Frame><Empty ill="stats" title={t('Pas de feuille de stats pour ce match')} text={t('La feuille de stats est prévue pour les matchs des championnats belges (AWBB, Basketbal Vlaanderen) de tes équipes.')} /></Frame>;
   if (!acc.teamId) return <Frame><Empty ill="lock" title={t('Réservé à l’équipe')} text={t('La feuille de stats est tenue par un membre de l’équipe. Les stats complètes sont visibles du coach ; chaque joueur et ses parents voient les siennes.')} /></Frame>;
-  return <Sheet g={g} teamId={acc.teamId} staff={acc.staff} clubSpace={acc.clubSpace} />;
+  return <Sheet hl={hl} g={g} teamId={acc.teamId} staff={acc.staff} clubSpace={acc.clubSpace} />;
 }
 
-function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff: boolean; clubSpace: A.Space | null }) {
+function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; staff: boolean; clubSpace: A.Space | null; hl?: string }) {
   const s = useSession();
   const inClub = useContext(InClub);
   const side: 'h' | 'a' = g.h === teamId ? 'h' : 'a';
@@ -256,7 +256,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
               <button className="stat-a mt" onClick={finish}>{after ? t('Terminer la feuille') : t('Fin du match')}</button>
             </div>
           )}
-          {view === 'fiche' && <Fiche st={st} who={who} staff={staff} />}
+          {view === 'fiche' && <Fiche st={st} who={who} staff={staff} hl={hl} />}
           {view === 'effectif' && <Roster st={st} keeper={keeper} staff={staff} teamId={teamId} clubSpace={clubSpace} onSave={(roster) => write({ roster })} />}
         </>
       )}
@@ -390,8 +390,11 @@ function PlayTime({ st, subMode, onSubs, onClock, onLen }: { st: LiveStats; subM
   );
 }
 
-function Fiche({ st, who, staff }: { st: LiveStats; who: (p: string) => string; staff: boolean }) {
+function Fiche({ st, who, staff, hl }: { st: LiveStats; who: (p: string) => string; staff: boolean; hl?: string }) {
   const [q, setQ] = useState(0);
+  // Joueur venu de sa fiche : sa ligne est mise en avant (lien nom de feuille → fiche : sur la feuille ou dans teamRosters)
+  const links = useAsync(async () => (hl ? ((await D.getDoc(D.doc(D.db, 'teamRosters', String(st.teamId))).catch(() => null))?.data()?.links ?? {}) as Record<string, string> : {}), [hl, st.teamId]);
+  const isHl = (k: string) => !!hl && !!k && (st.roster.find((p) => p.k === k)?.pid === hl || links.data?.[k] === hl);
   const { by, tot } = boxScore(st.ev, q || undefined);
   const rows = [...st.roster.map((p) => p.k), ''].filter((k) => by.has(k));
   if (!st.ev.length) return <p className="muted center">{t('Aucune action notée pour l’instant.')}</p>;
@@ -411,7 +414,7 @@ function Fiche({ st, who, staff }: { st: LiveStats; who: (p: string) => string; 
       <div className="seg">{[0, 1, 2, 3, 4].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n ? qLabel(n) : t('Match')}</button>)}</div>
       <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>
-        <tbody>{rows.map((k) => <tr key={k}><td className="ellipsis">{who(k)}</td>{cols.map(([c, f]) => <td key={c}>{k || c !== 'Min' ? f(by.get(k)!, k) : ''}</td>)}</tr>)}
+        <tbody>{rows.map((k) => <tr key={k} className={isHl(k) ? 'hl' : undefined} ref={(el) => { if (el?.classList.contains('hl') && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'center' }); } }}><td className="ellipsis">{who(k)}</td>{cols.map(([c, f]) => <td key={c}>{k || c !== 'Min' ? f(by.get(k)!, k) : ''}</td>)}</tr>)}
           <tr className="tot"><td>{t('Total')}</td>{cols.map(([c, f]) => <td key={c}>{f(tot)}</td>)}</tr></tbody>
       </table></div>
       {known ? <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(tot.m2, tot.a2), b: pct(tot.m3, tot.a3), c: pct(tot.m1, tot.a1) })}</p>

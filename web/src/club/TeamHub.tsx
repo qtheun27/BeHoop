@@ -28,7 +28,7 @@ import { PreviewError } from '../lib/preview';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
 import type { LiveStats, StatLine } from '../lib/stats';
 
-type TabId = 'joueurs' | 'matchs' | 'stats' | 'hoopcamp';
+type TabId = 'joueurs' | 'collectif' | 'matchs' | 'hoopcamp';
 const TAB_KEY = 'espace-equipe-onglet';
 const avg = (v: number, n: number) => (n ? (v / n).toFixed(1).replace('.0', '') : '–');
 
@@ -59,7 +59,7 @@ export function useNotes(teamId: string, on: boolean) {
 export function TeamSpace({ teamId }: { teamId: string }) {
   const k = useClub();
   const tm = k.team(teamId);
-  const [tab, setTabS] = useState<TabId>(() => { try { return (sessionStorage.getItem(TAB_KEY) as TabId) || 'joueurs'; } catch { return 'joueurs'; } });
+  const [tab, setTabS] = useState<TabId>(() => { try { const x = sessionStorage.getItem(TAB_KEY); return x === 'stats' ? 'collectif' : (x as TabId) || 'joueurs'; } catch { return 'joueurs'; } });
   const setTab = (x: TabId) => { setTabS(x); try { sessionStorage.setItem(TAB_KEY, x); } catch { /* */ } };
   const players = useAsync(() => A.playersOfTeam(teamId), [teamId]);
   const canEdit = k.canEdit(teamId);
@@ -70,6 +70,8 @@ export function TeamSpace({ teamId }: { teamId: string }) {
   const notes = useNotes(teamId, k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin');
   // Mes équipes d'abord (coach), puis les autres équipes du club (admin)
   const teams = [...k.coachTeamIds, ...k.teamIds.filter((x) => !k.coachTeamIds.includes(x))];
+  const statsProps = st.data ? { teamId, sheets: fsheets, all: st.data.sheets, scopeUi: <ScopeSeg sheets={st.data.sheets} scope={scope} set={setScope} />, roster: st.data.roster,
+    players: players.data ?? [], season, canEdit, reload: () => { st.reload(); players.reload(); } } : null;
   return (
     <>
       <section className="hc-hero small team-head">
@@ -86,13 +88,15 @@ export function TeamSpace({ teamId }: { teamId: string }) {
       </section>
       <NextGame teamId={teamId} />
       <div className="seg work-seg" role="tablist">
-        {([['joueurs', 'Joueurs'], ['matchs', 'Matchs'], ['stats', 'Stats'], ['hoopcamp', 'Hoop Camp']] as const).map(([id, l]) => (
+        {([['joueurs', 'Joueurs'], ['collectif', 'Collectif'], ['matchs', 'Matchs'], ['hoopcamp', 'Hoop Camp']] as const).map(([id, l]) => (
           <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => setTab(id)}>{t(l)}</button>))}
       </div>
-      {tab === 'joueurs' && <Roster teamId={teamId} players={players.data} reload={players.reload} canEdit={canEdit} season={season} />}
+      {tab === 'joueurs' && <Roster teamId={teamId} players={players.data} reload={players.reload} canEdit={canEdit} season={season}
+        hide={st.data && players.data ? new Set(players.data.filter((p) => season.get(p.id)).map((p) => p.id)) : undefined}
+        top={st.data && players.data && players.data.some((p) => season.get(p.id)) ? <SeasonStats part="joueurs" {...statsProps!} /> : null} />}
       {tab === 'matchs' && <Matches teamId={teamId} sheets={st.data?.sheets ?? null} notes={canEdit ? notes.data ?? [] : null} players={players.data ?? []} reloadNotes={notes.reload} />}
-      {tab === 'stats' && (st.loading || players.loading ? <Skeleton n={3} /> : !st.data ? <Empty ill="lock" title={t('Stats réservées au coach de l’équipe')} />
-        : <SeasonStats teamId={teamId} sheets={fsheets} all={st.data.sheets} scopeUi={<ScopeSeg sheets={st.data.sheets} scope={scope} set={setScope} />} roster={st.data.roster} players={players.data ?? []} season={season} canEdit={canEdit} reload={() => { st.reload(); players.reload(); }} />)}
+      {tab === 'collectif' && (st.loading || players.loading ? <Skeleton n={3} /> : !st.data ? <Empty ill="lock" title={t('Stats réservées au coach de l’équipe')} />
+        : <SeasonStats part="collectif" {...statsProps!} goPlayers={() => setTab('joueurs')} />)}
       {tab === 'hoopcamp' && (players.data ? <TeamCamp teamId={teamId} players={players.data} canEdit={canEdit} /> : <Skeleton n={2} />)}
     </>
   );
@@ -177,7 +181,7 @@ function MatchNotes({ ro, g, teamId, players, cur, onClose, onSaved }: { ro: boo
 }
 
 // ---------- Stats de la saison ----------
-function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, canEdit, reload }: { teamId: string; sheets: LiveStats[]; all: LiveStats[]; scopeUi: React.ReactNode; roster: TeamRosterDoc; players: A.Player[]; season: Map<string, PlayerSeason>; canEdit: boolean; reload: () => void }) {
+function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, players, season, canEdit, reload }: { part: 'joueurs' | 'collectif'; goPlayers?: () => void; teamId: string; sheets: LiveStats[]; all: LiveStats[]; scopeUi: React.ReactNode; roster: TeamRosterDoc; players: A.Player[]; season: Map<string, PlayerSeason>; canEdit: boolean; reload: () => void }) {
   const k = useClub();
   const games = useTeamGames(teamId);
   const [per, setPer] = useState<'moy' | 'tot'>('moy');
@@ -192,20 +196,30 @@ function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, ca
   const board = useMemo(() => boardRows(players, season, sheets, roster, (id) => k.team(id)?.cat), [players, season, sheets, roster]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = useAsync(() => teamSettingsOf(teamId), [teamId]), th = set.data?.th ?? TH0;
   const photos = useAsync(() => (canEdit || k.me?.role === 'super_admin' ? photosOf(players.map((p) => p.id)) : Promise.resolve({} as Record<string, string>)), [players.map((p) => p.id).join()]);
+  const linkUi = <>
+      {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
+        <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à vérifier', '{n} noms de feuille à vérifier')}</b>
+          <small>{t('Les noms des feuilles rejoignent seuls la fiche du joueur. Ceux-ci correspondent à plusieurs fiches (même prénom) : choisis la bonne.')}</small></span><span className="chev">›</span></button>}
+      {link && <LinkSheet teamId={teamId} sheets={sheets} roster={roster} players={players} canEdit={canEdit} onClose={() => setLink(false)} onSaved={() => { setLink(false); reload(); }} />}
+    </>;
+  if (part === 'joueurs') return (
+    <>
+      {scopeUi}
+      {linkUi}
+      {rows.length > 0 && <StatBoard rows={board} per={per} th={th} photos={photos.data ?? undefined} left={<div className="seg mini" role="tablist">
+        <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
+        <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>} />}
+    </>
+  );
   return (
     <>
       {scopeUi}
       <TeamDash sheets={sheets} record={record} th={th} />
       <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
       {unlinked.length === 0 && canEdit && names.length > 0 && <button className="btn small ghost" onClick={() => setLink(true)}>{t('Relier les noms des feuilles aux fiches')}</button>}
-      {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
-        <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à vérifier', '{n} noms de feuille à vérifier')}</b>
-          <small>{t('Les noms des feuilles rejoignent seuls la fiche du joueur. Ceux-ci correspondent à plusieurs fiches (même prénom) : choisis la bonne.')}</small></span><span className="chev">›</span></button>}
-      {!rows.length ? <Empty ill="stats" title={t('Pas encore de stats sur les fiches')} text={sheets.length ? t('Relie les noms des feuilles aux fiches des joueurs.') : t('Tiens la feuille de stats d’un match (onglet Matchs) : les stats arrivent ici.')} /> : <>
-        <StatBoard rows={board} per={per} th={th} photos={photos.data ?? undefined} left={<div className="seg mini" role="tablist">
-          <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
-          <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>} />
-      </>}
+      {linkUi}
+      {!sheets.length && <Empty ill="stats" title={t('Pas encore de stats')} text={t('Tiens la feuille de stats d’un match (onglet Matchs) ou importe ton fichier de la saison : les stats arrivent ici.')} />}
+      {rows.length > 0 && <button className="row-card mt" onClick={goPlayers}><Ico n="users" /><span className="grow"><b>{t('Stats de chaque joueur')}</b><small>{t('Dans l’onglet Joueurs : une carte par joueur.')}</small></span><span className="chev">›</span></button>}
       {missing.length > 0 && <>
         <h3 className="group-title mt">{t('Matchs joués sans feuille de stats')}</h3>
         <div className="group">{missing.slice(0, 8).map((g) => <a key={g.id} className="row" href={`#/espace/stats/${g.s}-${g.id}`}>
@@ -216,7 +230,6 @@ function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, ca
       {canEdit && <button className="row-card mt" onClick={() => setBulk(true)}><Ico n="folder" /><span className="grow"><b>{t('Importer plusieurs matchs')}</b>
         <small>{t('Ton fichier de suivi de la saison (Excel, PDF, photo…) : tous les matchs d’un coup.')}</small></span><span className="chev">›</span></button>}
       {bulk && <SeasonImport teamId={teamId} games={games.data ?? []} sheets={sheets} onClose={() => setBulk(false)} onDone={() => { setBulk(false); reload(); }} />}
-      {link && <LinkSheet teamId={teamId} sheets={sheets} roster={roster} players={players} canEdit={canEdit} onClose={() => setLink(false)} onSaved={() => { setLink(false); reload(); }} />}
     </>
   );
 }
@@ -351,7 +364,7 @@ export function PlayerCard({ pid }: { pid: string }) {
         })()}
         {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
         <h3 className="group-title mt">{t('Match par match')}</h3>
-        <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}` : undefined}>
+        <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}-${pid}` : undefined}>
           <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
           <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
       </>}

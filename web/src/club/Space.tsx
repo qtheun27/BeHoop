@@ -122,7 +122,7 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
     case 'joueur': el = <PlayerCard key={arg} pid={arg!} />; break;
     case 'club': el = k.isClubAdmin ? <AdminSpace /> : <Home />; break;
     case 'agenda': case 'calendrier': el = <Agenda />; break;
-    case 'stats': { const [se, gid] = (arg ?? '').split('-').map(Number); el = <StatSheet key={arg} serie={se} id={gid} club />; break; }
+    case 'stats': { const [se, gid, ...hl] = (arg ?? '').split('-'); el = <StatSheet key={arg} serie={Number(se)} id={Number(gid)} hl={hl.join('-') || undefined} club />; break; }
     case 'stats-saison': el = <StatsSeason key={arg} teamId={Number(arg)} club />; break;
     case 'tactique': el = <Tactique />; break;
     case 'compte': el = <Account />; break;

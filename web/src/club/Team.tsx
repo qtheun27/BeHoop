@@ -43,7 +43,8 @@ export function NextGame({ teamId }: { teamId: string }) {
   );
 }
 
-export function Roster({ teamId, players, reload, canEdit, season }: { teamId: string; players?: A.Player[]; reload: () => void; canEdit: boolean; season?: Map<string, PlayerSeason> }) {
+export function Roster({ teamId, players, reload, canEdit, season, top, hide }: { teamId: string; players?: A.Player[]; reload: () => void; canEdit: boolean; season?: Map<string, PlayerSeason>;
+  /** Cartes de stats des joueurs (au-dessus de la liste) ; hide : fiches déjà montrées en carte */ top?: React.ReactNode; hide?: Set<string> }) {
   const s = useSession();
   const k = useClub();
   const [add, setAdd] = useState(false);
@@ -59,9 +60,12 @@ export function Roster({ teamId, players, reload, canEdit, season }: { teamId: s
       {!players.length && <Empty ill="users" title={t('Aucun joueur pour l’instant')} text={t('Les joueurs apparaissent quand l’admin du club les invite, ou ajoute-les ici.')} />}
       {canEdit && ids.data && (nExp > 0 || nSoon > 0) && <div className="card sp cert-alert">
         <b>{[nExp ? tn(nExp, '{n} certificat médical expiré', '{n} certificats médicaux expirés') : '', nSoon ? tn(nSoon, '{n} à renouveler dans le mois', '{n} à renouveler dans le mois') : ''].filter(Boolean).join(' · ')}</b>
+        {players.filter((p) => hide?.has(p.id) && (cs(p.id) === 'expired' || cs(p.id) === 'soon')).map((p) => <a key={p.id} className="cert-who" href={`#/espace/joueur/${p.id}`} style={{ color: certColor[cs(p.id)] }}>{playerName(p)} · {certText(ids.data?.[p.id]?.cert_until)} ›</a>)}
         {nNone > 0 && <small className="muted">{tn(nNone, '{n} joueur sans date de certificat', '{n} joueurs sans date de certificat')}</small>}</div>}
+      {top}
+      {(() => { const rest = players.filter((p) => !hide?.has(p.id)); return hide?.size && rest.length ? <h3 className="group-title mt">{tn(rest.length, 'Sans stats pour l’instant · {n} joueur', 'Sans stats pour l’instant · {n} joueurs')}</h3> : null; })()}
       <div className="group">
-        {players.sort((a, b) => playerName(a).localeCompare(playerName(b))).map((p) => (
+        {players.filter((p) => !hide?.has(p.id)).sort((a, b) => playerName(a).localeCompare(playerName(b))).map((p) => (
           <a key={p.id} className="row" href={`#/espace/joueur/${p.id}`}>
             <span className="grow"><span className="nm">{p.numero ? `#${p.numero} ` : ''}{playerName(p)}</span><span className="sub">{season?.get(p.id) ? `${t('{p} pts / match', { p: (season.get(p.id)!.tot.pts / season.get(p.id)!.gp).toFixed(1).replace('.0', '') })} · ${tn(season.get(p.id)!.gp, '{n} match', '{n} matchs')} · ` : ''}{p.account_uid ? t('a son compte') : p.parent_uids.length ? t('géré par un parent') : t('sans compte')}</span>
               {(cs(p.id) === 'expired' || cs(p.id) === 'soon') && <span className="sub" style={{ color: certColor[cs(p.id)], fontWeight: 600 }}>{certText(ids.data?.[p.id]?.cert_until)}</span>}</span>

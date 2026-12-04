@@ -141,7 +141,7 @@ test('Espace Club : le coach importe plusieurs matchs d’un coup (lecture IA si
     { date: '', opp: '', players: [{ n: '4', first: 'Hugo', li: 'Dup', pts: 4, m2: 2 }, { n: '5', first: 'Hugo', li: 'Mar', pts: 3, m1: 1, m2: 1 }, { n: '6', first: 'Henri', pts: 0 }] }] }) }));
   await login(page, 'responsable');
   await page.goto('/app/#/espace/equipe/51656');
-  await page.getByRole('tab', { name: 'Stats' }).click();
+  await page.getByRole('tab', { name: 'Collectif' }).click();
   await page.getByRole('button', { name: /Importer plusieurs matchs/ }).click();
   await page.locator('.sheet input[type=file], [role=dialog] input[type=file]').first().setInputFiles({ name: 'saison.csv', mimeType: 'text/csv', buffer: Buffer.from('Match;Joueur;PTS\n1;Hugo D;4\n') });
   await expect(page.getByText('1 match trouvé dans le fichier', { exact: false })).toBeVisible();
@@ -171,7 +171,7 @@ test('Espace Club : observations du coach sur un match, retrouvées sur la fiche
   await expect(page.getByText('Observations enregistrées.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Observations' }).first()).toContainText('✓');
   await page.getByRole('tab', { name: 'Joueurs' }).click();
-  await page.locator('a[href^="#/espace/joueur/"]', { hasText: name }).first().click();
+  await page.locator('a[href^="#/espace/joueur/"]', { hasText: name.split(' ')[0] }).first().click();
   await expect(page.getByText('Observations du coach')).toBeVisible();
   await expect(page.getByText('Boxer avant le rebond.')).toBeVisible();
   // Observation libre, sans match : directement depuis la fiche
@@ -231,13 +231,24 @@ test('Fiche joueur : le coach note l’identité et la validité du certificat ;
 
 test('Stats Espace Club : Par match / Total change les cartes ; le coach règle les couleurs', async ({ page }) => {
   await login(page, 'responsable');
-  await page.evaluate(() => { sessionStorage.setItem('espace-equipe-onglet', 'stats'); localStorage.setItem('behoop.statboard', 'cartes'); });
+  await page.evaluate(() => { sessionStorage.setItem('espace-equipe-onglet', 'joueurs'); localStorage.setItem('behoop.statboard', 'cartes'); });
   await page.goto('/app/#/espace/equipe/51656'); await ready(page);
   const leo = page.locator('.pcard', { hasText: 'Léo' });
   await expect(leo.locator('.pc-kpis b').first()).toHaveText('12.3');
   await page.getByRole('button', { name: 'Total', exact: true }).click();
   await expect(leo.locator('.pc-kpis b').first()).toHaveText('37');
   await expect(leo.getByText('Totaux de la saison')).toBeVisible();
+  // Fiche du joueur → un match : sa ligne est mise en avant, « Retour » ramène à la fiche
+  await leo.click();
+  await expect(page).toHaveURL(/#\/espace\/joueur\//);
+  const fiche = page.url();
+  await page.locator('a[href^="#/espace/stats/"]').first().click();
+  await expect(page.locator('.stat-table tr.hl')).toContainText('Léo');
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await expect(page).toHaveURL(fiche);
+  await page.goBack(); await page.goBack();
+  await page.goto('/app/#/espace/equipe/51656'); await ready(page);
+  await page.getByRole('tab', { name: 'Collectif' }).click();
   await page.getByRole('button', { name: /Couleurs des jauges/ }).click();
   await page.getByLabel('Vert à partir de (%)').first().fill('110');
   await page.getByRole('button', { name: 'Enregistrer' }).click();

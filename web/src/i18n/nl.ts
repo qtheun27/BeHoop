@@ -2299,4 +2299,11 @@ export const NL: Record<string, string> = {
   "Tournoi": "Toernooi",
   "Privé": "Privé",
   "L'admin du club, ou un coach pour ses équipes, peut publier un événement : titre, dates, lieu, description, liens et, s'il le souhaite, une affiche ou une image. L'événement n'est visible que des membres du club. Si l'organisateur le demande, chacun peut répondre « je viens » ou « je ne viens pas », avec le nombre de personnes. La réponse, avec le prénom et l'initiale du nom, n'est visible que de la personne qui répond, de l'admin du club et des coachs des équipes concernées. L'image ne doit montrer aucun enfant reconnaissable sans l'accord de ses parents. L'image et les réponses sont effacées avec l'événement. Base légale : intérêt légitime du club à organiser sa vie de club ; pour l'image d'un mineur, l'accord de ses parents.": "De clubadmin, of een coach voor zijn ploegen, kan een evenement publiceren: titel, data, plaats, beschrijving, links en, als hij dat wil, een affiche of afbeelding. Het evenement is alleen zichtbaar voor de leden van de club. Als de organisator erom vraagt, kan iedereen antwoorden « ik kom » of « ik kom niet », met het aantal personen. Het antwoord, met de voornaam en de initiaal van de achternaam, is alleen zichtbaar voor wie antwoordt, de clubadmin en de coaches van de betrokken ploegen. De afbeelding mag geen herkenbaar kind tonen zonder toestemming van de ouders. De afbeelding en de antwoorden worden samen met het evenement gewist. Rechtsgrond: gerechtvaardigd belang van de club om het clubleven te organiseren; voor de afbeelding van een minderjarige, de toestemming van de ouders.",
+  "Sans stats pour l’instant · {n} joueur": "Nog zonder statistieken · {n} speler",
+  "Sans stats pour l’instant · {n} joueurs": "Nog zonder statistieken · {n} spelers",
+  "Pas encore de stats": "Nog geen statistieken",
+  "Tiens la feuille de stats d’un match (onglet Matchs) ou importe ton fichier de la saison : les stats arrivent ici.": "Houd het statistiekblad van een wedstrijd bij (tab Wedstrijden) of importeer je seizoensbestand: de statistieken komen hier.",
+  "Stats de chaque joueur": "Statistieken per speler",
+  "Dans l’onglet Joueurs : une carte par joueur.": "In de tab Spelers: een kaart per speler.",
+  "Collectif": "Collectief",
 };

@@ -2299,4 +2299,11 @@ export const EN: Record<string, string> = {
   "Tournoi": "Tournament",
   "Privé": "Private",
   "L'admin du club, ou un coach pour ses équipes, peut publier un événement : titre, dates, lieu, description, liens et, s'il le souhaite, une affiche ou une image. L'événement n'est visible que des membres du club. Si l'organisateur le demande, chacun peut répondre « je viens » ou « je ne viens pas », avec le nombre de personnes. La réponse, avec le prénom et l'initiale du nom, n'est visible que de la personne qui répond, de l'admin du club et des coachs des équipes concernées. L'image ne doit montrer aucun enfant reconnaissable sans l'accord de ses parents. L'image et les réponses sont effacées avec l'événement. Base légale : intérêt légitime du club à organiser sa vie de club ; pour l'image d'un mineur, l'accord de ses parents.": "The club admin, or a coach for their teams, can publish an event: title, dates, place, description, links and, if they wish, a poster or image. The event is only visible to club members. If the organiser asks for it, everyone can reply “I’m coming” or “I’m not coming”, with the number of people. The reply, with the first name and the initial of the last name, is only visible to the person replying, the club admin and the coaches of the teams concerned. The image must not show any recognisable child without their parents’ consent. The image and the replies are deleted with the event. Legal basis: the club’s legitimate interest in organising club life; for the image of a minor, their parents’ consent.",
+  "Sans stats pour l’instant · {n} joueur": "No stats yet · {n} player",
+  "Sans stats pour l’instant · {n} joueurs": "No stats yet · {n} players",
+  "Pas encore de stats": "No stats yet",
+  "Tiens la feuille de stats d’un match (onglet Matchs) ou importe ton fichier de la saison : les stats arrivent ici.": "Keep a game’s stat sheet (Games tab) or import your season file: the stats show up here.",
+  "Stats de chaque joueur": "Each player’s stats",
+  "Dans l’onglet Joueurs : une carte par joueur.": "In the Players tab: one card per player.",
+  "Collectif": "Team",
 };
