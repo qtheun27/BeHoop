@@ -221,3 +221,29 @@ test('Fiche joueur : le coach note l’identité et la validité du certificat ;
   await expect(page.getByText('Né(e) le 2 avril 2013 · à Liège')).toBeVisible();
   await expect(page.getByText('Certificat médical valable jusqu’au 30 juin 2030')).toBeVisible();
 });
+
+test('Stats Espace Club : Par match / Total change les cartes ; le coach règle les couleurs', async ({ page }) => {
+  await login(page, 'responsable');
+  await page.evaluate(() => { sessionStorage.setItem('espace-equipe-onglet', 'stats'); localStorage.setItem('behoop.statboard', 'cartes'); });
+  await page.goto('/app/#/espace/equipe/51656'); await ready(page);
+  const leo = page.locator('.pcard', { hasText: 'Léo' });
+  await expect(leo.locator('.pc-kpis b').first()).toHaveText('12.3');
+  await page.getByRole('button', { name: 'Total', exact: true }).click();
+  await expect(leo.locator('.pc-kpis b').first()).toHaveText('37');
+  await expect(leo.getByText('Totaux de la saison')).toBeVisible();
+  await page.getByRole('button', { name: /Couleurs des jauges/ }).click();
+  await page.getByLabel('Vert à partir de (%)').first().fill('110');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Enregistré.')).toBeVisible();
+});
+
+test('Stats BeHoop : le parent voit son enfant à part, et l’équipe sans noms', async ({ page }) => {
+  await login(page, 'parent');
+  await page.goto('/app/#/stats-saison/51656'); await ready(page);
+  await expect(page.getByRole('tab', { name: 'Léo' })).toBeVisible();
+  await expect(page.locator('.pcard', { hasText: 'Léo' }).locator('.pc-kpis b').first()).toHaveText('12.3');
+  await expect(page.getByText('contre Mons')).toBeVisible();
+  await page.getByRole('tab', { name: 'L’équipe' }).click();
+  await expect(page.getByText('Pts / match')).toBeVisible();
+  await expect(page.getByText('Noah')).toHaveCount(0);
+});

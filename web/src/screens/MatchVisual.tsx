@@ -3,7 +3,9 @@
 import { t } from '../lib/i18n';
 import { boxScore, efficiency, reb, shotsKnown, type LiveStats } from '../lib/stats';
 import { useAsync } from '../ui/kit';
-import { teamSheets, teamTotals } from '../club/teamStats';
+import { teamSheets, teamTotals, teamSettingsOf } from '../club/teamStats';
+import { TH0, pctLevel } from '../club/thresholds';
+import { Ring } from '../ui/Ring';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -17,6 +19,7 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
     const others = (await teamSheets(String(st.teamId)).catch(() => [])).filter((x) => x.status === 'final' && x.gameId !== st.gameId && !!x.friendly === !!st.friendly);
     return others.length >= 2 ? teamTotals(others) : null;
   }, [st.teamId, st.gameId, staff]);
+  const th = useAsync(() => teamSettingsOf(String(st.teamId)).then((x) => x.th).catch(() => TH0), [st.teamId]).data ?? TH0;
   if (!players.length) return null;
   const lead = (f: (l: typeof tot) => number, label: string) => {
     const best = [...players].sort((a, b) => f(b.l) - f(a.l))[0];
@@ -31,7 +34,8 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
     <div className="mv">
       <div className="mv-leaders">{leaders.map((x) => <div key={x.label} className="mv-lead"><small>{t(x.label)}</small><b>{x.v}</b><span className="ellipsis">{x.name}</span></div>)}</div>
       {known && <div className="mv-rings">
-        <Ring m={tot.m2} a={tot.a2} l={t('2 pts')} good={0.45} ok={0.33} /><Ring m={tot.m3} a={tot.a3} l={t('3 pts')} good={0.33} ok={0.22} /><Ring m={tot.m1} a={tot.a1} l={t('LF')} good={0.65} ok={0.5} />
+        {([['2 pts', tot.m2, tot.a2, 'p2'], ['3 pts', tot.m3, tot.a3, 'p3'], ['LF', tot.m1, tot.a1, 'p1']] as const).map(([l, m, a, k]) =>
+          <Ring key={l} value={a ? `${Math.round((m / a) * 100)}%` : '–'} fill={a ? m / a : 0} level={a ? pctLevel(m / a, th[k]) : undefined} label={t(l)} sub={`${m}/${a}`} />)}
       </div>}
       {cmp.length > 0 && <div className="mv-cmp">
         <small className="muted">{t('Comparé à la moyenne de la saison ({n} matchs)', { n: s!.games })}</small>
@@ -41,22 +45,6 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
             {Math.abs(d) < 0.5 ? '=' : `${d > 0 ? '▲' : '▼'} ${r1(Math.abs(d))}`}</span><small className="muted">{t('moy. {n}', { n: r1(avg ?? 0) })}</small></div>;
         })}
       </div>}
-    </div>
-  );
-}
-
-/** Réussite au tir : vert = bon, bleu = correct, orange = à travailler (repères différents à 2 pts, 3 pts et aux lancers francs) */
-function Ring({ m, a, l, good, ok }: { m: number; a: number; l: string; good: number; ok: number }) {
-  const p = a ? m / a : 0, r = 26, c = 2 * Math.PI * r;
-  return (
-    <div className="ring">
-      <svg width="68" height="68" viewBox="0 0 68 68" role="img" aria-label={`${l} : ${m}/${a}`}>
-        <circle cx="34" cy="34" r={r} fill="none" stroke="var(--fill, rgba(0,0,0,.08))" strokeWidth="7" />
-        {a > 0 && <circle cx="34" cy="34" r={r} fill="none" stroke={p >= good ? '#1f9d55' : p >= ok ? '#3355ff' : '#f08c1e'} strokeWidth="7" strokeLinecap="round"
-          strokeDasharray={`${(p * c).toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 34 34)" />}
-        <text x="34" y="38" textAnchor="middle" fontSize="14" fontWeight="700" fill="currentColor">{a ? `${Math.round(p * 100)}%` : '–'}</text>
-      </svg>
-      <b>{l}</b><small>{m}/{a}</small>
     </div>
   );
 }

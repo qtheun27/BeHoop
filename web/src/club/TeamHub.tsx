@@ -19,7 +19,9 @@ import { TeamDash } from './TeamDash';
 import { StatBoard, boardRows } from './StatBoard';
 import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
 import { PlayerCardNba } from './StatBoard';
+import { TH0, thOf, type Th } from './thresholds';
 import { IdentityCard } from './IdentityCard';
+import { photoOf, photosOf } from './identity';
 import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
 import { PreviewError } from '../lib/preview';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
@@ -187,17 +189,19 @@ function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, ca
   const played = (games.data ?? []).filter(isPlayed), wins = played.filter((g) => (String(g.h) === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
   const record = played.length ? { w: wins, l: played.length - wins } : undefined;
   const board = useMemo(() => boardRows(players, season, sheets, roster, (id) => k.team(id)?.cat), [players, season, sheets, roster]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = useAsync(() => teamSettingsOf(teamId), [teamId]), th = set.data?.th ?? TH0;
+  const photos = useAsync(() => (canEdit || k.me?.role === 'super_admin' ? photosOf(players.map((p) => p.id)) : Promise.resolve({} as Record<string, string>)), [players.map((p) => p.id).join()]);
   return (
     <>
       {scopeUi}
-      <TeamDash sheets={sheets} record={record} />
+      <TeamDash sheets={sheets} record={record} th={th} />
       <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
       {unlinked.length === 0 && canEdit && names.length > 0 && <button className="btn small ghost" onClick={() => setLink(true)}>{t('Relier les noms des feuilles aux fiches')}</button>}
       {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
         <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à vérifier', '{n} noms de feuille à vérifier')}</b>
           <small>{t('Les noms des feuilles rejoignent seuls la fiche du joueur. Ceux-ci correspondent à plusieurs fiches (même prénom) : choisis la bonne.')}</small></span><span className="chev">›</span></button>}
       {!rows.length ? <Empty ill="stats" title={t('Pas encore de stats sur les fiches')} text={sheets.length ? t('Relie les noms des feuilles aux fiches des joueurs.') : t('Tiens la feuille de stats d’un match (onglet Matchs) : les stats arrivent ici.')} /> : <>
-        <StatBoard rows={board} per={per} left={<div className="seg mini" role="tablist">
+        <StatBoard rows={board} per={per} th={th} photos={photos.data ?? undefined} left={<div className="seg mini" role="tablist">
           <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
           <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>} />
       </>}
@@ -207,7 +211,7 @@ function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, ca
           <span className="grow"><span className="nm ellipsis">{g.hn} – {g.an}</span><span className="sub">{fmtDay(g.d)} · {g.hs}-{g.as}</span></span><span className="prep-pill">{t('Feuille à faire')}</span></a>)}</div>
         <p className="hint">{t('Après le match : avec la vidéo, ou en important la feuille officielle (photo).')}</p>
       </>}
-      {canEdit && <Visibility teamId={teamId} />}
+      {canEdit && <Visibility teamId={teamId} onSaved={set.reload} />}
       {canEdit && <button className="row-card mt" onClick={() => setBulk(true)}><Ico n="folder" /><span className="grow"><b>{t('Importer plusieurs matchs')}</b>
         <small>{t('Ton fichier de suivi de la saison (Excel, PDF, photo…) : tous les matchs d’un coup.')}</small></span><span className="chev">›</span></button>}
       {bulk && <SeasonImport teamId={teamId} games={games.data ?? []} sheets={sheets} onClose={() => setBulk(false)} onDone={() => { setBulk(false); reload(); }} />}
@@ -292,6 +296,8 @@ export function PlayerCard({ pid }: { pid: string }) {
   const [scope, setScope] = useScope();
   const notes = useNotes(teamId, !!teamId && (k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin'));
   const noteRo = !k.coachTeamIds.includes(teamId);
+  const th = useAsync(() => (teamId ? teamSettingsOf(teamId).then((x) => x.th).catch(() => TH0) : Promise.resolve(TH0)), [teamId]).data ?? TH0;
+  const photo = useAsync(() => photoOf(pid), [pid]);
   const [edit, setEdit] = useState<CoachNotes | null>(null);
   // Carte joueur et jauges : comparé aux autres joueurs de son équipe
   const mates = useAsync(() => (staff && teamId ? A.playersOfTeam(teamId).catch(() => [] as A.Player[]) : Promise.resolve([] as A.Player[])), [teamId, staff]);
@@ -309,7 +315,7 @@ export function PlayerCard({ pid }: { pid: string }) {
     <>
       <section className="hc-hero small">
         <div className="hc-kick"><Ico n="user" />{t('Fiche joueur')}</div>
-        <h2>{playerName(pl)}</h2>
+        <h2 className="hstack" style={{ alignItems: 'center', gap: 12 }}>{photo.data && <img className="hero-photo" src={photo.data} alt="" />}{playerName(pl)}</h2>
         <p>{tm ? <a href={`#/espace/equipe/${tm.id}`}>{teamName(tm)}</a> : t('sans équipe')} · {pl.account_uid ? t('a son compte') : pl.parent_uids.length ? t('géré par un parent') : t('sans compte')}</p>
       </section>
       <div className="kpis">
@@ -320,7 +326,7 @@ export function PlayerCard({ pid }: { pid: string }) {
       </div>
       {(() => {
         const own = !!me && (pl.account_uid === me || pl.parent_uids.includes(me));
-        return (staff || own) && <IdentityCard pl={pl} canEdit={k.canEdit(teamId) || own} onRenamed={p.reload} />;
+        return (staff || own) && <IdentityCard pl={pl} canEdit={k.canEdit(teamId) || own} onRenamed={p.reload} photo={photo.data} onPhoto={photo.reload} />;
       })()}
       <h3 className="group-title mt">{t('Stats de la saison')}</h3>
       {staff && st.data && <ScopeSeg sheets={st.data.sheets} scope={scope} set={setScope} />}
@@ -339,7 +345,7 @@ export function PlayerCard({ pid }: { pid: string }) {
         {(() => {
           const rows = boardRows(mates.data ?? [pl], seasonByPlayer(st.data!.sheets.filter((x) => inScope(x, scope)), st.data!.roster), st.data!.sheets, st.data!.roster, (id) => k.team(id)?.cat);
           const me = rows.find((x) => x.pid === pid);
-          return me ? <div className="pcards one"><PlayerCardNba r={me} all={rows} link={false} /></div> : null;
+          return me ? <div className="pcards one"><PlayerCardNba r={me} all={rows} per={per} th={th} photo={photo.data ?? undefined} /></div> : null;
         })()}
         {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
         <h3 className="group-title mt">{t('Match par match')}</h3>
@@ -398,17 +404,18 @@ function ScopeSeg({ sheets, scope, set }: { sheets: LiveStats[]; scope: Scope; s
 }
 
 /** Ce que joueurs et parents voient des stats dans BeHoop (Vestiaire › Stats de la saison) */
-function Visibility({ teamId }: { teamId: string }) {
+function Visibility({ teamId, onSaved }: { teamId: string; onSaved: () => void }) {
   const s = useSession();
   const cur = useAsync(() => teamSettingsOf(teamId), [teamId]);
   const [v, setV] = useState<TeamSettings | null>(null);
+  const [colors, setColors] = useState(false);
   const val = v ?? cur.data;
   if (!val) return null;
   const put = async (p: Partial<TeamSettings>) => {
     const next = { ...val, ...p };
     setV(next);
-    try { await saveTeamSettings(teamId, next, s.user!.uid); if (next.team) void autoLink(teamId); }
-    catch (e) { setV(val); if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); }
+    try { await saveTeamSettings(teamId, next, s.user!.uid); if (next.team && !val.team) void autoLink(teamId); onSaved(); return true; }
+    catch (e) { setV(val); if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); return false; }
   };
   return (<>
     <h3 className="group-title mt">{t('Visibilité dans BeHoop')}</h3>
@@ -419,6 +426,9 @@ function Visibility({ teamId }: { teamId: string }) {
         <input type="checkbox" className="switch" checked={val.team} onChange={(e) => put({ team: e.target.checked })} /></label>
     </div>
     <p className="hint">{t('Le tableau de tous les joueurs reste réservé au staff de l’équipe (coachs, responsable).')}</p>
+    <button className="row-card mt" onClick={() => setColors(true)}><Ico n="stats" /><span className="grow"><b>{t('Couleurs des jauges')}</b>
+      <small>{t('Choisis à partir de quand un chiffre est vert (point fort) ou orange (à travailler).')}</small></span><span className="chev">›</span></button>
+    {colors && <ThSheet th={val.th} onClose={() => setColors(false)} onSave={async (th) => { if (await put({ th })) { setColors(false); s.toast(t('Enregistré.')); } }} />}
   </>);
 }
 
@@ -436,4 +446,30 @@ function OtherTeams({ lines, main }: { lines: StatLine[]; main: string }) {
     })}</div>
     <p className="hint">{t('Ces matchs ne sont pas comptés dans ses stats de {c} ci-dessus.', { c: main || t('sa catégorie') })}</p>
   </>);
+}
+
+/** Seuils des couleurs, en pour cent (vert à partir de…, orange sous…) */
+function ThSheet({ th, onClose, onSave }: { th: Th; onClose: () => void; onSave: (th: Th) => void }) {
+  const [f, setF] = useState(() => Object.fromEntries(Object.entries(th).map(([k, [a, b]]) => [k, [String(a), String(b)]])) as Record<keyof Th, [string, string]>);
+  const [busy, setBusy] = useState(false);
+  const next = thOf(Object.fromEntries(Object.entries(f).map(([k, [a, b]]) => [k, [Number(a), Number(b)]])));
+  const bad = (Object.keys(f) as (keyof Th)[]).filter((k) => next[k][0] !== Number(f[k][0]) || next[k][1] !== Number(f[k][1]));
+  const row = (k: keyof Th, l: string, sub: string) => (
+    <div key={k} className="th-row"><b>{t(l)}</b><small className="muted">{t(sub)}</small>
+      <div className="two"><label className="lbl">{t('Vert à partir de (%)')}<input className="field" type="number" inputMode="numeric" min={0} max={k === 'rel' ? 500 : 100} value={f[k][0]} onChange={(e) => setF({ ...f, [k]: [e.target.value, f[k][1]] })} /></label>
+        <label className="lbl">{t('Orange en dessous de (%)')}<input className="field" type="number" inputMode="numeric" min={0} max={k === 'rel' ? 500 : 100} value={f[k][1]} onChange={(e) => setF({ ...f, [k]: [f[k][0], e.target.value] })} /></label></div>
+      {bad.includes(k) && <small style={{ color: '#d64545' }}>{t('Le seuil vert doit être plus haut que le seuil orange.')}</small>}</div>);
+  return (
+    <Sheet title={t('Couleurs des jauges')} onClose={onClose}>
+      <div className="form">
+        {row('rel', 'Points, rebonds, passes, interceptions', 'Comparé à la moyenne des joueurs de l’équipe (100 % = dans la moyenne). Balles perdues et fautes : l’inverse, moins c’est mieux.')}
+        {row('p2', 'Réussite à 2 points', 'Pourcentage de tirs réussis.')}
+        {row('p3', 'Réussite à 3 points', 'Pourcentage de tirs réussis.')}
+        {row('p1', 'Lancers francs', 'Pourcentage de lancers réussis.')}
+        <p className="hint">{t('Entre les deux : bleu (correct). Ces couleurs servent pour toute l’équipe : cartes des joueurs, tableau de bord et fiches de match.')}</p>
+        <div className="hstack"><button className="btn ghost" onClick={() => setF(Object.fromEntries(Object.entries(TH0).map(([k, [a, b]]) => [k, [String(a), String(b)]])) as Record<keyof Th, [string, string]>)}>{t('Valeurs par défaut')}</button>
+          <button className="btn volt grow" disabled={busy || bad.length > 0} onClick={async () => { setBusy(true); await onSave(next); setBusy(false); }}>{t('Enregistrer')}</button></div>
+      </div>
+    </Sheet>
+  );
 }

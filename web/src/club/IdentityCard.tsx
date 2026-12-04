@@ -7,7 +7,7 @@ import { Sheet, useAsync } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { PreviewError } from '../lib/preview';
 import * as A from './api';
-import { certState, identityOf, saveIdentity, type CertState, type Identity } from './identity';
+import { certState, identityOf, saveIdentity, savePhoto, squarePhoto, type CertState, type Identity } from './identity';
 
 export const longDate = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 export const certColor: Record<CertState, string | undefined> = { none: undefined, expired: '#d64545', soon: '#f08c1e', ok: '#1f9d55' };
@@ -17,13 +17,35 @@ export const certText = (until?: string) => {
     : t('Certificat médical valable jusqu’au {d}', { d: longDate(until!) });
 };
 
-export function IdentityCard({ pl, canEdit, onRenamed }: { pl: A.Player; canEdit: boolean; onRenamed: () => void }) {
+export function IdentityCard({ pl, canEdit, onRenamed, photo, onPhoto }: { pl: A.Player; canEdit: boolean; onRenamed: () => void; photo?: string | null; onPhoto: () => void }) {
+  const s = useSession();
   const d = useAsync(() => identityOf(pl.id), [pl.id]);
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const x = d.data ?? {};
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const url = await squarePhoto(f);
+      if (!url) { s.toast(t('Photo illisible : choisis une photo JPEG ou PNG.')); return; }
+      await savePhoto(pl.id, url, s.user!.uid); s.toast(t('Photo enregistrée.')); onPhoto();
+    } catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Accès refusé.')); } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try { await savePhoto(pl.id, null, s.user!.uid); s.toast(t('Photo retirée.')); onPhoto(); }
+    catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Accès refusé.')); } finally { setBusy(false); }
+  };
   return (<>
     <h3 className="group-title mt">{t('Identité et certificat médical')}</h3>
     <div className="group">
+      <div className="row id-photo">{photo ? <img src={photo} alt="" /> : <span className="id-ph"><Ico n="user" /></span>}
+        <span className="grow"><span className="nm">{t('Photo du joueur')}</span><span className="sub">{photo ? t('Visible sur sa fiche et sa carte.') : t('Facultative.')}</span></span>
+        {canEdit && <span className="hstack">
+          <label className={`btn small secondary${busy ? ' disabled' : ''}`}>{photo ? t('Changer') : t('Ajouter')}<input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+          {photo && <button className="btn small ghost" disabled={busy} onClick={remove}>{t('Retirer')}</button>}</span>}
+      </div>
       <button className="row" disabled={!canEdit} onClick={() => setOpen(true)}>
         <span className="grow"><span className="nm">{[pl.prenom, pl.nom].filter(Boolean).join(' ')}</span>
           <span className="sub">{x.birth_date ? t('Né(e) le {d}', { d: longDate(x.birth_date) }) : t('Date de naissance : pas renseignée')}{x.birth_place ? ` · ${t('à {l}', { l: x.birth_place })}` : ''}</span>
@@ -31,7 +53,8 @@ export function IdentityCard({ pl, canEdit, onRenamed }: { pl: A.Player; canEdit
             {certState(x.cert_until) === 'soon' ? ` · ${t('à renouveler')}` : ''}</span></span>
         {canEdit && <Ico n="edit" />}</button>
     </div>
-    <p className="hint">{t('Visible seulement par les coachs de l’équipe, l’admin du club, le joueur et ses parents. BeHoop ne garde aucun document : ni certificat, ni carte d’identité.')}</p>
+    <p className="hint">{t('Visible seulement par les coachs de l’équipe, l’admin du club, le joueur et ses parents. BeHoop ne garde aucun document : ni certificat, ni carte d’identité.')}
+      {' '}{t('Photo : seulement avec l’accord du joueur et de ses parents ; elle peut être retirée à tout moment.')}</p>
     {open && <IdentitySheet pl={pl} cur={x} onClose={() => setOpen(false)} onSaved={(renamed) => { setOpen(false); d.reload(); if (renamed) onRenamed(); }} />}
   </>);
 }

@@ -8,6 +8,7 @@ import type { Player } from './api';
 import { api } from '../lib/api';
 import { USE_EMULATOR } from '../lib/config';
 import { matchPerson } from '../../../shared/names';
+import { thOf, type Th } from './thresholds';
 
 /** guests : fiches d'autres équipes du club reliées ici (joueur surclassé) → équipe principale de la fiche */
 export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string>; guests?: Record<string, string> }
@@ -45,12 +46,14 @@ export type Scope = 'champ' | 'amical' | 'all';
 export const inScope = (sh: { friendly?: boolean }, s: Scope) => s === 'all' || (s === 'amical') === !!sh.friendly;
 
 /** Saison de chaque fiche joueur : cumul des feuilles de l'équipe */
-export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc): Map<string, PlayerSeason> {
+/** Cumul de la saison par fiche joueur (keyOf : clé de regroupement, la fiche reliée par défaut ; ou le nom sur la feuille) */
+export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc, keyOf: (p: RosterPlayer) => string | undefined = (p) => pidOf(p, r)): Map<string, PlayerSeason> {
   const out = new Map<string, PlayerSeason>();
   for (const sh of sheets) {
     const { by } = boxScore(sh.ev), known = shotsKnown(sh), mins = minutes(sh);
     for (const p of sh.roster) {
-      const raw = by.get(p.k), pid = pidOf(p, r);
+      // Match joué : au moins une action notée, ou du temps de jeu (feuille avec les changements)
+      const raw = by.get(p.k) ?? (mins?.get(p.k) ? emptyLine() : undefined), pid = keyOf(p);
       if (!raw || !pid) continue;
       const line = known ? raw : noAttempts(raw);
       const cur = out.get(pid) ?? { pid, gp: 0, tot: emptyLine(), sh: emptyLine(), games: [], min: 0, minGp: 0, eff: 0, effGp: 0 };
@@ -61,6 +64,23 @@ export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc): Map<strin
       cur.games.push({ gameId: sh.gameId, date: sh.date, opp: sh.opp, serie: sh.serie, line, final: sh.status === 'final', ...(sh.friendly ? { friendly: true } : {}), ...(min !== undefined ? { min } : {}), ...(eff !== undefined ? { eff } : {}) });
       out.set(pid, cur);
     }
+  }
+  return out;
+}
+/** Cumul de la saison à partir des lignes d'un joueur (ce que voient le joueur et ses parents), par nom sur la feuille */
+export function seasonFromLines(lines: StatLine[]): Map<string, PlayerSeason & { name: string; n: string }> {
+  const out = new Map<string, PlayerSeason & { name: string; n: string }>();
+  for (const l of [...lines].sort((a, b) => a.date.localeCompare(b.date))) {
+    const cur = out.get(l.k) ?? { pid: l.k, name: l.name, n: l.n, gp: 0, tot: emptyLine(), sh: emptyLine(), games: [], min: 0, minGp: 0, eff: 0, effGp: 0 };
+    cur.name = l.name || cur.name; cur.n = l.n || cur.n;
+    // Tirs ratés notés (réussis ≤ tentés) : sinon pas de pourcentage ni d'efficacité
+    const known = l.line.a2 >= l.line.m2 && l.line.a3 >= l.line.m3 && l.line.a1 >= l.line.m1;
+    const line = l.line, eff = known ? efficiency(l.line) : undefined;
+    cur.gp++; add(cur.tot, line); add(cur.sh, forPct(line));
+    if (l.min !== undefined) { cur.min += l.min; cur.minGp++; }
+    if (eff !== undefined) { cur.eff += eff; cur.effGp++; }
+    cur.games.push({ gameId: l.gameId, date: l.date, opp: l.opp, serie: l.serie, line, final: true, ...(l.friendly ? { friendly: true } : {}), ...(l.min !== undefined ? { min: l.min } : {}), ...(eff !== undefined ? { eff } : {}) });
+    out.set(l.k, cur);
   }
   return out;
 }
@@ -145,15 +165,15 @@ export async function saveNotes(teamId: string, gameId: number, patch: { note?: 
 
 /** Visibilité des stats dans BeHoop, réglée par le coach : players = chacun voit ses stats (oui par défaut) ;
  *  team = les membres voient le bilan de l'équipe, sans noms (non par défaut). */
-export interface TeamSettings { team: boolean; players: boolean }
+export interface TeamSettings { team: boolean; players: boolean; /** seuils des couleurs des jauges et anneaux */ th: Th }
 export async function teamSettingsOf(teamId: string | number): Promise<TeamSettings> {
   const s = await D.getDoc(D.doc(D.db, 'teamSettings', String(teamId))).catch(() => null);
   const d = s?.exists() ? s.data() : {};
-  return { team: d.team === true, players: d.players !== false };
+  return { team: d.team === true, players: d.players !== false, th: thOf(d.th) };
 }
 export async function saveTeamSettings(teamId: string | number, v: TeamSettings, by: string) {
   if (previewOn()) return blocked();
-  await D.setDoc(D.doc(D.db, 'teamSettings', String(teamId)), { teamId: Number(teamId), team: v.team, players: v.players, by, updatedAt: D.serverTimestamp() });
+  await D.setDoc(D.doc(D.db, 'teamSettings', String(teamId)), { teamId: Number(teamId), team: v.team, players: v.players, th: v.th, by, updatedAt: D.serverTimestamp() });
 }
 
 /** Surclassement : joueurs d'autres équipes du club (prénom + initiale, équipe principale), cherchés par le serveur */

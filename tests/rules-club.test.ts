@@ -363,6 +363,17 @@ describe('Identité et certificat médical', () => {
     await assertSucceeds(getDoc(doc(sa, 'players', 'enfant', 'private', 'identity')));
     await assertFails(setDoc(doc(sa, 'players', 'enfant', 'private', 'identity'), ok('sa')));
   });
+  it('photo : petite image privée, mêmes personnes', async () => {
+    const ph = (u: string) => doc(as(u), 'players', 'enfant', 'private', 'photo');
+    const img = (by: string, data = 'data:image/jpeg;base64,' + 'A'.repeat(2000)) => ({ data, by, at: serverTimestamp() });
+    await assertSucceeds(setDoc(ph('parent'), img('parent')));
+    await assertSucceeds(getDoc(ph('coach')));
+    await assertFails(getDoc(ph('mate')));
+    await assertFails(setDoc(ph('coach2'), img('coach2')));
+    await assertFails(setDoc(ph('coach'), img('coach', 'https://exemple.be/photo.jpg')));
+    await assertFails(setDoc(ph('coach'), img('coach', 'data:image/jpeg;base64,' + 'A'.repeat(150000))));
+    await assertSucceeds(deleteDoc(ph('coach')));
+  });
   it('champs limités : pas de fichier, pas de champ en plus, dates valides', async () => {
     await assertFails(setDoc(id('coach'), { ...ok('coach'), certificat_url: 'https://x' }));
     await assertFails(setDoc(id('coach'), { ...ok('coach'), birth_date: '02/04/2013' }));

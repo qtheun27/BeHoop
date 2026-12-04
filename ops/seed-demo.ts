@@ -84,12 +84,23 @@ await db.collection('trainings').doc('demo-tr-passe').set({ team_id: T, date: is
   };
   const K = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'pd', 'in', 'bp', 'ct', 'f'];
   const meta: Record<string, { s: number; d: string; o: string }> = { 465464: { s: 6357, d: '2026-09-12', o: 'JS Luttre' }, 465552: { s: 6357, d: '2026-09-05', o: "B.C. L'9 Flénu-Frameries" }, [GAME]: { s: 6357, d: '2026-10-10', o: 'Mons' } };
+  const teamGames: { g: number; d: string; o: string; s: boolean; l: Record<string, number> }[] = [];
   for (const [gid, rows] of Object.entries(plan)) {
     const ev: { p: string; k: string; q: number; t: number }[] = [];
     rows.forEach((r, i) => r.forEach((n, j) => { for (let x = 0; x < n; x++) ev.push({ p: roster[i].k, k: K[j], q: 1 + (ev.length % 4), t: 1_700_000_000_000 + ev.length }); }));
     const m = meta[gid];
     await db.doc(`liveStats/${gid}_${AMLL}`).set({ gameId: Number(gid), teamId: AMLL, roster, ev, q: 4, keeper: uid.responsable, keeperName: users.responsable.name, status: 'final', date: m.d, opp: m.o, serie: m.s, updatedAt: new Date() });
+    // Lignes lisibles par le joueur / le parent (publiées à la fin de la feuille), et bilan de l'équipe sans noms
+    const line = (r: number[]) => ({ pts: 2 * r[0] + 3 * r[2] + r[4], m2: r[0], a2: r[0] + r[1], m3: r[2], a3: r[2] + r[3], m1: r[4], a1: r[4] + r[5], ro: r[6], rd: r[7], r: 0, pd: r[8], in: r[9], bp: r[10], ct: r[11], f: r[12] });
+    for (const i of [0, 1]) {
+      const p = roster[i];
+      await db.doc(`statLines/${gid}_${AMLL}_${p.k}`).set({ gameId: Number(gid), teamId: AMLL, k: p.k, n: p.n, name: p.name, uids: p.uids, pid: p.pid, line: line(rows[i]), date: m.d, opp: m.o, serie: m.s });
+    }
+    const sum = rows.reduce((acc, r) => acc.map((x, j) => x + r[j]), new Array(13).fill(0));
+    teamGames.push({ g: Number(gid), d: m.d, o: m.o, s: true, l: line(sum) });
   }
+  await db.doc(`teamStats/${AMLL}`).set({ teamId: AMLL, games: teamGames });
+  await db.doc(`teamSettings/${AMLL}`).set({ teamId: AMLL, team: true, players: true, by: uid.responsable, updatedAt: new Date() });
   await db.doc(`teamRosters/${AMLL}`).set({ teamId: AMLL, roster, links: { leo: 'leo', noah: uid.joueur } });
 }
 console.log('✅ Démo chargée :', Object.entries(users).filter(([k]) => k !== '_note').map(([k, u]: any) => `${k} = ${u.email}`).join(' · '));

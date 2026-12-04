@@ -206,6 +206,9 @@ describe('Feuille de stats (option : stats des joueurs réservées)', () => {
     await assertFails(setDoc(doc(as('alice'), 'teamSettings', String(U12)), { ...set, by: 'alice' })); // simple membre
     await assertFails(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { ...set, by: 'alice' }));
     await assertSucceeds(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { ...set, by: 'resp' }));
+    await assertSucceeds(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { ...set, by: 'resp', th: { rel: [130, 70], p2: [50, 35], p3: [35, 25], p1: [70, 55] } }));
+    await assertFails(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { ...set, by: 'resp', th: { rel: [70, 130] } })); // incohérent
+    await assertFails(setDoc(doc(as('resp'), 'teamSettings', String(U12)), { ...set, by: 'resp', th: { autre: [1, 0] } }));
     await assertSucceeds(getDoc(doc(as('alice'), 'teamSettings', String(U12))));
     await assertFails(getDoc(doc(as('carol'), 'teamSettings', String(U12)))); // pas encore acceptée
     await assertFails(getDoc(doc(as('bob'), 'statLines', `123_${U12}_p1`)));
