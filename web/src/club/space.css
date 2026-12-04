@@ -520,3 +520,4 @@
 .sb-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 12px 0; }
 .sb-tools .seg.mini { flex: 0 0 auto; }
 .sb-tools .seg.mini button { white-space: nowrap; }
+.cert-alert { border-left: 4px solid #d64545; display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }

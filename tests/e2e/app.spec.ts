@@ -204,3 +204,20 @@ test('Convocation : le coach convoque, le joueur répond, le coach voit la répo
   await expect(page.getByText('✗ Absent · Malade')).toBeVisible();
   await expect(page.getByText('0 présents · 1 absents · 1 sans réponse')).toBeVisible();
 });
+
+test('Fiche joueur : le coach note l’identité et la validité du certificat ; rappel des certificats expirés', async ({ page }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/equipe/51656');
+  await page.getByRole('tab', { name: 'Joueurs' }).click();
+  await expect(page.getByText('1 certificat médical expiré')).toBeVisible();
+  await expect(page.getByText(/Certificat médical expiré le 31 janvier 2026/)).toBeVisible();
+  await page.goto('/app/#/espace/joueur/leo');
+  await expect(page.getByText('Certificat médical : pas renseigné')).toBeVisible();
+  await page.getByText('Date de naissance : pas renseignée').click();
+  await page.getByLabel('Date de naissance').fill('2013-04-02');
+  await page.getByLabel('Lieu de naissance').fill('Liège');
+  await page.getByLabel('Certificat médical valable jusqu’au').fill('2030-06-30');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Né(e) le 2 avril 2013 · à Liège')).toBeVisible();
+  await expect(page.getByText('Certificat médical valable jusqu’au 30 juin 2030')).toBeVisible();
+});

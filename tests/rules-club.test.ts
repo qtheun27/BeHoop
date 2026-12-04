@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, serverTimestamp } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-behoop-club', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } }); });
@@ -329,5 +329,44 @@ describe('Joueur surclassé : lignes de stats dans une autre catégorie', () => 
     await assertSucceeds(getDoc(doc(as('coach'), 'statLines', '9_777_s1')));
     await assertSucceeds(getDocs(query(collection(as('coach'), 'statLines'), where('pid', '==', 'leo'))));
     await assertFails(getDoc(doc(as('coach2'), 'statLines', '9_777_s1')));
+  });
+});
+
+describe('Identité et certificat médical', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'parent'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'coach2'), { role: 'coach', club_id: 'c1', team_ids: ['t2'] });
+      await setDoc(doc(db, 'users', 'mate'), { role: 'player', club_id: 'c1' });
+      await setDoc(doc(db, 'players', 'enfant'), { club_id: 'c1', team_id: 't1', account_uid: '', parent_uids: ['parent'] });
+      await setDoc(doc(db, 'players', 'mate'), { club_id: 'c1', team_id: 't1', account_uid: 'mate', parent_uids: [] });
+      await setDoc(doc(db, 'players', 'enfant', 'private', 'identity'), { birth_date: '2013-04-02', birth_place: 'Liège', cert_until: '2027-06-30', by: 'coach' });
+    });
+  });
+  const id = (u: string) => doc(as(u), 'players', 'enfant', 'private', 'identity');
+  const ok = (by: string) => ({ birth_date: '2013-04-02', birth_place: 'Liège', cert_until: '2027-09-01', by, at: serverTimestamp() });
+  it('coach de l’équipe, admin du club et parent lisent et modifient', async () => {
+    for (const u of ['coach', 'admin', 'parent']) {
+      await assertSucceeds(getDoc(id(u)));
+      await assertSucceeds(setDoc(id(u), ok(u)));
+    }
+  });
+  it('équipier, autre coach : refusé', async () => {
+    for (const u of ['mate', 'coach2']) {
+      await assertFails(getDoc(id(u)));
+      await assertFails(setDoc(id(u), ok(u)));
+    }
+  });
+  it('administrateur BeHoop : lecture seule', async () => {
+    const sa = env.authenticatedContext('sa', { email: 'q.theuninck@gmail.com', email_verified: true }).firestore();
+    await assertSucceeds(getDoc(doc(sa, 'players', 'enfant', 'private', 'identity')));
+    await assertFails(setDoc(doc(sa, 'players', 'enfant', 'private', 'identity'), ok('sa')));
+  });
+  it('champs limités : pas de fichier, pas de champ en plus, dates valides', async () => {
+    await assertFails(setDoc(id('coach'), { ...ok('coach'), certificat_url: 'https://x' }));
+    await assertFails(setDoc(id('coach'), { ...ok('coach'), birth_date: '02/04/2013' }));
+    await assertFails(setDoc(id('coach'), { ...ok('coach'), by: 'admin' }));
+    await assertFails(setDoc(doc(as('coach'), 'players', 'enfant', 'private', 'autre'), ok('coach')));
   });
 });

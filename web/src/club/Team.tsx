@@ -16,6 +16,8 @@ import { useClub, playerName } from './ctx';
 import { ProgCard } from './HoopCamp';
 import { pendingOf } from './Validate';
 import type { PlayerSeason } from './teamStats';
+import { certState, identitiesOf, type Identity } from './identity';
+import { certColor, certText } from './IdentityCard';
 import { TrainingSheet, planMin } from './Prep';
 import qrcode from 'qrcode-generator';
 
@@ -47,14 +49,22 @@ export function Roster({ teamId, players, reload, canEdit, season }: { teamId: s
   const [add, setAdd] = useState(false);
   const [qr, setQr] = useState(false);
   const [f, setF] = useState({ prenom: '', nom: '' });
+  // Certificats médicaux : expirés ou à renouveler dans les 30 jours (coach, admin du club)
+  const ids = useAsync(() => (canEdit && players?.length ? identitiesOf(players.map((p) => p.id)) : Promise.resolve({} as Record<string, Identity>)), [canEdit, players?.map((p) => p.id).join()]);
   if (!players) return <Skeleton n={2} />;
+  const cs = (pid: string) => certState(ids.data?.[pid]?.cert_until);
+  const nExp = players.filter((p) => cs(p.id) === 'expired').length, nSoon = players.filter((p) => cs(p.id) === 'soon').length, nNone = players.filter((p) => cs(p.id) === 'none').length;
   return (
     <>
       {!players.length && <Empty ill="users" title={t('Aucun joueur pour l’instant')} text={t('Les joueurs apparaissent quand l’admin du club les invite, ou ajoute-les ici.')} />}
+      {canEdit && ids.data && (nExp > 0 || nSoon > 0) && <div className="card sp cert-alert">
+        <b>{[nExp ? tn(nExp, '{n} certificat médical expiré', '{n} certificats médicaux expirés') : '', nSoon ? tn(nSoon, '{n} à renouveler dans le mois', '{n} à renouveler dans le mois') : ''].filter(Boolean).join(' · ')}</b>
+        {nNone > 0 && <small className="muted">{tn(nNone, '{n} joueur sans date de certificat', '{n} joueurs sans date de certificat')}</small>}</div>}
       <div className="group">
         {players.sort((a, b) => playerName(a).localeCompare(playerName(b))).map((p) => (
           <a key={p.id} className="row" href={`#/espace/joueur/${p.id}`}>
-            <span className="grow"><span className="nm">{playerName(p)}</span><span className="sub">{season?.get(p.id) ? `${t('{p} pts / match', { p: (season.get(p.id)!.tot.pts / season.get(p.id)!.gp).toFixed(1).replace('.0', '') })} · ${tn(season.get(p.id)!.gp, '{n} match', '{n} matchs')} · ` : ''}{p.account_uid ? t('a son compte') : p.parent_uids.length ? t('géré par un parent') : t('sans compte')}</span></span>
+            <span className="grow"><span className="nm">{playerName(p)}</span><span className="sub">{season?.get(p.id) ? `${t('{p} pts / match', { p: (season.get(p.id)!.tot.pts / season.get(p.id)!.gp).toFixed(1).replace('.0', '') })} · ${tn(season.get(p.id)!.gp, '{n} match', '{n} matchs')} · ` : ''}{p.account_uid ? t('a son compte') : p.parent_uids.length ? t('géré par un parent') : t('sans compte')}</span>
+              {(cs(p.id) === 'expired' || cs(p.id) === 'soon') && <span className="sub" style={{ color: certColor[cs(p.id)], fontWeight: 600 }}>{certText(ids.data?.[p.id]?.cert_until)}</span>}</span>
             <span className="chev">›</span>
           </a>
         ))}

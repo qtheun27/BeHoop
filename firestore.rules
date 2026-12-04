@@ -202,6 +202,27 @@ service cloud.firestore {
       allow delete: if estSuperAdmin() || estAdminDuClub(resource.data.get('club_id', ''));
     }
 
+    // --- Identité d'un joueur (naissance) et validité du certificat médical --------
+    // Coach de l'équipe, admin du club, le joueur et ses parents ; l'administrateur BeHoop lit seulement.
+    // Pas de document médical : seulement la date de fin de validité du certificat.
+    function procheDeLaFiche(pid) {
+      let p = get(/databases/$(database)/documents/players/$(pid)).data;
+      return estAdminDuClub(p.get('club_id', '')) || estCoachDeLequipe(p.get('team_id', ''))
+        || (p.get('account_uid', '') != '' && p.get('account_uid', '') == request.auth.uid)
+        || request.auth.uid in p.get('parent_uids', []);
+    }
+    function dateOuVide(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+    match /players/{playerId}/private/{docId} {
+      allow read: if connecte() && docId == 'identity' && (estSuperAdmin() || procheDeLaFiche(playerId));
+      allow create, update: if connecte() && docId == 'identity' && procheDeLaFiche(playerId)
+        && request.resource.data.keys().hasOnly(['birth_date', 'birth_place', 'cert_until', 'by', 'at'])
+        && dateOuVide(request.resource.data.get('birth_date', ''))
+        && dateOuVide(request.resource.data.get('cert_until', ''))
+        && request.resource.data.get('birth_place', '') is string && request.resource.data.get('birth_place', '').size() <= 80
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow delete: if connecte() && docId == 'identity' && (procheDeLaFiche(playerId) || estSuperAdmin());
+    }
+
     // --- Clubs (juste un marqueur "ce club a un espace actif") -----------
     match /clubs/{clubId} {
       allow read: if connecte();

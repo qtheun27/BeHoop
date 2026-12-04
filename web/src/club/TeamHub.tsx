@@ -19,6 +19,7 @@ import { TeamDash } from './TeamDash';
 import { StatBoard, boardRows } from './StatBoard';
 import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
 import { PlayerCardNba } from './StatBoard';
+import { IdentityCard } from './IdentityCard';
 import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
 import { PreviewError } from '../lib/preview';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
@@ -280,6 +281,7 @@ function LinkSheet({ teamId, sheets, roster, players, canEdit, onClose, onSaved 
 // ---------- Fiche joueur ----------
 export function PlayerCard({ pid }: { pid: string }) {
   const k = useClub();
+  const me = useSession().user?.uid ?? '';
   const p = useAsync(() => A.getPlayer(pid), [pid]);
   const teamId = p.data?.team_id ?? '';
   const staff = !!teamId && (k.canEdit(teamId) || k.me?.role === 'super_admin');
@@ -316,6 +318,10 @@ export function PlayerCard({ pid }: { pid: string }) {
         <div><b>{marks.length ? `${here}/${marks.length}` : '–'}</b><span>{t('présences')}</span></div>
         <div><b>{trained}</b><span>{t('jours Hoop Camp (4 sem.)')}</span></div>
       </div>
+      {(() => {
+        const own = !!me && (pl.account_uid === me || pl.parent_uids.includes(me));
+        return (staff || own) && <IdentityCard pl={pl} canEdit={k.canEdit(teamId) || own} onRenamed={p.reload} />;
+      })()}
       <h3 className="group-title mt">{t('Stats de la saison')}</h3>
       {staff && st.data && <ScopeSeg sheets={st.data.sheets} scope={scope} set={setScope} />}
       {!staff ? <p className="hint">{t('Les stats sont visibles par le coach de l’équipe.')}</p> : st.loading ? <Skeleton n={2} /> : !se ? <p className="hint">{t('Aucune stat sur cette fiche. Dans Équipe › Stats, relie son nom des feuilles de stats à sa fiche.')}</p> : <>

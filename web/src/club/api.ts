@@ -6,6 +6,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 import { previewOn, blocked } from '../lib/preview';
+import { deleteIdentity } from './identity';
 import type { Game } from '../lib/data';
 // Écritures : refusées pendant l'aperçu « Voir comme » du super admin (lecture seule)
 const setDoc = ((...a: unknown[]) => (previewOn() ? blocked() : (fsSet as (...x: unknown[]) => Promise<void>)(...a))) as typeof fsSet;
@@ -96,7 +97,7 @@ export const addPlayerCard = (clubId: string, teamId: string | null, uid: string
   setDoc(doc(db, 'players', `${uid}_${clubId}`), { club_id: clubId, team_id: teamId, account_uid: uid, parent_uids: [], prenom, nom: '', created_at: serverTimestamp() });
 export const movePlayer = (id: string, teamId: string | null) => updateDoc(doc(db, 'players', id), { team_id: teamId });
 export const updatePlayer = (id: string, p: Partial<Pick<Player, 'prenom' | 'nom'>>) => updateDoc(doc(db, 'players', id), p);
-export const deletePlayer = (id: string) => deleteDoc(doc(db, 'players', id));
+export const deletePlayer = async (id: string) => { await deleteIdentity(id); return deleteDoc(doc(db, 'players', id)); };
 /** Lie le parent connecté à la fiche d'un enfant du club qui n'a ni compte ni parent (règle players.update) */
 export async function linkChild(me: ClubUser, playerId: string) {
   await updateDoc(doc(db, 'players', playerId), { parent_uids: arrayUnion(me.uid) });

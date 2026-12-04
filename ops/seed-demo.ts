@@ -56,6 +56,8 @@ await db.doc(`users/${uid.admin}`).set({ role: 'club_admin', club_id: C, display
 await db.doc(`teams/${T}`).set({ club_id: C, coach_uids: [uid.responsable] });
 await db.doc('players/leo').set({ club_id: C, team_id: T, account_uid: '', parent_uids: [uid.parent], prenom: 'Léo', nom: 'D.' });
 await db.doc(`players/${uid.joueur}`).set({ club_id: C, team_id: T, account_uid: uid.joueur, parent_uids: [], prenom: 'Noah', nom: 'B.' });
+// Certificat médical expiré (rappel dans Équipe › Joueurs)
+await db.doc(`players/${uid.joueur}/private/identity`).set({ birth_date: '2012-05-14', birth_place: 'Namur', cert_until: '2026-01-31', by: uid.responsable });
 await db.doc(`invitations/${users.visiteur.email}`).set({ email: users.visiteur.email, role: 'player', club_id: C, club_name: 'BC AMLL', team_id: T, status: 'pending' });
 const day0 = new Date(); const iso = (n: number) => new Date(day0.getTime() - n * 864e5).toISOString().slice(0, 10);
 await db.doc(`hoopcamp/${uid.joueur}`).set({ player_id: uid.joueur, profile: { age: 'U14', level: 2, hand: 'droite', basket: 'panier', space: 'moyen', surface: 'exterieur', equip: ['ballon', 'mur', 'plots'], minutes: 30, days: 5, goals: ['dribble', 'tir'] },
