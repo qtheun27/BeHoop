@@ -1084,11 +1084,30 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const dropCamp = async (pid: string) => {
       for (const d of await fs.query('days', [], { parent: `hoopcamp/${pid}` }).catch(() => [] as any[])) await fs.delete(d._path);
       await fs.delete(`hoopcamp/${pid}`).catch(() => {});
+      for (const f of await fs.query('fees', [['player_id', 'EQUAL', pid]]).catch(() => [] as any[])) await fs.delete(f._path).catch(() => {});
     };
     for (const p of await fs.query('players', [['account_uid', 'EQUAL', user.uid]]).catch(() => [] as any[])) { const pid = String(p._path).split('/').pop()!; await dropCamp(pid); await fs.delete(p._path); }
     for (const p of await fs.query('players', [['parent_uids', 'ARRAY_CONTAINS', user.uid]]).catch(() => [] as any[])) {
       const pid = String(p._path).split('/').pop()!, others = (p.parent_uids ?? []).filter((u: string) => u !== user.uid);
       if (!others.length && !p.account_uid) { await dropCamp(pid); await fs.delete(p._path); } else await fs.set(p._path, { parent_uids: others });
+    }
+    // Vie du club : ses messages (discussions entre adultes) effacés et lui retiré des discussions ; ses annonces et ses créneaux
+    // de bénévoles supprimés ; ses accusés de lecture et ses inscriptions comme bénévole effacés ; cotisations des fiches effacées plus haut.
+    {
+      const me = await fs.get<any>(`users/${user.uid}`).catch(() => null);
+      const clubs = [...new Set([...Object.values(spacesOf(me)).map((x: any) => String(x.club_id ?? '')), ...(me?.club_ids ?? []).map(String), String(me?.club_id ?? '')].filter(Boolean))];
+      for (const m of await fs.query('msgs', [['by', 'EQUAL', user.uid]], { allDescendants: true }).catch(() => [] as any[])) await fs.delete(m._path).catch(() => {});
+      for (const d of await fs.query('discussions', [['members', 'ARRAY_CONTAINS', user.uid]]).catch(() => [] as any[])) {
+        const { [user.uid]: _n, ...names } = d.names ?? {}; const { [user.uid]: _s, ...seen } = d.seen ?? {};
+        await fs.set(d._path, { members: (d.members ?? []).filter((u: string) => u !== user.uid), names, seen, ...(d.last?.by === user.uid ? { last: null } : {}) }).catch(() => {});
+      }
+      const dropSub = async (path: string, sub: string) => { for (const x of await fs.query(sub, [], { parent: path }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {}); await fs.delete(path).catch(() => {}); };
+      for (const a of await fs.query('annonces', [['created_by', 'EQUAL', user.uid]]).catch(() => [] as any[])) await dropSub(a._path, 'lus');
+      for (const b of await fs.query('benevoles', [['created_by', 'EQUAL', user.uid]]).catch(() => [] as any[])) await dropSub(b._path, 'inscrits');
+      for (const c of clubs) {
+        for (const a of await fs.query('annonces', [['club_id', 'EQUAL', c]], { limit: 2000 }).catch(() => [] as any[])) await fs.delete(`${a._path}/lus/${user.uid}`).catch(() => {});
+        for (const b of await fs.query('benevoles', [['club_id', 'EQUAL', c]], { limit: 2000 }).catch(() => [] as any[])) await fs.delete(`${b._path}/inscrits/${user.uid}`).catch(() => {});
+      }
     }
     await fs.delete(`users/${user.uid}`).catch(() => {});
     // Commentaires (actus, matchs, publications) : liste personnelle myComments/{uid}, effacés puis compteur du fil recalculé
