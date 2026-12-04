@@ -466,6 +466,9 @@ html { overflow-x: hidden; }
 .seg.mod-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
 .seg.mod-tabs::-webkit-scrollbar { display: none; }
 .seg.mod-tabs button { flex: 0 0 auto; padding: 0 14px; white-space: nowrap; }
+.seg.mod-tabs .mod-count { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--accent, #f07a1a); color: #fff; font-size: 11px; font-weight: 700; }
+.mod-intro { font-size: 14px; margin: 10px 4px 14px; }
+.mod-none { font-size: 14px; margin: 0 4px 6px; }
 @media (min-width: 900px) { .seg.mod-tabs { flex-wrap: wrap; overflow: visible; } .seg.mod-tabs button { flex: 1 0 auto; } }
 /* Lignes de la console : le bouton d'action passe sous le texte quand la place manque */
 @media (max-width: 600px) { .group .row:has(> span > .btn) { flex-wrap: wrap; } .group .row > span:has(> .btn) { margin-left: auto; } .hstack:has(> .field) { flex-wrap: wrap; } }

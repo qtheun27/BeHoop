@@ -100,8 +100,10 @@ export function HoopCampPage({ pid }: { pid: string }) {
   if (p === null) return <Empty ill="lock" title={t('Accès refusé.')} />;
   if (!p || c.loading) return <Skeleton n={3} />;
   const uid = s.user!.uid;
-  const isSelf = p.account_uid === uid;
-  const isParent = p.parent_uids.includes(uid);
+  // Aperçu « Voir comme » (super admin, lecture seule) : la page telle que la voit ce joueur ou ce parent
+  const pv = k.preview;
+  const isSelf = pv ? pv.role === 'player' : p.account_uid === uid;
+  const isParent = pv ? pv.role === 'parent' : p.parent_uids.includes(uid);
   const canCheck = isSelf || (isParent && !p.account_uid);
   const canValidate = isParent || k.me?.role === 'coach';
   const team = k.team(p.team_id);

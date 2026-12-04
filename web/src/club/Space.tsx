@@ -10,7 +10,7 @@ import { HelpSheet } from '../ui/Help';
 import { Ico, type IconName } from '../ui/icons';
 import { addDays, today } from '../hoopcamp/engine';
 import * as A from './api';
-import { ClubProvider, useClub, ROLE_LABEL, playerName } from './ctx';
+import { ClubProvider, useClub, ROLE_LABEL, playerName, teamName, type Preview } from './ctx';
 import { HoopCampCard, HoopCampPage } from './HoopCamp';
 import { Validate, pendingOf } from './Validate';
 import { TeamSpace, Trainings, fmtDay } from './Team';
@@ -66,6 +66,7 @@ function tabsFor(k: ReturnType<typeof useClub>): Tab[] {
   // Espace Club = mode gestion (coachs, admins) : Banc · Effectif · Séances · Playbook
   const r = k.me?.role;
   const tabs: Tab[] = [{ id: 'home', href: '#/espace', icon: 'bolt', label: 'Banc' }];
+  if (r === 'player' || r === 'parent') return tabs; // aperçu d'un joueur ou d'un parent : leur Hoop Camp seulement
   if (r === 'coach' && k.teamIds.length) tabs.push({ id: 'equipe', href: `#/espace/equipe/${k.teamIds[0]}`, icon: 'users', label: 'Effectif' });
   if (r === 'club_admin' || r === 'super_admin') tabs.push({ id: 'club', href: '#/espace/club', icon: 'users', label: 'Effectif' });
   if (r) tabs.push({ id: 'calendrier', href: '#/espace/calendrier', icon: 'calendar', label: 'Séances' }, { id: 'tactique', href: '#/espace/tactique', icon: 'edit', label: 'Playbook' });
@@ -77,7 +78,8 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
   const s = useSession();
   const k = useClub();
   const wide = useWide();
-  const [sw, setSw] = useState(false);
+  const [sw, setSw] = useState(false), [asSheet, setAsSheet] = useState(false);
+  const fam = !!k.preview && (k.preview.role === 'player' || k.preview.role === 'parent');
   useEffect(() => { document.title = `${t('Espace Club')} · BeHoop`; }, []);
   const tabs = tabsFor(k);
   const cur = !sub ? 'home' : sub === 'valider' ? 'home' : sub;
@@ -89,7 +91,9 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
   else if (!k.me) el = <Join />;
   else if (k.me.role === 'super_admin' && !k.me.club_id) el = <PickClub />;
   // Joueurs et parents : tout est dans le Vestiaire ; l'Espace Club est réservé aux coachs et aux admins
-  else if (!MANAGE.has(k.me.role)) el = <NotManager />;
+  else if (!MANAGE.has(k.me.role) && !fam) el = <NotManager />;
+  // Aperçu joueur / parent : ce qu'ils ont du club dans leur Vestiaire, c'est-à-dire le Hoop Camp
+  else if (fam && sub !== 'hoopcamp' && sub !== 'valider') el = <FamilyPreview />;
   else switch (sub) {
     case 'hoopcamp': el = <HoopCampPage key={arg} pid={arg!} />; break;
     case 'valider': el = <Validate pid={arg!} />; break;
@@ -103,17 +107,22 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
   return (
     <>
       <Enter />
-      {sw && <ClubSwitch onClose={() => setSw(false)} />}
+      {sw && <ClubSwitch onClose={() => setSw(false)} onPreview={() => { setSw(false); setAsSheet(true); }} />}
+      {asSheet && <ViewAs onClose={() => setAsSheet(false)} />}
       <main className="screen work">
         <div className="col-main">
           <header className="work-bar">
             {sub ? <button className="work-exit back" onClick={goBack} aria-label={t('Retour')}><span className="ex-arrow">‹</span></button>
               : <a className="work-exit" href="#/fil" aria-label={t('Revenir à BeHoop')}><span className="ex-arrow">‹</span><Logo size={26} /></a>}
-            <div className="work-id"><span className="work-badge" title={t('Espace Club')}><Ico n="bolt" /><span className="wb-txt">{t('Espace Club')}</span></span>{k.club && (Object.values(A.spacesOf(k.me)).filter((x) => MANAGE.has(x.role)).length > 1 || k.me?.role === 'super_admin'
+            <div className="work-id"><span className="work-badge" title={t('Espace Club')}><Ico n="bolt" /><span className="wb-txt">{t('Espace Club')}</span></span>{k.club && (Object.values(A.spacesOf(k.me)).filter((x) => MANAGE.has(x.role)).length > 1 || s.isAdmin
               ? <button className="ellipsis club-switch" onClick={() => setSw(true)}>{k.club.short || k.club.name} ▾</button>
               : <span className="ellipsis">{k.club.short || k.club.name}</span>)}</div>
             {s.user && <a className="top-av" href="#/espace/compte" aria-label={t('Mon compte club')}><Avatar name={k.me?.display_name ?? s.profile?.displayName ?? '?'} src={s.profile?.avatarUrl} /></a>}
           </header>
+          {k.preview && <div className="preview-bar" role="status"><span className="grow">👁 {t('Aperçu : tu vois comme {r}', { r: k.preview.label ?? t(ROLE_LABEL[k.preview.role]) })} · {t('lecture seule')}</span>
+            <button className="btn small secondary" onClick={() => setAsSheet(true)}>{t('Changer')}</button>
+            <button className="btn small" onClick={() => { k.setPreview(null); location.hash = '/espace'; }}>{t('Quitter l’aperçu')}</button>
+            {k.preview.role !== 'club_admin' && <span className="preview-note">{t('Le Hoop Camp d’un joueur n’est lisible que par lui, ses parents et son coach : l’aperçu montre les écrans, sans ses données.')}</span>}</div>}
           {el}
         </div>
       </main>
@@ -135,19 +144,76 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
   );
 }
 
-/** Super admin sans club actif : il choisit le club à gérer (aucun rôle n'est ajouté à son compte) */
+/** Super admin : choix du club à gérer, parmi tous les clubs (derniers ouverts en premier). Aucun rôle n'est ajouté à son compte. */
+const RECENT = 'espace-recents';
 function PickClub() {
   const k = useClub();
   const [q, setQ] = useState('');
   const idx = useAsync(() => loadIndex(), []);
-  const list = (idx.data?.clubs ?? []).filter((c) => q.trim().length > 1 && `${c.name} ${c.short ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 30);
-  const go = (id: number) => { try { sessionStorage.setItem('espace-gerer', String(id)); } catch { /* */ } k.reload(); };
+  const recent = (() => { try { return JSON.parse(localStorage.getItem(RECENT) ?? '[]') as string[]; } catch { return []; } })();
+  const clubs = idx.data?.clubs ?? [];
+  const list = clubs.filter((c) => q.trim().length > 1 && `${c.name} ${c.short ?? ''} ${c.city ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 30);
+  const go = (id: number) => { try { localStorage.setItem(RECENT, JSON.stringify([String(id), ...recent.filter((x) => x !== String(id))].slice(0, 6))); } catch { /* */ } k.manageClub(String(id)); };
+  const recents = recent.map((id) => clubs.find((c) => String(c.id) === id)).filter((c): c is NonNullable<typeof c> => !!c);
   return (
     <>
-      <section className="hc-hero small"><div className="hc-kick"><Ico n="bolt" />{t('Super admin')}</div><h2>{t('Choisis le club à gérer')}</h2></section>
-      <input className="field" placeholder={t('Nom du club')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-      <div className="group mt">{list.map((c) => <button key={c.id} className="row" onClick={() => go(c.id)}><span className="grow"><span className="nm">{c.name}</span></span><span className="chev">›</span></button>)}</div>
+      <section className="hc-hero small"><div className="hc-kick"><Ico n="bolt" />{t('Administrateur BeHoop')}</div><h2>{t('Quel club veux-tu ouvrir ?')}</h2>
+        <p>{t('Tu as accès à tous les clubs. Tu les gères comme leur admin, et tu peux voir l’espace comme un coach, un joueur ou un parent.')}</p></section>
+      <input className="field" placeholder={t('Nom du club ou ville')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      {!q.trim() && recents.length > 0 && <><h3 className="group-title mt">{t('Récents')}</h3>
+        <div className="group">{recents.map((c) => <button key={c.id} className="row" onClick={() => go(c.id)}><span className="grow"><span className="nm">{c.name}</span></span><span className="chev">›</span></button>)}</div></>}
+      <div className="group mt">{list.map((c) => <button key={c.id} className="row" onClick={() => go(c.id)}><span className="grow"><span className="nm">{c.name}</span>{c.city && <span className="sub">{c.city}</span>}</span><span className="chev">›</span></button>)}</div>
+      {q.trim().length > 1 && idx.data && !list.length && <p className="muted">{t('Aucun club trouvé')}</p>}
     </>
+  );
+}
+
+/** Aperçu joueur / parent : le Hoop Camp, comme dans leur Vestiaire */
+function FamilyPreview() {
+  const k = useClub();
+  const pv = k.preview!;
+  return (
+    <>
+      <p className="muted" style={{ fontSize: 14 }}>{pv.role === 'player' ? t('Un joueur ne va pas dans l’Espace Club : dans son Vestiaire (BeHoop), il voit son Hoop Camp, comme ci-dessous.') : t('Un parent ne va pas dans l’Espace Club : dans son Vestiaire (BeHoop), il voit le Hoop Camp de son enfant et ce qu’il doit valider, comme ci-dessous.')}</p>
+      {!k.players.length ? <Empty ill="user" title={t('Fiche joueur introuvable')} />
+        : pv.role === 'player' ? <HoopCampCard p={k.players[0]} viewer="player" /> : k.players.map((p) => <ChildBlock key={p.id} p={p} />)}
+    </>
+  );
+}
+
+/** « Voir comme » : choisir un rôle (et l'équipe ou la fiche joueur) pour voir l'espace tel que cette personne le voit */
+function ViewAs({ onClose }: { onClose: () => void }) {
+  const k = useClub();
+  const [role, setRole] = useState<Preview['role'] | null>(null);
+  const [team, setTeam] = useState('');
+  const ps = useAsync(() => (team && (role === 'player' || role === 'parent') ? A.playersOfTeam(team) : Promise.resolve([] as A.Player[])), [team, role]);
+  const teams = k.club?.teams ?? [];
+  const pick = (p: Preview) => { k.setPreview(p); onClose(); location.hash = '/espace'; };
+  const ROLES: { r: Preview['role']; label: string; note: string }[] = [
+    { r: 'club_admin', label: 'Admin du club', note: 'Effectif, invitations, toutes les équipes' },
+    { r: 'coach', label: 'Coach', note: 'Ses équipes, séances, Hoop Camp, Playbook' },
+    { r: 'player', label: 'Joueur', note: 'Son Hoop Camp (dans son Vestiaire)' },
+    { r: 'parent', label: 'Parent', note: 'Le Hoop Camp de son enfant, la validation du soir' }];
+  return (
+    <Sheet title={t('Voir comme')} onClose={onClose}>
+      <div style={{ padding: '0 16px 20px' }}>
+        <p className="muted" style={{ fontSize: 14, marginTop: 0 }}>{t('Aperçu en lecture seule : rien n’est enregistré pendant l’aperçu.')}</p>
+        <div className="group">{ROLES.map(({ r, label: l, note: d }) => (
+          <button key={r} className="row" onClick={() => (r === 'club_admin' ? pick({ role: r, label: t('Admin du club') }) : (setRole(r), setTeam('')))}>
+            <span className="grow"><span className="nm">{t(l)}</span><span className="sub">{t(d)}</span></span>{role === r ? <Ico n="check" /> : <span className="chev">›</span>}
+          </button>))}</div>
+        {role && role !== 'club_admin' && <>
+          <label className="label mt" htmlFor="va-team">{t('Équipe')}</label>
+          <select id="va-team" className="field" value={team} onChange={(e) => setTeam(e.target.value)}>
+            <option value="">{t('Choisis l’équipe')}</option>{teams.map((tm) => <option key={tm.id} value={String(tm.id)}>{teamName(tm)}</option>)}</select>
+          {role === 'coach' && team && <button className="btn volt mt" style={{ width: '100%' }} onClick={() => pick({ role: 'coach', team, label: t('Coach {e}', { e: k.team(team)?.cat ?? '' }) })}>{t('Voir comme ce coach')}</button>}
+          {(role === 'player' || role === 'parent') && team && (ps.loading ? <Skeleton n={2} /> : !ps.data?.length
+            ? <p className="muted">{t('Aucune fiche joueur dans cette équipe.')}</p>
+            : <div className="group mt">{ps.data.map((p) => <button key={p.id} className="row" onClick={() => pick({ role, player: p.id, label: role === 'player' ? p.prenom : t('Parent de {n}', { n: p.prenom }) })}>
+              <span className="grow"><span className="nm">{playerName(p)}</span></span><span className="chev">›</span></button>)}</div>)}
+        </>}
+      </div>
+    </Sheet>
   );
 }
 
@@ -371,7 +437,7 @@ function Join() {
 }
 
 /** Changer de club actif (coach dans plusieurs clubs, parent avec des enfants dans des clubs différents) */
-function ClubSwitch({ onClose }: { onClose: () => void }) {
+function ClubSwitch({ onClose, onPreview }: { onClose: () => void; onPreview: () => void }) {
   const s = useSession();
   const k = useClub();
   const [busy, setBusy] = useState(false);
@@ -381,14 +447,17 @@ function ClubSwitch({ onClose }: { onClose: () => void }) {
     catch { s.toast(t('Impossible de changer de club.')); } finally { setBusy(false); }
   };
   return (
-    <Sheet title={t('Mes espaces')} onClose={onClose}>
+    <Sheet title={s.isAdmin ? t('Administrateur BeHoop') : t('Mes espaces')} onClose={onClose}>
       <div className="group" style={{ margin: '0 16px 20px' }}>
-        {k.me?.role === 'super_admin' && (
-          <button className="row" onClick={() => { try { sessionStorage.removeItem('espace-gerer'); } catch { /* */ } k.reload(); onClose(); location.hash = '/espace'; }}>
-            <span className="grow"><span className="nm">{k.club?.name}</span><span className="sub">{t('Super admin')} · {t('Quitter la gestion de ce club')}</span></span><Ico n="close" />
+        {s.isAdmin && <>
+          <button className="row" onClick={() => { onClose(); k.manageClub(null); location.hash = '/espace'; }}>
+            <span className="grow"><span className="nm">{t('Changer de club')}</span><span className="sub">{t('Tous les clubs')} · {k.club?.name}</span></span><span className="chev">›</span>
           </button>
-        )}
-        {Object.entries(A.spacesOf(k.me)).filter(([, m]) => MANAGE.has(m.role)).map(([key, m]) => { const on = k.me?.role !== 'super_admin' && key === `${k.me?.club_id}~${k.me?.role}`; return (
+          <button className="row" onClick={onPreview}>
+            <span className="grow"><span className="nm">{t('Voir comme…')}</span><span className="sub">{t('Admin du club, coach, joueur ou parent (lecture seule)')}</span></span><span className="chev">›</span>
+          </button>
+        </>}
+        {!s.isAdmin && Object.entries(A.spacesOf(k.me)).filter(([, m]) => MANAGE.has(m.role)).map(([key, m]) => { const on = k.me?.role !== 'super_admin' && key === `${k.me?.club_id}~${k.me?.role}`; return (
           <button key={key} className="row" disabled={busy || on} onClick={() => go(key)}>
             <span className="grow"><span className="nm">{k.clubName(m.club_id)}</span><span className="sub">{t(ROLE_LABEL[m.role])}</span></span>
             {on ? <Ico n="check" /> : <span className="chev">›</span>}

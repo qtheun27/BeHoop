@@ -420,3 +420,9 @@
 .vid-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ex-tip ul { margin: 6px 0 0; padding-left: 18px; }
 .vid-help video.clip { display: block; width: 100%; max-width: 420px; max-height: 70vh; border-radius: 14px; background: #000; margin: 0 auto; }
+
+/* Aperçu « Voir comme » (super admin) : bandeau toujours visible, lecture seule */
+.preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--accent, #f07a1a) 14%, transparent); border: 1px dashed var(--accent, #f07a1a); font-size: 14px; font-weight: 600; }
+.preview-bar .grow { flex: 1 1 200px; }
+.preview-bar .preview-note { flex-basis: 100%; font-weight: 400; font-size: 13px; opacity: .85; }

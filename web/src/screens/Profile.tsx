@@ -17,9 +17,11 @@ import { Disc } from '../ui/kit';
 import { t, tn } from '../lib/i18n';
 import { YtTerms } from '../ui/YtTerms';
 import { Ico, type IconName } from '../ui/icons';
+import { useClubRoles } from '../club/roles';
 
 export function Profile() {
   const s = useSession();
+  const roles = useClubRoles(); // Espace Club : coachs, admins du club, super admin (et invitation en attente) ; pas les parents ni les joueurs
   const clubs = useClubs();
   const comps = useAsync(loadComps, []).data ?? [];
   // Réponses non lues de l'équipe BeHoop ; ?aide=1 (lien de la notification) ouvre directement la messagerie
@@ -73,7 +75,7 @@ export function Profile() {
         <label className="row"><div className="grow">{t('Langue')}</div><LangSwitch /></label>
         <button className="row" onClick={() => setSheet('theme')}><div className="grow">{t('Mon thème')}</div><span className="chev">›</span></button>
         <YoutubeRow />
-        <a className="row" href="#/espace" style={{ color: 'inherit' }}><div className="grow">{t('Espace Club')}<div className="sub">{t('Hoop Camp, entraînements, tactique')}</div></div><span className="chev">›</span></a>
+        {(roles?.manage || roles?.invited) && <a className="row" href="#/espace" style={{ color: 'inherit' }}><div className="grow">{t('Espace Club')}<div className="sub">{t('Hoop Camp, entraînements, tactique')}</div></div><span className="chev">›</span></a>}
         <button className="row" onClick={() => setSheet('help')}><div className="grow">{t('Aide / Contact')}{unread > 0 && <b style={{ color: 'var(--accent)' }}> · {tn(unread, '{n} nouvelle réponse', '{n} nouvelles réponses')}</b>}</div><span className="chev">›</span></button>
         {s.isAdmin && <a className="row" href="#/moderation" style={{ color: 'inherit' }}><div className="grow">{t('Console de modération')}</div><span className="chev">›</span></a>}
       </div>

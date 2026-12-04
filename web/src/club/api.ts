@@ -2,9 +2,15 @@
 // users/{uid} : rôle et club ; invitations/{email} ; players/{id} : joueur (avec ou sans compte) ; teams/{équipe AWBB} ;
 // trainings, plays ; Hoop Camp : hoopcamp/{joueur}(/days/{date}) et hoopcamp_assign/{id}.
 import {
-  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, arrayUnion, arrayRemove, deleteField,
+  doc, getDoc, getDocs, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, addDoc as fsAdd, collection, query, where, onSnapshot, serverTimestamp, arrayUnion, arrayRemove, deleteField,
   type DocumentData,
 } from 'firebase/firestore';
+import { previewOn, blocked } from '../lib/preview';
+// Écritures : refusées pendant l'aperçu « Voir comme » du super admin (lecture seule)
+const setDoc = ((...a: unknown[]) => (previewOn() ? blocked() : (fsSet as (...x: unknown[]) => Promise<void>)(...a))) as typeof fsSet;
+const updateDoc = ((...a: unknown[]) => (previewOn() ? blocked() : (fsUpdate as (...x: unknown[]) => Promise<void>)(...a))) as typeof fsUpdate;
+const deleteDoc = ((...a: unknown[]) => (previewOn() ? blocked() : (fsDelete as (...x: unknown[]) => Promise<void>)(...a))) as typeof fsDelete;
+const addDoc = ((...a: unknown[]) => (previewOn() ? blocked() : (fsAdd as (...x: unknown[]) => Promise<unknown>)(...a))) as typeof fsAdd;
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { Program, TrainingProfile, Rating } from '../hoopcamp/types';

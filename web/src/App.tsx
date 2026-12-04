@@ -172,7 +172,7 @@ function SideNav({ tab }: { tab: string }) {
       </div>
       {/* Actions de la barre latérale : toutes en .side-cta (même taille, même forme) ; seule la couleur change */}
       {!s.isChild && <a className="btn side-cta" href="#/publier"><Ico n="plus" />{tr('Shoot')}</a>}
-      {roles?.manage && <a className="btn side-cta side-club" href="#/espace" title={tr('Hoop Camp, entraînements, tactique')}><Ico n="bolt" />{tr('Espace Club')}</a>}
+      {(roles?.manage || roles?.invited) && <a className="btn side-cta side-club" href="#/espace" title={tr('Hoop Camp, entraînements, tactique')}><Ico n="bolt" />{tr('Espace Club')}</a>}
       <div className="side-foot">
         {s.user ? <a className={`side-me${tab === 'profil' ? ' on' : ''}`} href="#/profil"><Avatar name={s.profile?.displayName ?? '?'} src={s.profile?.avatarUrl} /><span className="ellipsis">{s.profile?.displayName ?? tr('Mon profil')}</span></a>
           : <button className="btn secondary" onClick={() => s.requireAuth()}>{tr('Se connecter')}</button>}

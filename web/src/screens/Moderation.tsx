@@ -16,14 +16,58 @@ export default function Moderation() {
   const s = useSession();
   useEffect(() => { if (!s.isAdmin) return; try { if (sessionStorage.getItem('clean-resp')) return; sessionStorage.setItem('clean-resp', '1'); } catch { /* */ }
     (async () => { let after: string | null = ''; for (let i = 0; after != null && i < 200; i++) after = (await api<{ next: string | null }>('/admin/clean-responsables', { after })).next; })().catch(() => {}); }, [s.isAdmin]);
-  const [tab, setTab] = useState<'requests' | 'reports' | 'hidden' | 'teams' | 'users' | 'clubs' | 'support' | 'youtube' | 'costs'>(() => { const q = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab'); return q === 'support' || q === 'youtube' || q === 'costs' ? q : 'requests'; });
+  // 6 rubriques ; anciens liens (?tab=support, youtube, costs…) redirigés vers la bonne rubrique
+  const [tab, setTabState] = useState<Section>(() => {
+    const q = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab') ?? '';
+    return (SECTIONS.some((x) => x.id === q) ? q : ({ support: 'todo', requests: 'todo', reports: 'todo', users: 'people', teams: 'clubs', hidden: 'content', youtube: 'settings' } as Record<string, Section>)[q] ?? 'todo') as Section;
+  });
+  const setTab = (x: Section) => { setTabState(x); history.replaceState(null, '', `#/moderation?tab=${x}`); };
+  const todo = useTodoCount(s.isAdmin);
   if (!s.isAdmin) return <Screen title={t('Modération')} back="profil"><Empty ill="ban" title={t('Réservé au super admin')} /></Screen>;
+  const cur = SECTIONS.find((x) => x.id === tab)!;
   return (
     <Screen title={t('Modération')} back="profil">
-      <div className="seg mod-tabs">{([['requests', 'Demandes'], ['reports', 'Signalements'], ['hidden', 'Masqués'], ['teams', 'Équipes'], ['users', 'Comptes'], ['clubs', 'Clubs'], ['support', 'Messages'], ['youtube', 'YouTube'], ['costs', 'Coûts']] as const).map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(l)}</button>)}</div>
-      {tab === 'requests' && <Requests />}{tab === 'reports' && <Reports />}{tab === 'hidden' && <Hidden />}{tab === 'teams' && <Teams />}{tab === 'users' && <Users />}{tab === 'clubs' && <><Clubs /><AllInvitations /></>}{tab === 'support' && <Support />}{tab === 'youtube' && <><GoogleSetup /><MusicSetup /></>}{tab === 'costs' && <Costs />}
+      <div className="seg mod-tabs">{SECTIONS.map((x) => <button key={x.id} className={tab === x.id ? 'on' : ''} onClick={() => setTab(x.id)}>
+        {t(x.label)}{x.id === 'todo' && todo > 0 && <b className="mod-count">{todo}</b>}</button>)}</div>
+      <p className="muted mod-intro">{t(cur.note)}</p>
+      {tab === 'todo' && <>
+        <h3 className="group-title">{t('Demandes d’accès aux équipes')}</h3><Requests />
+        <h3 className="group-title mt">{t('Signalements')}</h3><Reports />
+        <h3 className="group-title mt">{t('Messages (Aide / Contact)')}</h3><Support />
+      </>}
+      {tab === 'people' && <Users />}
+      {tab === 'clubs' && <>
+        <h3 className="group-title">{t('Clubs et leurs admins')}</h3><Clubs />
+        <h3 className="group-title mt">{t('Équipes : classement et coach')}</h3><Teams />
+        <h3 className="group-title mt">{t('Invitations en attente')}</h3><AllInvitations />
+      </>}
+      {tab === 'content' && <Hidden />}
+      {tab === 'settings' && <><GoogleSetup /><MusicSetup /></>}
+      {tab === 'costs' && <Costs />}
     </Screen>
   );
+}
+type Section = 'todo' | 'people' | 'clubs' | 'content' | 'settings' | 'costs';
+const SECTIONS: { id: Section; label: string; note: string }[] = [
+  { id: 'todo', label: 'À traiter', note: 'Ce qui attend une action : demandes d’accès aux équipes en attente, signalements, messages reçus.' },
+  { id: 'people', label: 'Personnes', note: 'Tous les comptes. Touche un compte pour voir et modifier au même endroit ses rôles dans les clubs, ses équipes, ses enfants ; bannir ou supprimer.' },
+  { id: 'clubs', label: 'Clubs', note: 'Les clubs (admins, invitations, ouvrir l’Espace Club) et les équipes (Jeunes ou Seniors, nommer un coach).' },
+  { id: 'content', label: 'Contenus', note: 'Publications masquées (modération, signalement, retrait demandé par un parent).' },
+  { id: 'settings', label: 'Réglages', note: 'Publication sur YouTube et musique des Moments. La clé IA est dans Coûts.' },
+  { id: 'costs', label: 'Coûts', note: 'Limites gratuites, frais du mois, IA (clé, modèles, budget) et statistiques Cloudflare.' },
+];
+/** Nombre de choses à traiter (demandes en attente, signalements ouverts, messages non lus) pour la pastille de la rubrique */
+function useTodoCount(on: boolean) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    Promise.all([
+      D.getDocs(D.query(D.collectionGroup(D.db, 'members'), D.where('status', '==', 'pending'))).then((x) => x.size).catch(() => 0),
+      D.openReports().then((x) => x.length).catch(() => 0),
+      api<SupportThread[]>('/admin/support', {}).then((x) => x.filter((m) => m.unread_admin).length).catch(() => 0),
+    ]).then((l) => setN(l.reduce((a, b) => a + b, 0)));
+  }, [on]);
+  return n;
 }
 /** Demandes d'accès en attente, toutes équipes confondues (utile tant qu'une équipe n'a pas de responsable). */
 function Requests() {
@@ -33,7 +77,7 @@ function Requests() {
     return s.docs.map((d) => d.data() as D.Membership);
   }, []);
   if (!data) return <Skeleton />;
-  if (!data.length) return <Empty ill="checkCircle" title={t('Aucune demande en attente')} />;
+  if (!data.length) return <p className="muted mod-none">✓ {t('Aucune demande en attente')}</p>;
   const act = async (f: () => Promise<unknown>) => { await f(); reload(); };
   return (
     <div className="group">{data.map((m) => { const e = idx.data?.get(m.teamId); return (
@@ -50,7 +94,7 @@ function Requests() {
 function Reports() {
   const { data, reload } = useAsync(D.openReports, []);
   if (!data) return <Skeleton />;
-  if (!data.length) return <Empty ill="checkCircle" title={t('Aucun signalement ouvert')} />;
+  if (!data.length) return <p className="muted mod-none">✓ {t('Aucun signalement ouvert')}</p>;
   return <>{data.map((r) => <Report key={r.id} r={r} done={reload} />)}</>;
 }
 /** Signalement d'un commentaire : postId = « c~{fil}~{commentaire} » */
@@ -202,7 +246,7 @@ function Clubs() {
         <p className="muted" style={{ fontSize: 13 }}>{t('L’admin du club invite ensuite lui-même ses coachs, joueurs et parents (ou partage le QR code des équipes).')}</p>
         <button className="btn small secondary mt" onClick={async () => {
           // Super admin : on entre dans l'Espace Club de ce club comme son admin, sans s'ajouter de rôle
-          try { sessionStorage.setItem('espace-gerer', String(sel.id)); } catch { /* */ }
+          try { for (const st of [sessionStorage, localStorage]) st.setItem('espace-gerer', String(sel.id)); sessionStorage.removeItem('espace-voir'); } catch { /* */ }
           location.hash = '/espace';
         }}>{t('Gérer ce club dans l’Espace Club')} ›</button>
       </div>}
@@ -377,7 +421,7 @@ function Support() {
   return (
     <>
       <label className="hstack" style={{ margin: '0 4px 10px', fontSize: 14 }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t('Afficher aussi les conversations traitées')}</label>
-      {!m.data?.length ? <Empty ill="mail" title={t('Aucun message')} /> : (
+      {!m.data?.length ? <p className="muted mod-none">✓ {t('Aucun message')}</p> : (
         <div className="group">
           {m.data.map((x) => (
             <button key={x.id} className="row" onClick={() => setOpen(x.id)}>

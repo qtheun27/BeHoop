@@ -1,8 +1,11 @@
 // Client du Worker Cloudflare (media.behoop.be) : authentifié par le jeton Firebase.
 import { auth } from './firebase';
 import { WORKER_URL, USE_EMULATOR } from './config';
+import { previewOn, blocked } from './preview';
 
 export async function api<T = unknown>(path: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
+  // Aperçu « Voir comme » de l'Espace Club : rien n'est envoyé qui modifierait des données
+  if (previewOn() && /^\/(club|notify|clip|upload)\b/.test(path)) return blocked();
   const token = await auth.currentUser?.getIdToken();
   const r = await fetch(`${WORKER_URL}/api${path}`, {
     method, credentials: 'include',
