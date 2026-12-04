@@ -16,7 +16,8 @@ import { NextGame, Roster, TeamCamp, fmtDay } from './Team';
 import { pendingOf } from './Validate';
 import { SeasonImport } from './SeasonImport';
 import { TeamDash } from './TeamDash';
-import { StatBoard, boardRows } from './StatBoard';
+import { StatBoard, boardRows, Ovr } from './StatBoard';
+import { playerRatings, teamRating } from './ratings';
 import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
 import { PlayerCardNba } from './StatBoard';
 import { TH0, thOf, type Th } from './thresholds';
@@ -195,6 +196,14 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
   const record = played.length ? { w: wins, l: played.length - wins } : undefined;
   const board = useMemo(() => boardRows(players, season, sheets, roster, (id) => k.team(id)?.cat), [players, season, sheets, roster]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = useAsync(() => teamSettingsOf(teamId), [teamId]), th = set.data?.th ?? TH0;
+  // Notes sur 100 : coachs de l'équipe, admins du club et super admin (jamais dans BeHoop)
+  const staff = canEdit || k.me?.role === 'super_admin' || k.me?.role === 'club_admin';
+  const cat = k.team(teamId)?.cat;
+  const ratings = useAsync(() => (staff ? playerRatings(all, roster, cat) : Promise.resolve(undefined)), [all, roster, cat, staff]);
+  const tr = useAsync(() => (staff ? teamRating(teamId) : Promise.resolve(null)), [teamId, staff]);
+  const seg = <div className="seg mini" role="tablist">
+        <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
+        <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>;
   const photos = useAsync(() => (canEdit || k.me?.role === 'super_admin' ? photosOf(players.map((p) => p.id)) : Promise.resolve({} as Record<string, string>)), [players.map((p) => p.id).join()]);
   const linkUi = <>
       {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
@@ -206,16 +215,19 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
     <>
       {scopeUi}
       {linkUi}
-      {rows.length > 0 && <StatBoard rows={board} per={per} th={th} photos={photos.data ?? undefined} left={<div className="seg mini" role="tablist">
-        <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
-        <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>} />}
+      {rows.length > 0 && <StatBoard mode="cartes" rows={board} ratings={ratings.data ?? undefined} per={per} th={th} photos={photos.data ?? undefined} left={seg} />}
     </>
   );
   return (
     <>
       {scopeUi}
+      {tr.data && <TeamRatingCard r={tr.data} cat={cat} />}
       <TeamDash sheets={sheets} record={record} th={th} />
-      <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
+      {rows.length > 0 && <>
+        <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
+        <StatBoard mode="tableau" rows={board} ratings={ratings.data ?? undefined} per={per} th={th} left={seg} />
+      </>}
+      <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Détail match par match')} ›</a></p>
       {unlinked.length === 0 && canEdit && names.length > 0 && <button className="btn small ghost" onClick={() => setLink(true)}>{t('Relier les noms des feuilles aux fiches')}</button>}
       {linkUi}
       {!sheets.length && <Empty ill="stats" title={t('Pas encore de stats')} text={t('Tiens la feuille de stats d’un match (onglet Matchs) ou importe ton fichier de la saison : les stats arrivent ici.')} />}
@@ -231,6 +243,24 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
         <small>{t('Ton fichier de suivi de la saison (Excel, PDF, photo…) : tous les matchs d’un coup.')}</small></span><span className="chev">›</span></button>}
       {bulk && <SeasonImport teamId={teamId} games={games.data ?? []} sheets={sheets} onClose={() => setBulk(false)} onDone={() => { setBulk(false); reload(); }} />}
     </>
+  );
+}
+
+/** Note de l'équipe : rang réel dans sa catégorie, d'après les résultats officiels */
+function TeamRatingCard({ r, cat }: { r: import('../lib/data').TeamRating; cat?: string }) {
+  return (
+    <section className="card sp team-ovr">
+      <Ovr v={r.r} label="Équipe" />
+      <div className="grow">
+        <b>{t('Note de l’équipe')}</b>
+        <small>{t('Rang réel parmi les {n} équipes {c} : mieux que {r} % d’entre elles.', { n: r.n, c: cat ?? '', r: r.r })}</small>
+        <div className="tovr-bars">
+          <span><i style={{ width: `${r.v}%` }} /></span><em>{t('Victoires')} · {r.w}/{r.gp} · {r.v}</em>
+          <span><i style={{ width: `${r.e}%` }} /></span><em>{t('Écart de points')} · {r.d > 0 ? '+' : ''}{r.d}/{t('match')} · {r.e}</em>
+        </div>
+        <small className="muted">{t('Résultats officiels du championnat (pas les coupes). Mise à jour deux fois par jour.')}</small>
+      </div>
+    </section>
   );
 }
 

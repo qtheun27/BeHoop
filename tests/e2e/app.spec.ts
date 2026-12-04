@@ -469,3 +469,38 @@ test('Vie du club : le coach demande des bénévoles, le parent s’inscrit ; l�
   const f = await dl;
   expect(f.suggestedFilename()).toMatch(/^membres-.*\.csv$/);
 });
+
+test('Espace Club : tri des cartes, tableau dans Collectif et notes sur 100 (staff seulement)', async ({ page }) => {
+  // Émulateur seulement : 30 joueurs de référence dans la catégorie (U14 garçons), comme si plusieurs clubs avaient des feuilles
+  const { buildRefs } = await import('../../shared/rating');
+  const { admin } = await import('../../ops/lib/admin');
+  const list = Array.from({ length: 30 }, (_, i) => ({ pts: i / 2, reb: i / 5, pd: i / 10, in: i / 10, ct: i / 20, bp: 3 - i / 15, adr: 0.2 + i / 100 }));
+  await admin().db.doc('ratingRefs/U14-G').set({ ...buildRefs(list), at: Date.now() });
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/equipe/51656'); await ready(page);
+  await page.getByRole('tab', { name: 'Joueurs' }).click();
+  // Pas de tableau dans Joueurs : des cartes, triables
+  await expect(page.locator('.stat-table')).toHaveCount(0);
+  await page.getByLabel('Trier par').selectOption('pts');
+  const pts = await page.locator('.pcard .pc-kpis div:first-child b').allInnerTexts();
+  expect(pts.map(Number)).toEqual([...pts.map(Number)].sort((a, b) => b - a));
+  // Note sur 100 : à partir de 3 matchs avec feuille, comparée à la catégorie
+  // (d'autres tests importent des matchs : on compte les joueurs à 3 matchs ou plus au moment du test)
+  await page.locator('.pcard').first().waitFor();
+  const mj = (await page.locator('.pcard .pc-head small').allInnerTexts()).map((x) => Number(x.match(/(\d+) MJ/)?.[1] ?? 0));
+  const rated = mj.filter((g) => g >= 3).length;
+  expect(rated).toBeGreaterThan(0);
+  if (rated) await expect(page.locator('.pcard .ovr').first()).toBeVisible();
+  if (rated) await expect(page.getByText(/parmi 30 joueurs de la même catégorie/).first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Collectif' }).click();
+  await expect(page.locator('table.stat-table.k2')).toBeVisible();
+  if (rated) await expect(page.locator('table.k2 td .ovr').first()).toBeVisible();
+  if (rated) await expect(page.locator('table.k2 th', { hasText: 'Note' })).toBeVisible();
+});
+
+test('Notes sur 100 : jamais dans BeHoop (parent)', async ({ page }) => {
+  await login(page, 'parent');
+  await page.goto('/app/#/stats-saison/51656'); await ready(page);
+  await expect(page.getByRole('tab', { name: 'Léo' })).toBeVisible();
+  await expect(page.locator('.ovr')).toHaveCount(0);
+});

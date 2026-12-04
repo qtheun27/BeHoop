@@ -1000,6 +1000,13 @@ service cloud.firestore {
         && (!('th' in request.resource.data) || seuilsOk(request.resource.data.th))
         && request.resource.data.by == uid();
     }
+    // Références anonymes des notes de joueurs (ops/rating-refs.ts) : listes de valeurs triées par catégorie, sans nom.
+    // Lues seulement par les coachs, les admins de club et le super admin (notes visibles dans l'Espace Club uniquement).
+    match /ratingRefs/{cat} {
+      allow get: if estSuperAdmin() || (connecte() && (monRole() in ['coach', 'club_admin']
+        || monProfil().get('coach_team_ids', []).size() > 0 || monProfil().get('admin_club_ids', []).size() > 0));
+      allow list, write: if false;
+    }
     match /teamStats/{teamId} {
       allow read: if signedIn() && teamId.matches('[0-9]+') && (statsStaff(int(teamId)) || (isMember(int(teamId)) && teamStatsOn(int(teamId))));
       allow write: if false;

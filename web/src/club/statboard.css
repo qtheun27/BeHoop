@@ -38,3 +38,44 @@
 .id-photo .id-ph { display: grid; place-items: center; background: var(--fill, rgba(0,0,0,.06)); color: var(--text2); }
 .id-photo .btn.disabled { opacity: .5; pointer-events: none; }
 .hero-photo { width: 56px; height: 56px; border-radius: 16px; object-fit: cover; border: 2px solid rgba(255,255,255,.6); }
+/* Tri des cartes */
+.sb-sort { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text2); }
+.sb-sort select { appearance: none; -webkit-appearance: none; min-height: 32px; padding: 0 30px 0 12px; border-radius: 999px; border: 1px solid var(--glass-border, rgba(127,127,127,.3)); color: var(--text); font: 600 13.5px/1 inherit; max-width: 62vw;
+  background: var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center; }
+/* Note sur 100 (pastille façon carte de jeu : bronze, argent, or, élite) */
+.ovr { flex: none; display: inline-grid; align-content: center; justify-items: center; width: 50px; height: 56px; clip-path: polygon(50% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%); color: #fff; line-height: 1; }
+.ovr b { font: 400 23px/1 Anton, Impact, sans-serif; letter-spacing: .02em; }
+.ovr small { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; margin-top: 2px; opacity: .85; }
+.ovr.sm { width: 32px; height: 36px; vertical-align: middle; }
+.ovr.sm b { font-size: 15px; }
+.ovr.bronze { background: linear-gradient(160deg, #e6a874, #8a4b22); }
+.ovr.silver { background: linear-gradient(160deg, #f4f6fa, #8f99ad); color: #18202f; }
+.ovr.gold { background: linear-gradient(160deg, #ffe892, #c58d12); color: #362300; }
+.ovr.elite { background: linear-gradient(150deg, #7af0ff, #7b3cff 55%, #ff4fd8); }
+.ovr-legend { font-size: 12.5px; }
+.team-ovr { display: flex; gap: 14px; align-items: center; }
+.team-ovr .grow { display: grid; gap: 4px; min-width: 0; }
+.team-ovr .grow > small { font-size: 13px; color: var(--text2); }
+.team-ovr > .ovr { width: 70px; height: 80px; }
+.team-ovr > .ovr b { font-size: 32px; }
+.tovr-bars { display: grid; gap: 3px; margin: 4px 0; }
+.tovr-bars span { height: 6px; border-radius: 3px; background: var(--fill, rgba(127,127,127,.15)); overflow: hidden; }
+.tovr-bars span i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+:root[data-space="work"] .tovr-bars span i { background: var(--volt); }
+.tovr-bars em { font-style: normal; font-size: 12px; color: var(--text2); margin-bottom: 3px; }
+.team-card .ovr { position: absolute; right: 10px; top: 10px; z-index: 1; }
+.team-card:has(.ovr) b, .team-card:has(.ovr) small { padding-right: 40px; }
+/* Tableau des joueurs façon jeu vidéo (Espace Club › Collectif) */
+.k2-wrap { padding: 4px 0; border-radius: 18px; background: linear-gradient(180deg, #121c44, #070c1f); border: 1px solid rgba(200,245,60,.2); box-shadow: 0 10px 30px rgba(5,10,30,.25); }
+.stat-table.k2 { color: #dfe6ff; }
+.stat-table.k2 th { padding: 11px 8px; font: 400 13px/1 Anton, Impact, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--volt, #c8f53c); background: #0f1838; border-bottom: 1px solid rgba(200,245,60,.28); }
+.stat-table.k2 td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.stat-table.k2 tbody tr:nth-child(even) td { background: rgba(255,255,255,.03); }
+.stat-table.k2 tbody tr:hover td { background: rgba(200,245,60,.08); }
+.stat-table.k2 th:first-child, .stat-table.k2 td:first-child { width: 44px; min-width: 44px; max-width: 44px; text-align: center; background: #0d1533; z-index: 1; }
+.stat-table.k2 th:nth-child(2), .stat-table.k2 td:nth-child(2) { position: sticky; left: 44px; z-index: 1; background: #0d1533; text-align: left; max-width: 150px; overflow: hidden; text-overflow: ellipsis; box-shadow: 6px 0 10px -6px rgba(0,0,0,.6); }
+.stat-table.k2 a { color: #fff; font-weight: 600; }
+.stat-table.k2 td b { color: #fff; }
+.stat-table.k2 td.lead { color: var(--volt, #c8f53c); font-weight: 800; text-shadow: 0 0 12px rgba(200,245,60,.45); }
+.stat-table.k2 td.lead b { color: inherit; }
+.k2-num { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 4px; border-radius: 8px; font: 400 15px/1 Anton, Impact, sans-serif; color: #fff; background: linear-gradient(135deg, #1d2a6b, #3355ff); }

@@ -3,7 +3,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSession } from '../lib/session';
 import { t, tn } from '../lib/i18n';
-import { loadClub, loadIndex, type Game } from '../lib/data';
+import { loadClub, loadIndex, loadRatings, type Game } from '../lib/data';
+import { Ovr } from './StatBoard';
 import { Skeleton, Empty, Avatar, Loader, useWide, Logo, LangSwitch, useAsync, Sheet } from '../ui/kit';
 import { api } from '../lib/api';
 import { HelpSheet } from '../ui/Help';
@@ -457,6 +458,11 @@ function AdminHome({ others }: { others: string[] }) {
   const inv = useAsync(() => A.invitationsOf(k.me!.club_id), [k.me?.club_id]);
   const us = useAsync(() => A.usersOf(k.me!.club_id), [k.me?.club_id]);
   const n = (r: A.Role) => (us.data ?? []).filter((u) => u.role === r).length;
+  // Note du club : moyenne des notes de ses équipes (résultats officiels, chacune dans sa catégorie)
+  const rt = useAsync(() => loadRatings().catch(() => null), []);
+  const tr = (id: string) => rt.data?.teams[id];
+  const rated = k.teamIds.map(tr).filter((x): x is NonNullable<typeof x> => !!x);
+  const club = rated.length ? Math.round(rated.reduce((a, b) => a + b.r, 0) / rated.length) : null;
   return (
     <>
       <a className="admin-card" href="#/espace/club">
@@ -466,8 +472,14 @@ function AdminHome({ others }: { others: string[] }) {
         </div>
         <span className="btn small volt">{t('Gérer le club')} ›</span>
       </a>
+      {club !== null && <section className="card sp team-ovr mt">
+        <Ovr v={club} label="Club" />
+        <div className="grow"><b>{t('Note du club')}</b>
+          <small>{t('Moyenne des notes de {n} équipes sur {m} : chaque équipe est classée par ses résultats officiels parmi les équipes de sa catégorie.', { n: rated.length, m: k.teamIds.length })}</small>
+          <small className="muted">{t('Les notes des joueurs sont dans chaque équipe (Joueurs et Collectif).')}</small></div>
+      </section>}
       <h3 className="group-title mt">{k.coachTeamIds.length ? t('Autres équipes du club') : t('Équipes')}</h3>
-      <div className="team-cards">{others.map((id) => k.team(id)).filter((tm): tm is NonNullable<typeof tm> => !!tm).map((tm) => <a key={tm.id} className="team-card" href={`#/espace/equipe/${tm.id}`}><b>{tm.cat}</b><small>{tm.name !== tm.cat ? tm.name : ''}</small></a>)}</div>
+      <div className="team-cards">{others.map((id) => k.team(id)).filter((tm): tm is NonNullable<typeof tm> => !!tm).map((tm) => <a key={tm.id} className="team-card" href={`#/espace/equipe/${tm.id}`}>{tr(String(tm.id)) && <Ovr v={tr(String(tm.id))!.r} small />}<b>{tm.cat}</b><small>{tm.name !== tm.cat ? tm.name : ''}</small></a>)}</div>
     </>
   );
 }

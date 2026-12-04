@@ -63,6 +63,16 @@ jobs:
         run: npx tsx ops/build-app-data.ts
         continue-on-error: true
 
+      - name: Notes des équipes (classements officiels → app-data/ratings.json)
+        run: npx tsx ops/build-ratings.ts
+        continue-on-error: true
+
+      - name: Références anonymes des notes de joueurs (Firestore ratingRefs)
+        run: npx tsx ops/rating-refs.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        continue-on-error: true
+
       - name: Actualités basket
         run: npx tsx ops/news.ts
         continue-on-error: true

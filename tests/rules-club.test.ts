@@ -563,3 +563,24 @@ describe('Bénévoles et documents du club', () => {
     await assertSucceeds(getDocs(query(collection(as('parent'), 'clubDocs'), where('club_id', '==', 'c1'))));
   });
 });
+
+describe('Notes : références anonymes (ratingRefs)', () => {
+  it('coachs, admins de club et super admin seulement ; jamais écrites par l’appli', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'ratingRefs', 'U14-G'), { n: 30, m: { pts: [1, 2] }, c: [10, 20] });
+      await setDoc(doc(db, 'users', 'parent'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'joueur'), { role: 'player', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'multi'), { role: 'parent', club_id: 'c1', coach_team_ids: ['t1'] });
+    });
+    await assertSucceeds(getDoc(doc(as('coach'), 'ratingRefs', 'U14-G')));
+    await assertSucceeds(getDoc(doc(as('admin'), 'ratingRefs', 'U14-G')));
+    await assertSucceeds(getDoc(doc(as('multi'), 'ratingRefs', 'U14-G')));
+    await assertSucceeds(getDoc(doc(env.authenticatedContext('sa', { email: 'q.theuninck@gmail.com', email_verified: true }).firestore(), 'ratingRefs', 'U14-G')));
+    await assertFails(getDoc(doc(as('parent'), 'ratingRefs', 'U14-G')));
+    await assertFails(getDoc(doc(as('joueur'), 'ratingRefs', 'U14-G')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'ratingRefs', 'U14-G')));
+    await assertFails(getDocs(collection(as('coach'), 'ratingRefs')));
+    await assertFails(setDoc(doc(as('admin'), 'ratingRefs', 'U14-G'), { n: 1 }));
+  });
+});
