@@ -357,7 +357,23 @@ function Roster({ st, keeper, staff, teamId, clubSpace, onSave }: { st: LiveStat
   const [r, setR] = useState<RosterPlayer[]>(st.roster);
   const [n, setN] = useState(''), [name, setName] = useState('');
   const [link, setLink] = useState<string | null>(null);
+  const [ed, setEd] = useState<{ k: string; n: string; name: string } | null>(null);
   const num = useRef<HTMLInputElement>(null);
+  const canEdit = keeper || staff;
+  // Corriger le numéro ou le prénom : même clé, donc les stats déjà notées restent à ce joueur
+  const saveEdit = async () => {
+    if (!ed) return;
+    const cur = r.find((p) => p.k === ed.k), nn = ed.n.trim().slice(0, 3), nm = ed.name.trim().slice(0, 30);
+    if (!cur || (!nn && !nm)) return;
+    try {
+      await save(r.map((p) => (p.k === ed.k ? { ...p, n: nn, name: nm } : p))); setEd(null);
+      // Fiche du club reliée : son numéro suit (coach, admin du club)
+      if (cur.pid && nn !== cur.n) await A.updatePlayer(cur.pid, { numero: nn }).catch(() => {});
+      // Feuille déjà publiée : la ligne vue par le joueur et ses parents suit aussi (celui qui tient la feuille)
+      if (st.status === 'final' && keeper) await D.setDoc(D.doc(D.db, 'statLines', `${st.gameId}_${teamId}_${ed.k}`), { n: nn, name: nm }, { merge: true }).catch(() => {});
+      s.toast(t('Enregistré.'));
+    } catch { s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); }
+  };
   useEffect(() => setR(st.roster), [st.roster]);
   const members = useAsync(async () => (staff ? (await D.teamMembersList(teamId)).filter((m) => m.status === 'accepted') : []), [teamId, staff]);
   const save = async (next: RosterPlayer[]) => {
@@ -384,11 +400,16 @@ function Roster({ st, keeper, staff, teamId, clubSpace, onSave }: { st: LiveStat
   const mname = (u: string) => { const m = members.data?.find((x) => x.uid === u); return m ? `${m.displayName ?? '?'}${m.child ? ` (${m.child})` : ''}` : '…'; };
   return (
     <>
-      <p className="muted" style={{ fontSize: 14 }}>{t('Numéro et prénom suffisent. L’effectif est gardé pour les prochains matchs de l’équipe.')}{staff ? ` ${t('Relie chaque joueur à son compte ou à celui de ses parents : ils verront ses stats, et seulement les siennes.')}` : ''}</p>
+      <p className="muted" style={{ fontSize: 14 }}>{t('Numéro et prénom suffisent. L’effectif est gardé pour les prochains matchs de l’équipe.')}{canEdit ? ` ${t('Crayon : corriger un numéro ou un prénom, ses stats restent les siennes.')}` : ''}{staff ? ` ${t('Relie chaque joueur à son compte ou à celui de ses parents : ils verront ses stats, et seulement les siennes.')}` : ''}</p>
       {r.map((p) => <div key={p.k} className="card sp">
-        <div className="hstack"><b style={{ width: 40 }}>#{p.n}</b><span style={{ flex: 1, minWidth: 0 }}>{p.name}{p.pid ? ' · ' + t('fiche club') : ''}</span>
+        {ed?.k === p.k ? <div className="hstack">
+          <input className="field" style={{ width: 70 }} inputMode="numeric" aria-label={t('Numéro')} value={ed.n} onChange={(e) => setEd({ ...ed, n: e.target.value })} />
+          <input className="field" style={{ flex: 1 }} aria-label={t('Prénom')} value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && saveEdit()} />
+          <button className="btn small" onClick={saveEdit}>{t('OK')}</button><button className="btn small ghost" onClick={() => setEd(null)} aria-label={t('Annuler')}><Ico n="close" /></button></div>
+        : <div className="hstack"><b style={{ width: 40 }}>#{p.n}</b><span style={{ flex: 1, minWidth: 0 }}>{p.name}{p.pid ? ' · ' + t('fiche club') : ''}</span>
+          {canEdit && <button className="btn small ghost" onClick={() => setEd({ k: p.k, n: p.n, name: p.name })} aria-label={t('Modifier {n}', { n: p.name || p.n })}><Ico n="edit" /></button>}
           {staff && <button className="btn small ghost" onClick={() => setLink(link === p.k ? null : p.k)}>{t('Relier')}{p.uids?.length ? ` (${p.uids.length})` : ''}</button>}
-          {keeper && !used(p.k) && <button className="btn small ghost" onClick={() => save(r.filter((x) => x.k !== p.k))} aria-label={t('Retirer')}><Ico n="close" /></button>}</div>
+          {keeper && !used(p.k) && <button className="btn small ghost" onClick={() => save(r.filter((x) => x.k !== p.k))} aria-label={t('Retirer')}><Ico n="close" /></button>}</div>}
         {p.uids?.length && link !== p.k ? <div className="muted" style={{ fontSize: 13 }}>{p.uids.map(mname).join(', ')}</div> : null}
         {link === p.k && <div className="chips wrap mt">{(members.data ?? []).map((m) => <button key={m.uid} className={`chip${(p.uids ?? []).includes(m.uid) ? ' on' : ''}`} onClick={() => toggleUid(p.k, m.uid)}>{m.displayName ?? '?'}{m.child ? ` (${m.child})` : ''}</button>)}
           {!members.data?.length && <span className="muted">{t('Aucun membre accepté dans l’équipe.')}</span>}</div>}

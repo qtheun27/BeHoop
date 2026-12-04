@@ -30,7 +30,7 @@ export function spacesOf(u: ClubUser | null): Record<string, Space> {
   if (u?.club_id && u.role) out[`${u.club_id}~${u.role}`] = { club_id: u.club_id, role: u.role, club_name: u.club_name, team_ids: u.team_ids };
   return out;
 }
-export interface Player { id: string; club_id: string; team_id: string | null; account_uid: string; parent_uids: string[]; prenom: string; nom: string }
+export interface Player { id: string; club_id: string; team_id: string | null; account_uid: string; parent_uids: string[]; prenom: string; nom: string; /** numéro de maillot (prime sur celui des feuilles) */ numero?: string }
 export interface Invitation { email: string; role: Role; club_id: string; club_name?: string; team_id?: string | null; status: 'pending' | 'used'; created_at?: unknown }
 /** Un bloc de la séance préparée : exercice de la bibliothèque (d:), du Hoop Camp (h:), du club (c:) ou libre ; durée choisie par le coach */
 export interface PlanItem { key: string; ref?: string; title: string; min: number; note?: string }
@@ -96,7 +96,7 @@ export const addPlayer = (clubId: string, teamId: string | null, prenom: string,
 export const addPlayerCard = (clubId: string, teamId: string | null, uid: string, prenom: string) =>
   setDoc(doc(db, 'players', `${uid}_${clubId}`), { club_id: clubId, team_id: teamId, account_uid: uid, parent_uids: [], prenom, nom: '', created_at: serverTimestamp() });
 export const movePlayer = (id: string, teamId: string | null) => updateDoc(doc(db, 'players', id), { team_id: teamId });
-export const updatePlayer = (id: string, p: Partial<Pick<Player, 'prenom' | 'nom'>>) => updateDoc(doc(db, 'players', id), p);
+export const updatePlayer = (id: string, p: Partial<Pick<Player, 'prenom' | 'nom' | 'numero'>>) => updateDoc(doc(db, 'players', id), p);
 export const deletePlayer = async (id: string) => { await deleteIdentity(id); return deleteDoc(doc(db, 'players', id)); };
 /** Lie le parent connecté à la fiche d'un enfant du club qui n'a ni compte ni parent (règle players.update) */
 export async function linkChild(me: ClubUser, playerId: string) {

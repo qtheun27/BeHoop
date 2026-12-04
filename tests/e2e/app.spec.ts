@@ -247,3 +247,18 @@ test('Stats BeHoop : le parent voit son enfant à part, et l’équipe sans noms
   await expect(page.getByText('Pts / match')).toBeVisible();
   await expect(page.getByText('Noah')).toHaveCount(0);
 });
+
+test('Numéro : corrigé dans l’effectif d’une feuille et sur la fiche joueur', async ({ page }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/stats/6357-465464'); await ready(page);
+  await page.getByRole('tab', { name: 'Effectif' }).click();
+  await page.getByRole('button', { name: 'Modifier Tom' }).click();
+  await page.getByLabel('Numéro').first().fill('10');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.getByText('#10')).toBeVisible();
+  await page.goto('/app/#/espace/joueur/leo');
+  await page.getByText('Date de naissance : pas renseignée').click();
+  await page.getByLabel('Numéro de maillot').fill('5');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('#5 Léo D.')).toBeVisible();
+});

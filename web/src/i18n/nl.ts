@@ -2206,4 +2206,7 @@ export const NL: Record<string, string> = {
   "Valeurs par défaut": "Standaardwaarden",
   "Jauges des tirs : réussite de la saison. Vert : bonne ; bleu : correcte ; orange : à travailler (repères du coach).": "Schietmeters: rendement van het seizoen. Groen: goed; blauw: correct; oranje: werkpunt (drempels van de coach).",
   "MJ : matchs joués (avec au moins une action notée ou du temps de jeu). Par match : divisé par les matchs joués. Les pourcentages portent sur toute la saison, seulement sur les matchs où les tirs ratés ont été notés. Eff : efficacité (points + rebonds + passes + interceptions + contres − tirs ratés − balles perdues), moyenne sur les matchs joués où les tirs ratés ont été notés.": "GW: gespeelde wedstrijden (met minstens één genoteerde actie of speeltijd). Per wedstrijd: gedeeld door de gespeelde wedstrijden. De percentages gelden voor het hele seizoen, alleen voor de wedstrijden waarin de gemiste schoten zijn genoteerd. Eff: efficiëntie (punten + rebounds + assists + onderscheppingen + blocks − gemiste schoten − balverlies), gemiddelde over de gespeelde wedstrijden waarin de gemiste schoten zijn genoteerd.",
+  "Numéro de maillot": "Rugnummer",
+  "Crayon : corriger un numéro ou un prénom, ses stats restent les siennes.": "Potlood: een nummer of voornaam verbeteren, zijn statistieken blijven de zijne.",
+  "Modifier {n}": "{n} wijzigen",
 };

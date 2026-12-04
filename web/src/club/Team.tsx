@@ -63,7 +63,7 @@ export function Roster({ teamId, players, reload, canEdit, season }: { teamId: s
       <div className="group">
         {players.sort((a, b) => playerName(a).localeCompare(playerName(b))).map((p) => (
           <a key={p.id} className="row" href={`#/espace/joueur/${p.id}`}>
-            <span className="grow"><span className="nm">{playerName(p)}</span><span className="sub">{season?.get(p.id) ? `${t('{p} pts / match', { p: (season.get(p.id)!.tot.pts / season.get(p.id)!.gp).toFixed(1).replace('.0', '') })} · ${tn(season.get(p.id)!.gp, '{n} match', '{n} matchs')} · ` : ''}{p.account_uid ? t('a son compte') : p.parent_uids.length ? t('géré par un parent') : t('sans compte')}</span>
+            <span className="grow"><span className="nm">{p.numero ? `#${p.numero} ` : ''}{playerName(p)}</span><span className="sub">{season?.get(p.id) ? `${t('{p} pts / match', { p: (season.get(p.id)!.tot.pts / season.get(p.id)!.gp).toFixed(1).replace('.0', '') })} · ${tn(season.get(p.id)!.gp, '{n} match', '{n} matchs')} · ` : ''}{p.account_uid ? t('a son compte') : p.parent_uids.length ? t('géré par un parent') : t('sans compte')}</span>
               {(cs(p.id) === 'expired' || cs(p.id) === 'soon') && <span className="sub" style={{ color: certColor[cs(p.id)], fontWeight: 600 }}>{certText(ids.data?.[p.id]?.cert_until)}</span>}</span>
             <span className="chev">›</span>
           </a>

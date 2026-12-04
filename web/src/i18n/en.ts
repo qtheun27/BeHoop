@@ -2206,4 +2206,7 @@ export const EN: Record<string, string> = {
   "Valeurs par défaut": "Default values",
   "Jauges des tirs : réussite de la saison. Vert : bonne ; bleu : correcte ; orange : à travailler (repères du coach).": "Shooting gauges: season shooting rate. Green: good; blue: fine; orange: to work on (coach’s thresholds).",
   "MJ : matchs joués (avec au moins une action notée ou du temps de jeu). Par match : divisé par les matchs joués. Les pourcentages portent sur toute la saison, seulement sur les matchs où les tirs ratés ont été notés. Eff : efficacité (points + rebonds + passes + interceptions + contres − tirs ratés − balles perdues), moyenne sur les matchs joués où les tirs ratés ont été notés.": "GP: games played (with at least one recorded action or playing time). Per game: divided by games played. Percentages cover the whole season, only games where missed shots were recorded. Eff: efficiency (points + rebounds + assists + steals + blocks − missed shots − turnovers), averaged over games played where missed shots were recorded.",
+  "Numéro de maillot": "Jersey number",
+  "Crayon : corriger un numéro ou un prénom, ses stats restent les siennes.": "Pencil: fix a number or first name, their stats stay theirs.",
+  "Modifier {n}": "Edit {n}",
 };

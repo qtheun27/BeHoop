@@ -30,7 +30,8 @@ export function boardRows(players: A.Player[], season: Map<string, PlayerSeason>
     const s = season.get(p.id);
     if (!s) return [];
     const name = p.card ? playerName(p.card) : p.prenom, cat = p.guest ? catOf?.(roster.guests![p.id]) : undefined;
-    return [{ ...rowOf(p.id, name, p.prenom || name, num.get(p.id) ?? '', s), badge: p.guest ? `${cat ?? t('autre équipe')} ↑` : undefined, guest: p.guest }];
+    // Numéro : celui de la fiche joueur s'il est rempli, sinon celui de la dernière feuille
+    return [{ ...rowOf(p.id, name, p.prenom || name, p.card?.numero || num.get(p.id) || '', s), badge: p.guest ? `${cat ?? t('autre équipe')} ↑` : undefined, guest: p.guest }];
   });
 }
 /** Une ligne du tableau à partir du cumul de la saison d'un joueur */

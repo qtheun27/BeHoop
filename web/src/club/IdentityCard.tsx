@@ -47,7 +47,7 @@ export function IdentityCard({ pl, canEdit, onRenamed, photo, onPhoto }: { pl: A
           {photo && <button className="btn small ghost" disabled={busy} onClick={remove}>{t('Retirer')}</button>}</span>}
       </div>
       <button className="row" disabled={!canEdit} onClick={() => setOpen(true)}>
-        <span className="grow"><span className="nm">{[pl.prenom, pl.nom].filter(Boolean).join(' ')}</span>
+        <span className="grow"><span className="nm">{pl.numero ? `#${pl.numero} ` : ''}{[pl.prenom, pl.nom].filter(Boolean).join(' ')}</span>
           <span className="sub">{x.birth_date ? t('Né(e) le {d}', { d: longDate(x.birth_date) }) : t('Date de naissance : pas renseignée')}{x.birth_place ? ` · ${t('à {l}', { l: x.birth_place })}` : ''}</span>
           <span className="sub" style={{ color: certColor[certState(x.cert_until)], fontWeight: certState(x.cert_until) === 'ok' ? undefined : 600 }}>{certText(x.cert_until)}
             {certState(x.cert_until) === 'soon' ? ` · ${t('à renouveler')}` : ''}</span></span>
@@ -61,14 +61,15 @@ export function IdentityCard({ pl, canEdit, onRenamed, photo, onPhoto }: { pl: A
 
 function IdentitySheet({ pl, cur, onClose, onSaved }: { pl: A.Player; cur: Identity; onClose: () => void; onSaved: (renamed: boolean) => void }) {
   const s = useSession();
-  const [f, setF] = useState({ prenom: pl.prenom ?? '', nom: pl.nom ?? '', birth_date: cur.birth_date ?? '', birth_place: cur.birth_place ?? '', cert_until: cur.cert_until ?? '' });
+  const [f, setF] = useState({ prenom: pl.prenom ?? '', nom: pl.nom ?? '', numero: pl.numero ?? '', birth_date: cur.birth_date ?? '', birth_place: cur.birth_place ?? '', cert_until: cur.cert_until ?? '' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
     setBusy(true);
     try {
-      const renamed = f.prenom.trim() !== (pl.prenom ?? '') || f.nom.trim() !== (pl.nom ?? '');
-      if (renamed) await A.updatePlayer(pl.id, { prenom: f.prenom.trim(), nom: f.nom.trim() });
+      const numero = f.numero.trim().slice(0, 3);
+      const renamed = f.prenom.trim() !== (pl.prenom ?? '') || f.nom.trim() !== (pl.nom ?? '') || numero !== (pl.numero ?? '');
+      if (renamed) await A.updatePlayer(pl.id, { prenom: f.prenom.trim(), nom: f.nom.trim(), numero });
       await saveIdentity(pl.id, f, s.user!.uid);
       s.toast(t('Enregistré.')); onSaved(renamed);
     } catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Accès refusé.')); } finally { setBusy(false); }
@@ -78,6 +79,7 @@ function IdentitySheet({ pl, cur, onClose, onSaved }: { pl: A.Player; cur: Ident
       <div className="form">
         <div className="two"><label className="lbl">{t('Prénom')}<input className="field" maxLength={40} value={f.prenom} onChange={set('prenom')} /></label>
           <label className="lbl">{t('Nom')}<input className="field" maxLength={60} value={f.nom} onChange={set('nom')} /></label></div>
+        <label className="lbl">{t('Numéro de maillot')}<input className="field" style={{ maxWidth: 120 }} inputMode="numeric" maxLength={3} value={f.numero} onChange={set('numero')} /></label>
         <div className="two"><label className="lbl">{t('Date de naissance')}<input className="field" type="date" max={new Date().toISOString().slice(0, 10)} value={f.birth_date} onChange={set('birth_date')} /></label>
           <label className="lbl">{t('Lieu de naissance')}<input className="field" maxLength={80} value={f.birth_place} onChange={set('birth_place')} /></label></div>
         <label className="lbl">{t('Certificat médical valable jusqu’au')}<input className="field" type="date" value={f.cert_until} onChange={set('cert_until')} /></label>
