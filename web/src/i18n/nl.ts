@@ -2144,4 +2144,8 @@ export const NL: Record<string, string> = {
   "Motif (facultatif, vu seulement par les coachs et l’admin du club)": "Reden (optioneel, alleen zichtbaar voor de coaches en de clubbeheerder)",
   "{n} joueur convoqué n’a pas de compte relié (ni joueur ni parent) : pas de notification pour lui.": "{n} opgeroepen speler heeft geen gekoppeld account (speler of ouder): geen melding voor hem.",
   "{n} joueurs convoqués n’ont pas de compte relié (ni joueur ni parent) : pas de notification pour eux.": "{n} opgeroepen spelers hebben geen gekoppeld account (speler of ouder): geen melding voor hen.",
+  "Visibles seulement par les coachs de l’équipe (et par l’administrateur BeHoop, en lecture).": "Alleen zichtbaar voor de coaches van het team (en voor de BeHoop-beheerder, alleen lezen).",
+  "Lecture seule : seuls les coachs de l’équipe écrivent les observations.": "Alleen lezen: enkel de coaches van het team schrijven de observaties.",
+  "Feuille terminée.": "Blad afgerond.",
+  "Modifier la feuille": "Blad wijzigen",
 };

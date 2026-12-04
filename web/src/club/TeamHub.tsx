@@ -60,7 +60,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
   const [scope, setScope] = useScope();
   const fsheets = useMemo(() => (st.data ? st.data.sheets.filter((x) => inScope(x, scope)) : []), [st.data, scope]);
   const season = useMemo(() => (st.data ? seasonByPlayer(fsheets, st.data.roster) : new Map<string, PlayerSeason>()), [st.data, fsheets]);
-  const notes = useNotes(teamId, k.coachTeamIds.includes(teamId));
+  const notes = useNotes(teamId, k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin');
   // Mes équipes d'abord (coach), puis les autres équipes du club (admin)
   const teams = [...k.coachTeamIds, ...k.teamIds.filter((x) => !k.coachTeamIds.includes(x))];
   return (
@@ -121,7 +121,7 @@ function Matches({ teamId, sheets, notes, players, reloadNotes }: { teamId: stri
       <h3 className="group-title mt">{t('Résultats')}</h3>
       {!done.length ? <p className="hint">{t('Aucun match joué pour l’instant.')}</p> : <div className="group">{done.map((g) => <GameRow key={g.id} g={g} teamId={teamId} sheet={sheetOf(g)} staff={!!sheets}
         note={notes ? notes.find((n) => n.gameId === g.id) ?? null : undefined} onNote={() => setObs(g)} />)}</div>}
-      {obs && notes && <MatchNotes g={obs} teamId={teamId} players={players} cur={notes.find((n) => n.gameId === obs.id)} onClose={() => setObs(null)} onSaved={() => { setObs(null); reloadNotes(); }} />}
+      {obs && notes && <MatchNotes ro={!k.coachTeamIds.includes(teamId)} g={obs} teamId={teamId} players={players} cur={notes.find((n) => n.gameId === obs.id)} onClose={() => setObs(null)} onSaved={() => { setObs(null); reloadNotes(); }} />}
     </>
   );
 }
@@ -142,7 +142,7 @@ function GameRow({ g, teamId, sheet, staff, note, onNote }: { g: Game; teamId: s
 }
 
 /** Observations du coach sur un match : sur le match, et pour chaque joueur. Privées : coachs de l'équipe seulement. */
-function MatchNotes({ g, teamId, players, cur, onClose, onSaved }: { g: Game; teamId: string; players: A.Player[]; cur?: CoachNotes; onClose: () => void; onSaved: () => void }) {
+function MatchNotes({ ro, g, teamId, players, cur, onClose, onSaved }: { ro: boolean; g: Game; teamId: string; players: A.Player[]; cur?: CoachNotes; onClose: () => void; onSaved: () => void }) {
   const s = useSession();
   const home = String(g.h) === teamId, opp = home ? g.an : g.hn;
   const [note, setNote] = useState(cur?.note ?? '');
@@ -158,11 +158,12 @@ function MatchNotes({ g, teamId, players, cur, onClose, onSaved }: { g: Game; te
   return (
     <Sheet title={t('Observations')} onClose={onClose}>
       <div className="form">
-        <p className="hint" style={{ marginTop: 0 }}>{fmtDay(g.d)} · {home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })} · {t('Visibles seulement par les coachs de l’équipe.')}</p>
-        <label className="lbl">{t('Sur le match')}<textarea className="field" rows={3} value={note} maxLength={3000} onChange={(e) => setNote(e.target.value)} /></label>
-        {list.map((p) => <label key={p.id} className="lbl">{playerName(p)}<textarea className="field" rows={2} maxLength={600} value={pl[p.id] ?? ''} onChange={(e) => setPl({ ...pl, [p.id]: e.target.value })} /></label>)}
+        <p className="hint" style={{ marginTop: 0 }}>{fmtDay(g.d)} · {home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })} · {t('Visibles seulement par les coachs de l’équipe (et par l’administrateur BeHoop, en lecture).')}</p>
+        <label className="lbl">{t('Sur le match')}<textarea className="field" rows={3} value={note} maxLength={3000} readOnly={ro} onChange={(e) => setNote(e.target.value)} /></label>
+        {list.map((p) => <label key={p.id} className="lbl">{playerName(p)}<textarea className="field" rows={2} maxLength={600} readOnly={ro} value={pl[p.id] ?? ''} onChange={(e) => setPl({ ...pl, [p.id]: e.target.value })} /></label>)}
         {pending > 0 && <p className="hint">{tn(pending, '{n} observation importée attend que son nom soit relié à une fiche (Équipe › Stats).', '{n} observations importées attendent que leur nom soit relié à une fiche (Équipe › Stats).')}</p>}
-        <button className="btn volt" disabled={busy} onClick={save}>{t('Enregistrer')}</button>
+        {ro ? <p className="hint">{t('Lecture seule : seuls les coachs de l’équipe écrivent les observations.')}</p>
+          : <button className="btn volt" disabled={busy} onClick={save}>{t('Enregistrer')}</button>}
       </div>
     </Sheet>
   );
@@ -273,7 +274,8 @@ export function PlayerCard({ pid }: { pid: string }) {
   const days = useAsync(() => A.daysSince(pid, addDays(today(), -28)).catch(() => []), [pid]);
   const [per, setPer] = useState<'moy' | 'tot'>('moy');
   const [scope, setScope] = useScope();
-  const notes = useNotes(teamId, !!teamId && k.coachTeamIds.includes(teamId));
+  const notes = useNotes(teamId, !!teamId && (k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin'));
+  const noteRo = !k.coachTeamIds.includes(teamId);
   const [edit, setEdit] = useState<CoachNotes | null>(null);
   useEffect(() => { if (p.data) document.title = `${playerName(p.data)} · BeHoop`; }, [p.data]);
   if (p.loading) return <Skeleton n={3} />;
@@ -320,10 +322,10 @@ export function PlayerCard({ pid }: { pid: string }) {
         {(() => {
           const mine = notes.data.filter((n) => n.players?.[pid]).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
           return !mine.length ? <p className="hint">{t('Aucune observation. Ajoute-les depuis Équipe › Matchs (bouton ✎ d’un match joué).')}</p>
-            : <div className="group">{mine.map((n) => <button key={n.id} className="row note-row" onClick={() => setEdit(n)}>
-              <span className="grow"><span className="sub">{n.date ? fmtDay(n.date) : ''}{n.opp ? ` · ${t('contre {o}', { o: n.opp })}` : ''}</span><span className="note-txt">{n.players![pid]}</span></span><Ico n="edit" /></button>)}</div>;
+            : <div className="group">{mine.map((n) => <button key={n.id} className="row note-row" onClick={() => !noteRo && setEdit(n)}>
+              <span className="grow"><span className="sub">{n.date ? fmtDay(n.date) : ''}{n.opp ? ` · ${t('contre {o}', { o: n.opp })}` : ''}</span><span className="note-txt">{n.players![pid]}</span></span>{!noteRo && <Ico n="edit" />}</button>)}</div>;
         })()}
-        <p className="hint">{t('Visibles seulement par les coachs de l’équipe.')}</p>
+        <p className="hint">{t('Visibles seulement par les coachs de l’équipe (et par l’administrateur BeHoop, en lecture).')}{noteRo ? ` ${t('Lecture seule : seuls les coachs de l’équipe écrivent les observations.')}` : ''}</p>
       </>}
       {edit && <NoteSheet n={edit} pid={pid} name={playerName(pl)} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); notes.reload(); }} />}
       <h3 className="group-title mt">Hoop Camp</h3>

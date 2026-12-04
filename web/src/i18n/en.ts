@@ -2144,4 +2144,8 @@ export const EN: Record<string, string> = {
   "Motif (facultatif, vu seulement par les coachs et l’admin du club)": "Reason (optional, seen only by the coaches and the club admin)",
   "{n} joueur convoqué n’a pas de compte relié (ni joueur ni parent) : pas de notification pour lui.": "{n} called-up player has no linked account (player or parent): no notification for them.",
   "{n} joueurs convoqués n’ont pas de compte relié (ni joueur ni parent) : pas de notification pour eux.": "{n} called-up players have no linked account (player or parent): no notification for them.",
+  "Visibles seulement par les coachs de l’équipe (et par l’administrateur BeHoop, en lecture).": "Visible only to the team’s coaches (and to the BeHoop administrator, read-only).",
+  "Lecture seule : seuls les coachs de l’équipe écrivent les observations.": "Read-only: only the team’s coaches write observations.",
+  "Feuille terminée.": "Sheet finished.",
+  "Modifier la feuille": "Edit sheet",
 };

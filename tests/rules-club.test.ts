@@ -240,6 +240,10 @@ describe('Observations du coach (privées)', () => {
     await assertFails(getDoc(doc(as('resp'), 'coachNotes', '42_500')));
     await assertFails(getDoc(doc(as('coach'), 'coachNotes', '42_500')));
     await assertFails(setDoc(doc(as('coach'), 'coachNotes', '43_500'), { ...n, gameId: 43 }));
+    // Super admin : lecture seule (contrôle), pas d'écriture
+    const sa = env.authenticatedContext('sa', { email: 'q.theuninck@gmail.com', email_verified: true }).firestore();
+    await assertSucceeds(getDoc(doc(sa, 'coachNotes', '42_500')));
+    await assertFails(setDoc(doc(sa, 'coachNotes', '42_500'), { ...n, by: 'sa' }));
   });
   it('identifiant = match_équipe, champs connus seulement', async () => {
     await assertFails(setDoc(doc(as('coach5'), 'coachNotes', '41_500'), n));

@@ -305,10 +305,11 @@ service cloud.firestore {
     }
 
     // --- Observations du coach sur un match (coachNotes/{match}_{équipe}) ----
-    // Remarques sur des mineurs : les coachs de l'équipe SEULEMENT (ni l'admin du club, ni le super admin).
+    // Remarques sur des mineurs : écrites par les coachs de l'équipe SEULEMENT ; le super admin peut les lire (contrôle), sans écrire.
     // note : sur le match ; players : { idFicheJoueur: texte } ; keys : { cléFeuille: texte } (import, relié aux fiches par le serveur).
     match /coachNotes/{noteId} {
-      allow read, delete: if connecte() && estCoachDeLequipe(string(resource.data.get('teamId', '')));
+      allow read: if connecte() && (estCoachDeLequipe(string(resource.data.get('teamId', ''))) || estSuperAdmin());
+      allow delete: if connecte() && estCoachDeLequipe(string(resource.data.get('teamId', '')));
       allow create, update: if connecte()
                     && request.resource.data.get('teamId', '') is int && request.resource.data.get('gameId', '') is int
                     && noteId == string(request.resource.data.gameId) + '_' + string(request.resource.data.teamId)
@@ -410,15 +411,16 @@ service cloud.firestore {
     }
     function hcAutoEval(pid) { return hcJoueur(pid).get('parent_uids', []).size() == 0 && hcSansCoach(hcJoueur(pid).get('team_id', '')); }
 
+    // Super admin : lecture seule du Hoop Camp (contrôle), jamais d'écriture
     match /hoopcamp/{pid} {
-      allow read: if hcProche(pid);
+      allow read: if hcProche(pid) || estSuperAdmin();
       // Profil et programme : le joueur, ses parents, ou le coach de son équipe (qui règle le camp de ses joueurs)
       allow create, update: if request.resource.data.get('player_id', '') == pid
                     && (hcFait(pid) || hcEstParent(pid) || hcEstCoach(pid));
       allow delete: if false;
 
       match /days/{date} {
-        allow read: if hcProche(pid);
+        allow read: if hcProche(pid) || estSuperAdmin();
         allow create: if hcFait(pid)
                       && request.resource.data.get('date', '') == date
                       && request.resource.data.keys().hasOnly(['date', 'program', 'items', 'checks', 'note', 'team_id', 'updated', 'selfRatings'])
@@ -691,7 +693,7 @@ service cloud.firestore {
         || (resource != null && resource.data.keeper == uid()));
       allow list: if resource.data.teamId is int && statsStaff(resource.data.teamId);
       allow create, update: if adult() && request.resource.data.teamId is int
-        && (isMember(request.resource.data.teamId) || estCoachDeLequipe(string(request.resource.data.teamId)))
+        && (isMember(request.resource.data.teamId) || estCoachDeLequipe(string(request.resource.data.teamId)) || statsStaff(request.resource.data.teamId))
         && id == string(request.resource.data.gameId) + '_' + string(request.resource.data.teamId)
         && request.resource.data.keeper == uid()
         && request.resource.data.ev is list && request.resource.data.ev.size() <= 1500

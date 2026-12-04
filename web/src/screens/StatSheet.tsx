@@ -11,7 +11,7 @@ import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
 import { autoLink } from '../club/teamStats';
 import { cleanTeams, pickTeam, mergeRoster, rowPoints, rowOk, rowEvents, replacedKinds, type ImportTeam, type ImportRow } from '../../../shared/statsImport';
 import { toPayload, ACCEPT, FileError } from '../lib/fileText';
-import { Ico } from '../ui/icons';
+import { Ico, type IconName } from '../ui/icons';
 import { t } from '../lib/i18n';
 import { useLive, pushScore } from './Live';
 import { useClubRoles } from '../club/roles';
@@ -140,6 +140,14 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
     if (!st || !confirm(after ? t('Terminer la feuille ?') : t('Terminer le match et envoyer le score final ?'))) return;
     await write({ status: 'final', ...(running(st.qt) ? { qt: [...(st.qt ?? []), { q: running(st.qt), t: Date.now(), end: true }] } : {}) }); await sync(st.ev, st.q, undefined, 'final'); s.toast(after ? t('Feuille terminée') : t('Score final envoyé'));
   };
+  // Feuille terminée (ou importée) : on la rouvre pour corriger ; « Terminer la feuille » republie les lignes des joueurs
+  const editing = !!st && st.status === 'live' && keeper;
+  const view = tab === 'saisie' && !editing ? 'fiche' : tab;
+  const reopen = async () => {
+    if (!st) return;
+    if (!keeper && !confirm(t('Reprendre la feuille ? {name} ne pourra plus la modifier.', { name: st.keeperName }))) return;
+    await write({ status: 'live' }).then(() => setTab('saisie')).catch(() => {});
+  };
   const who = (p: string) => { if (!p) return t('Équipe'); const r = st?.roster.find((x) => x.k === p); return r ? `#${r.n} ${r.name}` : '?'; };
 
   // Démarrage : effectif repris du dernier match de l'équipe (teamRosters/{teamId})
@@ -200,12 +208,15 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
             {after && <div className="muted" style={{ fontSize: 13 }}>{t('Photo, PDF, Excel, CSV, Word…')}</div>}</div>} />
       ) : (
         <>
-          {!keeper && staff && (
+          {!keeper && staff && st.status === 'live' && (
             <div className="card sp hstack"><div className="muted" style={{ flex: 1 }}>{t('Feuille tenue par {name}', { name: st.keeperName })}</div>
               <button className="btn small secondary" onClick={() => confirm(t('Reprendre la feuille ? {name} ne pourra plus la modifier.', { name: st.keeperName })) && write({})}>{t('Reprendre')}</button></div>
           )}
-          <Tabs value={tab} onChange={setTab} items={[['saisie', 'edit', 'Saisie'], ['fiche', 'stats', 'Fiche'], ['effectif', 'users', 'Effectif']] as const} />
-          {tab === 'saisie' && (keeper && st.status === 'live' ? (
+          {/* Saisie (noter les actions) : seulement sur une feuille en cours, pour celui qui la tient. Feuille terminée : Fiche + « Modifier la feuille ». */}
+          <Tabs value={view} onChange={setTab} items={(editing ? [['saisie', 'edit', 'Saisie'], ['fiche', 'stats', 'Fiche'], ['effectif', 'users', 'Effectif']] : [['fiche', 'stats', 'Fiche'], ['effectif', 'users', 'Effectif']]) as [typeof tab, IconName, string][]} />
+          {view === 'fiche' && st.status === 'final' && (keeper || staff) && <div className="card sp hstack"><div className="muted" style={{ flex: 1 }}>{t('Feuille terminée.')}</div>
+            <button className="btn small secondary" onClick={reopen}><Ico n="edit" />{t('Modifier la feuille')}</button></div>}
+          {view === 'saisie' && (
             <div className="stat-entry">
               {after && <button className="btn secondary" onClick={() => setImp(true)}><Ico n="folder" />{st.imported ? t('Importer à nouveau une feuille') : t('Pré-remplir avec une feuille (photo, PDF, Excel…)')}</button>}
               {st.imported && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Stats reprises d’une feuille importée (quart-temps inconnu). Tu peux compléter ce qui manque en regardant la vidéo.')}</p>}
@@ -230,9 +241,9 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
               {st.ev.length > 0 && <div className="card sp muted" style={{ fontSize: 14 }}>{[...st.ev].reverse().slice(0, 6).map((e, i) => <div key={i}>{qLabel(e.q)} · {who(e.p)} · {label(e.k)}</div>)}</div>}
               <button className="stat-a mt" onClick={finish}>{after ? t('Terminer la feuille') : t('Fin du match')}</button>
             </div>
-          ) : <Fiche st={st} who={who} />)}
-          {tab === 'fiche' && <Fiche st={st} who={who} />}
-          {tab === 'effectif' && <Roster st={st} keeper={keeper} staff={staff} teamId={teamId} clubSpace={clubSpace} onSave={(roster) => write({ roster })} />}
+          )}
+          {view === 'fiche' && <Fiche st={st} who={who} />}
+          {view === 'effectif' && <Roster st={st} keeper={keeper} staff={staff} teamId={teamId} clubSpace={clubSpace} onSave={(roster) => write({ roster })} />}
         </>
       )}
       {imp && st && <ImportOfficial st={st} us={us} them={them} official={official} gameId={g.id} teamId={teamId}
