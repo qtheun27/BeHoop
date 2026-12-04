@@ -1840,4 +1840,10 @@ export const EN: Record<string, string> = {
   "Autre fichier": "Another file",
   "RO": "OR",
   "RD": "DR",
+  "feuille importée": "imported sheet",
+  "vidéo du match": "game video",
+  "Feuille de stats : {n} pts ✓ complète": "Stat sheet: {n} pts ✓ complete",
+  "Feuille de stats : {n} pts noté(s) sur {o} (il manque {d} pts)": "Stat sheet: {n} pts recorded out of {o} ({d} pts missing)",
+  "Feuille de stats : {n} pts noté(s), {d} de plus que le score officiel ({o}) : vérifie": "Stat sheet: {n} pts recorded, {d} more than the official score ({o}): check",
+  "Quarts-temps ({s})": "Quarters ({s})",
 };

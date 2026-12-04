@@ -16,6 +16,7 @@ import { useLive, pushScore } from './Live';
 import { useClubRoles } from '../club/roles';
 import * as A from '../club/api';
 import { statsSource } from '../lib/statsButton';
+import { loadGameVideos } from '../lib/matchVideos';
 import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct, shotsKnown, noAttempts, reb } from '../lib/stats';
 
 const ACTIONS: [Kind, string, string][] = [
@@ -121,15 +122,41 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   // Import de la feuille officielle : la feuille de stats est créée d'abord (c'est elle qui autorise la lecture de la photo)
   const openImport = async () => { if (!st) { const r = await D.getDoc(D.doc(D.db, 'teamRosters', String(teamId))).catch(() => null); await write({ roster: (r?.exists() ? (r.data().roster as RosterPlayer[]) : []) ?? [] }); } setImp(true); };
 
+  // Scores par quart-temps (match joué) : feuille importée, sinon la vidéo du match (scores saisis pour le montage)
+  const vq = useAsync(async () => {
+    if (!after || !uid) return null;
+    const v = (await loadGameVideos([g.id], { uid, isAdmin: s.isAdmin, teams: s.privateTeams })).get(g.id);
+    if (!v) return null;
+    const set = (await D.getDoc(D.doc(D.db, 'matchVideos', v.id)).catch(() => null))?.data()?.settings as { home?: { awbbTeamId?: number }; scores?: { home: number; away: number }[] } | undefined;
+    const cum = (set?.scores ?? []).map((x) => [Number(x?.home), Number(x?.away)] as [number, number]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+    if (!cum.length) return null;
+    const last = cum[cum.length - 1];
+    // Côté de l'équipe locale du montage : identifiant AWBB, sinon le score final
+    const swap = set?.home?.awbbTeamId ? set.home.awbbTeamId !== g.h : last[0] === g.as && last[1] === g.hs && g.hs !== g.as;
+    const per = cum.map(([h, a], i) => (swap ? [a, h] : [h, a]).map((x, k) => x - (i ? (swap ? [cum[i - 1][1], cum[i - 1][0]] : cum[i - 1])[k] : 0)));
+    const home = per.map((x) => x[0]), away = per.map((x) => x[1]);
+    return side === 'h' ? { us: home, them: away } : { us: away, them: home };
+  }, [g.id, after, uid]);
+  const quarters = st?.quarters && (st.quarters.us.length || st.quarters.them.length) ? { ...st.quarters, src: t('feuille importée') } : vq.data ? { ...vq.data, src: t('vidéo du match') } : null;
   const box = st ? boxScore(st.ev) : null;
   const ours = st ? points(st.ev) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
   return (
     <Screen title={t('Feuille de stats')} back="matchs" right={<a className="btn small ghost" href={`#/stats-saison/${teamId}`}>{t('Saison')}</a>}>
-      <div className="card sp stat-score">
-        <div style={{ flex: 1, minWidth: 0 }}><div className="ellipsis muted">{us}</div><div className="stat-big">{ours}</div>{official && <div className="muted" style={{ fontSize: 13 }}>{t('Score officiel : {n}', { n: official.us })}{ours !== official.us ? ` · ${t('écart {n}', { n: official.us - ours })}` : ' ✓'}</div>}</div>
+      {official ? <div className="card sp">
+        {/* Match joué : score officiel des deux équipes, quarts-temps, et où en est la feuille par rapport au score */}
+        <div className="stat-score">
+          <div style={{ flex: 1, minWidth: 0 }}><div className="ellipsis muted">{us}</div><div className="stat-big">{official.us}</div></div>
+          <div className="center muted" style={{ fontSize: 13 }}>{t('Score final')}</div>
+          <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><div className="ellipsis muted">{them}</div><div className="stat-big">{official.them}</div></div>
+        </div>
+        {quarters && <QuarterTable q={quarters} us={us} them={them} />}
+        {st && <div className="muted" style={{ fontSize: 13, marginTop: 6, color: ours === official.us ? '#1f9d55' : undefined }}>
+          {ours === official.us ? t('Feuille de stats : {n} pts ✓ complète', { n: ours }) : ours < official.us ? t('Feuille de stats : {n} pts noté(s) sur {o} (il manque {d} pts)', { n: ours, o: official.us, d: official.us - ours }) : t('Feuille de stats : {n} pts noté(s), {d} de plus que le score officiel ({o}) : vérifie', { n: ours, o: official.us, d: ours - official.us })}</div>}
+      </div> : <div className="card sp stat-score">
+        <div style={{ flex: 1, minWidth: 0 }}><div className="ellipsis muted">{us}</div><div className="stat-big">{ours}</div></div>
         <div className="center muted">{st ? qLabel(st.q) : ''}{st && <div style={{ fontSize: 13 }}>{t('Fautes d’équipe : {n}', { n: teamFouls(st.ev, st.q) })}</div>}</div>
         <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><div className="ellipsis muted">{them}</div><div className="stat-big">{theirs}</div></div>
-      </div>
+      </div>}
       {denied ? <Empty ill="lock" title={t('Feuille tenue par un autre membre')} text={t('Les stats complètes sont visibles du coach et du responsable. Chaque joueur et ses parents verront les siennes à la fin du match.')} /> : st === undefined ? null : !st ? (
         <Empty ill="stats" title={t('Pas encore de feuille pour ce match')} text={after ? t('Match déjà joué : note les stats après coup, par exemple en regardant la vidéo. Le score officiel ne change pas.') : t('Une seule personne tient la feuille, sur une tablette ou un téléphone. Les points notés mettent à jour le score en direct.')}
           action={<div style={{ display: 'grid', gap: 8 }}><button className="btn" onClick={start}>{t('Tenir la feuille de stats')}</button>
@@ -176,6 +203,17 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   );
 }
 
+/** Points par quart-temps des deux équipes (match joué) */
+function QuarterTable({ q, us, them }: { q: { us: number[]; them: number[]; src: string }; us: string; them: string }) {
+  const n = Math.max(q.us.length, q.them.length);
+  return (
+    <div className="stat-table-wrap"><table className="stat-table">
+      <thead><tr><th className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{t('Quarts-temps ({s})', { s: q.src })}</th>{Array.from({ length: n }, (_, i) => <th key={i}>{qLabel(i + 1)}</th>)}</tr></thead>
+      <tbody>{([[us, q.us], [them, q.them]] as const).map(([name, l], j) => <tr key={j}><td className="ellipsis">{name}</td>{Array.from({ length: n }, (_, i) => <td key={i}>{l[i] ?? '–'}</td>)}</tr>)}</tbody>
+    </table></div>
+  );
+}
+
 function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
   const [q, setQ] = useState(0);
   const { by, tot } = boxScore(st.ev, q || undefined);
@@ -198,10 +236,6 @@ function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
       {known ? <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(tot.m2, tot.a2), b: pct(tot.m3, tot.a3), c: pct(tot.m1, tot.a1) })}</p>
         : <p className="muted" style={{ fontSize: 13 }}>{t('Paniers réussis seulement : la feuille importée ne donne pas les tirs ratés.')}</p>}
       {q > 0 && st.imported && <p className="muted" style={{ fontSize: 13 }}>{t('Les stats importées d’une feuille ne sont comptées que dans « Match » (quart-temps inconnu).')}</p>}
-      {st.quarters && (st.quarters.us.length > 0 || st.quarters.them.length > 0) && <div className="card sp stat-table-wrap"><table className="stat-table">
-        <thead><tr><th>{t('Feuille officielle')}</th>{Array.from({ length: Math.max(st.quarters.us.length, st.quarters.them.length) }, (_, i) => <th key={i}>{qLabel(i + 1)}</th>)}</tr></thead>
-        <tbody>{([[t('Nous'), st.quarters.us], [st.opp ?? t('Adversaire'), st.quarters.them]] as const).map(([n, l], j) => <tr key={j}><td className="ellipsis">{n}</td>{Array.from({ length: Math.max(st.quarters!.us.length, st.quarters!.them.length) }, (_, i) => <td key={i}>{l[i] ?? '–'}</td>)}</tr>)}</tbody>
-      </table></div>}
     </>
   );
 }

@@ -1840,4 +1840,10 @@ export const NL: Record<string, string> = {
   "Autre fichier": "Ander bestand",
   "RO": "OR",
   "RD": "VR",
+  "feuille importée": "geïmporteerd blad",
+  "vidéo du match": "wedstrijdvideo",
+  "Feuille de stats : {n} pts ✓ complète": "Statistiekenblad: {n} ptn ✓ volledig",
+  "Feuille de stats : {n} pts noté(s) sur {o} (il manque {d} pts)": "Statistiekenblad: {n} ptn genoteerd van {o} (er ontbreken {d} ptn)",
+  "Feuille de stats : {n} pts noté(s), {d} de plus que le score officiel ({o}) : vérifie": "Statistiekenblad: {n} ptn genoteerd, {d} meer dan de officiële score ({o}): controleer",
+  "Quarts-temps ({s})": "Kwarten ({s})",
 };

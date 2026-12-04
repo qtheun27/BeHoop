@@ -12,7 +12,7 @@ import { t } from '../lib/i18n';
 import { Ico } from '../ui/icons';
 import { ScoreVideo } from './Feed';
 import { useGameVideo } from '../lib/matchVideos';
-import { useStatsButton } from '../lib/statsButton';
+import { useStatsButton, statsSource } from '../lib/statsButton';
 
 export function Matches() {
   const s = useSession();
@@ -95,7 +95,8 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
         {car && <CarpoolBadge g={g} youthTeam={youth} />}
         {!played && <CalendarButton teamId={mineHome ? g.h : g.a} label={t('Ajouter au calendrier')} compact />}
         {!played && g.d === today && !s.isChild && <button className="btn small" onClick={() => s.requireAuth(onLive) && onLive()}>{t('Score en direct')}</button>}
-        {played && <a className="btn small secondary" href={`#/montage/new?g=${g.id}`}>{t('Créer la vidéo')}</a>}
+        {/* Vidéo : matchs belges seulement (pas NBA, BNXT…), et pas quand une vidéo du match existe déjà */}
+        {played && !vid && statsSource(g.id) && <a className="btn small secondary" href={`#/montage/new?g=${g.id}`}>{t('Créer la vidéo')}</a>}
         {statsOk && <a className="btn small secondary" href={`#/stats/${g.s}/${g.id}`}><Ico n="stats" />{t('Feuille de stats')}</a>}
       </div>
     </div>
