@@ -288,6 +288,177 @@ service cloud.firestore {
       return l is map && l.keys().hasOnly(['label', 'url']) && l.get('label', '') is string && l.get('label', '').size() <= 60
         && l.url is string && l.url.size() <= 500 && l.url.matches('https?://[^ ]+');
     }
+    // --- Annonces (annonces/{id}) : de l'admin du club (tout le club ou des équipes) ou d'un coach (ses équipes) ----
+    // Destinataires par rôle (to_admin, to_coach, to_parent, to_player) : seules les personnes qui ont un rôle visé
+    // dans le club peuvent les lire (l'appli filtre ensuite par équipe). Accusés de lecture dans lus/{uid}.
+    function aRoleDuClub(clubId, r) {
+      return connecte() && ((monRole() == r && monClub() == clubId) || aEspace(clubId, r));
+    }
+    function annonceVisible(a) {
+      return estSuperAdmin() || a.get('created_by', '') == request.auth.uid || evtGere(a.get('club_id', ''), a.get('teams', []))
+        || (a.get('to_admin', false) == true && estAdminDuClub(a.get('club_id', '')))
+        || (a.get('to_coach', false) == true && aRoleDuClub(a.get('club_id', ''), 'coach'))
+        || (a.get('to_parent', false) == true && aRoleDuClub(a.get('club_id', ''), 'parent'))
+        || (a.get('to_player', false) == true && aRoleDuClub(a.get('club_id', ''), 'player'));
+    }
+    function annonceDoc(id) { return get(/databases/$(database)/documents/annonces/$(id)).data; }
+    match /annonces/{id} {
+      allow read: if connecte() && annonceVisible(resource.data);
+      allow create, update: if connecte()
+                    && request.resource.data.get('club_id', '') is string && request.resource.data.get('teams', null) is list
+                    && request.resource.data.teams.size() <= 40
+                    && evtGere(request.resource.data.club_id, request.resource.data.teams)
+                    && request.resource.data.keys().hasOnly(['club_id', 'teams', 'to_admin', 'to_coach', 'to_parent', 'to_player', 'title', 'text', 'links', 'thumb', 'ack', 'created_by', 'by_name', 'created_at', 'updated_at'])
+                    && request.resource.data.get('to_admin', false) is bool && request.resource.data.get('to_coach', false) is bool
+                    && request.resource.data.get('to_parent', false) is bool && request.resource.data.get('to_player', false) is bool
+                    && (request.resource.data.get('to_coach', false) || request.resource.data.get('to_parent', false) || request.resource.data.get('to_player', false) || request.resource.data.get('to_admin', false))
+                    && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+                    && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 3000
+                    && request.resource.data.get('by_name', '') is string && request.resource.data.get('by_name', '').size() <= 60
+                    && request.resource.data.get('ack', false) is bool
+                    && request.resource.data.get('links', []) is list && request.resource.data.get('links', []).size() <= 5
+                    && (request.resource.data.get('links', []).size() < 1 || lienOk(request.resource.data.links[0]))
+                    && (request.resource.data.get('links', []).size() < 2 || lienOk(request.resource.data.links[1]))
+                    && (request.resource.data.get('links', []).size() < 3 || lienOk(request.resource.data.links[2]))
+                    && (request.resource.data.get('links', []).size() < 4 || lienOk(request.resource.data.links[3]))
+                    && (request.resource.data.get('links', []).size() < 5 || lienOk(request.resource.data.links[4]))
+                    && request.resource.data.get('thumb', '') is string && request.resource.data.get('thumb', '').size() < 60000
+                    && (request.resource.data.get('thumb', '') == '' || request.resource.data.thumb.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+                    && (resource == null ? request.resource.data.created_by == request.auth.uid
+                        : (resource.data.club_id == request.resource.data.club_id && resource.data.created_by == request.resource.data.created_by
+                           && evtGere(resource.data.club_id, resource.data.teams)));
+      allow delete: if connecte() && evtGere(resource.data.get('club_id', ''), resource.data.get('teams', []));
+      // Lu / bien reçu : une ligne par compte ; lue par la personne et par qui gère l'annonce
+      match /lus/{uid} {
+        allow read: if connecte() && (request.auth.uid == uid || evtGere(annonceDoc(id).get('club_id', ''), annonceDoc(id).get('teams', [])));
+        allow create, update: if connecte() && request.auth.uid == uid && annonceVisible(annonceDoc(id))
+                    && request.resource.data.keys().hasOnly(['name', 'ok', 'at'])
+                    && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 40
+                    && request.resource.data.get('ok', false) is bool;
+        allow delete: if connecte() && evtGere(annonceDoc(id).get('club_id', ''), annonceDoc(id).get('teams', []));
+      }
+    }
+
+    // --- Discussions entre ADULTES du club (discussions/{id}) : admins, coachs, parents. Jamais de joueur ni d'enfant. ----
+    // Créées seulement par le serveur (qui vérifie le rôle de chaque participant). Lisibles UNIQUEMENT par leurs participants.
+    // Un participant peut : écrire, supprimer ses messages, marquer comme lu (seen.<lui>), quitter la discussion.
+    function discDoc(id) { return get(/databases/$(database)/documents/discussions/$(id)).data; }
+    match /discussions/{id} {
+      allow read: if connecte() && request.auth.uid in resource.data.get('members', []);
+      allow create: if false;
+      allow update: if connecte() && request.auth.uid in resource.data.get('members', []) && (
+          // dernier message / lu
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'at', 'seen'])
+            && request.resource.data.get('seen', {}).diff(resource.data.get('seen', {})).affectedKeys().hasOnly([request.auth.uid])
+            && (!('last' in request.resource.data.diff(resource.data).affectedKeys()) || (request.resource.data.last is map
+                && request.resource.data.last.keys().hasOnly(['by', 'name', 'text', 'at']) && request.resource.data.last.by == request.auth.uid
+                && request.resource.data.last.text is string && request.resource.data.last.text.size() <= 140)))
+          // quitter
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+            && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])));
+      allow delete: if false;
+      match /msgs/{mid} {
+        allow read: if connecte() && request.auth.uid in discDoc(id).get('members', []);
+        allow create: if connecte() && request.auth.uid in discDoc(id).get('members', [])
+                    && request.resource.data.keys().hasOnly(['by', 'name', 'text', 'at'])
+                    && request.resource.data.by == request.auth.uid
+                    && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+                    && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 40
+                    && request.resource.data.at == request.time;
+        allow delete: if connecte() && resource.data.by == request.auth.uid;
+      }
+    }
+
+    // --- Bénévoles (benevoles/{id}) : créneaux (bar, table de marque, transport…) publiés par l'admin du club ou un coach ;
+    // les membres du club s'inscrivent (prénom + initiale), visibles des membres du club. ----
+    function benDoc(id) { return get(/databases/$(database)/documents/benevoles/$(id)).data; }
+    match /benevoles/{id} {
+      allow read: if connecte() && (estDuClub(resource.data.get('club_id', '')) || estSuperAdmin());
+      allow create, update: if connecte()
+                    && request.resource.data.get('club_id', '') is string && request.resource.data.get('teams', null) is list
+                    && request.resource.data.teams.size() <= 40 && evtGere(request.resource.data.club_id, request.resource.data.teams)
+                    && request.resource.data.keys().hasOnly(['club_id', 'teams', 'title', 'date', 'time', 'end_time', 'need', 'note', 'created_by', 'by_name', 'created_at'])
+                    && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+                    && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                    && request.resource.data.get('need', 1) is int && request.resource.data.get('need', 1) >= 1 && request.resource.data.get('need', 1) <= 30
+                    && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300
+                    && request.resource.data.get('by_name', '') is string && request.resource.data.get('by_name', '').size() <= 60
+                    && (resource == null ? request.resource.data.created_by == request.auth.uid
+                        : (resource.data.club_id == request.resource.data.club_id && evtGere(resource.data.club_id, resource.data.teams)));
+      allow delete: if connecte() && evtGere(resource.data.get('club_id', ''), resource.data.get('teams', []));
+      match /inscrits/{uid} {
+        allow read: if connecte() && (estDuClub(benDoc(id).get('club_id', '')) || estSuperAdmin());
+        allow create: if connecte() && request.auth.uid == uid && estDuClub(benDoc(id).get('club_id', ''))
+                    && request.resource.data.keys().hasOnly(['name', 'at'])
+                    && request.resource.data.get('name', '') is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
+        allow delete: if connecte() && (request.auth.uid == uid || evtGere(benDoc(id).get('club_id', ''), benDoc(id).get('teams', [])));
+      }
+    }
+    // --- Documents du club (clubDocs/{id}) : règlement, formulaires… lien ou PDF ; publiés par l'admin, lus par les membres ----
+    function docDuClub(id) { return get(/databases/$(database)/documents/clubDocs/$(id)).data; }
+    match /clubDocs/{id} {
+      allow read: if connecte() && (estDuClub(resource.data.get('club_id', '')) || estSuperAdmin());
+      allow create, update: if connecte() && request.resource.data.get('club_id', '') is string
+                    && (estAdminDuClub(request.resource.data.club_id) || estSuperAdmin())
+                    && (resource == null || resource.data.club_id == request.resource.data.club_id)
+                    && request.resource.data.keys().hasOnly(['club_id', 'title', 'url', 'file', 'size', 'created_by', 'at'])
+                    && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+                    && request.resource.data.get('url', '') is string && request.resource.data.get('url', '').size() <= 500
+                    && (request.resource.data.get('url', '') == '' || request.resource.data.url.matches('https?://[^ ]+'))
+                    && request.resource.data.get('file', false) is bool && request.resource.data.get('size', 0) is int
+                    && request.resource.data.created_by == request.auth.uid;
+      allow delete: if connecte() && (estAdminDuClub(resource.data.get('club_id', '')) || estSuperAdmin());
+      match /file/{f} {
+        allow read: if connecte() && (estDuClub(docDuClub(id).get('club_id', '')) || estSuperAdmin());
+        allow create, update: if connecte() && f == 'pdf' && (estAdminDuClub(docDuClub(id).get('club_id', '')) || estSuperAdmin())
+                    && request.resource.data.keys().hasOnly(['data'])
+                    && request.resource.data.data is string && request.resource.data.data.size() < 950000
+                    && request.resource.data.data.matches('^data:application/pdf;base64,[A-Za-z0-9+/=]+$');
+        allow delete: if connecte() && (estAdminDuClub(docDuClub(id).get('club_id', '')) || estSuperAdmin());
+      }
+    }
+
+    // --- Cotisations (suivi simple : le paiement se fait par virement, en dehors de BeHoop) ----
+    // feeSettings/{club} : saison, IBAN et titulaire du compte du CLUB, échéance, montants, réduction famille.
+    // Lus par les membres du club (la famille voit le montant et l'IBAN) ; écrits par l'admin du club.
+    match /feeSettings/{clubId} {
+      allow read: if connecte() && (estDuClub(clubId) || estSuperAdmin());
+      allow create, update: if connecte() && (estAdminDuClub(clubId) || estSuperAdmin())
+        && request.resource.data.keys().hasOnly(['season', 'iban', 'holder', 'due', 'amount', 'amounts', 'family', 'note', 'by', 'at'])
+        && request.resource.data.get('season', '') is string && request.resource.data.season.matches('^[0-9]{4}-[0-9]{4}$')
+        && request.resource.data.get('iban', '') is string && request.resource.data.iban.size() <= 34
+        && request.resource.data.get('holder', '') is string && request.resource.data.holder.size() <= 80
+        && dateOuVide(request.resource.data.get('due', ''))
+        && request.resource.data.get('amount', 0) is number && request.resource.data.amount >= 0 && request.resource.data.amount <= 5000
+        && request.resource.data.get('amounts', {}) is map && request.resource.data.get('amounts', {}).size() <= 100
+        && request.resource.data.get('family', 0) is number && request.resource.data.family >= 0 && request.resource.data.family <= 5000
+        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 500
+        && request.resource.data.by == request.auth.uid;
+      allow delete: if connecte() && (estAdminDuClub(clubId) || estSuperAdmin());
+    }
+    // fees/{saison_fiche} : montant, réduction, montant reçu, statut, communication structurée d'UN joueur.
+    // Lus par l'admin du club, le joueur (son compte) et ses parents ; écrits par l'admin du club. Pas par les coachs.
+    function familleDe(pid) {
+      let p = get(/databases/$(database)/documents/players/$(pid)).data;
+      return (p.get('account_uid', '') != '' && p.get('account_uid', '') == request.auth.uid) || request.auth.uid in p.get('parent_uids', []);
+    }
+    match /fees/{id} {
+      allow read: if connecte() && (estSuperAdmin() || estAdminDuClub(resource.data.get('club_id', '')) || familleDe(resource.data.get('player_id', '')));
+      allow delete: if connecte() && (estSuperAdmin() || estAdminDuClub(resource.data.get('club_id', '')));
+      allow create, update: if connecte()
+        && request.resource.data.get('club_id', '') is string && (estAdminDuClub(request.resource.data.club_id) || estSuperAdmin())
+        && (resource == null || (resource.data.club_id == request.resource.data.club_id && resource.data.player_id == request.resource.data.player_id))
+        && request.resource.data.keys().hasOnly(['club_id', 'player_id', 'team_id', 'season', 'amount', 'discount', 'paid', 'status', 'paid_at', 'comm', 'by', 'at'])
+        && request.resource.data.get('player_id', '') is string && id == request.resource.data.get('season', '') + '_' + request.resource.data.player_id
+        && request.resource.data.get('amount', 0) is number && request.resource.data.amount >= 0 && request.resource.data.amount <= 5000
+        && request.resource.data.get('discount', 0) is number && request.resource.data.get('discount', 0) >= 0
+        && request.resource.data.get('paid', 0) is number && request.resource.data.get('paid', 0) >= 0 && request.resource.data.get('paid', 0) <= 10000
+        && request.resource.data.get('status', '') in ['due', 'partial', 'paid', 'exempt']
+        && dateOuVide(request.resource.data.get('paid_at', ''))
+        && request.resource.data.get('comm', '') is string && request.resource.data.get('comm', '').matches('^[0-9]{12}$')
+        && request.resource.data.by == request.auth.uid;
+    }
+
     match /clubEvents/{id} {
       allow read: if connecte() && (estDuClub(resource.data.get('club_id', '')) || estSuperAdmin());
       allow create, update: if connecte()

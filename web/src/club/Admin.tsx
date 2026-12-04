@@ -8,6 +8,8 @@ import * as A from './api';
 import { useClub, playerName, ROLE_LABEL } from './ctx';
 import { Members, Overview, shareInvite } from './Members';
 import { QrSheet } from './Team';
+import { FeesAdmin } from './Fees';
+import { deleteFeesOfPlayer } from './fees';
 
 export function AdminSpace() {
   const k = useClub();
@@ -23,16 +25,17 @@ export function AdminSpace() {
         <p>{t('Invite les coachs, les joueurs et les parents. Chacun ne voit que ce qui le concerne.')}</p>
       </section>
       <div className="seg work-seg" role="tablist">
-        {([['accueil', 'Accueil'], ['membres', 'Membres'], ['joueurs', 'Joueurs'], ['invitations', 'Inviter']] as const).map(([id, l]) => <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => go(id)}>{t(l)}</button>)}
+        {([['accueil', 'Accueil'], ['membres', 'Membres'], ['joueurs', 'Joueurs'], ['cotisations', 'Cotisations'], ['invitations', 'Inviter']] as const).map(([id, l]) => <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => go(id)}>{t(l)}</button>)}
       </div>
       {tab === 'accueil' && <Overview clubId={clubId} go={go} />}
       {tab === 'membres' && <Members key={filter ?? 'all'} clubId={clubId} initial={filter} />}
       {tab === 'joueurs' && <Players clubId={clubId} />}
+      {tab === 'cotisations' && <FeesAdmin clubId={clubId} />}
       {tab === 'invitations' && <Invitations clubId={clubId} />}
     </>
   );
 }
-type Tab = 'accueil' | 'membres' | 'joueurs' | 'invitations';
+type Tab = 'accueil' | 'membres' | 'joueurs' | 'cotisations' | 'invitations';
 
 function TeamSelect({ value, onChange, empty }: { value: string; onChange: (v: string) => void; empty?: string }) {
   const k = useClub();
@@ -136,7 +139,7 @@ function Players({ clubId }: { clubId: string }) {
             <label className="lbl">{t('Équipe')}<TeamSelect value={team} onChange={setTeam} empty={t('Sans équipe')} /></label>
             <button className="btn volt" onClick={async () => { await A.movePlayer(edit.id, team || null); setEdit(null); ps.reload(); }}>{t('Enregistrer')}</button>
             <a className="btn secondary" href={`#/espace/hoopcamp/${edit.id}`}>{t('Voir son Hoop Camp')}</a>
-            <button className="btn danger" onClick={async () => { if (confirm(t('Supprimer la fiche de ce joueur ?'))) { try { await A.deletePlayer(edit.id); setEdit(null); ps.reload(); } catch { s.toast(t('Accès refusé.')); } } }}>{t('Supprimer la fiche')}</button>
+            <button className="btn danger" onClick={async () => { if (confirm(t('Supprimer la fiche de ce joueur ?'))) { try { await deleteFeesOfPlayer(clubId, edit.id).catch(() => {}); await A.deletePlayer(edit.id); setEdit(null); ps.reload(); } catch { s.toast(t('Accès refusé.')); } } }}>{t('Supprimer la fiche')}</button>
           </div>
         </Sheet>
       )}

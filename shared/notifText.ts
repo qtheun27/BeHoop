@@ -33,6 +33,9 @@ export const N = {
     const w = (tr: string, m: string) => (kind === 'training' ? tr : kind === 'match' ? `${m} · ${title}` : title);
     return { fr: `${w('Entraînement', 'Match')} · ${d('fr-BE')}${h}. Réponds présent ou absent.`, nl: `${w('Training', 'Wedstrijd')} · ${d('nl-BE')}${h}. Laat weten of je aanwezig of afwezig bent.`, en: `${w('Practice', 'Game')} · ${d('en-GB')}${h}. Reply present or absent.` };
   },
+  feeTitle: (season: string) => ({ fr: `💶 Cotisation ${season}`, nl: `💶 Lidgeld ${season}`, en: `💶 Membership fee ${season}` }),
+  feeBody: (name: string) => ({ fr: `Rappel : la cotisation de ${name} n'est pas encore réglée. Montant, IBAN et communication dans l'appli.`,
+    nl: `Herinnering: het lidgeld van ${name} is nog niet betaald. Bedrag, IBAN en mededeling in de app.`, en: `Reminder: ${name}'s membership fee hasn't been paid yet. Amount, IBAN and reference in the app.` }),
   clubEventBody: (date: string, time?: string, place?: string) => {
     const d = (l: string) => { const x = new Date(`${date}T12:00:00Z`); return isNaN(+x) ? date : x.toLocaleDateString(l, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' }); };
     const tail = `${time ? ` · ${time}` : ''}${place ? ` · ${place}` : ''}`;

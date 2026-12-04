@@ -14,6 +14,7 @@ import { AI_MODELS, AI_USES, aiModel, aiCallCost, type AiUse } from '../../share
 import { N } from '../../shared/notifText';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
+import { contactsOf, newDiscussion, shortName } from './talk';
 import { jamendo, MUSIC_MOODS } from './music';
 import { googleConfig, ytAccess, ytCallback, YT_SCOPE, YT_CALLBACK } from './youtube';
 
@@ -960,6 +961,80 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     to = [...new Set(to.filter((u) => u && u !== user.uid))];
     if (to.length) await sendToUsers(fs, env, to, { title: `📅 ${String(e.title ?? '').slice(0, 80)}`, body: N.clubEventBody(String(e.date ?? ''), e.time ? String(e.time).slice(0, 5) : undefined, e.location ? String(e.location).slice(0, 60) : undefined), url: '/app/#/equipes' }, 'clubEvent', null);
     return json({ ok: true, sent: to.length });
+  }
+
+  if (path === '/talk/contacts' || path === '/talk/new') {
+    // Discussions entre adultes du club : qui je peux contacter, et création (vérifiée ici, jamais par l'appli)
+    const club = String(body.club_id ?? '').replace(/[^\w-]/g, '').slice(0, 40);
+    if (!club) return json({ ok: false }, 400);
+    if (path === '/talk/contacts') { const c = await contactsOf(fs, club, user.uid, isAdmin); return c ? json({ contacts: c }) : json({ ok: false }, 403); }
+    const me = await fs.get<any>(`users/${user.uid}`);
+    const r = await newDiscussion(fs, club, { uid: user.uid, name: shortName(me?.display_name ?? profile?.displayName) }, isAdmin, body);
+    return 'id' in r ? json(r) : json({ ok: false, error: r.error }, r.status);
+  }
+
+  if (path === '/notify/msg') {
+    // Nouveau message : les autres participants de la discussion (vérifié : l'auteur en fait partie)
+    const id = String(body.id ?? '').replace(/[^\w-]/g, '').slice(0, 40);
+    const d = id ? await fs.get<any>(`discussions/${id}`) : null;
+    if (!d || !(d.members ?? []).includes(user.uid)) return json({ ok: false }, 403);
+    const to = (d.members as string[]).filter((u) => u !== user.uid);
+    const who = String(d.names?.[user.uid] ?? '').slice(0, 30), text = String(d.last?.by === user.uid ? d.last.text ?? '' : '').slice(0, 120);
+    const title = `💬 ${who}${d.title ? ` · ${String(d.title).slice(0, 40)}` : ''}`;
+    if (to.length) await sendToUsers(fs, env, to, { title: { fr: title, nl: title, en: title }, body: { fr: text || 'Nouveau message', nl: text || 'Nieuw bericht', en: text || 'New message' }, url: `/app/#/messages/${id}` }, 'message', null);
+    return json({ ok: true });
+  }
+
+  if (path === '/notify/annonce') {
+    // Annonce publiée : mêmes vérifications que l'événement (admin du club ; coach pour ses équipes) ; destinataires calculés ici
+    const id = String(body.id ?? '').replace(/[^\w-]/g, '').slice(0, 80);
+    const a = id ? await fs.get<any>(`annonces/${id}`) : null;
+    if (!a) return json({ ok: false }, 404);
+    const club = String(a.club_id ?? ''), teams: string[] = (Array.isArray(a.teams) ? a.teams : []).map(String).slice(0, 40);
+    const me = await fs.get<any>(`users/${user.uid}`), sp = Object.values(spacesOf(me));
+    const coached = new Set([...sp.filter((x) => x.role === 'coach').flatMap((x) => (x.team_ids ?? []).map(String)), ...(me?.coach_team_ids ?? []).map(String)]);
+    const ok = isAdmin || sp.some((x) => x.role === 'club_admin' && String(x.club_id) === club) || (teams.length > 0 && teams.every((t) => coached.has(t)));
+    if (!ok || !club) return json({ ok: false }, 403);
+    const want = new Set<string>([a.to_admin && 'club_admin', a.to_coach && 'coach', a.to_parent && 'parent', a.to_player && 'player'].filter(Boolean) as string[]);
+    const [ua, ub] = await Promise.all([fs.query('users', [['club_ids', 'ARRAY_CONTAINS', club]], { limit: 2000 }), fs.query('users', [['club_id', 'EQUAL', club]], { limit: 2000 })]);
+    const rolesOf = new Map<string, Set<string>>();
+    for (const u of [...ua, ...ub]) rolesOf.set(String(u._path).split('/').pop()!, new Set(Object.values(spacesOf(u)).filter((x) => String(x.club_id) === club).map((x) => x.role)));
+    let to: string[];
+    if (!teams.length) to = [...rolesOf].filter(([, r]) => [...r].some((x) => want.has(x))).map(([u]) => u);
+    else {
+      to = [...rolesOf].filter(([, r]) => want.has('club_admin') && r.has('club_admin')).map(([u]) => u);
+      for (const t of teams) {
+        const [ps, tm] = await Promise.all([fs.query('players', [['team_id', 'EQUAL', t]]), fs.get<any>(`teams/${t}`)]);
+        if (tm?.club_id && String(tm.club_id) !== club) continue;
+        if (want.has('player')) to.push(...ps.map((p: any) => p.account_uid).filter(Boolean));
+        if (want.has('parent')) to.push(...ps.flatMap((p: any) => p.parent_uids ?? []));
+        if (want.has('coach')) to.push(...(tm?.coach_uids ?? []));
+      }
+    }
+    to = [...new Set(to.filter((u) => u && u !== user.uid))];
+    const title = `📣 ${String(a.title ?? '').slice(0, 80)}`, txt = String(a.text ?? '').slice(0, 120) || String(a.by_name ?? '');
+    if (to.length) await sendToUsers(fs, env, to, { title: { fr: title, nl: title, en: title }, body: { fr: txt, nl: txt, en: txt }, url: `/app/#/messages/a-${id}` }, 'annonce', null);
+    return json({ ok: true, sent: to.length });
+  }
+
+  if (path === '/notify/fees') {
+    // Rappel de cotisation : seulement l'admin du club (ou BeHoop). Destinataires calculés ici : le compte du joueur et ses parents,
+    // pour les fiches de CE club dont la cotisation n'est pas notée payée ou exonérée.
+    const club = String(body.club_id ?? '').replace(/[^\w-]/g, '').slice(0, 40), season = String(body.season ?? '');
+    if (!club || !/^\d{4}-\d{4}$/.test(season)) return json({ ok: false }, 400);
+    const me = await fs.get<any>(`users/${user.uid}`), sp = Object.values(spacesOf(me));
+    if (!isAdmin && !sp.some((x) => x.role === 'club_admin' && String(x.club_id) === club)) return json({ ok: false }, 403);
+    const pids: string[] = (Array.isArray(body.pids) ? body.pids : []).map((x: unknown) => String(x).replace(/[^\w-]/g, '')).filter(Boolean).slice(0, 300);
+    let sent = 0;
+    for (const pid of pids) {
+      const [p, f] = await Promise.all([fs.get<any>(`players/${pid}`), fs.get<any>(`fees/${season}_${pid}`)]);
+      if (!p || String(p.club_id) !== club || (f && (f.status === 'paid' || f.status === 'exempt'))) continue;
+      const to = [...new Set([p.account_uid, ...(p.parent_uids ?? [])].filter((u: string) => u && u !== user.uid))];
+      if (!to.length) continue;
+      await sendToUsers(fs, env, to, { title: N.feeTitle(season.replace('-', '–')), body: N.feeBody(String(p.prenom ?? '').slice(0, 30)), url: '/app/#/espace' }, 'fees', null);
+      sent += to.length;
+    }
+    return json({ ok: true, sent });
   }
 
   if (path === '/notify/hoopcamp') {

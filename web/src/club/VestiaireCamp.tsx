@@ -4,15 +4,25 @@ import { t, tn } from '../lib/i18n';
 import { HoopCampCard } from './HoopCamp';
 import { MyConvocations } from './Convoke';
 import { MyClubEvents } from './ClubEvents';
+import { MyFees } from './Fees';
+import { InboxLink } from './InboxLink';
+import { ClubLifeLink } from './ClubLifeLink';
+import { useSession } from '../lib/session';
 import { pendingOf } from './Validate';
 import { watchDays, type Player } from './api';
 import { addDays, today } from '../hoopcamp/engine';
 import './space.css';
 
 export default function VestiaireCamp({ players }: { players: Player[] }) {
+  const s = useSession();
+  // Parent d'un de ces joueurs : adulte du club (discussions) ; sinon seulement les annonces
+  const adult = !!s.user && players.some((p) => p.parent_uids?.includes(s.user!.uid));
   return (
     <>
+      <InboxLink adult={adult} />
+      <ClubLifeLink />
       <MyConvocations players={players} />
+      <MyFees players={players} />
       <MyClubEvents clubs={[...new Set(players.map((p) => String(p.club_id ?? '')).filter(Boolean))]} teams={[...new Set(players.map((p) => String(p.team_id ?? '')).filter(Boolean))]} />
       {players.map((p) => <CampBlock key={p.id} p={p} parent={!!p.parent_uids.length && !p.account_uid} />)}
       <a className="next-game" href="#/camp/playbook"><span className="grow"><b>Playbook</b><small>{t('Les systèmes et exercices de ton coach, animés')}</small></span><span className="chev">›</span></a>

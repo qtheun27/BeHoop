@@ -440,3 +440,126 @@ describe('Observations libres sur un joueur', () => {
     await assertFails(getDoc(doc(as('admin'), 'playerNotes', 'n1')));
   });
 });
+
+describe('Cotisations', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'parent'), { role: 'parent', club_id: 'c1', children_player_ids: ['enfant'] });
+      await setDoc(doc(db, 'users', 'autre'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'ext'), { role: 'parent', club_id: 'c2' });
+      await setDoc(doc(db, 'players', 'enfant'), { club_id: 'c1', team_id: 't1', account_uid: '', parent_uids: ['parent'] });
+    });
+  });
+  const st = (o: Record<string, unknown> = {}) => ({ season: '2026-2027', iban: 'BE68539007547034', holder: 'BC Test', due: '2026-10-01', amount: 200, amounts: { t1: 180 }, family: 20, note: '', by: 'admin', ...o });
+  const fee = (o: Record<string, unknown> = {}) => ({ club_id: 'c1', player_id: 'enfant', team_id: 't1', season: '2026-2027', amount: 180, discount: 0, paid: 0, status: 'due', paid_at: '', comm: '123456789002', by: 'admin', ...o });
+  it('réglages : écrits par l’admin, lus par les membres du club seulement', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'feeSettings', 'c1'), st()));
+    await assertFails(setDoc(doc(as('coach'), 'feeSettings', 'c1'), st({ by: 'coach' })));
+    await assertFails(setDoc(doc(as('admin'), 'feeSettings', 'c1'), st({ season: '2026' })));
+    await assertFails(setDoc(doc(as('admin'), 'feeSettings', 'c1'), st({ secret: 1 })));
+    await assertSucceeds(getDoc(doc(as('parent'), 'feeSettings', 'c1')));
+    await assertFails(getDoc(doc(as('ext'), 'feeSettings', 'c1')));
+  });
+  it('cotisation d’un joueur : admin écrit ; famille lit ; coach et autres parents non', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'fees', '2026-2027_enfant'), fee()));
+    await assertFails(setDoc(doc(as('admin'), 'fees', 'autre_id'), fee()));
+    await assertFails(setDoc(doc(as('admin'), 'fees', '2026-2027_enfant'), fee({ status: 'gratuit' })));
+    await assertFails(setDoc(doc(as('admin'), 'fees', '2026-2027_enfant'), fee({ comm: '12' })));
+    await assertFails(setDoc(doc(as('coach'), 'fees', '2026-2027_enfant'), fee({ by: 'coach' })));
+    await assertFails(setDoc(doc(as('parent'), 'fees', '2026-2027_enfant'), fee({ by: 'parent', status: 'paid' })));
+    await assertSucceeds(getDoc(doc(as('parent'), 'fees', '2026-2027_enfant')));
+    await assertFails(getDoc(doc(as('autre'), 'fees', '2026-2027_enfant')));
+    await assertFails(getDoc(doc(as('coach'), 'fees', '2026-2027_enfant')));
+    await assertSucceeds(getDocs(query(collection(as('admin'), 'fees'), where('club_id', '==', 'c1'), where('season', '==', '2026-2027'))));
+    await assertFails(getDocs(query(collection(as('coach'), 'fees'), where('club_id', '==', 'c1'), where('season', '==', '2026-2027'))));
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'fees', '2026-2027_enfant')));
+  });
+});
+
+describe('Annonces et discussions entre adultes', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'parent'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'joueur'), { role: 'player', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'ext'), { role: 'parent', club_id: 'c2' });
+      await setDoc(doc(db, 'annonces', 'staff'), { club_id: 'c1', teams: [], to_coach: true, to_admin: true, title: 'Réunion staff', created_by: 'admin' });
+      await setDoc(doc(db, 'annonces', 'fam'), { club_id: 'c1', teams: ['t1'], to_parent: true, to_player: true, title: 'Entraînement annulé', created_by: 'coach' });
+      await setDoc(doc(db, 'discussions', 'd1'), { club_id: 'c1', members: ['coach', 'parent'], names: {}, title: '', kind: 'direct', by: 'coach' });
+    });
+  });
+  const a = (o: Record<string, unknown> = {}) => ({ club_id: 'c1', teams: ['t1'], to_parent: true, title: 'Souper', text: 'Samedi', links: [], ack: false, created_by: 'coach', ...o });
+  it('annonce : coach pour ses équipes, admin pour tout le club ; lecture par rôle visé', async () => {
+    await assertSucceeds(setDoc(doc(as('coach'), 'annonces', 'a1'), a()));
+    await assertFails(setDoc(doc(as('coach'), 'annonces', 'a2'), a({ teams: [] })));
+    await assertFails(setDoc(doc(as('coach'), 'annonces', 'a3'), a({ teams: ['t2'] })));
+    await assertFails(setDoc(doc(as('coach'), 'annonces', 'a4'), a({ to_parent: false })));
+    await assertSucceeds(setDoc(doc(as('admin'), 'annonces', 'a5'), a({ teams: [], created_by: 'admin' })));
+    await assertFails(setDoc(doc(as('parent'), 'annonces', 'a6'), a({ created_by: 'parent' })));
+    await assertSucceeds(getDoc(doc(as('parent'), 'annonces', 'fam')));
+    await assertFails(getDoc(doc(as('parent'), 'annonces', 'staff')));
+    await assertFails(getDoc(doc(as('joueur'), 'annonces', 'staff')));
+    await assertFails(getDoc(doc(as('ext'), 'annonces', 'fam')));
+    await assertSucceeds(getDocs(query(collection(as('parent'), 'annonces'), where('club_id', '==', 'c1'), where('to_parent', '==', true))));
+    await assertFails(getDocs(query(collection(as('parent'), 'annonces'), where('club_id', '==', 'c1'))));
+    await assertSucceeds(getDocs(query(collection(as('coach'), 'annonces'), where('club_id', '==', 'c1'), where('to_coach', '==', true))));
+  });
+  it('lu / bien reçu : par la personne visée ; lus par qui gère', async () => {
+    await assertSucceeds(setDoc(doc(as('parent'), 'annonces', 'fam', 'lus', 'parent'), { name: 'Marie D.', ok: true, at: serverTimestamp() }));
+    await assertFails(setDoc(doc(as('parent'), 'annonces', 'staff', 'lus', 'parent'), { name: 'Marie D.', ok: true, at: serverTimestamp() }));
+    await assertFails(setDoc(doc(as('parent'), 'annonces', 'fam', 'lus', 'joueur'), { name: 'x', ok: true, at: serverTimestamp() }));
+    await assertSucceeds(getDocs(collection(as('coach'), 'annonces', 'fam', 'lus')));
+    await assertFails(getDocs(collection(as('parent'), 'annonces', 'fam', 'lus')));
+  });
+  it('discussion : seulement ses participants ; jamais créée par l’appli', async () => {
+    await assertFails(setDoc(doc(as('coach'), 'discussions', 'd2'), { club_id: 'c1', members: ['coach', 'joueur'], by: 'coach' }));
+    await assertSucceeds(getDoc(doc(as('parent'), 'discussions', 'd1')));
+    await assertFails(getDoc(doc(as('admin'), 'discussions', 'd1')));
+    await assertSucceeds(getDocs(query(collection(as('parent'), 'discussions'), where('members', 'array-contains', 'parent'))));
+    await assertSucceeds(setDoc(doc(as('parent'), 'discussions', 'd1', 'msgs', 'm1'), { by: 'parent', name: 'Marie D.', text: 'Bonjour coach', at: serverTimestamp() }));
+    await assertFails(setDoc(doc(as('admin'), 'discussions', 'd1', 'msgs', 'm2'), { by: 'admin', name: 'A', text: 'Intrus', at: serverTimestamp() }));
+    await assertFails(setDoc(doc(as('parent'), 'discussions', 'd1', 'msgs', 'm3'), { by: 'coach', name: 'X', text: 'Faux', at: serverTimestamp() }));
+    await assertSucceeds(getDocs(collection(as('coach'), 'discussions', 'd1', 'msgs')));
+    await assertFails(getDocs(collection(as('admin'), 'discussions', 'd1', 'msgs')));
+    await assertSucceeds(updateDoc(doc(as('parent'), 'discussions', 'd1'), { last: { by: 'parent', name: 'Marie D.', text: 'Bonjour coach', at: serverTimestamp() }, at: serverTimestamp(), 'seen.parent': serverTimestamp() }));
+    await assertFails(updateDoc(doc(as('parent'), 'discussions', 'd1'), { 'seen.coach': serverTimestamp() }));
+    await assertFails(updateDoc(doc(as('parent'), 'discussions', 'd1'), { members: ['coach', 'parent', 'ext'] }));
+    await assertFails(deleteDoc(doc(as('coach'), 'discussions', 'd1', 'msgs', 'm1')));
+    await assertSucceeds(deleteDoc(doc(as('parent'), 'discussions', 'd1', 'msgs', 'm1')));
+    await assertSucceeds(updateDoc(doc(as('parent'), 'discussions', 'd1'), { members: ['coach'] }));
+    await assertFails(getDoc(doc(as('parent'), 'discussions', 'd1')));
+  });
+});
+
+describe('Bénévoles et documents du club', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'parent'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'ext'), { role: 'parent', club_id: 'c2' });
+      await setDoc(doc(db, 'benevoles', 'b0'), { club_id: 'c1', teams: [], title: 'Bar', date: '2026-12-12', need: 2, created_by: 'admin' });
+      await setDoc(doc(db, 'clubDocs', 'd0'), { club_id: 'c1', title: 'ROI', url: '', file: true, size: 10, created_by: 'admin' });
+    });
+  });
+  it('créneaux : staff crée ; membres du club lisent et s’inscrivent eux-mêmes', async () => {
+    await assertSucceeds(setDoc(doc(as('coach'), 'benevoles', 'b1'), { club_id: 'c1', teams: ['t1'], title: 'Table de marque', date: '2026-12-12', need: 2, created_by: 'coach' }));
+    await assertFails(setDoc(doc(as('parent'), 'benevoles', 'b2'), { club_id: 'c1', teams: [], title: 'X', date: '2026-12-12', need: 2, created_by: 'parent' }));
+    await assertSucceeds(getDoc(doc(as('parent'), 'benevoles', 'b0')));
+    await assertFails(getDoc(doc(as('ext'), 'benevoles', 'b0')));
+    await assertSucceeds(setDoc(doc(as('parent'), 'benevoles', 'b0', 'inscrits', 'parent'), { name: 'Marie D.', at: serverTimestamp() }));
+    await assertFails(setDoc(doc(as('parent'), 'benevoles', 'b0', 'inscrits', 'coach'), { name: 'Faux', at: serverTimestamp() }));
+    await assertFails(setDoc(doc(as('ext'), 'benevoles', 'b0', 'inscrits', 'ext'), { name: 'Ext', at: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'benevoles', 'b0', 'inscrits', 'parent')));
+  });
+  it('documents : admin publie (lien ou PDF) ; membres du club lisent', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'clubDocs', 'd1'), { club_id: 'c1', title: 'Règlement', url: 'https://club.be/roi.pdf', file: false, size: 0, created_by: 'admin' }));
+    await assertFails(setDoc(doc(as('coach'), 'clubDocs', 'd2'), { club_id: 'c1', title: 'X', url: '', file: false, size: 0, created_by: 'coach' }));
+    await assertFails(setDoc(doc(as('admin'), 'clubDocs', 'd3'), { club_id: 'c1', title: 'X', url: 'javascript:alert(1)', file: false, size: 0, created_by: 'admin' }));
+    await assertSucceeds(setDoc(doc(as('admin'), 'clubDocs', 'd0', 'file', 'pdf'), { data: 'data:application/pdf;base64,AAAA' }));
+    await assertFails(setDoc(doc(as('admin'), 'clubDocs', 'd0', 'file', 'pdf'), { data: 'data:text/html;base64,AAAA' }));
+    await assertSucceeds(getDoc(doc(as('parent'), 'clubDocs', 'd0', 'file', 'pdf')));
+    await assertFails(getDoc(doc(as('ext'), 'clubDocs', 'd0')));
+    await assertSucceeds(getDocs(query(collection(as('parent'), 'clubDocs'), where('club_id', '==', 'c1'))));
+  });
+});

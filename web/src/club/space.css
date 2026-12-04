@@ -538,3 +538,97 @@
 .mem-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mem-card-h .mem-role { font-size: 13px; padding: 4px 10px; }
 .mem-sub { font-size: 14px; color: var(--text2); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+/* Cotisations */
+.fee-sum { display: grid; gap: 6px; padding: 16px; border-radius: 20px; background: linear-gradient(135deg, #0f1b4d, #2f5bff); color: #fff; margin-bottom: 12px; }
+.fee-sum-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; opacity: .9; }
+.fee-sum-top .btn { color: #fff; }
+.fee-big { font-size: 32px; line-height: 1.1; }
+.fee-big small { font-size: 16px; opacity: .75; font-weight: 600; }
+.fee-bar { height: 8px; border-radius: 99px; background: #ffffff33; overflow: hidden; }
+.fee-bar i { display: block; height: 100%; background: #c8f550; border-radius: 99px; transition: width .4s; }
+.fee-sum-l { display: flex; justify-content: space-between; font-size: 13px; opacity: .9; }
+.fee-sum .muted { color: #fffc; }
+.fee-st { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #8882; }
+.fee-st.s-paid { background: #18a05826; color: #138a4b; }
+.fee-st.s-due { background: #2f5bff1f; color: #2f5bff; }
+.fee-st.s-partial { background: #ff8a0026; color: #c56a00; }
+.fee-st.s-late { background: #d6454526; color: #c03030; }
+.fee-st.s-exempt { background: #8882; color: var(--text2); }
+.fee-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fee-comm { display: grid; gap: 2px; padding: 12px; border-radius: 14px; background: var(--bg2); border: 1px dashed var(--glass-border); text-align: center; }
+.fee-comm small { color: var(--text2); font-size: 12px; }
+.fee-comm b { font-family: ui-monospace, monospace; font-size: 18px; letter-spacing: .02em; }
+.fee-teams { border-radius: 14px; background: var(--bg2); padding: 10px 12px; }
+.fee-teams summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.fee-team { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+.fee-ico { flex: none; width: 22px; text-align: center; font-size: 18px; }
+.fee-card { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--glass-border); margin-bottom: 12px; }
+.fee-card.late { border-color: #d6454566; }
+.fee-card.ok { opacity: .85; }
+.fee-card-h { display: flex; align-items: center; gap: 8px; }
+.fee-card-h b { flex: 1; min-width: 0; }
+.fee-amount { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 28px; font-weight: 800; }
+.fee-amount small { font-size: 13px; font-weight: 600; color: var(--text2); }
+.fee-copy { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--bg); color: var(--text); cursor: pointer; }
+.fee-copy small { grid-column: 1; color: var(--text2); font-size: 12px; }
+.fee-copy b { grid-column: 1; font-family: ui-monospace, monospace; font-size: 15px; word-break: break-all; }
+.fee-copy .fee-cp { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; font-weight: 700; color: var(--accent); }
+/* Messages : annonces et discussions */
+.inbox-head h1 { margin: 4px 0 12px; }
+.inbox .seg { margin-bottom: 12px; }
+.inbox-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: #d64545; color: #fff; font-size: 12px; font-weight: 800; }
+.inbox-link { margin: 0 0 12px; }
+.ann-list { display: grid; gap: 10px; }
+.ann-card { display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--glass-border); color: var(--text); text-decoration: none; }
+.ann-card img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; flex: none; }
+.ann-card .grow { display: grid; gap: 3px; min-width: 0; }
+.ann-card small { color: var(--text2); font-size: 12px; }
+.ann-card b { font-size: 16px; }
+.ann-prev { color: var(--text2); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ann-ack { justify-self: start; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #ff8a0026; color: #c56a00; }
+.ann-view { display: grid; gap: 10px; }
+.ann-view h2 { margin: 0; }
+.ann-img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 18px; }
+.ann-text { white-space: pre-wrap; margin: 0; line-height: 1.5; }
+.ann-ok { display: flex; gap: 8px; align-items: center; color: #138a4b; font-weight: 600; margin: 0; }
+.ann-ok svg { width: 20px; height: 20px; }
+.ann-stats { display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: var(--bg2); border: 1px solid var(--glass-border); }
+.back-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+.disc-row.un .nm { font-weight: 800; }
+.disc-row .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.disc-meta { display: grid; justify-items: end; gap: 4px; flex: none; }
+.disc-meta small { color: var(--text2); font-size: 12px; }
+.disc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.mem-av svg { width: 18px; height: 18px; }
+.contact-list .row.on { background: #2f5bff14; }
+.contact-list .row.on .mem-av { background: #138a4b; }
+main.screen.thread-screen { display: flex; flex-direction: column; min-height: calc(100dvh - 120px); }
+.thread-head { display: flex; align-items: center; gap: 10px; padding: 6px 0 10px; border-bottom: 1px solid var(--glass-border); }
+.thread-head .back-link { font-size: 28px; line-height: 1; padding: 0 6px; }
+.thread-head .grow { flex: 1; display: grid; min-width: 0; }
+.thread-head small { color: var(--text2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-msgs { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 12px 0; }
+.thread-note { display: flex; align-items: center; gap: 6px; justify-content: center; color: var(--text2); font-size: 12px; margin: 0 0 8px; text-align: center; }
+.thread-note svg { width: 14px; height: 14px; flex: none; }
+.bubble { align-self: flex-start; max-width: 82%; display: grid; gap: 2px; padding: 8px 12px; border-radius: 18px 18px 18px 6px; background: var(--bg2); border: 1px solid var(--glass-border); }
+.bubble.me { align-self: flex-end; border-radius: 18px 18px 6px 18px; background: var(--accent); color: #fff; border-color: transparent; }
+.bubble-who { font-size: 12px; font-weight: 700; color: var(--accent); }
+.bubble-txt { white-space: pre-wrap; word-break: break-word; line-height: 1.4; }
+.bubble-at { justify-self: end; font-size: 11px; opacity: .7; display: flex; gap: 6px; align-items: center; }
+.bubble-del { background: none; border: 0; color: inherit; font-size: 15px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: .8; }
+.thread-input { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: flex; gap: 8px; align-items: flex-end; padding: 8px 0; background: var(--bg); }
+.thread-input textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; }
+.thread-input .btn { flex: none; width: 48px; padding: 0; }
+@media (min-width: 900px) { .thread-input { bottom: 0; } }
+
+/* Vie du club : créneaux de bénévoles et documents */
+.slot-card { display: grid; gap: 4px; padding: 14px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--glass-border); color: var(--text); }
+.slot-title { font-size: 17px; }
+.slot-note { margin: 2px 0; font-size: 14px; white-space: pre-wrap; }
+.slot-bar { height: 6px; border-radius: 3px; background: var(--glass-border); overflow: hidden; margin-top: 6px; }
+.slot-bar i { display: block; height: 100%; background: var(--volt); border-radius: 3px; }
+.slot-count { font-size: 13px; font-weight: 600; }
+.slot-who { display: inline-flex; align-items: center; gap: 4px; }
+.slot-x { border: 0; background: none; font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; color: inherit; }
+.slot-card .hstack { margin-top: 6px; flex-wrap: wrap; }
+.doc-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }

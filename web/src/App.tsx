@@ -33,13 +33,15 @@ const StatSheet = lazy(() => import('./screens/StatSheet').then((m) => ({ defaul
 // Espace Club (espace « travail » : Hoop Camp, entraînements, Tactique) : chargé à la demande
 const Space = lazy(() => import('./club/Space'));
 const Camp = lazy(() => import('./club/Camp'));
+const Inbox = lazy(() => import('./club/Inbox'));
+const ClubLife = lazy(() => import('./club/ClubLife'));
 
 const tr = t;
 /** Sans compte : les onglets utiles (le reste se débloque en se connectant) */
 const ANON_TABS: [string, React.ReactNode, string][] = [['fil', Icons.home, 'Accueil'], ['explorer', Icons.search, 'Arena'], ['actus', <Ico n="news" />, 'Actus']];
 const LOCKED = ['Tribune', 'Saison', 'Vestiaire', 'Shoot'];
 /** Pages réservées aux comptes (onglets verrouillés et leurs sous-pages) */
-const MEMBERS_ONLY = new Set(['stats', 'stats-saison', 'filmer', 'matchs', 'equipes', 'publier', 'montage', 'camp', 'espace', 'moderation']);
+const MEMBERS_ONLY = new Set(['stats', 'stats-saison', 'filmer', 'matchs', 'equipes', 'publier', 'montage', 'camp', 'espace', 'moderation', 'messages', 'club-vie']);
 /** Toucher l'onglet où l'on est déjà (à sa racine) : remonte en haut en douceur, comme dans les applis du téléphone */
 const toTopIfHere = (id: string) => (e: React.MouseEvent) => {
   const here = (location.hash.replace(/^#\/?/, '') || 'fil').split(/[/?]/)[0];
@@ -111,9 +113,11 @@ export function App() {
     case 'post': el = <PostPage id={a} />; break;
     case 'actus': el = <NewsPage />; break;
     case 'equipes': el = <MyTeams id={a ? +a : undefined} />; break;
+    case 'messages': el = s.isChild ? <ChildOnly /> : <Inbox key={a ?? ''} id={a} />; break;
+    case 'club-vie': el = s.isChild ? <ChildOnly /> : <ClubLife tab={a} />; break;
     default: el = <Feed />;
   }
-  const tab = page === 'camp' ? 'equipes' : page === 'club' || page === 'equipe' || page === 'actus' || page === 'competition' || page === 'match' ? 'explorer' : page === 'montage' ? 'publier' : page;
+  const tab = page === 'camp' || page === 'messages' || page === 'club-vie' ? 'equipes' : page === 'club' || page === 'equipe' || page === 'actus' || page === 'competition' || page === 'match' ? 'explorer' : page === 'montage' ? 'publier' : page;
   return (
     <>
       <CourtBg />

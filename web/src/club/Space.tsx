@@ -21,6 +21,8 @@ import { isPlayed } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
 import { teamSheets } from './teamStats';
 import { AdminSpace } from './Admin';
+import { InboxLink } from './InboxLink';
+import { ClubLifeLink } from './ClubLifeLink';
 import { Tactique } from './Tactique';
 import './space.css';
 
@@ -274,6 +276,8 @@ function Home() {
       </section>
       {k.inv && <OtherClubInvite />}
       <Upcoming />
+      {!k.preview && <InboxLink adult={me.role !== 'player'} />}
+      {!k.preview && <ClubLifeLink />}
       {me.role === 'player' && (k.players[0] ? <HoopCampCard p={k.players[0]} viewer="player" /> : <Empty ill="user" title={t('Ta fiche joueur n’existe pas encore')} text={t('Demande à ton coach ou à l’admin du club de t’ajouter.')} />)}
       {me.role === 'parent' && <ParentHome />}
       {(me.role === 'coach' || me.role === 'club_admin' || me.role === 'super_admin') && <WorkHome />}

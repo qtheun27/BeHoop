@@ -54,6 +54,8 @@ await db.doc(`users/${uid.parent}`).set({ role: 'parent', club_id: C, children_p
 await db.doc(`users/${uid.joueur}`).set({ role: 'player', club_id: C, display_name: users.joueur.name, email: users.joueur.email });
 await db.doc(`users/${uid.admin}`).set({ role: 'club_admin', club_id: C, display_name: users.admin.name, email: users.admin.email });
 await db.doc(`teams/${T}`).set({ club_id: C, coach_uids: [uid.responsable] });
+// Discussion privée coach ↔ parent (créée par le serveur dans la vraie vie)
+await db.doc('discussions/demo').set({ club_id: C, members: [uid.responsable, uid.parent], names: { [uid.responsable]: 'Quentin T.', [uid.parent]: 'Marie D.' }, title: '', kind: 'direct', team_id: null, by: uid.responsable, at: new Date(), seen: {} });
 await db.doc('players/leo').set({ club_id: C, team_id: T, account_uid: '', parent_uids: [uid.parent], prenom: 'Léo', nom: 'D.' });
 await db.doc(`players/${uid.joueur}`).set({ club_id: C, team_id: T, account_uid: uid.joueur, parent_uids: [], prenom: 'Noah', nom: 'B.' });
 // Certificat médical expiré (rappel dans Équipe › Joueurs)

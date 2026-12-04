@@ -10,6 +10,9 @@ import { useClub, playerName, ROLE_LABEL } from './ctx';
 import { certState, identitiesOf } from './identity';
 import { certText } from './IdentityCard';
 import { AddRole, PlayerTeam } from './Admin';
+import { feeSettingsOf, feesOf, expected, due, fmtComm, structComm } from './fees';
+import { today } from '../hoopcamp/engine';
+import { downloadCsv } from './clublife';
 
 type CU = A.ClubUser & { id: string };
 type Inv = A.Invitation & { id: string };
@@ -46,15 +49,52 @@ export async function shareInvite(i: { email: string }, club: string, toast: (s:
 }
 
 // ---------- Tableau de bord ----------
-export function Overview({ clubId, go }: { clubId: string; go: (tab: 'membres' | 'joueurs' | 'invitations', f?: string) => void }) {
+type TeamOf = (id: string | null | undefined) => { cat: string } | null | undefined;
+const cat = (team: TeamOf, id?: string | number | null) => (id ? team(String(id))?.cat ?? '' : '');
+const stamp = () => today();
+function exportMembers(people: Person[], team: TeamOf) {
+  downloadCsv(`${t('membres')}-${stamp()}`, [[t('Nom'), t('E-mail'), t('Rôles'), t('Équipes'), t('Enfants')],
+    ...people.map((p) => {
+      // Compte uniquement joueur : pas d'adresse e-mail dans l'export (souvent un mineur)
+      const adult = p.roles.some((r) => r.role !== 'player');
+      return [p.name, adult ? p.email : '', [...new Set(p.roles.map((r) => t(ROLE_LABEL[r.role])))].join(', '), p.teams.map((x) => cat(team, x)).filter(Boolean).join(', '), p.children.map((c) => c.prenom).join(', ')];
+    })]);
+}
+function exportPlayers(players: A.Player[], team: TeamOf) {
+  downloadCsv(`${t('joueurs')}-${stamp()}`, [[t('Prénom'), t('Nom'), t('Équipe'), t('N°'), t('Compte joueur'), t('Parents reliés')],
+    ...[...players].sort((a, b) => cat(team, a.team_id).localeCompare(cat(team, b.team_id)) || playerName(a).localeCompare(playerName(b)))
+      .map((p) => [p.prenom, p.nom, cat(team, p.team_id), p.numero ?? '', p.account_uid ? t('oui') : t('non'), p.parent_uids?.length ?? 0])]);
+}
+async function exportFees(clubId: string, players: A.Player[], team: TeamOf) {
+  const st = await feeSettingsOf(clubId);
+  if (!st) { alert(t('Règle d’abord les cotisations de la saison (onglet Cotisations).')); return; }
+  const got = await feesOf(clubId, st.season), exp = expected(players, st);
+  const lab: Record<string, string> = { due: t('À payer'), partial: t('Payé en partie'), paid: t('Payé'), exempt: t('Exonéré') };
+  downloadCsv(`${t('cotisations')}-${st.season}`, [[t('Joueur'), t('Équipe'), t('Montant'), t('Réduction'), t('À payer'), t('Reçu'), t('Statut'), t('Date'), t('Communication')],
+    ...players.map((p) => {
+      const f = got.find((x) => x.player_id === p.id), e = exp.get(p.id)!;
+      const amount = f?.amount ?? e.amount, disc = f?.discount ?? e.discount;
+      return [playerName(p), cat(team, p.team_id), amount, disc, f?.status === 'exempt' ? 0 : due({ amount, discount: disc }), f?.paid ?? 0, lab[f?.status ?? 'due'], f?.paid_at ?? '', f ? fmtComm(f.comm) : fmtComm(structComm(clubId, st.season, p.id))];
+    })]);
+}
+
+export function Overview({ clubId, go }: { clubId: string; go: (tab: 'membres' | 'joueurs' | 'invitations' | 'cotisations', f?: string) => void }) {
+  const s = useSession();
   const k = useClub();
   const d = useAsync(async () => {
     const [users, players, inv] = await Promise.all([A.usersOf(clubId), A.playersOfClub(clubId), A.invitationsOf(clubId).catch(() => [] as Inv[])]);
-    const ids = await identitiesOf(players.map((p) => p.id)).catch(() => ({} as Awaited<ReturnType<typeof identitiesOf>>));
-    return { people: peopleOf(users, players), players, inv: inv.filter((i) => i.status === 'pending'), ids };
+    const [ids, st] = await Promise.all([identitiesOf(players.map((p) => p.id)).catch(() => ({} as Awaited<ReturnType<typeof identitiesOf>>)), feeSettingsOf(clubId)]);
+    // Cotisations : combien de joueurs n'ont pas encore payé (et combien sont en retard, échéance passée)
+    let fees: { todo: number; late: number } | null = null;
+    if (st) {
+      const got = await feesOf(clubId, st.season).catch(() => []), exp = expected(players, st);
+      const todo = players.filter((p) => { const f = got.find((x) => x.player_id === p.id); return f ? f.status === 'due' || f.status === 'partial' : due(exp.get(p.id)!) > 0; }).length;
+      fees = { todo, late: st.due && st.due < today() ? todo : 0 };
+    }
+    return { people: peopleOf(users, players), players, inv: inv.filter((i) => i.status === 'pending'), ids, fees };
   }, [clubId]);
   if (d.loading || !d.data) return <Skeleton n={4} />;
-  const { people, players, inv, ids } = d.data;
+  const { people, players, inv, ids, fees } = d.data;
   const n = (r: A.Role) => people.filter((p) => p.roles.some((x) => x.role === r)).length;
   const noAcc = players.filter((p) => !p.account_uid && !p.parent_uids?.length).length;
   const cert = players.map((p) => ({ p, s: certState(ids[p.id]?.cert_until) })).filter((x) => x.s === 'expired' || x.s === 'soon').sort((a, b) => (a.s === b.s ? 0 : a.s === 'expired' ? -1 : 1));
@@ -73,14 +113,22 @@ export function Overview({ clubId, go }: { clubId: string; go: (tab: 'membres' |
       <h3 className="group-title mt">{t('À faire')}</h3>
       <div className="group">
         {inv.length > 0 && <button className="row" onClick={() => go('membres', 'invited')}><Ico n="mail" /><span className="grow"><span className="nm">{tn(inv.length, '{n} invitation en attente', '{n} invitations en attente')}</span><span className="sub">{t('Partage-les ou annule-les')}</span></span><span className="chev">›</span></button>}
+        {fees && fees.todo > 0 && <button className="row" onClick={() => go('cotisations')}><span className="fee-ico" aria-hidden>💶</span><span className="grow"><span className="nm">{fees.late ? tn(fees.late, '{n} cotisation en retard', '{n} cotisations en retard') : tn(fees.todo, '{n} cotisation à recevoir', '{n} cotisations à recevoir')}</span><span className="sub">{t('Envoie un rappel ou coche les virements reçus')}</span></span><span className="chev">›</span></button>}
         {cert.length > 0 && <div className="row"><Ico n="alert" /><span className="grow"><span className="nm">{tn(cert.length, '{n} certificat médical à régler', '{n} certificats médicaux à régler')}</span>
           {cert.slice(0, 8).map(({ p }) => <a key={p.id} className="sub dash-link" href={`#/espace/joueur/${p.id}`}>{playerName(p)}{p.team_id && k.team(p.team_id) ? ` (${k.team(p.team_id)!.cat})` : ''} · {certText(ids[p.id]?.cert_until)} ›</a>)}
           {cert.length > 8 && <span className="sub">{t('et {n} autres', { n: cert.length - 8 })}</span>}</span></div>}
         {noCoach.length > 0 && <button className="row" onClick={() => go('membres', 'coach')}><Ico n="shield" /><span className="grow"><span className="nm">{tn(noCoach.length, '{n} équipe sans coach', '{n} équipes sans coach')}</span><span className="sub">{noCoach.slice(0, 6).map((x) => x.cat).join(', ')}{noCoach.length > 6 ? ` ${t('et {n} autres', { n: noCoach.length - 6 })}` : ''}</span></span><span className="chev">›</span></button>}
         {noTeam > 0 && <button className="row" onClick={() => go('joueurs')}><Ico n="users" /><span className="grow"><span className="nm">{tn(noTeam, '{n} joueur sans équipe', '{n} joueurs sans équipe')}</span><span className="sub">{t('Range-les dans une équipe')}</span></span><span className="chev">›</span></button>}
         {noAcc > 0 && <button className="row" onClick={() => go('joueurs')}><Ico n="userAdd" /><span className="grow"><span className="nm">{tn(noAcc, '{n} joueur sans compte', '{n} joueurs sans compte')}</span><span className="sub">{t('Ni compte ni parent relié : le QR code d’équipe leur permet de rejoindre')}</span></span><span className="chev">›</span></button>}
-        {!inv.length && !cert.length && !noCoach.length && !noTeam && !noAcc && <div className="row"><Ico n="check" /><span className="grow"><span className="nm">{t('Rien d’urgent')}</span></span></div>}
+        {!inv.length && !cert.length && !noCoach.length && !noTeam && !noAcc && !fees?.todo && <div className="row"><Ico n="check" /><span className="grow"><span className="nm">{t('Rien d’urgent')}</span></span></div>}
       </div>
+      <h3 className="group-title mt">{t('Exporter (Excel)')}</h3>
+      <div className="chips wrap">
+        <button className="chip" onClick={() => exportMembers(people, k.team)}>{t('Membres')}</button>
+        <button className="chip" onClick={() => exportPlayers(players, k.team)}>{t('Joueurs')}</button>
+        <button className="chip" onClick={() => exportFees(clubId, players, k.team).catch(() => s.toast(t('Accès refusé.')))}>{t('Cotisations')}</button>
+      </div>
+      <p className="hint" style={{ marginTop: 6 }}>{t('Fichier CSV qui s’ouvre dans Excel. Il contient des données personnelles : garde-le pour la gestion du club, ne le partage pas.')}</p>
       {noCert > 0 && <p className="hint">{tn(noCert, '{n} joueur sans date de certificat médical (à compléter par le coach ou la famille sur la fiche).', '{n} joueurs sans date de certificat médical (à compléter par le coach ou la famille sur la fiche).')}</p>}
     </>
   );

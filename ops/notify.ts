@@ -1,5 +1,5 @@
 // Tâches planifiées (notify.yml, toutes les 30 min) :
-//  • « Match dans 2 h » aux abonnés ; • rappel covoiturage la veille (18 h) ; • purge des rushes 48 h après le montage.
+//  • « Match dans 2 h » aux abonnés ; • rappel covoiturage la veille (18 h) ; • messages de plus de 12 mois effacés ; • créneaux de bénévoles de plus de 3 mois effacés ; • purge des rushes 48 h après le montage.
 import { admin, hasFirebase, notifyUsers, followers, R2 } from './lib/admin';
 import { isPlayed } from './appData';
 import { loadAll } from './allData';
@@ -37,7 +37,35 @@ if (nowBxl.getHours() === 18 && nowBxl.getMinutes() < 30) {
 }
 console.log(`${n} notification(s) envoyée(s)`);
 
-// 3. Purge des rushes vidéo 48 h après un montage réussi (les photos ont été copiées pour la galerie).
+// 3. Discussions entre adultes du club : messages effacés après 12 mois ; discussion sans plus aucun participant effacée
+{
+  const year = new Date(Date.now() - 365 * 864e5);
+  let n2 = 0;
+  for (;;) {
+    const old = await db.collectionGroup('msgs').where('at', '<', year).limit(300).get();
+    if (old.empty) break;
+    const b = db.batch(); old.docs.forEach((d) => b.delete(d.ref)); await b.commit(); n2 += old.size;
+    if (old.size < 300) break;
+  }
+  for (const d of (await db.collection('discussions').where('members', '==', []).limit(100).get()).docs) {
+    for (;;) { const m = await d.ref.collection('msgs').limit(300).get(); if (m.empty) break; const b = db.batch(); m.docs.forEach((x) => b.delete(x.ref)); await b.commit(); n2 += m.size; }
+    await d.ref.delete();
+  }
+  if (n2) console.log(`${n2} ancien(s) message(s) effacé(s)`);
+}
+
+// 3b. Bénévoles : créneaux passés depuis plus de 3 mois effacés avec leurs inscriptions (prénom + initiale)
+{
+  const old = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+  let n3 = 0;
+  for (const d of (await db.collection('benevoles').where('date', '<', old).limit(200).get()).docs) {
+    const ins = await d.ref.collection('inscrits').get();
+    const b = db.batch(); ins.docs.forEach((x) => b.delete(x.ref)); b.delete(d.ref); await b.commit(); n3++;
+  }
+  if (n3) console.log(`${n3} ancien(s) créneau(x) de bénévoles effacé(s)`);
+}
+
+// 4. Purge des rushes vidéo 48 h après un montage réussi (les photos ont été copiées pour la galerie).
 //    Le champ purgeAfter est retiré une fois la purge faite : la requête ne renvoie donc que des montages encore à purger.
 if (process.env.R2_ACCESS_KEY_ID) {
   const { FieldValue } = await import('firebase-admin/firestore');

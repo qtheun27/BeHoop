@@ -356,3 +356,110 @@ test('Événement du club : l’admin publie pour tout le club, le parent le voi
   await page.locator('.ev-card', { hasText: 'Souper du club' }).click();
   await expect(page.locator('.ev-tally .yes')).toContainText('2');
 });
+
+test('Cotisations : l’admin règle la saison et coche un paiement ; le parent voit le montant, l’IBAN et la communication', async ({ page, browser }) => {
+  await login(page, 'admin');
+  await page.goto('/app/#/espace/club');
+  await page.getByRole('tab', { name: 'Cotisations' }).click();
+  await page.getByLabel('IBAN du club').fill('BE68 5390 0754 7035');
+  await expect(page.getByText('IBAN non valable')).toBeVisible();
+  await page.getByLabel('IBAN du club').fill('BE68 5390 0754 7034');
+  await page.getByLabel('Montant par joueur (€)').fill('150');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.locator('.fee-sum')).toContainText('/ 300 €');
+  await page.locator('.row', { hasText: 'Noah' }).first().click();
+  await expect(page.locator('.fee-comm b')).toHaveText(/^\+\+\+\d{3}\/\d{4}\/\d{5}\+\+\+$/);
+  await page.getByRole('button', { name: /Payé en entier/ }).click();
+  await expect(page.locator('.fee-sum')).toContainText('150 € / 300 €');
+  await expect(page.locator('.row', { hasText: 'Noah' }).first()).toContainText('Payé');
+
+  const p2 = await (await browser.newContext()).newPage();
+  await login(p2, 'parent');
+  await p2.goto('/app/#/equipes');
+  const card = p2.locator('.fee-card', { hasText: 'Léo' });
+  await expect(card).toContainText('150 €');
+  await expect(card).toContainText('BE68 5390 0754 7034');
+  await expect(card).toContainText(/\+\+\+\d{3}\/\d{4}\/\d{5}\+\+\+/);
+});
+
+test('Messages : le coach publie une annonce aux parents de son équipe, le parent confirme ; discussion privée coach ↔ parent', async ({ page, browser }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/messages');
+  await page.getByRole('button', { name: /Nouvelle annonce/ }).click();
+  const sh = page.locator('.sheet');
+  await sh.getByRole('button', { name: 'Joueurs', exact: true }).click(); // parents seulement
+  await sh.getByPlaceholder('Titre').fill('Entraînement déplacé');
+  await sh.getByPlaceholder(/Ton message/).fill('Jeudi à 18 h 30 au lieu de 18 h.');
+  await sh.getByText('Demander une confirmation').click();
+  await sh.getByText('Prévenir par notification').click(); // pas de serveur de notifications dans les tests
+  await sh.getByRole('button', { name: 'Publier l’annonce' }).click();
+  await expect(page.locator('.ann-card', { hasText: 'Entraînement déplacé' })).toBeVisible();
+
+  const p2 = await (await browser.newContext()).newPage();
+  await login(p2, 'parent');
+  await p2.goto('/app/#/equipes');
+  await p2.getByRole('link', { name: /Messages et annonces/ }).click();
+  await p2.locator('.ann-card', { hasText: 'Entraînement déplacé' }).click();
+  await expect(p2.getByText('Jeudi à 18 h 30')).toBeVisible();
+  await p2.getByRole('button', { name: 'Bien reçu' }).click();
+  await expect(p2.getByText(/Tu as confirmé/)).toBeVisible();
+  // Le joueur (Noah) n'est pas visé : il ne la voit pas
+  const p3 = await (await browser.newContext()).newPage();
+  await login(p3, 'joueur');
+  await p3.goto('/app/#/messages');
+  await expect(p3.getByText('Aucune annonce')).toBeVisible();
+  await expect(p3.getByRole('tab', { name: 'Discussions' })).toHaveCount(0);
+
+  await page.locator('.ann-card', { hasText: 'Entraînement déplacé' }).click();
+  await expect(page.locator('.ann-stats')).toContainText('1 a confirmé');
+
+  // Discussion privée
+  await p2.goto('/app/#/messages');
+  await p2.getByRole('tab', { name: 'Discussions' }).click();
+  await p2.locator('.disc-row').first().click();
+  await p2.getByPlaceholder(/Écris un message/).fill('Bonjour coach, Léo sera en retard jeudi.');
+  await p2.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(p2.locator('.bubble.me')).toContainText('Léo sera en retard');
+  await page.goto('/app/#/messages');
+  await page.getByRole('tab', { name: 'Discussions' }).click();
+  await expect(page.locator('.disc-row.un')).toContainText('Léo sera en retard');
+  await page.locator('.disc-row').first().click();
+  await expect(page.locator('.bubble')).toContainText('Léo sera en retard');
+});
+
+test('Vie du club : le coach demande des bénévoles, le parent s’inscrit ; l’admin publie un document et exporte', async ({ page, browser }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/club-vie');
+  await page.getByRole('button', { name: /Demander des bénévoles/ }).click();
+  const sh = page.locator('.sheet');
+  await sh.getByRole('button', { name: 'Table de marque' }).click();
+  await sh.getByRole('button', { name: 'Publier le créneau' }).click();
+  await expect(page.locator('.slot-card', { hasText: 'Table de marque' })).toContainText('Encore 2 places');
+
+  const p2 = await (await browser.newContext()).newPage();
+  await login(p2, 'parent');
+  await p2.goto('/app/#/equipes');
+  await p2.getByRole('link', { name: /Vie du club/ }).click();
+  await p2.locator('.slot-card', { hasText: 'Table de marque' }).getByRole('button', { name: /Je m’inscris/ }).click();
+  await expect(p2.locator('.slot-card', { hasText: 'Table de marque' })).toContainText('Marie D.');
+
+  const p3 = await (await browser.newContext()).newPage();
+  await login(p3, 'admin');
+  await p3.goto('/app/#/club-vie/docs');
+  await p3.getByRole('button', { name: /Ajouter un document/ }).click();
+  const s3 = p3.locator('.sheet');
+  await s3.getByPlaceholder(/Titre/).fill('Règlement du club');
+  await s3.getByPlaceholder('https://…').fill('https://example.org/roi.pdf');
+  await s3.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(p3.getByText('Règlement du club')).toBeVisible();
+  await p2.goto('/app/#/club-vie/docs');
+  await expect(p2.getByText('Règlement du club')).toBeVisible();
+  await expect(p2.getByRole('button', { name: /Ajouter un document/ })).toHaveCount(0);
+
+  await p3.goto('/app/#/espace/club');
+  await p3.getByRole('tab', { name: 'Accueil' }).click();
+  const dl = p3.waitForEvent('download');
+  await p3.getByRole('button', { name: 'Membres', exact: true }).click();
+  const f = await dl;
+  expect(f.suggestedFilename()).toMatch(/^membres-.*\.csv$/);
+});
