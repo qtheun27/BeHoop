@@ -304,9 +304,20 @@ test('Feuille de stats : corriger une action ancienne, avec confirmation', async
 test('Club : l’admin peut donner une casquette de plus à un membre', async ({ page }) => {
   await login(page, 'admin');
   await page.goto('/app/#/espace/club');
+  // Tableau de bord : chiffres et choses à faire
+  await expect(page.locator('.dash-tiles')).toContainText('membres');
+  await expect(page.getByText('À faire')).toBeVisible();
   await page.getByRole('tab', { name: 'Membres' }).click();
+  // Une ligne par personne, filtres par rôle
+  await page.getByRole('radio', { name: /^Coach/ }).click();
+  await expect(page.locator('.row', { hasText: users.responsable.name }).first()).toContainText('Coach');
+  await page.getByRole('radio', { name: /^Tous/ }).click();
+  await page.getByPlaceholder(/Rechercher/).fill(users.responsable.name.split(' ')[0]);
   await page.getByRole('button', { name: new RegExp(users.responsable.name) }).first().click();
   await expect(page.getByText('Ajouter une casquette')).toBeVisible();
+  // Chaque rôle se retire séparément (confirmation demandée ; ici on annule)
+  page.once('dialog', (d) => { expect(d.message()).toContain('Retirer le rôle « Coach »'); d.dismiss(); });
+  await page.getByRole('button', { name: 'Retirer le rôle Coach' }).click();
   await page.locator('.sheet').getByRole('button', { name: 'Admin du club', exact: true }).click();
   await expect(page.getByText(/Remplacer son rôle actuel \(Coach\)/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter ce rôle' })).toBeEnabled();

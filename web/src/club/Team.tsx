@@ -249,7 +249,7 @@ function SendSheet({ teamId, players, onClose, onSent }: { teamId: string; playe
 }
 
 /** QR code d'équipe : scanné par un joueur ou un parent, il ouvre « Rejoindre » dans l'appli (valable 60 jours) */
-function QrSheet({ teamId, onClose }: { teamId: string; onClose: () => void }) {
+export function QrSheet({ teamId, onClose }: { teamId: string; onClose: () => void }) {
   const s = useSession();
   const k = useClub();
   const [code, setCode] = useState<string | null>(null);

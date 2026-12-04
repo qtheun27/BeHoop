@@ -514,3 +514,27 @@
 .obs-new small { color: rgba(255,255,255,.7); font-size: 13px; }
 .obs-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--volt) 40%, transparent); color: var(--text); font-size: 11.5px; font-weight: 700; }
 .cert-alert .cert-who { font-weight: 600; font-size: 14px; text-decoration: none; }
+/* Club › Tableau de bord et Membres */
+.dash-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 8px; }
+.dash-tiles button { display: grid; gap: 2px; padding: 14px 8px; border-radius: 16px; background: var(--bg2); border: 1px solid var(--glass-border); color: var(--text); text-align: center; cursor: pointer; }
+.dash-tiles b { font-size: 26px; line-height: 1; }
+.dash-tiles span { font-size: 12px; color: var(--text2); }
+.dash-link { color: #d64545 !important; font-weight: 600; text-decoration: none; display: block; }
+@media (max-width: 420px) { .dash-tiles { grid-template-columns: repeat(2, 1fr); } }
+.mem-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }
+.mem-tools select { max-width: 170px; }
+.chips .chip small { opacity: .6; margin-left: 4px; font-weight: 600; }
+.mem-av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 700; }
+.mem-av.inv { background: var(--bg3, #8884); color: var(--text2); }
+.mem-av.inv svg { width: 18px; height: 18px; }
+.mem-roles { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 2px; }
+.mem-roles small { color: var(--text2); font-size: 12px; }
+.mem-role { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #8882; color: var(--text); }
+.mem-role.r-club_admin { background: #ff8a0033; color: #c56a00; }
+.mem-role.r-coach { background: #2f5bff26; color: #2f5bff; }
+.mem-role.r-parent { background: #18a05826; color: #138a4b; }
+.mem-role.r-player { background: #9b51e026; color: #8a3fd0; }
+.mem-card { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--glass-border); }
+.mem-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mem-card-h .mem-role { font-size: 13px; padding: 4px 10px; }
+.mem-sub { font-size: 14px; color: var(--text2); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
