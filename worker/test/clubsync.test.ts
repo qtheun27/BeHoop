@@ -93,6 +93,7 @@ describe('feuilles de stats ↔ fiches joueurs, automatiquement', () => {
     'players/lea': { club_id: '7', team_id: '100', prenom: 'Léa', nom: '', account_uid: '', parent_uids: [] },
     ...sheet(1, [{ k: 'a', n: '4', name: 'Hugo D.' }, { k: 'b', n: '5', name: 'Lea' }, { k: 'c', n: '6', name: 'Henri' }, { k: 'd', n: '7', name: 'Hugo' }]),
     ...line(1, 'a'), ...line(1, 'b'), ...line(1, 'c'),
+    'coachNotes/1_100': { teamId: 100, gameId: 1, keys: { a: 'Boxer avant le rebond', d: 'Homonyme : reste en attente' }, players: {} },
   });
 
   it('relie par le prénom (+ nom), crée la fiche manquante, laisse les homonymes au coach ; lignes visibles du joueur et des parents', async () => {
@@ -105,6 +106,7 @@ describe('feuilles de stats ↔ fiches joueurs, automatiquement', () => {
     expect(henri[1]).toMatchObject({ club_id: '7', team_id: '100', source: 'stats' });
     expect(fs.db.get('teamRosters/100').links).toMatchObject({ a: 'hd', b: 'lea', c: henri[0].split('/')[1] });
     expect(fs.db.get('liveStats/1_100').roster.find((p: any) => p.k === 'a')).toMatchObject({ pid: 'hd', uids: ['papa'] });
+    expect(fs.db.get('coachNotes/1_100')).toMatchObject({ players: { hd: 'Boxer avant le rebond' }, keys: { d: 'Homonyme : reste en attente' } });
     // Deuxième passage : rien à réécrire, aucune fiche en double
     const r2: any = await (await call(fs, '/club/link-stats', 'benevole', { teamId: 100 }))!.json();
     expect(r2).toMatchObject({ created: 0, writes: 0 });

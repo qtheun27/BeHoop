@@ -126,9 +126,9 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
    *  Un lien choisi par le coach (teamRosters.links) a toujours le dernier mot. Toutes les écritures en un seul envoi (limite Cloudflare). */
   const linkStats = async (team: string) => {
     const t = Number(team);
-    const [sheets, cards0, rd, lines] = await Promise.all([
+    const [sheets, cards0, rd, lines, notes] = await Promise.all([
       fs.query('liveStats', [['teamId', 'EQUAL', t]]), fs.query('players', [['team_id', 'EQUAL', team]]),
-      fs.get<any>(`teamRosters/${team}`), fs.query('statLines', [['teamId', 'EQUAL', t]])]);
+      fs.get<any>(`teamRosters/${team}`), fs.query('statLines', [['teamId', 'EQUAL', t]]), fs.query('coachNotes', [['teamId', 'EQUAL', t]])]);
     const cards = [...cards0], links: Record<string, string> = { ...(rd?.links ?? {}) };
     const writes: { path: string; data: Record<string, any> }[] = [];
     const names = new Map<string, { name: string; pid?: string }>();
@@ -170,6 +170,14 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
       if (!pidOf.has(l.k)) continue;
       const uids = uidsFor(l.k, l.uids ?? []);
       if (l.pid !== pidOf.get(l.k) || !same(uids, l.uids ?? [])) writes.push({ path: String(l._path), data: { pid: pidOf.get(l.k), uids } });
+    }
+    // Observations importées (par nom de feuille) → sur la fiche du joueur ; celles déjà écrites par le coach sur la fiche restent
+    for (const n of notes as any[]) {
+      const ks = Object.entries<string>(n.keys ?? {}).filter(([k]) => pidOf.has(k));
+      if (!ks.length) continue;
+      const players = { ...(n.players ?? {}) }, keys = { ...(n.keys ?? {}) };
+      for (const [k, txt] of ks) { const id = pidOf.get(k)!; if (!players[id]) players[id] = txt; delete keys[k]; }
+      writes.push({ path: String(n._path), data: { players, keys } });
     }
     if (writes.length) await fs.commit(writes as any);
     return { linked, created, ambiguous, writes: writes.length };

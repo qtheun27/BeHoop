@@ -9,6 +9,8 @@ export interface ImportRow {
   n: string; first: string; starter: boolean; pts: number | null;
   ft: number; a1: number | null; m2: number; a2: number | null; m3: number; a3: number | null;
   ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number; ok: boolean;
+  /** minutes jouées (null : pas dans le fichier) ; observation du coach (import de saison, privée au coach) */
+  min: number | null; obs: string;
 }
 /** Ce que le fichier contient (colonnes à montrer et à remplacer) */
 export interface ImportHas { att: boolean; reb: boolean; pd: boolean; in: boolean; bp: boolean; ct: boolean; f: boolean }
@@ -58,7 +60,8 @@ export function cleanTeams(raw: { teams?: unknown } | null): ImportTeam[] {
       const f = g('fouls'); if (f !== null) has.f = true;
       const row: ImportRow = { n: str(p?.n, 3), first: firstName(p?.first), starter: p?.starter === true, pts,
         ft: sh.ft, m2: sh.m2, m3: sh.m3, ...att, ro: ro ?? 0, rd: rd ?? 0, r: ro === null && rd === null ? rb ?? 0 : 0,
-        pd: o('pd'), in: o('in'), bp: o('bp'), ct: o('ct'), f: Math.min(f ?? 0, 6), ok: true };
+        pd: o('pd'), in: o('in'), bp: o('bp'), ct: o('ct'), f: Math.min(f ?? 0, 6), ok: true,
+        min: (() => { const m = int(p?.min); return m === null ? null : Math.min(m, 60); })(), obs: str(p?.obs, 600) };
       // Sans total de points, seule une feuille complète (réussis donnés) est sûre ; colonnes +1/+2/+3 ambiguës → à vérifier
       row.ok = rowOk(row) && (pts !== null || made);
       return row;
@@ -134,14 +137,14 @@ export function mergeByName<P extends { k: string; n: string; name: string }>(ro
   return { roster: out, keys };
 }
 
-export interface SeasonGame { date: string; opp: string; home: boolean | null; us: number | null; them: number | null; team: ImportTeam }
+export interface SeasonGame { date: string; opp: string; home: boolean | null; us: number | null; them: number | null; team: ImportTeam; /** commentaire du coach sur le match */ note: string }
 /** Réponse de la lecture « saison » → matchs propres (lignes vérifiées comme pour un match) */
 export function cleanSeason(raw: { games?: unknown } | null): SeasonGame[] {
   const games = Array.isArray(raw?.games) ? (raw!.games as Record<string, unknown>[]) : [];
   return games.slice(0, 60).map((g) => {
     const date = typeof g?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.date) ? g.date : '';
     const [team] = cleanTeams({ teams: [{ name: '', score: g?.us, players: g?.players }] });
-    return { date, opp: str(g?.opp, 80), home: typeof g?.home === 'boolean' ? g.home : null, us: int(g?.us), them: int(g?.them), team };
+    return { date, opp: str(g?.opp, 80), home: typeof g?.home === 'boolean' ? g.home : null, us: int(g?.us), them: int(g?.them), team, note: str(g?.note, 3000) };
   }).filter((g) => g.team?.rows.length);
 }
 

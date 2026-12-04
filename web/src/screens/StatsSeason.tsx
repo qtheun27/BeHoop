@@ -6,11 +6,15 @@ import * as D from '../lib/db';
 import { Screen, Empty, useAsync } from '../ui/kit';
 import { t } from '../lib/i18n';
 import { useStatAccess } from './StatSheet';
-import { type LiveStats, type Line, type StatLine, boxScore, emptyLine, pct, points, shotsKnown, noAttempts, forPct, reb } from '../lib/stats';
+import { type LiveStats, type Line, type StatLine, boxScore, emptyLine, pct, points, shotsKnown, noAttempts, forPct, reb, minutes, efficiency } from '../lib/stats';
+import { TeamDash } from '../club/TeamDash';
 import { loadClub, teamIndex, isPlayed } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
 
-type Row = { k: string; label: string; gp: number; tot: Line; sh: Line };
+type Row = { k: string; label: string; gp: number; tot: Line; sh: Line; min: number; minGp: number; eff: number; effGp: number };
+/** Tirs ratés connus (sinon l'efficacité serait faussée) */
+const shotsOk = (l: Line) => l.a2 >= l.m2 && l.a3 >= l.m3 && l.a1 >= l.m1;
+const more = (r: Row, min: number | undefined, eff: number | undefined) => { if (min !== undefined) { r.min += min; r.minGp++; } if (eff !== undefined) { r.eff += eff; r.effGp++; } };
 const sum = (a: Line, b: Line) => { for (const k of Object.keys(a) as (keyof Line)[]) a[k] += b[k] ?? 0; return a; };
 const avg = (v: number, n: number) => (n ? (v / n).toFixed(1).replace('.0', '') : '–');
 const day = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
@@ -44,38 +48,42 @@ export default function StatsSeason({ teamId }: { teamId: number }) {
   const games: { key: string; date?: string; opp?: string; pts: number; href?: string; final: boolean }[] = [];
   if (d.data.staff) {
     for (const sh of d.data.sheets) {
-      const { by } = boxScore(sh.ev), known = shotsKnown(sh);
+      const { by } = boxScore(sh.ev), known = shotsKnown(sh), mins = minutes(sh);
       for (const p of sh.roster) {
         const l = by.get(p.k); if (!l) continue;
-        const r = rows.get(p.k) ?? { k: p.k, label: `#${p.n} ${p.name}`, gp: 0, tot: emptyLine(), sh: emptyLine() };
-        r.label = `#${p.n} ${p.name}`; r.gp++; sum(r.tot, l); sum(r.sh, forPct(known ? l : noAttempts(l))); rows.set(p.k, r);
+        const r = rows.get(p.k) ?? { k: p.k, label: `#${p.n} ${p.name}`, gp: 0, tot: emptyLine(), sh: emptyLine(), min: 0, minGp: 0, eff: 0, effGp: 0 };
+        r.label = `#${p.n} ${p.name}`; r.gp++; sum(r.tot, l); sum(r.sh, forPct(known ? l : noAttempts(l))); more(r, mins?.get(p.k), known ? efficiency(l) : undefined); rows.set(p.k, r);
       }
       games.push({ key: `${sh.gameId}`, date: sh.date, opp: sh.opp, pts: points(sh.ev), href: sh.serie ? `#/stats/${sh.serie}/${sh.gameId}` : undefined, final: sh.status === 'final' });
     }
   } else {
     for (const l of d.data.lines) {
-      const r = rows.get(l.k) ?? { k: l.k, label: `#${l.n} ${l.name}`, gp: 0, tot: emptyLine(), sh: emptyLine() };
-      r.gp++; sum(r.tot, l.line); sum(r.sh, forPct(l.line)); rows.set(l.k, r);
+      const r = rows.get(l.k) ?? { k: l.k, label: `#${l.n} ${l.name}`, gp: 0, tot: emptyLine(), sh: emptyLine(), min: 0, minGp: 0, eff: 0, effGp: 0 };
+      r.gp++; sum(r.tot, l.line); sum(r.sh, forPct(l.line)); more(r, l.min, shotsOk(l.line) ? efficiency(l.line) : undefined); rows.set(l.k, r);
       games.push({ key: `${l.gameId}_${l.k}`, date: l.date, opp: l.opp, pts: l.line.pts, final: true });
     }
   }
   const list = [...rows.values()].sort((a, b) => b.tot.pts - a.tot.pts);
   const v = (r: Row, x: number) => (per === 'tot' ? x : avg(x, r.gp));
+  const hasMin = list.some((r) => r.minGp), hasEff = list.some((r) => r.effGp);
   const cols: [string, (r: Row) => string | number][] = [
-    ['MJ', (r) => r.gp], ['Pts', (r) => v(r, r.tot.pts)], ['Reb', (r) => v(r, reb(r.tot))], ['PD', (r) => v(r, r.tot.pd)], ['Int', (r) => v(r, r.tot.in)],
+    ['MJ', (r) => r.gp], ...(hasMin ? [['Min', (r: Row) => (r.minGp ? (per === 'tot' ? r.min : avg(r.min, r.minGp)) : '–')] as [string, (r: Row) => string | number]] : []), ['Pts', (r) => v(r, r.tot.pts)], ['Reb', (r) => v(r, reb(r.tot))], ['PD', (r) => v(r, r.tot.pd)], ['Int', (r) => v(r, r.tot.in)],
     ['BP', (r) => v(r, r.tot.bp)], ['Ct', (r) => v(r, r.tot.ct)], ['F', (r) => v(r, r.tot.f)],
     ['2 pts', (r) => pct(r.sh.m2, r.sh.a2)], ['3 pts', (r) => pct(r.sh.m3, r.sh.a3)], ['LF', (r) => pct(r.sh.m1, r.sh.a1)],
+    ...(hasEff ? [['Eff', (r: Row) => (r.effGp ? (per === 'tot' ? r.eff : avg(r.eff, r.effGp)) : '–')] as [string, (r: Row) => string | number]] : []),
   ];
+  const played = d.data.staff ? missing.data ?? [] : [], wins = played.filter((g) => (g.h === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
   return (
     <Screen title={title} back="equipes">
       {!list.length ? <Empty ill="stats" title={t('Pas encore de stats cette saison')} text={d.data.staff ? t('Les feuilles de stats tenues pendant ou après les matchs s’additionnent ici.') : t('Tes stats (ou celles de ton enfant) apparaissent ici quand le responsable a relié son nom à ton compte et que la feuille du match est terminée.')} /> : (
         <>
+          {d.data.staff && <TeamDash sheets={d.data.sheets} record={played.length ? { w: wins, l: played.length - wins } : undefined} />}
           <div className="seg">{([['moy', 'Moyenne par match'], ['tot', 'Total']] as const).map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{t(l)}</button>)}</div>
           <div className="card sp stat-table-wrap"><table className="stat-table">
             <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>
             <tbody>{list.map((r) => <tr key={r.k}><td className="ellipsis">{r.label}</td>{cols.map(([c, f]) => <td key={c}>{f(r)}</td>)}</tr>)}</tbody>
           </table></div>
-          <p className="muted" style={{ fontSize: 13 }}>{t('MJ : matchs joués (avec au moins une action notée). Les pourcentages portent sur toute la saison, seulement sur les matchs où les tirs ratés ont été notés.')}</p>
+          <p className="muted" style={{ fontSize: 13 }}>{t('MJ : matchs joués (avec au moins une action notée). Les pourcentages portent sur toute la saison, seulement sur les matchs où les tirs ratés ont été notés.')}{hasMin || hasEff ? ` ${t('Min : minutes jouées, sur les matchs où le temps de jeu a été suivi. Eff : efficacité (points + rebonds + passes + interceptions + contres − tirs ratés − balles perdues), sur les matchs où les tirs ratés ont été notés.')}` : ''}</p>
           <div className="group-title">{t('Matchs')}</div>
           {games.map((g) => {
             const body = <><span style={{ flex: 1, minWidth: 0 }} className="ellipsis">{day(g.date)} · {g.opp ?? ''}</span><b>{g.pts} pts</b>{!g.final && <span className="pill">{t('en cours')}</span>}</>;

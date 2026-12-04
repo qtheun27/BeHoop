@@ -463,3 +463,8 @@
 .season-item { display: grid; gap: 6px; margin-bottom: 10px; }
 .season-item label.hstack { gap: 8px; align-items: center; }
 .season-item details summary { cursor: pointer; }
+.team-dash { display: grid; gap: 10px; margin-bottom: 12px; }
+.note-row { text-align: left; width: 100%; background: none; border: 0; color: inherit; font: inherit; align-items: flex-start; }
+.note-row .grow { display: grid; gap: 4px; min-width: 0; }
+.note-txt { white-space: pre-wrap; font-size: 15px; }
+.note-row svg { width: 18px; height: 18px; color: var(--text2); flex: none; }

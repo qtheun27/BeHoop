@@ -15,7 +15,8 @@ import { useClub, playerName, teamName } from './ctx';
 import { NextGame, Roster, TeamCamp, fmtDay } from './Team';
 import { pendingOf } from './Validate';
 import { SeasonImport } from './SeasonImport';
-import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, type PlayerSeason, type TeamRosterDoc } from './teamStats';
+import { TeamDash } from './TeamDash';
+import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
 import type { LiveStats } from '../lib/stats';
 
 type TabId = 'joueurs' | 'matchs' | 'stats' | 'hoopcamp';
@@ -41,6 +42,11 @@ export function useTeamStats(teamId: string, on: boolean) {
   }, [teamId, on, tick]);
 }
 
+/** Observations du coach de l'équipe (coach, admin du club ; null si refusé) */
+export function useNotes(teamId: string, on: boolean) {
+  return useAsync(async () => (on && teamId ? notesOf(teamId).catch(() => null) : null), [teamId, on]);
+}
+
 export function TeamSpace({ teamId }: { teamId: string }) {
   const k = useClub();
   const tm = k.team(teamId);
@@ -50,6 +56,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
   const canEdit = k.canEdit(teamId);
   const st = useTeamStats(teamId, canEdit || k.me?.role === 'super_admin');
   const season = useMemo(() => (st.data ? seasonByPlayer(st.data.sheets, st.data.roster) : new Map<string, PlayerSeason>()), [st.data]);
+  const notes = useNotes(teamId, canEdit);
   // Mes équipes d'abord (coach), puis les autres équipes du club (admin)
   const teams = [...k.coachTeamIds, ...k.teamIds.filter((x) => !k.coachTeamIds.includes(x))];
   return (
@@ -72,7 +79,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
           <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => setTab(id)}>{t(l)}</button>))}
       </div>
       {tab === 'joueurs' && <Roster teamId={teamId} players={players.data} reload={players.reload} canEdit={canEdit} season={season} />}
-      {tab === 'matchs' && <Matches teamId={teamId} sheets={st.data?.sheets ?? null} />}
+      {tab === 'matchs' && <Matches teamId={teamId} sheets={st.data?.sheets ?? null} notes={canEdit ? notes.data ?? [] : null} players={players.data ?? []} reloadNotes={notes.reload} />}
       {tab === 'stats' && (st.loading || players.loading ? <Skeleton n={3} /> : !st.data ? <Empty ill="lock" title={t('Stats réservées au coach de l’équipe')} />
         : <SeasonStats teamId={teamId} sheets={st.data.sheets} roster={st.data.roster} players={players.data ?? []} season={season} canEdit={canEdit} reload={() => { st.reload(); players.reload(); }} />)}
       {tab === 'hoopcamp' && (players.data ? <TeamCamp teamId={teamId} players={players.data} canEdit={canEdit} /> : <Skeleton n={2} />)}
@@ -85,9 +92,10 @@ function useTeamGames(teamId: string) {
   const k = useClub();
   return useAsync(async () => (k.club ? (await loadClub(k.club.id)).games.filter((g) => String(g.h) === teamId || String(g.a) === teamId) : []), [k.club?.id, teamId]);
 }
-function Matches({ teamId, sheets }: { teamId: string; sheets: LiveStats[] | null }) {
+function Matches({ teamId, sheets, notes, players, reloadNotes }: { teamId: string; sheets: LiveStats[] | null; notes: CoachNotes[] | null; players: A.Player[]; reloadNotes: () => void }) {
   const games = useTeamGames(teamId);
   const [all, setAll] = useState(false);
+  const [obs, setObs] = useState<Game | null>(null);
   if (games.loading) return <Skeleton n={3} />;
   const list = games.data ?? [];
   const next = list.filter((g) => !isPlayed(g) && g.d >= today()).sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
@@ -101,11 +109,14 @@ function Matches({ teamId, sheets }: { teamId: string; sheets: LiveStats[] | nul
       {!next.length ? <p className="hint">{t('Aucun match prévu.')}</p> : <div className="group">{(all ? next : next.slice(0, 4)).map((g) => <GameRow key={g.id} g={g} teamId={teamId} />)}</div>}
       {next.length > 4 && !all && <button className="btn small ghost" onClick={() => setAll(true)}>{t('Tout le calendrier')} ({next.length})</button>}
       <h3 className="group-title mt">{t('Résultats')}</h3>
-      {!done.length ? <p className="hint">{t('Aucun match joué pour l’instant.')}</p> : <div className="group">{done.map((g) => <GameRow key={g.id} g={g} teamId={teamId} sheet={sheetOf(g)} staff={!!sheets} />)}</div>}
+      {!done.length ? <p className="hint">{t('Aucun match joué pour l’instant.')}</p> : <div className="group">{done.map((g) => <GameRow key={g.id} g={g} teamId={teamId} sheet={sheetOf(g)} staff={!!sheets}
+        note={notes ? notes.find((n) => n.gameId === g.id) ?? null : undefined} onNote={() => setObs(g)} />)}</div>}
+      {obs && notes && <MatchNotes g={obs} teamId={teamId} players={players} cur={notes.find((n) => n.gameId === obs.id)} onClose={() => setObs(null)} onSaved={() => { setObs(null); reloadNotes(); }} />}
     </>
   );
 }
-function GameRow({ g, teamId, sheet, staff }: { g: Game; teamId: string; sheet?: LiveStats; staff?: boolean }) {
+const hasNote = (n?: CoachNotes | null) => !!n && (!!n.note || Object.values(n.players ?? {}).some(Boolean) || Object.values(n.keys ?? {}).some(Boolean));
+function GameRow({ g, teamId, sheet, staff, note, onNote }: { g: Game; teamId: string; sheet?: LiveStats; staff?: boolean; note?: CoachNotes | null; onNote?: () => void }) {
   const home = String(g.h) === teamId, played = isPlayed(g);
   const us = home ? g.hs : g.as, them = home ? g.as : g.hs, opp = home ? g.an : g.hn;
   const win = played && us! > them!;
@@ -115,7 +126,35 @@ function GameRow({ g, teamId, sheet, staff }: { g: Game; teamId: string; sheet?:
       <a className="grow" href={`#/match/${g.s}/${g.id}`}><span className="nm ellipsis">{home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })}</span>
         <span className="sub">{played ? <b className={win ? 'res-w' : 'res-l'}>{win ? t('V') : t('D')} {us}-{them}</b> : g.t}{g.sn ? ` · ${g.sn}` : ''}</span></a>
       {played && staff && statsSource(g.id) && <a className={`prep-pill${sheet ? ' ok' : ''}`} href={`#/stats/${g.s}/${g.id}`}>{sheet ? `✓ ${t('Stats')}` : t('Feuille à faire')}</a>}
+      {played && note !== undefined && <button className={`prep-pill${hasNote(note) ? ' ok' : ''}`} onClick={onNote} aria-label={t('Observations')} title={t('Observations')}>{hasNote(note) ? '✓ ' : ''}<Ico n="edit" /></button>}
     </div>
+  );
+}
+
+/** Observations du coach sur un match : sur le match, et pour chaque joueur. Privées (coach de l'équipe, admin du club). */
+function MatchNotes({ g, teamId, players, cur, onClose, onSaved }: { g: Game; teamId: string; players: A.Player[]; cur?: CoachNotes; onClose: () => void; onSaved: () => void }) {
+  const s = useSession();
+  const home = String(g.h) === teamId, opp = home ? g.an : g.hn;
+  const [note, setNote] = useState(cur?.note ?? '');
+  const [pl, setPl] = useState<Record<string, string>>(cur?.players ?? {});
+  const [busy, setBusy] = useState(false);
+  const list = [...players].sort((a, b) => playerName(a).localeCompare(playerName(b)));
+  const save = async () => {
+    setBusy(true);
+    try { await saveNotes(teamId, g.id, { note: note.trim().slice(0, 3000), players: Object.fromEntries(list.map((p) => [p.id, (pl[p.id] ?? '').trim().slice(0, 600)])), date: g.d, opp }, s.user!.uid); s.toast(t('Observations enregistrées.')); onSaved(); }
+    catch { s.toast(t('Accès refusé.')); } finally { setBusy(false); }
+  };
+  const pending = Object.values(cur?.keys ?? {}).filter(Boolean).length;
+  return (
+    <Sheet title={t('Observations')} onClose={onClose}>
+      <div className="form">
+        <p className="hint" style={{ marginTop: 0 }}>{fmtDay(g.d)} · {home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })} · {t('Visibles seulement par les coachs de l’équipe et l’admin du club.')}</p>
+        <label className="lbl">{t('Sur le match')}<textarea className="field" rows={3} value={note} maxLength={3000} onChange={(e) => setNote(e.target.value)} /></label>
+        {list.map((p) => <label key={p.id} className="lbl">{playerName(p)}<textarea className="field" rows={2} maxLength={600} value={pl[p.id] ?? ''} onChange={(e) => setPl({ ...pl, [p.id]: e.target.value })} /></label>)}
+        {pending > 0 && <p className="hint">{tn(pending, '{n} observation importée attend que son nom soit relié à une fiche (Équipe › Stats).', '{n} observations importées attendent que leur nom soit relié à une fiche (Équipe › Stats).')}</p>}
+        <button className="btn volt" disabled={busy} onClick={save}>{t('Enregistrer')}</button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -130,8 +169,12 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
   const missing = (games.data ?? []).filter((g) => isPlayed(g) && statsSource(g.id) && !sheets.some((x) => x.gameId === g.id)).sort((a, b) => b.d.localeCompare(a.d));
   const rows = players.map((p) => ({ p, s: season.get(p.id) })).filter((r) => r.s).sort((a, b) => b.s!.tot.pts / b.s!.gp - a.s!.tot.pts / a.s!.gp);
   const v = (x: number, n: number) => (per === 'moy' ? avg(x, n) : String(x));
+  const played = (games.data ?? []).filter(isPlayed), wins = played.filter((g) => (String(g.h) === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
+  const record = played.length ? { w: wins, l: played.length - wins } : undefined;
+  const hasMin = rows.some((r) => r.s!.minGp), hasEff = rows.some((r) => r.s!.effGp);
   return (
     <>
+      <TeamDash sheets={sheets} record={record} />
       <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
       {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
         <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à vérifier', '{n} noms de feuille à vérifier')}</b>
@@ -141,10 +184,10 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
           <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
           <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>
         <div className="card sp stat-table-wrap"><table className="stat-table">
-          <thead><tr><th>{t('Joueur')}</th><th>{t('MJ')}</th><th>{t('Pts')}</th><th>{t('Reb')}</th><th>{t('PD')}</th><th>{t('Int')}</th><th>{t('Fautes')}</th></tr></thead>
+          <thead><tr><th>{t('Joueur')}</th><th>{t('MJ')}</th>{hasMin && <th>{t('Min')}</th>}<th>{t('Pts')}</th><th>{t('Reb')}</th><th>{t('PD')}</th><th>{t('Int')}</th><th>{t('Fautes')}</th>{hasEff && <th title={t('Efficacité')}>{t('Eff')}</th>}</tr></thead>
           <tbody>{rows.map(({ p, s }) => <tr key={p.id}>
-            <td><a href={`#/espace/joueur/${p.id}`}>{playerName(p)}</a></td><td>{s!.gp}</td><td><b>{v(s!.tot.pts, s!.gp)}</b></td><td>{v(reb(s!.tot), s!.gp)}</td>
-            <td>{v(s!.tot.pd, s!.gp)}</td><td>{v(s!.tot.in, s!.gp)}</td><td>{v(s!.tot.f, s!.gp)}</td></tr>)}</tbody>
+            <td><a href={`#/espace/joueur/${p.id}`}>{playerName(p)}</a></td><td>{s!.gp}</td>{hasMin && <td>{s!.minGp ? v(s!.min, s!.minGp) : '–'}</td>}<td><b>{v(s!.tot.pts, s!.gp)}</b></td><td>{v(reb(s!.tot), s!.gp)}</td>
+            <td>{v(s!.tot.pd, s!.gp)}</td><td>{v(s!.tot.in, s!.gp)}</td><td>{v(s!.tot.f, s!.gp)}</td>{hasEff && <td>{s!.effGp ? v(s!.eff, s!.effGp) : '–'}</td>}</tr>)}</tbody>
         </table></div>
       </>}
       {missing.length > 0 && <>
@@ -217,6 +260,8 @@ export function PlayerCard({ pid }: { pid: string }) {
   const pres = useAsync(async () => (staff ? (await A.attendanceOf([teamId])).filter((a) => a.marks[pid]) : []), [teamId, staff, pid]);
   const days = useAsync(() => A.daysSince(pid, addDays(today(), -28)).catch(() => []), [pid]);
   const [per, setPer] = useState<'moy' | 'tot'>('moy');
+  const notes = useNotes(teamId, !!teamId && k.canEdit(teamId));
+  const [edit, setEdit] = useState<CoachNotes | null>(null);
   useEffect(() => { if (p.data) document.title = `${playerName(p.data)} · BeHoop`; }, [p.data]);
   if (p.loading) return <Skeleton n={3} />;
   if (!p.data) return <Empty ill="lock" title={t('Fiche introuvable ou accès refusé.')} />;
@@ -247,18 +292,49 @@ export function PlayerCard({ pid }: { pid: string }) {
           <div><b>{v(se.tot.pts)}</b><span>{t('Pts')}</span></div><div><b>{v(reb(se.tot))}</b><span>{t('Reb')}</span></div>
           <div><b>{v(se.tot.pd)}</b><span>{t('PD')}</span></div><div><b>{v(se.tot.in)}</b><span>{t('Int')}</span></div>
           <div><b>{v(se.tot.ct)}</b><span>{t('Contres')}</span></div><div><b>{v(se.tot.f)}</b><span>{t('Fautes')}</span></div>
+          {se.minGp > 0 && <div><b>{per === 'moy' ? avg(se.min, se.minGp) : se.min}</b><span>{t('Minutes')}</span></div>}
+          {se.effGp > 0 && <div><b>{per === 'moy' ? avg(se.eff, se.effGp) : se.eff}</b><span>{t('Efficacité')}</span></div>}
         </div>
         <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(se.sh.m2, se.sh.a2), b: pct(se.sh.m3, se.sh.a3), c: pct(se.sh.m1, se.sh.a1) })}</p>
         <h3 className="group-title mt">{t('Match par match')}</h3>
         <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie ? `#/stats/${g.serie}/${g.gameId}` : undefined}>
           <span className="grow"><span className="nm ellipsis">{g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
-          <span className="line-mini">{lineMini(g.line)}</span></a>)}</div>
+          <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
       </>}
+      {notes.data && <>
+        <h3 className="group-title mt">{t('Observations du coach')}</h3>
+        {(() => {
+          const mine = notes.data.filter((n) => n.players?.[pid]).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+          return !mine.length ? <p className="hint">{t('Aucune observation. Ajoute-les depuis Équipe › Matchs (bouton ✎ d’un match joué).')}</p>
+            : <div className="group">{mine.map((n) => <button key={n.id} className="row note-row" onClick={() => setEdit(n)}>
+              <span className="grow"><span className="sub">{n.date ? fmtDay(n.date) : ''}{n.opp ? ` · ${t('contre {o}', { o: n.opp })}` : ''}</span><span className="note-txt">{n.players![pid]}</span></span><Ico n="edit" /></button>)}</div>;
+        })()}
+        <p className="hint">{t('Visibles seulement par les coachs de l’équipe et l’admin du club.')}</p>
+      </>}
+      {edit && <NoteSheet n={edit} pid={pid} name={playerName(pl)} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); notes.reload(); }} />}
       <h3 className="group-title mt">Hoop Camp</h3>
       <a className="row-card" href={`#/espace/hoopcamp/${pid}`}><Ico n="bolt" /><span className="grow"><b>{t('Programme et progrès')}</b>
         <small>{tn(trained, '{n} jour d’entraînement sur 4 semaines', '{n} jours d’entraînement sur 4 semaines')}{pending ? ` · ${tn(pending, '{n} à valider', '{n} à valider')}` : ''}</small></span><span className="chev">›</span></a>
       {pending > 0 && k.coachTeamIds.includes(teamId) && <a className="btn volt mt" href={`#/espace/valider/${pid}`}>{tn(pending, 'Valider {n} exercice', 'Valider {n} exercices')}</a>}
     </>
+  );
+}
+function NoteSheet({ n, pid, name, onClose, onSaved }: { n: CoachNotes; pid: string; name: string; onClose: () => void; onSaved: () => void }) {
+  const s = useSession();
+  const [v, setV] = useState(n.players?.[pid] ?? '');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { await saveNotes(String(n.teamId), n.gameId, { players: { [pid]: v.trim().slice(0, 600) } }, s.user!.uid); onSaved(); } catch { s.toast(t('Accès refusé.')); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet title={t('Observation')} onClose={onClose}>
+      <div className="form">
+        <p className="hint" style={{ marginTop: 0 }}>{name}{n.date ? ` · ${fmtDay(n.date)}` : ''}{n.opp ? ` · ${t('contre {o}', { o: n.opp })}` : ''}</p>
+        <textarea className="field" rows={4} maxLength={600} value={v} onChange={(e) => setV(e.target.value)} />
+        <button className="btn volt" disabled={busy} onClick={save}>{t('Enregistrer')}</button>
+      </div>
+    </Sheet>
   );
 }
 const lineMini = (l: Line) => `${l.pts} pts · ${reb(l)} reb · ${l.pd} pd`;

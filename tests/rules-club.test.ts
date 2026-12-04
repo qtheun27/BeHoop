@@ -220,3 +220,30 @@ describe('Plusieurs rôles sur un même compte (tous les espaces comptent)', () 
     await assertFails(setDoc(doc(as('multi'), 'attendance', 'tr2'), { ...m, extra: 1 }));
   });
 });
+
+describe('Observations du coach (privées)', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'coach5'), { role: 'coach', club_id: 'c1', team_ids: ['500'], coach_team_ids: ['500'] });
+      await setDoc(doc(db, 'users', 'parent5'), { role: 'parent', club_id: 'c1', children_player_ids: ['p5'] });
+      await setDoc(doc(db, 'teams', '500'), { club_id: 'c1' });
+      await setDoc(doc(db, 'teamMembers', '500', 'members', 'resp'), { uid: 'resp', teamId: 500, role: 'responsable', status: 'accepted' });
+    });
+  });
+  const n = { teamId: 500, gameId: 42, note: 'Bon match', players: { p5: 'Boxer avant le rebond' } };
+  it('coach de l’équipe et admin du club : oui ; parent, responsable sans rôle de coach, autre coach : non', async () => {
+    await assertSucceeds(setDoc(doc(as('coach5'), 'coachNotes', '42_500'), n));
+    await assertSucceeds(getDoc(doc(as('coach5'), 'coachNotes', '42_500')));
+    await assertSucceeds(getDoc(doc(as('admin'), 'coachNotes', '42_500')));
+    await assertFails(getDoc(doc(as('parent5'), 'coachNotes', '42_500')));
+    await assertFails(getDoc(doc(as('resp'), 'coachNotes', '42_500')));
+    await assertFails(getDoc(doc(as('coach'), 'coachNotes', '42_500')));
+    await assertFails(setDoc(doc(as('coach'), 'coachNotes', '43_500'), { ...n, gameId: 43 }));
+  });
+  it('identifiant = match_équipe, champs connus seulement', async () => {
+    await assertFails(setDoc(doc(as('coach5'), 'coachNotes', '41_500'), n));
+    await assertFails(setDoc(doc(as('coach5'), 'coachNotes', '42_500'), { ...n, extra: 1 }));
+    await assertFails(setDoc(doc(as('coach5'), 'coachNotes', '42_500'), { ...n, note: 'x'.repeat(3001) }));
+  });
+});

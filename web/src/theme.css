@@ -733,3 +733,9 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .stat-import tr.warn td { background: color-mix(in srgb, #d64545 12%, transparent); }
 .stat-import tr.warn td:first-child { background: color-mix(in srgb, #d64545 12%, var(--bg)); }
 .stat-import .shot { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 2px; }
+/* Temps de jeu : joueurs sur le terrain (bord vert), mode changements */
+.stat-p.court { border-color: #1f9d55; background: color-mix(in srgb, #1f9d55 12%, var(--bg2)); }
+.stat-players.subs .stat-p:not(.court) { opacity: .75; }
+.play-time { display: grid; gap: 8px; }
+.play-time .hstack.wrap { flex-wrap: wrap; gap: 8px; align-items: center; }
+.play-time select.field.mini { width: auto; padding: 6px 10px; font-size: 14px; }

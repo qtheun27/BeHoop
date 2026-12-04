@@ -18,7 +18,7 @@ import { useClubRoles } from '../club/roles';
 import * as A from '../club/api';
 import { statsSource } from '../lib/statsButton';
 import { loadGameVideos } from '../lib/matchVideos';
-import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct, shotsKnown, noAttempts, reb } from '../lib/stats';
+import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency } from '../lib/stats';
 
 const ACTIONS: [Kind, string, string][] = [
   ['2+', '2 pts', 'ok'], ['2-', '2 pts', 'ko'], ['3+', '3 pts', 'ok'], ['3-', '3 pts', 'ko'], ['1+', 'LF', 'ok'], ['1-', 'LF', 'ko'],
@@ -62,6 +62,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   const live = useLive(g.id);
   const [tab, setTab] = useState<'saisie' | 'fiche' | 'effectif'>('saisie');
   const [sel, setSel] = useState<string | null>(null);
+  const [subMode, setSubMode] = useState(false);
   const [imp, setImp] = useState(false);
   const uid = s.user?.uid ?? '', name = s.profile?.displayName ?? '';
   const keeper = !!st && st.keeper === uid;
@@ -75,11 +76,11 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   };
   // Fin de feuille : une ligne par joueur, lisible par lui / ses parents (comptes reliés dans l'effectif)
   const publish = async (doc: LiveStats) => {
-    const { by } = boxScore(doc.ev);
+    const { by } = boxScore(doc.ev), mins = minutes(doc);
     for (const p of doc.roster) {
       const raw = by.get(p.k); if (!raw) continue;
       const line = shotsKnown(doc) ? raw : noAttempts(raw);
-      const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}) };
+      const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mins?.has(p.k) ? { min: mins.get(p.k)! } : {}) };
       await D.setDoc(D.doc(D.db, 'statLines', `${g.id}_${teamId}_${p.k}`), l);
     }
     // Chaque nom de la feuille rejoint la fiche du joueur dans l'Espace Club (créée si besoin) : tout arrive chez le coach
@@ -108,10 +109,14 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
     if (last.k.endsWith('+')) await sync(ev, st.q);
   };
   const opp = async (n: number) => { haptic(); if (!st) return; const cur = live ? (side === 'h' ? live.away : live.home) : 0; await sync(st.ev, st.q, Math.max(0, cur + n)); };
-  const setQ = async (q: number) => { if (!st) return; await write({ q }); await sync(st.ev, q); };
+  // Changer de quart-temps arrête le chrono du quart-temps en cours (le suivant démarre avec « Début »)
+  const setQ = async (q: number) => { if (!st) return; const r = running(st.qt); await write({ q, ...(r && r !== q ? { qt: [...(st.qt ?? []), { q: r, t: Date.now(), end: true }] } : {}) }); await sync(st.ev, q); };
+  // Temps de jeu : entrées / sorties et début / fin des quarts-temps (shared/minutes.ts)
+  const toggleCourt = async (k: string) => { if (!st) return; haptic(); const on = !onCourt(st.sub).has(k); await write({ sub: [...(st.sub ?? []), { p: k, on, t: Date.now() }].slice(-600) }); };
+  const clock = async (end: boolean) => { if (!st) return; haptic(); await write({ qt: [...(st.qt ?? []), end ? { q: running(st.qt), t: Date.now(), end: true } : { q: st.q, t: Date.now() }].slice(-40) }); };
   const finish = async () => {
     if (!st || !confirm(after ? t('Terminer la feuille ?') : t('Terminer le match et envoyer le score final ?'))) return;
-    await write({ status: 'final' }); await sync(st.ev, st.q, undefined, 'final'); s.toast(after ? t('Feuille terminée') : t('Score final envoyé'));
+    await write({ status: 'final', ...(running(st.qt) ? { qt: [...(st.qt ?? []), { q: running(st.qt), t: Date.now(), end: true }] } : {}) }); await sync(st.ev, st.q, undefined, 'final'); s.toast(after ? t('Feuille terminée') : t('Score final envoyé'));
   };
   const who = (p: string) => { if (!p) return t('Équipe'); const r = st?.roster.find((x) => x.k === p); return r ? `#${r.n} ${r.name}` : '?'; };
 
@@ -142,6 +147,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
   }, [g.id, after, uid]);
   const quarters = st?.quarters && (st.quarters.us.length || st.quarters.them.length) ? { ...st.quarters, src: t('feuille importée') } : vq.data ? { ...vq.data, src: t('vidéo du match') } : null;
   const box = st ? boxScore(st.ev) : null;
+  const court = onCourt(st?.sub), mins = st ? minutes(st) : null;
   const ours = st ? points(st.ev) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
   return (
     <Screen title={t('Feuille de stats')} back="matchs" right={<a className="btn small ghost" href={`#/stats-saison/${teamId}`}>{t('Saison')}</a>}>
@@ -177,17 +183,19 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
               {after && <button className="btn secondary" onClick={() => setImp(true)}><Ico n="folder" />{st.imported ? t('Importer à nouveau une feuille') : t('Pré-remplir avec une feuille (photo, PDF, Excel…)')}</button>}
               {st.imported && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Stats reprises d’une feuille importée (quart-temps inconnu). Tu peux compléter ce qui manque en regardant la vidéo.')}</p>}
               <div className="seg">{[1, 2, 3, 4, 5].map((q) => <button key={q} className={st.q === q ? 'on' : ''} onClick={() => setQ(q)}>{qLabel(q)}</button>)}</div>
-              <div className="stat-players">
-                {st.roster.map((p) => (
-                  <button key={p.k} className={`stat-p${sel === p.k ? ' on' : ''}${fouls(st.ev, p.k) >= 5 ? ' out' : ''}`} onClick={() => setSel(sel === p.k ? null : p.k)}>
-                    <b>{p.n}</b><span className="ellipsis">{p.name}</span><small>{box!.by.get(p.k)?.pts ?? 0} pts · {fouls(st.ev, p.k)} f</small>
+              <PlayTime st={st} subMode={subMode} onSubs={() => { setSubMode(!subMode); setSel(null); }} onClock={clock} onLen={(qlen) => write({ qlen })} />
+              <div className={`stat-players${subMode ? ' subs' : ''}`}>
+                {(court.size || subMode ? [...st.roster].sort((a, b) => Number(court.has(b.k)) - Number(court.has(a.k))) : st.roster).map((p) => (
+                  <button key={p.k} className={`stat-p${sel === p.k ? ' on' : ''}${court.has(p.k) ? ' court' : ''}${fouls(st.ev, p.k) >= 5 ? ' out' : ''}`} aria-pressed={subMode ? court.has(p.k) : undefined}
+                    onClick={() => (subMode ? toggleCourt(p.k) : setSel(sel === p.k ? null : p.k))}>
+                    <b>{p.n}</b><span className="ellipsis">{p.name}</span><small>{box!.by.get(p.k)?.pts ?? 0} pts · {fouls(st.ev, p.k)} f{mins?.has(p.k) ? ` · ${mins.get(p.k)}′` : ''}</small>
                   </button>))}
-                <button className={`stat-p${sel === '' ? ' on' : ''}`} onClick={() => setSel(sel === '' ? null : '')}><b>⛹</b><span>{t('Équipe')}</span><small>{t('rebond, perte…')}</small></button>
+                {!subMode && <button className={`stat-p${sel === '' ? ' on' : ''}`} onClick={() => setSel(sel === '' ? null : '')}><b>⛹</b><span>{t('Équipe')}</span><small>{t('rebond, perte…')}</small></button>}
               </div>
-              <div className={`stat-actions${sel === null ? ' off' : ''}`}>
+              {!subMode && <div className={`stat-actions${sel === null ? ' off' : ''}`}>
                 {ACTIONS.map(([k, l, ok]) => <button key={k} className={`stat-a ${ok}`} disabled={sel === null} onClick={() => record(k)}>{t(l)}{ok === 'ok' ? ' ✓' : ok === 'ko' ? ' ✗' : ''}</button>)}
-              </div>
-              {sel === null && <p className="muted center" style={{ fontSize: 14 }}>{t('Touche un joueur, puis l’action.')}</p>}
+              </div>}
+              {sel === null && !subMode && <p className="muted center" style={{ fontSize: 14 }}>{t('Touche un joueur, puis l’action.')}</p>}
               {!after && <div className="card sp">
                 <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire')}</b>{[1, 2, 3].map((n) => <button key={n} className="btn small" onClick={() => opp(n)}>+{n}</button>)}<button className="btn small ghost" onClick={() => opp(-1)}>−1</button></div>
               </div>}
@@ -217,6 +225,26 @@ function QuarterTable({ q, us, them }: { q: { us: number[]; them: number[]; src:
   );
 }
 
+/** Temps de jeu (facultatif) : les 5 sur le terrain, les changements, début / fin de chaque quart-temps → minutes jouées estimées */
+function PlayTime({ st, subMode, onSubs, onClock, onLen }: { st: LiveStats; subMode: boolean; onSubs: () => void; onClock: (end: boolean) => void; onLen: (n: number) => void }) {
+  const court = onCourt(st.sub), run = running(st.qt), used = !!(st.sub?.length || st.qt?.length);
+  return (
+    <div className="card sp play-time">
+      <div className="hstack"><b className="grow">{t('Temps de jeu')}</b>
+        <select className="field mini" aria-label={t('Durée d’un quart-temps')} value={st.qlen ?? 10} onChange={(e) => onLen(Number(e.target.value))}>
+          {[4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{t('QT de {n} min', { n })}</option>)}</select></div>
+      <div className="hstack wrap">
+        <button className={`btn small ${subMode ? 'volt' : 'secondary'}`} onClick={onSubs}>⇄ {subMode ? t('Changements terminés') : t('Changements')}</button>
+        {run ? <button className="btn small" onClick={() => onClock(true)}>■ {t('Fin du {q}', { q: qLabel(run) })}</button>
+          : <button className="btn small secondary" disabled={!court.size} onClick={() => onClock(false)}>▶ {t('Début du {q}', { q: qLabel(st.q) })}</button>}
+        <span className="muted" style={{ fontSize: 13, color: used && court.size !== 5 ? '#d64545' : undefined }}>{t('{n} sur le terrain', { n: court.size })}{run ? ` · ${t('{q} en cours', { q: qLabel(run) })}` : ''}</span>
+      </div>
+      {subMode ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Touche le joueur qui sort, puis celui qui entre. En vert : sur le terrain.')}</p>
+        : !used && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Facultatif, pour les minutes jouées : « Changements », choisis les 5 sur le terrain, puis « Début du Q1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.')}</p>}
+    </div>
+  );
+}
+
 function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
   const [q, setQ] = useState(0);
   const { by, tot } = boxScore(st.ev, q || undefined);
@@ -224,16 +252,20 @@ function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
   if (!st.ev.length) return <p className="muted center">{t('Aucune action notée pour l’instant.')}</p>;
   // Feuille importée sans tirs ratés notés : seulement les paniers réussis, pas de pourcentage
   const known = shotsKnown(st), sh = (m: number, a: number) => (known ? `${m}/${a}` : `${m}`);
-  const cols: [string, (l: ReturnType<typeof boxScore>['tot']) => string | number][] = [
+  // Minutes (si le temps de jeu a été suivi, match entier) ; efficacité seulement si les tirs ratés sont notés
+  const mins = q ? null : minutes(st);
+  const cols: [string, (l: ReturnType<typeof boxScore>['tot'], k?: string) => string | number][] = [
+    ...(mins ? [['Min', (_l: ReturnType<typeof boxScore>['tot'], k?: string) => (k === undefined ? '' : mins.get(k) ?? 0)] as [string, (l: ReturnType<typeof boxScore>['tot'], k?: string) => string | number]] : []),
     ['Pts', (l) => l.pts], ['2 pts', (l) => sh(l.m2, l.a2)], ['3 pts', (l) => sh(l.m3, l.a3)], ['LF', (l) => sh(l.m1, l.a1)],
     ['Reb', (l) => reb(l)], ['PD', (l) => l.pd], ['Int', (l) => l.in], ['BP', (l) => l.bp], ['Ct', (l) => l.ct], ['F', (l) => l.f],
+    ...(known ? [['Eff', (l: ReturnType<typeof boxScore>['tot']) => efficiency(l)] as [string, (l: ReturnType<typeof boxScore>['tot'], k?: string) => string | number]] : []),
   ];
   return (
     <>
       <div className="seg">{[0, 1, 2, 3, 4].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n ? qLabel(n) : t('Match')}</button>)}</div>
       <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>
-        <tbody>{rows.map((k) => <tr key={k}><td className="ellipsis">{who(k)}</td>{cols.map(([c, f]) => <td key={c}>{f(by.get(k)!)}</td>)}</tr>)}
+        <tbody>{rows.map((k) => <tr key={k}><td className="ellipsis">{who(k)}</td>{cols.map(([c, f]) => <td key={c}>{k || c !== 'Min' ? f(by.get(k)!, k) : ''}</td>)}</tr>)}
           <tr className="tot"><td>{t('Total')}</td>{cols.map(([c, f]) => <td key={c}>{f(tot)}</td>)}</tr></tbody>
       </table></div>
       {known ? <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(tot.m2, tot.a2), b: pct(tot.m3, tot.a3), c: pct(tot.m1, tot.a1) })}</p>
@@ -342,7 +374,9 @@ function ImportOfficial({ st, us, them, official, gameId, teamId, onClose, onSav
     keep.forEach((r, i) => rowEvents(r, keys[i]).forEach((e) => ev.push({ p: e.p, k: e.k as Kind, q: 0, t: now + ev.length })));
     const sorted = [...roster].sort((a, b) => (+a.n || 999) - (+b.n || 999));
     try {
-      await onSave({ roster: sorted, ev: ev.slice(0, 1500), imported: true, shots: has.att || !!st.shots, quarters: { us: teams[side]?.quarters ?? [], them: teams[1 - side]?.quarters ?? [] } });
+      // Minutes jouées données par le fichier
+      const mins = Object.fromEntries(keep.map((r, i) => [keys[i], r.min]).filter(([, m]) => m !== null)) as Record<string, number>;
+      await onSave({ roster: sorted, ev: ev.slice(0, 1500), imported: true, shots: has.att || !!st.shots, ...(Object.keys(mins).length ? { mins } : {}), quarters: { us: teams[side]?.quarters ?? [], them: teams[1 - side]?.quarters ?? [] } });
       // merge : garde les liens nom → fiche joueur faits par le coach dans l'Espace Club (links)
       await D.setDoc(D.doc(D.db, 'teamRosters', String(teamId)), { teamId, roster: sorted, updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});
       void autoLink(teamId);

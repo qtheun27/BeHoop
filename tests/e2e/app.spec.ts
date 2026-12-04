@@ -157,3 +157,21 @@ test('Espace Club : le coach importe plusieurs matchs d’un coup (lecture IA si
   await page.getByRole('button', { name: 'Voir les stats' }).click();
   await expect(page.getByText(/feuilles? de stats/).first()).toBeVisible();
 });
+
+test('Espace Club : observations du coach sur un match, retrouvées sur la fiche du joueur', async ({ page }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/equipe/51656');
+  await page.getByRole('tab', { name: 'Matchs' }).click();
+  await page.getByRole('button', { name: 'Observations' }).first().click();
+  await page.getByLabel('Sur le match').fill('Bonne intensité en défense.');
+  const firstPlayer = page.locator('.sheet label.lbl').nth(1);
+  const name = (await firstPlayer.innerText()).trim().split('\n')[0];
+  await firstPlayer.locator('textarea').fill('Boxer avant le rebond.');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Observations enregistrées.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Observations' }).first()).toContainText('✓');
+  await page.getByRole('tab', { name: 'Joueurs' }).click();
+  await page.locator('a[href^="#/espace/joueur/"]', { hasText: name }).first().click();
+  await expect(page.getByText('Observations du coach')).toBeVisible();
+  await expect(page.getByText('Boxer avant le rebond.')).toBeVisible();
+});

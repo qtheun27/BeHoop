@@ -10,11 +10,11 @@ import * as D from '../lib/db';
 import { isPlayed, type Game } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
 import { ACCEPT, FileError, toPayload } from '../lib/fileText';
-import { boxScore, noAttempts, shotsKnown, type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine } from '../lib/stats';
+import { boxScore, noAttempts, shotsKnown, minutes, type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine } from '../lib/stats';
 import { cleanSeason, matchGame, mergeByName, rowEvents, rowPoints, type SeasonGame } from '../../../shared/statsImport';
 import { Sheet } from '../ui/kit';
 import { Ico } from '../ui/icons';
-import { autoLink, teamRosterDoc } from './teamStats';
+import { autoLink, teamRosterDoc, saveNotes } from './teamStats';
 
 interface Item { x: SeasonGame; gameId: number | 0; on: boolean; replace: boolean }
 const day = (d: string) => (d ? new Date(`${d}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : t('date inconnue'));
@@ -81,18 +81,22 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
         const now = Date.now(), ev: StatEvent[] = [];
         rows.forEach((r, i) => rowEvents(r, m.keys[i]).forEach((e) => ev.push({ p: e.p, k: e.k as Kind, q: 0, t: now + ev.length })));
         const mine = new Set(m.keys);
+        const mins = Object.fromEntries(rows.map((r, i) => [m.keys[i], r.min]).filter(([, x]) => x !== null)) as Record<string, number>;
         const doc: LiveStats = { gameId: c.id, teamId: tid, roster: roster.filter((p) => mine.has(p.k)).sort((a, b) => (+a.n || 999) - (+b.n || 999)), ev: ev.slice(0, 1500), q: 1,
-          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att };
+          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att, ...(Object.keys(mins).length ? { mins } : {}) };
         await D.setDoc(D.doc(D.db, 'liveStats', `${c.id}_${tid}`), { ...doc, updatedAt: D.serverTimestamp() });
         // Feuille remplacée : les lignes de joueurs absents du fichier disparaissent (pas de doublon sur leurs fiches)
         for (const p of sheetOf(c.id)?.roster ?? []) if (!mine.has(p.k)) await D.deleteDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`)).catch(() => {});
         // Lignes des joueurs (lisibles par le joueur et ses parents une fois reliés à la fiche)
-        const { by } = boxScore(doc.ev);
+        const { by } = boxScore(doc.ev), mn = minutes(doc);
         for (const p of doc.roster) {
           const raw = by.get(p.k); if (!raw) continue;
-          const l: StatLine = { gameId: c.id, teamId: tid, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line: shotsKnown(doc) ? raw : noAttempts(raw), date: c.d, opp: c.opp, serie: c.g.s, ...(p.pid ? { pid: p.pid } : {}) };
+          const l: StatLine = { gameId: c.id, teamId: tid, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line: shotsKnown(doc) ? raw : noAttempts(raw), date: c.d, opp: c.opp, serie: c.g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mn?.has(p.k) ? { min: mn.get(p.k)! } : {}) };
           await D.setDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`), l);
         }
+        // Observations du fichier : notes du coach, privées (coach de l'équipe, admin du club) ; reliées aux fiches par le serveur
+        const obs = Object.fromEntries(rows.map((r, i) => [m.keys[i], r.obs]).filter(([, x]) => x));
+        if (Object.keys(obs).length || it.x.note) await saveNotes(teamId, c.id, { ...(it.x.note ? { note: it.x.note } : {}), keys: obs, date: c.d, opp: c.opp }, uid).catch(() => {});
         n++;
       }
       await D.setDoc(D.doc(D.db, 'teamRosters', teamId), { teamId: tid, roster: roster.slice(0, 30), updatedAt: D.serverTimestamp() }, { merge: true }).catch(() => {});

@@ -3,15 +3,15 @@
 // les clés restent les mêmes d'un match à l'autre (effectif réutilisé), donc un lien compte aussi pour les feuilles déjà faites.
 import * as D from '../lib/db';
 import { previewOn, blocked } from '../lib/preview';
-import { type LiveStats, type Line, type RosterPlayer, boxScore, emptyLine, forPct, noAttempts, shotsKnown } from '../lib/stats';
+import { type LiveStats, type Line, type RosterPlayer, boxScore, emptyLine, forPct, noAttempts, shotsKnown, minutes, efficiency } from '../lib/stats';
 import type { Player } from './api';
 import { api } from '../lib/api';
 import { USE_EMULATOR } from '../lib/config';
 import { matchPerson } from '../../../shared/names';
 
 export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string> }
-export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean }
-export interface PlayerSeason { pid: string; gp: number; tot: Line; sh: Line; games: GameLine[] }
+export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean; /** minutes (si suivies) */ min?: number; /** efficacité (si les tirs ratés sont notés) */ eff?: number }
+export interface PlayerSeason { pid: string; gp: number; tot: Line; sh: Line; games: GameLine[]; /** minutes sur minGp matchs suivis ; efficacité sur effGp matchs */ min: number; minGp: number; eff: number; effGp: number }
 /** Nom vu sur les feuilles (une entrée par clé), avec la fiche reliée ou proposée */
 export interface SheetName { k: string; n: string; name: string; games: number; pid?: string }
 
@@ -43,14 +43,17 @@ export function pidOf(p: RosterPlayer, r: TeamRosterDoc): string | undefined {
 export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc): Map<string, PlayerSeason> {
   const out = new Map<string, PlayerSeason>();
   for (const sh of sheets) {
-    const { by } = boxScore(sh.ev), known = shotsKnown(sh);
+    const { by } = boxScore(sh.ev), known = shotsKnown(sh), mins = minutes(sh);
     for (const p of sh.roster) {
       const raw = by.get(p.k), pid = pidOf(p, r);
       if (!raw || !pid) continue;
       const line = known ? raw : noAttempts(raw);
-      const cur = out.get(pid) ?? { pid, gp: 0, tot: emptyLine(), sh: emptyLine(), games: [] };
+      const cur = out.get(pid) ?? { pid, gp: 0, tot: emptyLine(), sh: emptyLine(), games: [], min: 0, minGp: 0, eff: 0, effGp: 0 };
       cur.gp++; add(cur.tot, line); add(cur.sh, forPct(line));
-      cur.games.push({ gameId: sh.gameId, date: sh.date, opp: sh.opp, serie: sh.serie, line, final: sh.status === 'final' });
+      const min = mins?.get(p.k), eff = known ? efficiency(line) : undefined;
+      if (min !== undefined) { cur.min += min; cur.minGp++; }
+      if (eff !== undefined) { cur.eff += eff; cur.effGp++; }
+      cur.games.push({ gameId: sh.gameId, date: sh.date, opp: sh.opp, serie: sh.serie, line, final: sh.status === 'final', ...(min !== undefined ? { min } : {}), ...(eff !== undefined ? { eff } : {}) });
       out.set(pid, cur);
     }
   }
@@ -108,4 +111,29 @@ export async function saveLinks(teamId: string, links: Record<string, string>, p
     }
   }
   return lines;
+}
+
+/** Tableau de bord de l'équipe : cumul des feuilles (actions de l'équipe comprises) */
+export interface TeamTotals { games: number; tot: Line; sh: Line; known: number }
+export function teamTotals(sheets: LiveStats[]): TeamTotals {
+  const tot = emptyLine(), sh = emptyLine();
+  let known = 0;
+  for (const x of sheets) {
+    const { tot: t } = boxScore(x.ev), k = shotsKnown(x);
+    add(tot, k ? t : noAttempts(t));
+    if (k) { add(sh, forPct(t)); known++; }
+  }
+  return { games: sheets.length, tot, sh, known };
+}
+
+/** Observations du coach sur un match : coachNotes/{match}_{équipe}. Privées : coach de l'équipe, admin du club, super admin.
+ *  note : sur le match ; players : par fiche joueur ; keys : par nom de feuille (import), reliées aux fiches par le serveur. */
+export interface CoachNotes { id: string; teamId: number; gameId: number; note?: string; players?: Record<string, string>; keys?: Record<string, string>; date?: string; opp?: string }
+export async function notesOf(teamId: string): Promise<CoachNotes[]> {
+  const q = await D.getDocs(D.query(D.collection(D.db, 'coachNotes'), D.where('teamId', '==', Number(teamId))));
+  return q.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<CoachNotes, 'id'>) }));
+}
+export async function saveNotes(teamId: string, gameId: number, patch: { note?: string; players?: Record<string, string>; keys?: Record<string, string>; date?: string; opp?: string }, by: string) {
+  if (previewOn()) return blocked();
+  await D.setDoc(D.doc(D.db, 'coachNotes', `${gameId}_${teamId}`), { teamId: Number(teamId), gameId, ...patch, updated: D.serverTimestamp(), by }, { merge: true });
 }
