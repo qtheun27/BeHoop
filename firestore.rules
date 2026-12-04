@@ -420,7 +420,9 @@ service cloud.firestore {
       allow create, update: if connecte()
                     && request.resource.data.get('teamId', '') is string && estCoachDeLequipe(request.resource.data.teamId)
                     && (resource == null || (resource.data.teamId == request.resource.data.teamId && resource.data.pid == request.resource.data.pid))
-                    && request.resource.data.keys().hasOnly(['teamId', 'pid', 'text', 'kind', 'date', 'by', 'by_name', 'at'])
+                    && request.resource.data.keys().hasOnly(['teamId', 'pid', 'text', 'kind', 'date', 'by', 'by_name', 'ref', 'label', 'at'])
+                    && request.resource.data.get('ref', '') is string && request.resource.data.get('ref', '').size() <= 80
+                    && request.resource.data.get('label', '') is string && request.resource.data.get('label', '').size() <= 100
                     && request.resource.data.get('pid', '') is string && request.resource.data.pid.size() > 0
                     && request.resource.data.get('text', '') is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1500
                     && request.resource.data.get('kind', '') in ['general', 'training', 'match', 'friendly', 'tournament']

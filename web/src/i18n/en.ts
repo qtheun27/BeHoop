@@ -2306,4 +2306,6 @@ export const EN: Record<string, string> = {
   "Stats de chaque joueur": "Each player’s stats",
   "Dans l’onglet Joueurs : une carte par joueur.": "In the Players tab: one card per player.",
   "Collectif": "Team",
+  "Lié à": "Linked to",
+  "Rien de précis": "Nothing specific",
 };

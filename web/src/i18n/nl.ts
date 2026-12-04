@@ -2306,4 +2306,6 @@ export const NL: Record<string, string> = {
   "Stats de chaque joueur": "Statistieken per speler",
   "Dans l’onglet Joueurs : une carte par joueur.": "In de tab Spelers: een kaart per speler.",
   "Collectif": "Collectief",
+  "Lié à": "Gekoppeld aan",
+  "Rien de précis": "Niets specifieks",
 };

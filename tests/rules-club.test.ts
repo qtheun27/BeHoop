@@ -433,6 +433,9 @@ describe('Observations libres sur un joueur', () => {
     await assertFails(setDoc(doc(as('admin'), 'playerNotes', 'n2'), n({ by: 'admin' })));
     await assertFails(setDoc(doc(as('coach'), 'playerNotes', 'n3'), n({ teamId: 't2' })));
     await assertFails(setDoc(doc(as('coach'), 'playerNotes', 'n4'), n({ kind: 'autre' })));
+    await assertSucceeds(setDoc(doc(as('coach'), 'playerNotes', 'n5'), n({ ref: 't:abc', label: 'Entraînement · 3 déc.' })));
+    await assertFails(setDoc(doc(as('coach'), 'playerNotes', 'n6'), n({ label: 'x'.repeat(101) })));
+    await assertFails(setDoc(doc(as('coach'), 'playerNotes', 'n7'), n({ ref: 5 })));
     await assertSucceeds(getDocs(query(collection(as('coach'), 'playerNotes'), where('teamId', '==', 't1'), where('pid', '==', 'p1'))));
     await assertFails(getDoc(doc(as('admin'), 'playerNotes', 'n1')));
   });
