@@ -491,3 +491,32 @@
 .conv-card { margin-bottom: 10px; }
 .conv-answer { border-top: 1px solid var(--sep); margin-top: 10px; padding-top: 10px; }
 .conv-answer .seg.mini { flex: none; }
+/* Tableau des stats triable */
+.cat-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: 700; background: rgba(240, 140, 30, .16); color: #b86200; vertical-align: 1px; }
+/* Cartes joueurs (façon carte NBA) et jauges forces / à travailler */
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
+.pcard { display: grid; gap: 10px; padding: 14px; border-radius: 20px; background: var(--bg2); border: 1px solid var(--glass-border, transparent); color: inherit; box-shadow: 0 6px 20px rgba(10, 20, 60, .06); }
+.pcard:hover { transform: translateY(-1px); transition: transform .15s; }
+.pc-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pc-head b { display: block; font-size: 17px; }
+.pc-head small { color: var(--text2); font-size: 12px; }
+.pc-num { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font: 400 22px/1 Anton, Impact, sans-serif; color: #fff; background: linear-gradient(135deg, #1d2a6b, #3355ff); }
+.pc-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.pc-kpis b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.pc-kpis span { font-size: 11px; color: var(--text2); }
+.pc-gauges { display: grid; gap: 5px; }
+.pc-gauges.few { opacity: .6; }
+.gauge { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 8px; font-size: 12px; }
+.gauge .gl { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gauge .gb { height: 8px; border-radius: 4px; background: var(--fill, rgba(0,0,0,.06)); overflow: hidden; }
+.gauge .gb i { display: block; height: 100%; border-radius: 4px; background: #6b86ff; }
+.gauge.fort .gb i { background: #1f9d55; }
+.gauge.travail .gb i { background: #f08c1e; }
+.gauge .gv { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.spark { flex: none; color: var(--accent); }
+.guest-pick { grid-column: 1 / -1; display: grid; gap: 6px; padding: 8px; border-radius: 14px; background: var(--bg2); }
+.guest-pick .row { text-align: left; }
+.pcards.one { grid-template-columns: minmax(0, 440px); }
+.sb-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 12px 0; }
+.sb-tools .seg.mini { flex: 0 0 auto; }
+.sb-tools .seg.mini button { white-space: nowrap; }

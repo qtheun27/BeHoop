@@ -12,6 +12,7 @@ import { autoLink } from '../club/teamStats';
 import { cleanTeams, pickTeam, mergeRoster, rowPoints, rowOk, rowEvents, replacedKinds, type ImportTeam, type ImportRow } from '../../../shared/statsImport';
 import { toPayload, ACCEPT, FileError } from '../lib/fileText';
 import { Ico, type IconName } from '../ui/icons';
+import { MatchVisual } from './MatchVisual';
 import { t } from '../lib/i18n';
 import { useLive, pushScore } from './Live';
 import { useClubRoles } from '../club/roles';
@@ -242,7 +243,7 @@ function Sheet({ g, teamId, staff, clubSpace }: { g: Game; teamId: number; staff
               <button className="stat-a mt" onClick={finish}>{after ? t('Terminer la feuille') : t('Fin du match')}</button>
             </div>
           )}
-          {view === 'fiche' && <Fiche st={st} who={who} />}
+          {view === 'fiche' && <Fiche st={st} who={who} staff={staff} />}
           {view === 'effectif' && <Roster st={st} keeper={keeper} staff={staff} teamId={teamId} clubSpace={clubSpace} onSave={(roster) => write({ roster })} />}
         </>
       )}
@@ -320,7 +321,7 @@ function PlayTime({ st, subMode, onSubs, onClock, onLen }: { st: LiveStats; subM
   );
 }
 
-function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
+function Fiche({ st, who, staff }: { st: LiveStats; who: (p: string) => string; staff: boolean }) {
   const [q, setQ] = useState(0);
   const { by, tot } = boxScore(st.ev, q || undefined);
   const rows = [...st.roster.map((p) => p.k), ''].filter((k) => by.has(k));
@@ -337,6 +338,7 @@ function Fiche({ st, who }: { st: LiveStats; who: (p: string) => string }) {
   ];
   return (
     <>
+      {st.status === 'final' && <MatchVisual st={st} who={who} staff={staff} />}
       <div className="seg">{[0, 1, 2, 3, 4].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n ? qLabel(n) : t('Match')}</button>)}</div>
       <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>

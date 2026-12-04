@@ -317,3 +317,17 @@ describe('Convocations', () => {
     await assertFails(getDocs(query(collection(as('coach2'), 'convocations'), where('team_id', '==', 't1'))));
   });
 });
+
+describe('Joueur surclassé : lignes de stats dans une autre catégorie', () => {
+  it('le coach de son équipe principale lit ses lignes ; un autre coach non', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'coach2'), { role: 'coach', club_id: 'c1', team_ids: ['t2'] });
+      await setDoc(doc(db, 'players', 'leo'), { club_id: 'c1', team_id: 't1', account_uid: '', parent_uids: [], prenom: 'Léo' });
+      await setDoc(doc(db, 'statLines', '9_777_s1'), { gameId: 9, teamId: 777, k: 's1', n: '4', name: 'Léo', uids: [], pid: 'leo', line: { pts: 4 }, date: '2026-11-01', opp: 'X' });
+    });
+    await assertSucceeds(getDoc(doc(as('coach'), 'statLines', '9_777_s1')));
+    await assertSucceeds(getDocs(query(collection(as('coach'), 'statLines'), where('pid', '==', 'leo'))));
+    await assertFails(getDoc(doc(as('coach2'), 'statLines', '9_777_s1')));
+  });
+});

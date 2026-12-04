@@ -748,3 +748,24 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .team-tiles > div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 12px; background: var(--bg3); }
 .team-tiles b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .team-tiles small { color: var(--text2, var(--muted)); font-size: 12px; }
+/* Tableau des stats triable (clic sur le titre d'une colonne) */
+.stat-table.sortable th button { all: unset; cursor: pointer; font: inherit; white-space: nowrap; }
+.stat-table.sortable th button:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+/* Feuille de stats : le match en un coup d'œil (meilleurs joueurs, réussite au tir, comparaison avec la saison) */
+.mv { display: grid; gap: 12px; margin: 4px 0 14px; }
+.mv-leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.mv-lead { display: grid; gap: 2px; padding: 12px; border-radius: 16px; background: var(--bg2); min-width: 0; }
+.mv-lead small { color: var(--text2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.mv-lead b { font: 400 30px/1 Anton, Impact, sans-serif; color: var(--accent); }
+.mv-lead span { font-weight: 600; font-size: 14px; }
+.mv-rings { display: flex; justify-content: space-around; gap: 8px; padding: 12px; border-radius: 16px; background: var(--bg2); }
+.ring { display: grid; justify-items: center; gap: 2px; }
+.ring small { color: var(--text2); font-size: 12px; }
+.mv-cmp { display: grid; gap: 6px; padding: 12px; border-radius: 16px; background: var(--bg2); }
+.mv-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.mv-delta { min-width: 58px; text-align: right; font-weight: 700; font-size: 13px; color: var(--text2); }
+.mv-delta.up { color: #1f9d55; }
+.mv-delta.down { color: #e0662a; }
+@media (min-width: 1100px) { .mv { grid-template-columns: 1.3fr 1fr; } .mv-leaders { grid-column: 1 / -1; } }
+.mv-rings { align-items: center; }
+.mv-row b { min-width: 32px; text-align: right; }

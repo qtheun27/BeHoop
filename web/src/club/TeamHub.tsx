@@ -16,10 +16,13 @@ import { NextGame, Roster, TeamCamp, fmtDay } from './Team';
 import { pendingOf } from './Validate';
 import { SeasonImport } from './SeasonImport';
 import { TeamDash } from './TeamDash';
+import { StatBoard, boardRows } from './StatBoard';
+import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
+import { PlayerCardNba } from './StatBoard';
 import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
 import { PreviewError } from '../lib/preview';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
-import type { LiveStats } from '../lib/stats';
+import type { LiveStats, StatLine } from '../lib/stats';
 
 type TabId = 'joueurs' | 'matchs' | 'stats' | 'hoopcamp';
 const TAB_KEY = 'espace-equipe-onglet';
@@ -171,6 +174,7 @@ function MatchNotes({ ro, g, teamId, players, cur, onClose, onSaved }: { ro: boo
 
 // ---------- Stats de la saison ----------
 function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, canEdit, reload }: { teamId: string; sheets: LiveStats[]; all: LiveStats[]; scopeUi: React.ReactNode; roster: TeamRosterDoc; players: A.Player[]; season: Map<string, PlayerSeason>; canEdit: boolean; reload: () => void }) {
+  const k = useClub();
   const games = useTeamGames(teamId);
   const [per, setPer] = useState<'moy' | 'tot'>('moy');
   const [link, setLink] = useState(false);
@@ -179,28 +183,22 @@ function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, ca
   const unlinked = names.filter((x) => !x.pid && x.games > 0);
   const missing = (games.data ?? []).filter((g) => isPlayed(g) && statsSource(g.id) && !all.some((x) => x.gameId === g.id)).sort((a, b) => b.d.localeCompare(a.d));
   const rows = players.map((p) => ({ p, s: season.get(p.id) })).filter((r) => r.s).sort((a, b) => b.s!.tot.pts / b.s!.gp - a.s!.tot.pts / a.s!.gp);
-  const v = (x: number, n: number) => (per === 'moy' ? avg(x, n) : String(x));
   const played = (games.data ?? []).filter(isPlayed), wins = played.filter((g) => (String(g.h) === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
   const record = played.length ? { w: wins, l: played.length - wins } : undefined;
-  const hasMin = rows.some((r) => r.s!.minGp), hasEff = rows.some((r) => r.s!.effGp);
+  const board = useMemo(() => boardRows(players, season, sheets, roster, (id) => k.team(id)?.cat), [players, season, sheets, roster]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       {scopeUi}
       <TeamDash sheets={sheets} record={record} />
       <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
+      {unlinked.length === 0 && canEdit && names.length > 0 && <button className="btn small ghost" onClick={() => setLink(true)}>{t('Relier les noms des feuilles aux fiches')}</button>}
       {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
         <Ico n="stats" /><span className="grow"><b>{tn(unlinked.length, '{n} nom de feuille à vérifier', '{n} noms de feuille à vérifier')}</b>
           <small>{t('Les noms des feuilles rejoignent seuls la fiche du joueur. Ceux-ci correspondent à plusieurs fiches (même prénom) : choisis la bonne.')}</small></span><span className="chev">›</span></button>}
       {!rows.length ? <Empty ill="stats" title={t('Pas encore de stats sur les fiches')} text={sheets.length ? t('Relie les noms des feuilles aux fiches des joueurs.') : t('Tiens la feuille de stats d’un match (onglet Matchs) : les stats arrivent ici.')} /> : <>
-        <div className="seg mini" role="tablist">
+        <StatBoard rows={board} per={per} left={<div className="seg mini" role="tablist">
           <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
-          <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>
-        <div className="card sp stat-table-wrap"><table className="stat-table">
-          <thead><tr><th>{t('Joueur')}</th><th>{t('MJ')}</th>{hasMin && <th>{t('Min')}</th>}<th>{t('Pts')}</th><th>{t('Reb')}</th><th>{t('PD')}</th><th>{t('Int')}</th><th>{t('Fautes')}</th>{hasEff && <th title={t('Efficacité')}>{t('Eff')}</th>}</tr></thead>
-          <tbody>{rows.map(({ p, s }) => <tr key={p.id}>
-            <td><a href={`#/espace/joueur/${p.id}`}>{playerName(p)}</a></td><td>{s!.gp}</td>{hasMin && <td>{s!.minGp ? v(s!.min, s!.minGp) : '–'}</td>}<td><b>{v(s!.tot.pts, s!.gp)}</b></td><td>{v(reb(s!.tot), s!.gp)}</td>
-            <td>{v(s!.tot.pd, s!.gp)}</td><td>{v(s!.tot.in, s!.gp)}</td><td>{v(s!.tot.f, s!.gp)}</td>{hasEff && <td>{s!.effGp ? v(s!.eff, s!.effGp) : '–'}</td>}</tr>)}</tbody>
-        </table></div>
+          <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>} />
       </>}
       {missing.length > 0 && <>
         <h3 className="group-title mt">{t('Matchs joués sans feuille de stats')}</h3>
@@ -225,6 +223,12 @@ function LinkSheet({ teamId, sheets, roster, players, canEdit, onClose, onSaved 
   // Choix de départ : fiche déjà reliée, sinon fiche proposée (même prénom), sinon rien
   const [pick, setPick] = useState<Record<string, string>>(() => Object.fromEntries(names.map((x) => [x.k, x.pid ?? suggest(x.name, players)?.id ?? ''])));
   const [busy, setBusy] = useState(false);
+  // Joueur surclassé : fiche d'une autre équipe du club (cherchée par le serveur : prénom + initiale, équipe)
+  const [guestOf, setGuestOf] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<GuestCard[]>([]);
+  const [extra, setExtra] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(roster.guests ?? {}).map(([pid, tm]) => [pid, `${names.find((x) => x.pid === pid)?.name ?? '?'} · ${k.team(tm)?.cat ?? t('autre équipe')}`])));
+  useEffect(() => { if (!guestOf || q.trim().length < 2) { setFound([]); return; } const id = setTimeout(() => { void guestSearch(teamId, q).then(setFound); }, 300); return () => clearTimeout(id); }, [q, guestOf, teamId]);
   const changed = names.filter((x) => (pick[x.k] ?? '') !== (x.pid ?? '') && (pick[x.k] || x.pid));
   const save = async () => {
     setBusy(true);
@@ -236,6 +240,7 @@ function LinkSheet({ teamId, sheets, roster, players, canEdit, onClose, onSaved 
         links[x.k] = id;
       }
       const n = await saveLinks(teamId, links, cards, sheets, s.user!.uid);
+      if (Object.values(links).some((id) => extra[id])) await autoLink(teamId); // surclassé : le serveur relie ses comptes et sa catégorie
       s.toast(n ? tn(n, 'Liens enregistrés · {n} ligne de match partagée avec le joueur', 'Liens enregistrés · {n} lignes de match partagées avec les joueurs') : t('Liens enregistrés.'));
       onSaved();
     } catch { s.toast(t('Accès refusé.')); } finally { setBusy(false); }
@@ -249,11 +254,20 @@ function LinkSheet({ teamId, sheets, roster, players, canEdit, onClose, onSaved 
           return (
             <label key={x.k} className="link-line">
               <span className="ll-name"><b>{x.n ? `#${x.n} ` : ''}{x.name || '—'}</b><small>{tn(x.games, '{n} match', '{n} matchs')}{sug && pick[x.k] === sug.id ? ` · ${t('proposé')}` : ''}</small></span>
-              <select className="field" disabled={!canEdit} value={pick[x.k] ?? ''} onChange={(e) => setPick({ ...pick, [x.k]: e.target.value })}>
+              <select className="field" disabled={!canEdit} value={pick[x.k] ?? ''} onChange={(e) => { if (e.target.value === 'guest') { setGuestOf(x.k); setQ(x.name.split(' ')[0] ?? ''); return; } setPick({ ...pick, [x.k]: e.target.value }); }}>
                 <option value="">{t('Pas relié')}</option>
                 {players.map((p) => <option key={p.id} value={p.id}>{playerName(p)}</option>)}
+                {Object.entries(extra).map(([pid, l]) => <option key={pid} value={pid}>{l} ↑</option>)}
                 {!!x.name && <option value="new">{t('+ Créer sa fiche')}</option>}
+                <option value="guest">{t('Joueur d’une autre équipe du club (surclassé)…')}</option>
               </select>
+              {guestOf === x.k && <div className="guest-pick">
+                <input className="field" autoFocus placeholder={t('Prénom ou nom')} value={q} onChange={(e) => setQ(e.target.value)} />
+                {found.map((g) => <button key={g.pid} type="button" className="row" onClick={() => { const l = `${g.name} · ${k.team(g.team_id)?.cat ?? t('autre équipe')}`; setExtra({ ...extra, [g.pid]: l }); setPick({ ...pick, [x.k]: g.pid }); setGuestOf(null); }}>
+                  <span className="grow">{g.name}</span><span className="cat-badge">{k.team(g.team_id)?.cat ?? t('autre équipe')}</span></button>)}
+                {q.trim().length >= 2 && !found.length && <small className="muted">{t('Aucun joueur trouvé dans les autres équipes du club.')}</small>}
+                <button type="button" className="btn small ghost" onClick={() => setGuestOf(null)}>{t('Annuler')}</button>
+              </div>}
             </label>
           );
         })}
@@ -277,6 +291,10 @@ export function PlayerCard({ pid }: { pid: string }) {
   const notes = useNotes(teamId, !!teamId && (k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin'));
   const noteRo = !k.coachTeamIds.includes(teamId);
   const [edit, setEdit] = useState<CoachNotes | null>(null);
+  // Carte joueur et jauges : comparé aux autres joueurs de son équipe
+  const mates = useAsync(() => (staff && teamId ? A.playersOfTeam(teamId).catch(() => [] as A.Player[]) : Promise.resolve([] as A.Player[])), [teamId, staff]);
+  // Surclassement : ses lignes dans les autres équipes du club (coach de son équipe principale)
+  const other = useAsync(async () => (teamId && (k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin') ? (await linesOfPlayer(pid).catch(() => [])).filter((l) => String(l.teamId) !== teamId) : []), [pid, teamId]);
   useEffect(() => { if (p.data) document.title = `${playerName(p.data)} · BeHoop`; }, [p.data]);
   if (p.loading) return <Skeleton n={3} />;
   if (!p.data) return <Empty ill="lock" title={t('Fiche introuvable ou accès refusé.')} />;
@@ -312,6 +330,12 @@ export function PlayerCard({ pid }: { pid: string }) {
           {se.effGp > 0 && <div><b>{per === 'moy' ? avg(se.eff, se.effGp) : se.eff}</b><span>{t('Efficacité')}</span></div>}
         </div>
         <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(se.sh.m2, se.sh.a2), b: pct(se.sh.m3, se.sh.a3), c: pct(se.sh.m1, se.sh.a1) })}</p>
+        {(() => {
+          const rows = boardRows(mates.data ?? [pl], seasonByPlayer(st.data!.sheets.filter((x) => inScope(x, scope)), st.data!.roster), st.data!.sheets, st.data!.roster, (id) => k.team(id)?.cat);
+          const me = rows.find((x) => x.pid === pid);
+          return me ? <div className="pcards one"><PlayerCardNba r={me} all={rows} link={false} /></div> : null;
+        })()}
+        {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
         <h3 className="group-title mt">{t('Match par match')}</h3>
         <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}` : undefined}>
           <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
@@ -389,5 +413,21 @@ function Visibility({ teamId }: { teamId: string }) {
         <input type="checkbox" className="switch" checked={val.team} onChange={(e) => put({ team: e.target.checked })} /></label>
     </div>
     <p className="hint">{t('Le tableau de tous les joueurs reste réservé au staff de l’équipe (coachs, responsable).')}</p>
+  </>);
+}
+
+/** Joueur surclassé : ses stats dans chaque autre catégorie, à part de sa catégorie principale */
+function OtherTeams({ lines, main }: { lines: StatLine[]; main: string }) {
+  const k = useClub();
+  const by = new Map<number, StatLine[]>();
+  for (const l of lines) by.set(l.teamId, [...(by.get(l.teamId) ?? []), l]);
+  return (<>
+    <h3 className="group-title mt">{t('Aussi dans une autre catégorie')}</h3>
+    <div className="group">{[...by.entries()].map(([tid, ls]) => {
+      const n = ls.length, sum = (f: (l: Line) => number) => ls.reduce((a, l) => a + f(l.line), 0);
+      return (<div key={tid} className="row"><span className="grow"><span className="nm"><span className="cat-badge" style={{ marginLeft: 0 }}>{k.team(String(tid))?.cat ?? t('autre équipe')} ↑</span> {tn(n, '{n} match', '{n} matchs')}</span>
+        <span className="sub">{t('Par match : {p} pts · {r} reb · {a} PD', { p: avg(sum((l) => l.pts), n), r: avg(sum((l) => reb(l)), n), a: avg(sum((l) => l.pd), n) })}</span></span></div>);
+    })}</div>
+    <p className="hint">{t('Ces matchs ne sont pas comptés dans ses stats de {c} ci-dessus.', { c: main || t('sa catégorie') })}</p>
   </>);
 }

@@ -727,7 +727,10 @@ service cloud.firestore {
     match /statLines/{id} {
       // Le joueur (et ses parents) voient leurs lignes, sauf si le coach a coupé « Stats joueur » (teamSettings.players == false).
       // Requête côté joueur : filtrer aussi sur teamId (la règle lit le réglage de l'équipe).
-      allow read: if signedIn() && ((uid() in resource.data.get('uids', []) && playerStatsOn(resource.data.teamId)) || statsStaff(resource.data.teamId));
+      // (Joueur surclassé : le coach de son équipe principale, celle de sa fiche, voit aussi ses lignes dans l'autre catégorie ;
+      // évalué en premier pour la requête du coach filtrée sur pid.)
+      allow read: if signedIn() && ((resource.data.get('pid', '') != '' && estCoachDeLequipe(get(/databases/$(database)/documents/players/$(resource.data.pid)).data.get('team_id', '')))
+        || (uid() in resource.data.get('uids', []) && playerStatsOn(resource.data.teamId)) || statsStaff(resource.data.teamId));
       allow create, update: if adult() && request.resource.data.teamId is int
         && id.matches(string(request.resource.data.gameId) + '_' + string(request.resource.data.teamId) + '_[A-Za-z0-9]+')
         && request.resource.data.uids is list && request.resource.data.uids.size() <= 6

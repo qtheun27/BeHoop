@@ -70,4 +70,24 @@ await db.doc(`hoopcamp/${uid.joueur}/days/${iso(1)}`).set({ date: iso(1), progra
 await db.collection('trainings').doc('demo-tr').set({ team_id: T, date: iso(-2), start_time: '18:00', end_time: '19:30', location: 'Salle de Loncin', created_by: uid.responsable });
 // Entraînement passé (il y a 3 jours) : présences à prendre
 await db.collection('trainings').doc('demo-tr-passe').set({ team_id: T, date: iso(3), start_time: '18:00', end_time: '19:30', location: 'Salle de Loncin', created_by: uid.responsable });
+// Feuilles de stats terminées (équipe AMLL) : pour le tableau de bord Stats de l'Espace Club et la fiche visuelle d'un match
+{
+  const roster = [{ k: 'leo', n: '4', name: 'Léo', pid: 'leo', uids: [uid.parent] }, { k: 'noah', n: '7', name: 'Noah', pid: uid.joueur, uids: [uid.joueur] },
+    { k: 'tom', n: '9', name: 'Tom' }, { k: 'adam', n: '11', name: 'Adam' }, { k: 'sami', n: '14', name: 'Sami' }];
+  // Actions par joueur : [2 réussis, 2 ratés, 3 réussis, 3 ratés, LF réussis, LF ratés, reb off, reb def, passes, interceptions, pertes, contres, fautes]
+  const plan: Record<string, number[][]> = {
+    465464: [[3, 4, 0, 1, 2, 1, 1, 3, 2, 1, 2, 0, 2], [1, 5, 1, 3, 0, 2, 0, 1, 4, 2, 3, 0, 1], [2, 2, 0, 0, 1, 1, 2, 5, 0, 0, 1, 1, 3], [1, 3, 0, 0, 0, 0, 0, 2, 1, 0, 2, 0, 1], [0, 2, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0]],
+    465552: [[4, 3, 1, 1, 3, 1, 1, 4, 3, 2, 1, 0, 2], [2, 4, 0, 2, 1, 1, 0, 2, 5, 1, 2, 0, 2], [3, 3, 0, 0, 0, 2, 3, 6, 1, 0, 2, 2, 4], [0, 2, 0, 0, 2, 0, 0, 1, 0, 1, 1, 0, 0], [1, 1, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 1]],
+    [GAME]: [[5, 2, 1, 2, 2, 0, 2, 5, 3, 3, 1, 1, 1], [2, 3, 2, 2, 1, 1, 0, 2, 6, 2, 2, 0, 2], [2, 4, 0, 0, 1, 1, 2, 7, 1, 1, 1, 2, 3], [1, 1, 0, 1, 1, 1, 0, 1, 2, 0, 1, 0, 2], [1, 2, 0, 0, 0, 0, 1, 2, 0, 1, 0, 0, 1]],
+  };
+  const K = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'pd', 'in', 'bp', 'ct', 'f'];
+  const meta: Record<string, { s: number; d: string; o: string }> = { 465464: { s: 6357, d: '2026-09-12', o: 'JS Luttre' }, 465552: { s: 6357, d: '2026-09-05', o: "B.C. L'9 Flénu-Frameries" }, [GAME]: { s: 6357, d: '2026-10-10', o: 'Mons' } };
+  for (const [gid, rows] of Object.entries(plan)) {
+    const ev: { p: string; k: string; q: number; t: number }[] = [];
+    rows.forEach((r, i) => r.forEach((n, j) => { for (let x = 0; x < n; x++) ev.push({ p: roster[i].k, k: K[j], q: 1 + (ev.length % 4), t: 1_700_000_000_000 + ev.length }); }));
+    const m = meta[gid];
+    await db.doc(`liveStats/${gid}_${AMLL}`).set({ gameId: Number(gid), teamId: AMLL, roster, ev, q: 4, keeper: uid.responsable, keeperName: users.responsable.name, status: 'final', date: m.d, opp: m.o, serie: m.s, updatedAt: new Date() });
+  }
+  await db.doc(`teamRosters/${AMLL}`).set({ teamId: AMLL, roster, links: { leo: 'leo', noah: uid.joueur } });
+}
 console.log('✅ Démo chargée :', Object.entries(users).filter(([k]) => k !== '_note').map(([k, u]: any) => `${k} = ${u.email}`).join(' · '));

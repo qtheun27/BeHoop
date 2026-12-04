@@ -3,13 +3,14 @@
 // les clés restent les mêmes d'un match à l'autre (effectif réutilisé), donc un lien compte aussi pour les feuilles déjà faites.
 import * as D from '../lib/db';
 import { previewOn, blocked } from '../lib/preview';
-import { type LiveStats, type Line, type RosterPlayer, boxScore, emptyLine, forPct, noAttempts, shotsKnown, minutes, efficiency } from '../lib/stats';
+import { type LiveStats, type Line, type RosterPlayer, type StatLine, boxScore, emptyLine, forPct, noAttempts, shotsKnown, minutes, efficiency } from '../lib/stats';
 import type { Player } from './api';
 import { api } from '../lib/api';
 import { USE_EMULATOR } from '../lib/config';
 import { matchPerson } from '../../../shared/names';
 
-export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string> }
+/** guests : fiches d'autres équipes du club reliées ici (joueur surclassé) → équipe principale de la fiche */
+export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string>; guests?: Record<string, string> }
 export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean; /** match amical / de tournoi */ friendly?: boolean; /** minutes (si suivies) */ min?: number; /** efficacité (si les tirs ratés sont notés) */ eff?: number }
 export interface PlayerSeason { pid: string; gp: number; tot: Line; sh: Line; games: GameLine[]; /** minutes sur minGp matchs suivis ; efficacité sur effGp matchs */ min: number; minGp: number; eff: number; effGp: number }
 /** Nom vu sur les feuilles (une entrée par clé), avec la fiche reliée ou proposée */
@@ -24,7 +25,7 @@ export async function teamSheets(teamId: string): Promise<LiveStats[]> {
 export async function teamRosterDoc(teamId: string): Promise<TeamRosterDoc> {
   const s = await D.getDoc(D.doc(D.db, 'teamRosters', teamId)).catch(() => null);
   const d = s?.exists() ? s.data() : null;
-  return { roster: (d?.roster ?? []) as RosterPlayer[], links: (d?.links ?? {}) as Record<string, string> };
+  return { roster: (d?.roster ?? []) as RosterPlayer[], links: (d?.links ?? {}) as Record<string, string>, guests: (d?.guests ?? {}) as Record<string, string> };
 }
 
 /** Fiche reliée à un joueur d'une feuille : lien confirmé par le coach, sinon fiche créée depuis la feuille (pid), sinon même nom déjà relié */
@@ -153,4 +154,17 @@ export async function teamSettingsOf(teamId: string | number): Promise<TeamSetti
 export async function saveTeamSettings(teamId: string | number, v: TeamSettings, by: string) {
   if (previewOn()) return blocked();
   await D.setDoc(D.doc(D.db, 'teamSettings', String(teamId)), { teamId: Number(teamId), team: v.team, players: v.players, by, updatedAt: D.serverTimestamp() });
+}
+
+/** Surclassement : joueurs d'autres équipes du club (prénom + initiale, équipe principale), cherchés par le serveur */
+export interface GuestCard { pid: string; name: string; team_id: string }
+export async function guestSearch(teamId: string, q: string): Promise<GuestCard[]> {
+  if (USE_EMULATOR) return [];
+  const r = await api<{ players: GuestCard[] }>('/club/guest-search', { teamId: Number(teamId), q }).catch(() => null);
+  return r?.players ?? [];
+}
+/** Lignes d'un joueur dans toutes les équipes (coach de son équipe principale) : pour séparer ses stats par catégorie */
+export async function linesOfPlayer(pid: string): Promise<StatLine[]> {
+  const q = await D.getDocs(D.query(D.collection(D.db, 'statLines'), D.where('pid', '==', pid)));
+  return q.docs.map((x) => x.data() as StatLine);
 }

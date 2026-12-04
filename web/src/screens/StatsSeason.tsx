@@ -13,7 +13,7 @@ import { statsSource } from '../lib/statsButton';
 import { teamSettingsOf } from '../club/teamStats';
 import type { TeamGame } from '../../../shared/teamStats';
 
-type Row = { k: string; label: string; gp: number; tot: Line; sh: Line; min: number; minGp: number; eff: number; effGp: number };
+type Row = { k: string; n: string; label: string; gp: number; tot: Line; sh: Line; min: number; minGp: number; eff: number; effGp: number };
 /** Tirs ratés connus (sinon l'efficacité serait faussée) */
 const shotsOk = (l: Line) => l.a2 >= l.m2 && l.a3 >= l.m3 && l.a1 >= l.m1;
 const more = (r: Row, min: number | undefined, eff: number | undefined) => { if (min !== undefined) { r.min += min; r.minGp++; } if (eff !== undefined) { r.eff += eff; r.effGp++; } };
@@ -26,6 +26,7 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
   const s = useSession();
   const acc = useStatAccess([teamId]);
   const [per, setPer] = useState<'tot' | 'moy'>('moy');
+  const [sort, setSort] = useState<{ c: string | null; up: boolean }>({ c: null, up: true });
   const [scope, setScope] = useState<'champ' | 'amical' | 'all'>('champ');
   const d = useAsync(async () => {
     if (!acc.ready || !s.user) return null;
@@ -66,27 +67,36 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
       const { by } = boxScore(sh.ev), known = shotsKnown(sh), mins = minutes(sh);
       for (const p of sh.roster) {
         const l = by.get(p.k); if (!l) continue;
-        const r = rows.get(p.k) ?? { k: p.k, label: `#${p.n} ${p.name}`, gp: 0, tot: emptyLine(), sh: emptyLine(), min: 0, minGp: 0, eff: 0, effGp: 0 };
+        const r = rows.get(p.k) ?? { k: p.k, n: p.n, label: `#${p.n} ${p.name}`, gp: 0, tot: emptyLine(), sh: emptyLine(), min: 0, minGp: 0, eff: 0, effGp: 0 };
         r.label = `#${p.n} ${p.name}`; r.gp++; sum(r.tot, l); sum(r.sh, forPct(known ? l : noAttempts(l))); more(r, mins?.get(p.k), known ? efficiency(l) : undefined); rows.set(p.k, r);
       }
       games.push({ key: `${sh.gameId}`, date: sh.date, opp: sh.opp, pts: points(sh.ev), href: sh.serie != null ? sheetHref(sh.serie, sh.gameId) : undefined, final: sh.status === 'final' });
     }
   } else {
     for (const l of d.data.lines.filter(ok)) {
-      const r = rows.get(l.k) ?? { k: l.k, label: `#${l.n} ${l.name}`, gp: 0, tot: emptyLine(), sh: emptyLine(), min: 0, minGp: 0, eff: 0, effGp: 0 };
+      const r = rows.get(l.k) ?? { k: l.k, n: l.n, label: `#${l.n} ${l.name}`, gp: 0, tot: emptyLine(), sh: emptyLine(), min: 0, minGp: 0, eff: 0, effGp: 0 };
       r.gp++; sum(r.tot, l.line); sum(r.sh, forPct(l.line)); more(r, l.min, shotsOk(l.line) ? efficiency(l.line) : undefined); rows.set(l.k, r);
       games.push({ key: `${l.gameId}_${l.k}`, date: l.date, opp: l.opp, pts: l.line.pts, final: true });
     }
   }
-  const list = [...rows.values()].sort((a, b) => b.tot.pts - a.tot.pts);
+  const list0 = [...rows.values()];
   const v = (r: Row, x: number) => (per === 'tot' ? x : avg(x, r.gp));
-  const hasMin = list.some((r) => r.minGp), hasEff = list.some((r) => r.effGp);
+  const hasMin = list0.some((r) => r.minGp), hasEff = list0.some((r) => r.effGp);
   const cols: [string, (r: Row) => string | number][] = [
     ['MJ', (r) => r.gp], ...(hasMin ? [['Min', (r: Row) => (r.minGp ? (per === 'tot' ? r.min : avg(r.min, r.minGp)) : '–')] as [string, (r: Row) => string | number]] : []), ['Pts', (r) => v(r, r.tot.pts)], ['Reb', (r) => v(r, reb(r.tot))], ['PD', (r) => v(r, r.tot.pd)], ['Int', (r) => v(r, r.tot.in)],
     ['BP', (r) => v(r, r.tot.bp)], ['Ct', (r) => v(r, r.tot.ct)], ['F', (r) => v(r, r.tot.f)],
     ['2 pts', (r) => pct(r.sh.m2, r.sh.a2)], ['3 pts', (r) => pct(r.sh.m3, r.sh.a3)], ['LF', (r) => pct(r.sh.m1, r.sh.a1)],
     ...(hasEff ? [['Eff', (r: Row) => (r.effGp ? (per === 'tot' ? r.eff : avg(r.eff, r.effGp)) : '–')] as [string, (r: Row) => string | number]] : []),
   ];
+  // Tri : par numéro de maillot par défaut (comme un fichier Excel) ; touche une colonne pour trier
+  const num = (x: string | number) => { const v = typeof x === 'number' ? x : parseFloat(String(x).replace(',', '.')); return Number.isFinite(v) ? v : null; };
+  const colFn = cols.find(([c]) => c === sort.c)?.[1];
+  const list = [...list0].sort((a, b) => {
+    if (!colFn) { const x = num(a.n), y = num(b.n); return (sort.up ? 1 : -1) * ((x ?? 999) - (y ?? 999) || a.label.localeCompare(b.label)); }
+    const x = num(colFn(a)), y = num(colFn(b));
+    if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+    return sort.up ? x - y : y - x;
+  });
   const played = d.data.staff ? missing.data ?? [] : [], wins = played.filter((g) => (g.h === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
   return (
     wrap(<>
@@ -98,8 +108,9 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
         <>
           {d.data.staff && <TeamDash sheets={d.data.sheets.filter(ok)} record={played.length ? { w: wins, l: played.length - wins } : undefined} />}
           <div className="seg">{([['moy', 'Moyenne par match'], ['tot', 'Total']] as const).map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{t(l)}</button>)}</div>
-          <div className="card sp stat-table-wrap"><table className="stat-table">
-            <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>
+          <div className="card sp stat-table-wrap"><table className="stat-table sortable">
+            <thead><tr><th aria-sort={!sort.c ? (sort.up ? 'ascending' : 'descending') : 'none'}><button onClick={() => setSort({ c: null, up: sort.c ? true : !sort.up })}>{t('Joueur')}{!sort.c ? (sort.up ? ' ▲' : ' ▼') : ''}</button></th>
+              {cols.map(([c]) => <th key={c} aria-sort={sort.c === c ? (sort.up ? 'ascending' : 'descending') : 'none'}><button onClick={() => setSort({ c, up: sort.c === c ? !sort.up : c === 'BP' || c === 'F' })}>{t(c)}{sort.c === c ? (sort.up ? ' ▲' : ' ▼') : ''}</button></th>)}</tr></thead>
             <tbody>{list.map((r) => <tr key={r.k}><td className="ellipsis">{r.label}</td>{cols.map(([c, f]) => <td key={c}>{f(r)}</td>)}</tr>)}</tbody>
           </table></div>
           <p className="muted" style={{ fontSize: 13 }}>{t('MJ : matchs joués (avec au moins une action notée). Les pourcentages portent sur toute la saison, seulement sur les matchs où les tirs ratés ont été notés.')}{hasMin || hasEff ? ` ${t('Min : minutes jouées, sur les matchs où le temps de jeu a été suivi. Eff : efficacité (points + rebonds + passes + interceptions + contres − tirs ratés − balles perdues), sur les matchs où les tirs ratés ont été notés.')}` : ''}</p>

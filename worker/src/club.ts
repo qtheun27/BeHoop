@@ -131,6 +131,15 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
       fs.query('liveStats', [['teamId', 'EQUAL', t]]), fs.query('players', [['team_id', 'EQUAL', team]]),
       fs.get<any>(`teamRosters/${team}`), fs.query('statLines', [['teamId', 'EQUAL', t]]), fs.query('coachNotes', [['teamId', 'EQUAL', t]]), fs.get<any>(`teamStats/${team}`)]);
     const cards = [...cards0], links: Record<string, string> = { ...(rd?.links ?? {}) };
+    // Surclassement : un nom relié à la fiche d'une autre équipe du même club (sa catégorie principale)
+    let club = '';
+    const guests: Record<string, string> = {};
+    for (const pid of new Set(Object.values(links).filter((x) => x && !cards.some((c: any) => pidOfDoc(c) === x)))) {
+      const c = await fs.get<any>(`players/${pid}`);
+      if (club === '') club = (await clubOfTeam(team)) || '-';
+      if (c && String(c.club_id) === club) { cards.push({ ...c, _path: `players/${pid}` }); guests[pid] = String(c.team_id ?? ''); }
+    }
+    let clubCards: any[] | null = null;
     const writes: { path: string; data: Record<string, any> }[] = [];
     const names = new Map<string, { name: string; pid?: string }>();
     for (const r of [rd?.roster ?? [], ...sheets.map((x: any) => x.roster ?? [])]) for (const p of r as any[]) {
@@ -139,7 +148,7 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
       if (!cur.pid && p.pid) cur.pid = String(p.pid);
       names.set(p.k, cur);
     }
-    let club = '', created = 0, linked = 0;
+    let created = 0, linked = 0;
     const ambiguous: string[] = [], pidOf = new Map<string, string>();
     for (const [k, x] of names) {
       if (k in links) { if (links[k]) pidOf.set(k, links[k]); continue; } // choix du coach ('' = pas de fiche)
@@ -152,6 +161,10 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
         // Nouvelle fiche dans le club de l'équipe (pas de club connu : on ne crée rien)
         if (club === '') club = (await clubOfTeam(team)) || '-';
         if (club === '-') continue;
+        // Même prénom dans une autre équipe du club : peut-être un joueur surclassé → le coach choisit (pas de doublon)
+        if (clubCards === null) clubCards = (await fs.query('players', [['club_id', 'EQUAL', club]])).filter((c: any) => String(c.team_id) !== team);
+        const first = splitName(x.name).first.toLowerCase();
+        if (clubCards.some((c: any) => splitName(String(c.prenom ?? '')).first.toLowerCase() === first)) { ambiguous.push(x.name); continue; }
         const w = x.name.trim().split(/\s+/), card = { club_id: club, team_id: team, account_uid: '', parent_uids: [], prenom: w[0].slice(0, 40), nom: w.slice(1).join(' ').slice(0, 40), source: 'stats', created_at: new Date() };
         id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
         writes.push({ path: `players/${id}`, data: card });
@@ -165,7 +178,8 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
     const fix = (r: any[]) => r.map((p) => { if (!pidOf.has(p.k)) return p; const { _path, ...q } = p; return { ...q, pid: pidOf.get(p.k), uids: uidsFor(p.k, p.uids ?? []) }; });
     const same = (a: any[], b: any[]) => JSON.stringify(a) === JSON.stringify(b);
     const roster = fix(rd?.roster ?? []);
-    if (!rd || !same(roster, rd.roster ?? []) || JSON.stringify(links) !== JSON.stringify(rd.links ?? {})) writes.push({ path: `teamRosters/${team}`, data: { teamId: t, roster, links } });
+    if (!rd || !same(roster, rd.roster ?? []) || JSON.stringify(links) !== JSON.stringify(rd.links ?? {}) || JSON.stringify(guests) !== JSON.stringify(rd.guests ?? {}))
+      writes.push({ path: `teamRosters/${team}`, data: { teamId: t, roster, links, guests } });
     for (const sh of sheets as any[]) { const r = fix(sh.roster ?? []); if (!same(r, sh.roster ?? [])) writes.push({ path: String(sh._path), data: { roster: r } }); }
     for (const l of lines as any[]) {
       if (!pidOf.has(l.k)) continue;
@@ -187,6 +201,16 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
     return { linked, created, ambiguous, writes: writes.length };
   };
   /** Après une inscription reliée à une fiche : les feuilles des équipes concernées se mettent à jour (lignes visibles) */
+  /** Droits sur les stats d'une équipe : coach, admin du club, responsable, celui qui a tenu une feuille, super admin */
+  const canStats = async (team: string) => {
+    if (isAdmin) return true;
+    const sp = Object.values(spacesOf(await fs.get<any>(`users/${user.uid}`)));
+    if (sp.some((s) => s.role === 'coach' && (s.team_ids ?? []).map(String).includes(team))) return true;
+    if (sp.some((s) => s.role === 'club_admin')) { const c = await clubOfTeam(team); if (c && sp.some((s) => s.role === 'club_admin' && s.club_id === c)) return true; }
+    const m = await fs.get<any>(`teamMembers/${team}/members/${user.uid}`);
+    if (m?.status === 'accepted' && m?.role === 'responsable') return true;
+    return (await fs.query('liveStats', [['teamId', 'EQUAL', Number(team)], ['keeper', 'EQUAL', user.uid]], { limit: 1 })).length > 0;
+  };
   const relink = async (teams: (string | null | undefined)[]) => { for (const t of new Set(teams.filter((x): x is string => !!x && /^\d+$/.test(x)))) await linkStats(t).catch((e) => console.error('link-stats', t, String(e))); };
 
   /** Ajoute un espace (rejoindre par QR ou par invitation) et l'active */
@@ -257,19 +281,24 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
 
   if (path === '/club/sync') return json({ ok: true, teams: await sync(user.uid) });
 
+  if (path === '/club/guest-search') {
+    // Surclassement : chercher un joueur d'une autre équipe du club (prénom + initiale du nom, équipe). Mêmes droits que link-stats.
+    const team = String(body.teamId ?? '').replace(/\D/g, ''), q = String(body.q ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 40);
+    if (!team || q.length < 2) return json({ ok: true, players: [] });
+    if (!(await canStats(team))) return json({ ok: false }, 403);
+    const club = await clubOfTeam(team);
+    if (!club) return json({ ok: true, players: [] });
+    const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const found = (await fs.query('players', [['club_id', 'EQUAL', club]])).filter((c: any) => String(c.team_id) !== team && norm(`${c.prenom ?? ''} ${c.nom ?? ''}`).includes(q)).slice(0, 8)
+      .map((c: any) => ({ pid: pidOfDoc(c), name: `${c.prenom ?? ''}${c.nom ? ` ${String(c.nom).trim()[0].toUpperCase()}.` : ''}`.trim(), team_id: String(c.team_id ?? '') }));
+    return json({ ok: true, players: found });
+  }
+
   if (path === '/club/link-stats') {
     // Relier les feuilles de stats d'une équipe aux fiches joueurs : coach, admin du club, responsable, celui qui a tenu une feuille, super admin
     const team = String(body.teamId ?? '').replace(/\D/g, '');
     if (!team) return json({ ok: false }, 400);
-    let ok = isAdmin;
-    if (!ok) {
-      const sp = Object.values(spacesOf(await fs.get<any>(`users/${user.uid}`)));
-      ok = sp.some((s) => s.role === 'coach' && (s.team_ids ?? []).map(String).includes(team));
-      if (!ok && sp.some((s) => s.role === 'club_admin')) { const c = await clubOfTeam(team); ok = !!c && sp.some((s) => s.role === 'club_admin' && s.club_id === c); }
-      if (!ok) { const m = await fs.get<any>(`teamMembers/${team}/members/${user.uid}`); ok = m?.status === 'accepted' && m?.role === 'responsable'; }
-      if (!ok) ok = (await fs.query('liveStats', [['teamId', 'EQUAL', Number(team)], ['keeper', 'EQUAL', user.uid]], { limit: 1 })).length > 0;
-    }
-    if (!ok) return json({ ok: false }, 403);
+    if (!(await canStats(team))) return json({ ok: false }, 403);
     return json({ ok: true, ...(await linkStats(team)) });
   }
 
