@@ -483,3 +483,7 @@
   .screen.work .group:has(> .row:nth-child(4)):not(:has(input, select, textarea)) > .row { break-inside: avoid; }
   .screen.work .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
 }
+
+/* Agenda : deux façons d'ajouter (entraînement ; match amical, tournoi, événement) */
+.ag-add { display: grid; gap: 8px; }
+@media (min-width: 900px) { .ag-add { grid-template-columns: 1fr 1fr; } }

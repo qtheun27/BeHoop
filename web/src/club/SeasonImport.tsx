@@ -16,12 +16,18 @@ import { Sheet } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { previewOn, PreviewError } from '../lib/preview';
 import { autoLink, teamRosterDoc, saveNotes } from './teamStats';
+import * as A from './api';
+import { useClub } from './ctx';
+import { today } from '../hoopcamp/engine';
 
-interface Item { x: SeasonGame; gameId: number | 0; on: boolean; replace: boolean }
+/** gameId : match du calendrier officiel ; 0 = ne pas importer ; NEW = créer un match amical dans l'agenda */
+interface Item { x: SeasonGame; gameId: number; on: boolean; replace: boolean }
+const NEW = -1;
 const day = (d: string) => (d ? new Date(`${d}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : t('date inconnue'));
 
 export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamId: string; games: Game[]; sheets: LiveStats[]; onClose: () => void; onDone: () => void }) {
   const s = useSession();
+  const k = useClub();
   const file = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<'pick' | 'read' | 'review' | 'save' | 'done'>('pick');
   const [err, setErr] = useState('');
@@ -62,8 +68,8 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
   };
 
   const set = (i: number, p: Partial<Item>) => setItems((l) => l.map((x, j) => (j === i ? { ...x, ...p } : x)));
-  const dup = (i: number) => !!items[i].gameId && items.some((x, j) => j < i && x.on && x.gameId === items[i].gameId);
-  const ready = items.filter((x, i) => x.on && x.gameId && !dup(i) && (!sheetOf(x.gameId) || x.replace));
+  const dup = (i: number) => items[i].gameId > 0 && items.some((x, j) => j < i && x.on && x.gameId === items[i].gameId);
+  const ready = items.filter((x, i) => x.on && x.gameId && !dup(i) && (x.gameId === NEW || !sheetOf(x.gameId) || x.replace));
   const names = useMemo(() => [...new Set(items.flatMap((x) => x.x.team.rows.map((r) => r.first).filter(Boolean)))].sort((a, b) => a.localeCompare(b)), [items]);
 
   const save = async () => {
@@ -77,7 +83,13 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
       let roster: RosterPlayer[] = [...rd.roster.map((p) => ({ ...p })), ...sheets.flatMap((x) => x.roster).filter((p, i, a) => !rd.roster.some((r) => r.k === p.k) && a.findIndex((y) => y.k === p.k) === i)];
       let n = 0;
       for (const it of ready) {
-        const c = cal.find((g) => g.id === it.gameId)!;
+        // Absent du calendrier officiel : match amical ajouté à l'agenda, stats comptées à part du championnat
+        let c: { id: number; d: string; opp: string; g: { s: number } }, friendly = false;
+        if (it.gameId === NEW) {
+          const gid = A.newGid(), d = it.x.date || today(), opp = (it.x.opp || t('Adversaire inconnu')).slice(0, 80);
+          await A.saveExtraGame({ team_id: teamId, club_id: String(k.club!.id), kind: 'amical', date: d, opp, home: true, us: it.x.us, them: it.x.them, gid, created_by: uid });
+          c = { id: gid, d, opp, g: { s: 0 } }; friendly = true;
+        } else c = cal.find((g) => g.id === it.gameId)!;
         const rows = it.x.team.rows.filter((r) => r.n || r.first);
         const m = mergeByName(roster, rows, (i) => `s${Date.now().toString(36)}${n}${i}`);
         roster = m.roster;
@@ -86,7 +98,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
         const mine = new Set(m.keys);
         const mins = Object.fromEntries(rows.map((r, i) => [m.keys[i], r.min]).filter(([, x]) => x !== null)) as Record<string, number>;
         const doc: LiveStats = { gameId: c.id, teamId: tid, roster: roster.filter((p) => mine.has(p.k)).sort((a, b) => (+a.n || 999) - (+b.n || 999)), ev: ev.slice(0, 1500), q: 1,
-          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att, ...(Object.keys(mins).length ? { mins } : {}) };
+          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att, ...(friendly ? { friendly: true } : {}), ...(Object.keys(mins).length ? { mins } : {}) };
         await D.setDoc(D.doc(D.db, 'liveStats', `${c.id}_${tid}`), { ...doc, updatedAt: D.serverTimestamp() });
         // Feuille remplacée : les lignes de joueurs absents du fichier disparaissent (pas de doublon sur leurs fiches)
         for (const p of sheetOf(c.id)?.roster ?? []) if (!mine.has(p.k)) await D.deleteDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`)).catch(() => {});
@@ -94,7 +106,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
         const { by } = boxScore(doc.ev), mn = minutes(doc);
         for (const p of doc.roster) {
           const raw = by.get(p.k); if (!raw) continue;
-          const l: StatLine = { gameId: c.id, teamId: tid, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line: shotsKnown(doc) ? raw : noAttempts(raw), date: c.d, opp: c.opp, serie: c.g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mn?.has(p.k) ? { min: mn.get(p.k)! } : {}) };
+          const l: StatLine = { gameId: c.id, teamId: tid, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line: shotsKnown(doc) ? raw : noAttempts(raw), date: c.d, opp: c.opp, serie: c.g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mn?.has(p.k) ? { min: mn.get(p.k)! } : {}), ...(friendly ? { friendly: true } : {}) };
           await D.setDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`), l);
         }
         // Observations du fichier : notes du coach, privées (coachs de l'équipe seulement) ; reliées aux fiches par le serveur
@@ -131,8 +143,9 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
               <div key={i} className="card sp season-item">
                 <label className="hstack"><input type="checkbox" checked={it.on} disabled={!it.gameId} onChange={(e) => set(i, { on: e.target.checked })} />
                   <b className="grow">{t('Fichier : {d}', { d: day(it.x.date) })}{it.x.opp ? ` · ${it.x.opp}` : ''}{it.x.us !== null && it.x.them !== null ? ` · ${it.x.us}-${it.x.them}` : ''}</b></label>
-                <select className="field mt" aria-label={t('Match du calendrier')} value={it.gameId} onChange={(e) => set(i, { gameId: Number(e.target.value), on: !!Number(e.target.value) && !sheetOf(Number(e.target.value)) })}>
+                <select className="field mt" aria-label={t('Match du calendrier')} value={it.gameId} onChange={(e) => { const v = Number(e.target.value); set(i, { gameId: v, on: v === NEW || (v > 0 && !sheetOf(v)) }); }}>
                   <option value={0}>{t('Pas dans le calendrier officiel : ne pas importer')}</option>
+                  {k.club && <option value={NEW}>{t('Pas dans le calendrier officiel : créer un match amical')}</option>}
                   {cal.map((g) => <option key={g.id} value={g.id}>{day(g.d)} · {g.home ? t('vs {o}', { o: g.opp }) : t('à {o}', { o: g.opp })} · {g.us}-{g.them}</option>)}
                 </select>
                 <small className="muted">{tn(it.x.team.rows.length, '{n} joueur', '{n} joueurs')} · {t('{n} pts', { n: total })}
@@ -145,7 +158,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
               </div>
             );
           })}
-          {items.some((x) => !x.gameId) && <p className="hint">{t('Un match absent du calendrier officiel (amical, tournoi) ne peut pas être importé : une feuille de stats est toujours liée à un match du calendrier.')}</p>}
+          {items.some((x) => x.gameId <= 0) && <p className="hint">{t('Un match absent du calendrier officiel (amical, tournoi) peut être créé comme match amical : il s’ajoute à l’agenda et ses stats sont comptées à part du championnat.')}</p>}
           <div className="card sp"><b>{tn(names.length, '{n} joueur trouvé', '{n} joueurs trouvés')}</b>
             <div className="muted" style={{ fontSize: 14 }}>{names.join(', ')}</div>
             <small className="muted">{t('Chacun est relié à sa fiche dans l’Espace Club (créée si elle n’existe pas). Si deux fiches ont le même prénom, tu choisis ensuite la bonne.')}</small></div>

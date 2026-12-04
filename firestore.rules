@@ -240,7 +240,7 @@ service cloud.firestore {
                     && equipeDuClub(request.resource.data.team_id, request.resource.data.club_id)
                     && (estSuperAdmin() || estCoachDeLequipe(request.resource.data.team_id) || estAdminDuClub(request.resource.data.club_id))
                     && request.resource.data.keys().hasOnly(['team_id', 'club_id', 'kind', 'date', 'time', 'opp', 'home', 'location', 'tournament', 'us', 'them', 'gid', 'created_by', 'created_at', 'updated_at'])
-                    && request.resource.data.get('kind', '') in ['amical', 'tournoi']
+                    && request.resource.data.get('kind', '') in ['amical', 'tournoi', 'evenement']
                     && request.resource.data.get('gid', 0) is int && request.resource.data.gid >= 8000000000000000
                     && request.resource.data.get('opp', '') is string && request.resource.data.get('opp', '').size() <= 80
                     && (resource == null || (resource.data.gid == request.resource.data.gid && resource.data.team_id == request.resource.data.team_id));

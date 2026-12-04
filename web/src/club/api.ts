@@ -225,7 +225,7 @@ export async function getJoinCode(code: string) { const s = await getDoc(doc(db,
 
 // ---------- Matchs hors calendrier officiel (amicaux, tournois) ----------
 /** gid : identifiant numérique de la feuille de stats (liveStats/{gid}_{équipe}), au-delà de tous les identifiants officiels */
-export interface ExtraGame { id: string; team_id: string; club_id: string; kind: 'amical' | 'tournoi'; date: string; time?: string; opp: string; home: boolean;
+export interface ExtraGame { id: string; team_id: string; club_id: string; kind: 'amical' | 'tournoi' | 'evenement'; date: string; time?: string; opp: string; home: boolean;
   location?: string; tournament?: string; us?: number | null; them?: number | null; gid: number; created_by?: string }
 export const EXTRA_MIN = 8_000_000_000_000_000;
 export const isExtraId = (gid: number) => gid >= EXTRA_MIN;
@@ -249,7 +249,7 @@ export const deleteExtraGame = (id: string) => (previewOn() ? blocked() : delete
 /** Match amical / de tournoi vu comme un match du calendrier (même feuille de stats) ; s = 0 */
 export function extraAsGame(x: ExtraGame, teamLabel: string): Game {
   const tid = Number(x.team_id), played = x.us != null && x.them != null;
-  return { id: x.gid, d: x.date, t: x.time ?? '', s: 0, sn: x.kind === 'tournoi' ? (x.tournament || 'Tournoi') : 'Amical', h: x.home ? tid : 0, a: x.home ? 0 : tid,
+  return { id: x.gid, d: x.date, t: x.time ?? '', s: 0, sn: x.kind === 'tournoi' ? (x.tournament || 'Tournoi') : x.kind === 'evenement' ? 'Événement' : 'Amical', h: x.home ? tid : 0, a: x.home ? 0 : tid,
     hn: x.home ? teamLabel : x.opp, an: x.home ? x.opp : teamLabel, hs: played ? (x.home ? x.us! : x.them!) : null, as: played ? (x.home ? x.them! : x.us!) : null,
     v: x.location ?? '', adr: '', ty: x.kind };
 }

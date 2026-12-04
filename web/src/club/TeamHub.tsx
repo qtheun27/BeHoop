@@ -16,6 +16,7 @@ import { NextGame, Roster, TeamCamp, fmtDay } from './Team';
 import { pendingOf } from './Validate';
 import { SeasonImport } from './SeasonImport';
 import { TeamDash } from './TeamDash';
+import { inScope, type Scope } from './teamStats';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
 import type { LiveStats } from '../lib/stats';
 
@@ -55,7 +56,9 @@ export function TeamSpace({ teamId }: { teamId: string }) {
   const players = useAsync(() => A.playersOfTeam(teamId), [teamId]);
   const canEdit = k.canEdit(teamId);
   const st = useTeamStats(teamId, canEdit || k.me?.role === 'super_admin');
-  const season = useMemo(() => (st.data ? seasonByPlayer(st.data.sheets, st.data.roster) : new Map<string, PlayerSeason>()), [st.data]);
+  const [scope, setScope] = useScope();
+  const fsheets = useMemo(() => (st.data ? st.data.sheets.filter((x) => inScope(x, scope)) : []), [st.data, scope]);
+  const season = useMemo(() => (st.data ? seasonByPlayer(fsheets, st.data.roster) : new Map<string, PlayerSeason>()), [st.data, fsheets]);
   const notes = useNotes(teamId, k.coachTeamIds.includes(teamId));
   // Mes équipes d'abord (coach), puis les autres équipes du club (admin)
   const teams = [...k.coachTeamIds, ...k.teamIds.filter((x) => !k.coachTeamIds.includes(x))];
@@ -81,7 +84,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
       {tab === 'joueurs' && <Roster teamId={teamId} players={players.data} reload={players.reload} canEdit={canEdit} season={season} />}
       {tab === 'matchs' && <Matches teamId={teamId} sheets={st.data?.sheets ?? null} notes={canEdit ? notes.data ?? [] : null} players={players.data ?? []} reloadNotes={notes.reload} />}
       {tab === 'stats' && (st.loading || players.loading ? <Skeleton n={3} /> : !st.data ? <Empty ill="lock" title={t('Stats réservées au coach de l’équipe')} />
-        : <SeasonStats teamId={teamId} sheets={st.data.sheets} roster={st.data.roster} players={players.data ?? []} season={season} canEdit={canEdit} reload={() => { st.reload(); players.reload(); }} />)}
+        : <SeasonStats teamId={teamId} sheets={fsheets} all={st.data.sheets} scopeUi={<ScopeSeg sheets={st.data.sheets} scope={scope} set={setScope} />} roster={st.data.roster} players={players.data ?? []} season={season} canEdit={canEdit} reload={() => { st.reload(); players.reload(); }} />)}
       {tab === 'hoopcamp' && (players.data ? <TeamCamp teamId={teamId} players={players.data} canEdit={canEdit} /> : <Skeleton n={2} />)}
     </>
   );
@@ -94,17 +97,23 @@ function useTeamGames(teamId: string) {
 }
 function Matches({ teamId, sheets, notes, players, reloadNotes }: { teamId: string; sheets: LiveStats[] | null; notes: CoachNotes[] | null; players: A.Player[]; reloadNotes: () => void }) {
   const games = useTeamGames(teamId);
+  const k = useClub();
+  // Matchs amicaux et tournois ajoutés dans l'Agenda (les événements sans match n'apparaissent pas ici)
+  const extra = useAsync(async () => (await A.extraGamesOf([teamId])).filter((x) => x.kind !== 'evenement').map((x) => A.extraAsGame(x, teamName(k.team(teamId)) || t('Nous'))), [teamId]);
   const [all, setAll] = useState(false);
   const [obs, setObs] = useState<Game | null>(null);
-  if (games.loading) return <Skeleton n={3} />;
-  const list = games.data ?? [];
-  const next = list.filter((g) => !isPlayed(g) && g.d >= today()).sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
-  const done = list.filter(isPlayed).sort((a, b) => b.d.localeCompare(a.d));
+  if (games.loading || extra.loading) return <Skeleton n={3} />;
+  const official = games.data ?? [], list = [...official, ...(extra.data ?? [])];
+  const isDoneG = (g: Game) => isPlayed(g) || (A.isExtraId(g.id) && g.d <= today());
+  const next = list.filter((g) => !isDoneG(g) && g.d >= today()).sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
+  const done = list.filter(isDoneG).sort((a, b) => b.d.localeCompare(a.d));
   const sheetOf = (g: Game) => sheets?.find((x) => x.gameId === g.id);
-  const wins = done.filter((g) => (String(g.h) === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
+  // Bilan : championnat seulement (les amicaux sont à part)
+  const champ = official.filter(isPlayed);
+  const wins = champ.filter((g) => (String(g.h) === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
   return (
     <>
-      {done.length > 0 && <p className="muted" style={{ fontSize: 14 }}>{tn(wins, '{n} victoire', '{n} victoires')} · {tn(done.length - wins, '{n} défaite', '{n} défaites')} · <a href={`#/equipe/${teamId}`}>{t('Classement')} ›</a></p>}
+      {champ.length > 0 && <p className="muted" style={{ fontSize: 14 }}>{tn(wins, '{n} victoire', '{n} victoires')} · {tn(champ.length - wins, '{n} défaite', '{n} défaites')} · <a href={`#/equipe/${teamId}`}>{t('Classement')} ›</a></p>}
       <h3 className="group-title">{t('À venir')}</h3>
       {!next.length ? <p className="hint">{t('Aucun match prévu.')}</p> : <div className="group">{(all ? next : next.slice(0, 4)).map((g) => <GameRow key={g.id} g={g} teamId={teamId} />)}</div>}
       {next.length > 4 && !all && <button className="btn small ghost" onClick={() => setAll(true)}>{t('Tout le calendrier')} ({next.length})</button>}
@@ -117,15 +126,15 @@ function Matches({ teamId, sheets, notes, players, reloadNotes }: { teamId: stri
 }
 const hasNote = (n?: CoachNotes | null) => !!n && (!!n.note || Object.values(n.players ?? {}).some(Boolean) || Object.values(n.keys ?? {}).some(Boolean));
 function GameRow({ g, teamId, sheet, staff, note, onNote }: { g: Game; teamId: string; sheet?: LiveStats; staff?: boolean; note?: CoachNotes | null; onNote?: () => void }) {
-  const home = String(g.h) === teamId, played = isPlayed(g);
+  const extra = A.isExtraId(g.id), home = String(g.h) === teamId, scored = isPlayed(g), played = scored || (extra && g.d <= today());
   const us = home ? g.hs : g.as, them = home ? g.as : g.hs, opp = home ? g.an : g.hn;
-  const win = played && us! > them!;
+  const win = scored && us! > them!, sheetOk = statsSource(g.id) || extra;
   return (
     <div className="row game-row">
       <span className="date-chip"><b>{+g.d.slice(8)}</b><small>{new Date(`${g.d}T12:00`).toLocaleDateString(locale(), { month: 'short' })}</small></span>
-      <a className="grow" href={played && statsSource(g.id) ? `#/espace/stats/${g.s}-${g.id}` : `#/match/${g.s}/${g.id}`}><span className="nm ellipsis">{home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })}</span>
-        <span className="sub">{played ? <b className={win ? 'res-w' : 'res-l'}>{win ? t('V') : t('D')} {us}-{them}</b> : g.t}{g.sn ? ` · ${g.sn}` : ''}</span></a>
-      {played && staff && statsSource(g.id) && <a className={`prep-pill${sheet ? ' ok' : ''}`} href={`#/espace/stats/${g.s}-${g.id}`}>{sheet ? `✓ ${t('Stats')}` : t('Feuille à faire')}</a>}
+      <a className="grow" href={played && sheetOk ? `#/espace/stats/${g.s}-${g.id}` : extra ? undefined : `#/match/${g.s}/${g.id}`}><span className="nm ellipsis">{extra && <span className="ag-kind game">{t(g.ty === 'tournoi' ? 'Tournoi' : 'Amical')}</span>} {home ? t('vs {o}', { o: opp }) : t('à {o}', { o: opp })}</span>
+        <span className="sub">{scored ? <b className={win ? 'res-w' : us === them ? '' : 'res-l'}>{win ? t('V') : us === them ? t('N') : t('D')} {us}-{them}</b> : g.t}{g.sn && !(extra && g.ty !== 'tournoi') ? ` · ${g.sn}` : ''}</span></a>
+      {played && staff && sheetOk && <a className={`prep-pill${sheet ? ' ok' : ''}`} href={`#/espace/stats/${g.s}-${g.id}`}>{sheet ? `✓ ${t('Stats')}` : t('Feuille à faire')}</a>}
       {played && note !== undefined && <button className={`prep-pill${hasNote(note) ? ' ok' : ''}`} onClick={onNote} aria-label={t('Observations')} title={t('Observations')}>{hasNote(note) ? '✓ ' : ''}<Ico n="edit" /></button>}
     </div>
   );
@@ -159,14 +168,14 @@ function MatchNotes({ g, teamId, players, cur, onClose, onSaved }: { g: Game; te
 }
 
 // ---------- Stats de la saison ----------
-function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload }: { teamId: string; sheets: LiveStats[]; roster: TeamRosterDoc; players: A.Player[]; season: Map<string, PlayerSeason>; canEdit: boolean; reload: () => void }) {
+function SeasonStats({ teamId, sheets, all, scopeUi, roster, players, season, canEdit, reload }: { teamId: string; sheets: LiveStats[]; all: LiveStats[]; scopeUi: React.ReactNode; roster: TeamRosterDoc; players: A.Player[]; season: Map<string, PlayerSeason>; canEdit: boolean; reload: () => void }) {
   const games = useTeamGames(teamId);
   const [per, setPer] = useState<'moy' | 'tot'>('moy');
   const [link, setLink] = useState(false);
   const [bulk, setBulk] = useState(false);
-  const names = useMemo(() => sheetNames(sheets, roster), [sheets, roster]);
+  const names = useMemo(() => sheetNames(all, roster), [all, roster]);
   const unlinked = names.filter((x) => !x.pid && x.games > 0);
-  const missing = (games.data ?? []).filter((g) => isPlayed(g) && statsSource(g.id) && !sheets.some((x) => x.gameId === g.id)).sort((a, b) => b.d.localeCompare(a.d));
+  const missing = (games.data ?? []).filter((g) => isPlayed(g) && statsSource(g.id) && !all.some((x) => x.gameId === g.id)).sort((a, b) => b.d.localeCompare(a.d));
   const rows = players.map((p) => ({ p, s: season.get(p.id) })).filter((r) => r.s).sort((a, b) => b.s!.tot.pts / b.s!.gp - a.s!.tot.pts / a.s!.gp);
   const v = (x: number, n: number) => (per === 'moy' ? avg(x, n) : String(x));
   const played = (games.data ?? []).filter(isPlayed), wins = played.filter((g) => (String(g.h) === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
@@ -174,6 +183,7 @@ function SeasonStats({ teamId, sheets, roster, players, season, canEdit, reload 
   const hasMin = rows.some((r) => r.s!.minGp), hasEff = rows.some((r) => r.s!.effGp);
   return (
     <>
+      {scopeUi}
       <TeamDash sheets={sheets} record={record} />
       <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Tableau complet')} ›</a></p>
       {unlinked.length > 0 && <button className="prep-card" onClick={() => setLink(true)}>
@@ -260,13 +270,14 @@ export function PlayerCard({ pid }: { pid: string }) {
   const pres = useAsync(async () => (staff ? (await A.attendanceOf([teamId])).filter((a) => a.marks[pid]) : []), [teamId, staff, pid]);
   const days = useAsync(() => A.daysSince(pid, addDays(today(), -28)).catch(() => []), [pid]);
   const [per, setPer] = useState<'moy' | 'tot'>('moy');
+  const [scope, setScope] = useScope();
   const notes = useNotes(teamId, !!teamId && k.coachTeamIds.includes(teamId));
   const [edit, setEdit] = useState<CoachNotes | null>(null);
   useEffect(() => { if (p.data) document.title = `${playerName(p.data)} · BeHoop`; }, [p.data]);
   if (p.loading) return <Skeleton n={3} />;
   if (!p.data) return <Empty ill="lock" title={t('Fiche introuvable ou accès refusé.')} />;
   const pl = p.data, tm = k.team(pl.team_id);
-  const se = st.data ? seasonByPlayer(st.data.sheets, st.data.roster).get(pid) : undefined;
+  const se = st.data ? seasonByPlayer(st.data.sheets.filter((x) => inScope(x, scope)), st.data.roster).get(pid) : undefined;
   const trained = (days.data ?? []).filter((d) => d.items.some((i) => d.checks?.[i.ex])).length, pending = pendingOf(days.data ?? []);
   const marks = (pres.data ?? []).map((a) => a.marks[pid]), here = marks.filter((m) => m === 'p' || m === 'r').length;
   const v = (x: number) => (per === 'moy' ? avg(x, se!.gp) : String(x));
@@ -284,6 +295,7 @@ export function PlayerCard({ pid }: { pid: string }) {
         <div><b>{trained}</b><span>{t('jours Hoop Camp (4 sem.)')}</span></div>
       </div>
       <h3 className="group-title mt">{t('Stats de la saison')}</h3>
+      {staff && st.data && <ScopeSeg sheets={st.data.sheets} scope={scope} set={setScope} />}
       {!staff ? <p className="hint">{t('Les stats sont visibles par le coach de l’équipe.')}</p> : st.loading ? <Skeleton n={2} /> : !se ? <p className="hint">{t('Aucune stat sur cette fiche. Dans Équipe › Stats, relie son nom des feuilles de stats à sa fiche.')}</p> : <>
         <div className="seg mini" role="tablist">
           <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
@@ -297,8 +309,8 @@ export function PlayerCard({ pid }: { pid: string }) {
         </div>
         <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(se.sh.m2, se.sh.a2), b: pct(se.sh.m3, se.sh.a3), c: pct(se.sh.m1, se.sh.a1) })}</p>
         <h3 className="group-title mt">{t('Match par match')}</h3>
-        <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie ? `#/espace/stats/${g.serie}-${g.gameId}` : undefined}>
-          <span className="grow"><span className="nm ellipsis">{g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
+        <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}` : undefined}>
+          <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
           <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
       </>}
       {notes.data && <>
@@ -338,3 +350,15 @@ function NoteSheet({ n, pid, name, onClose, onSaved }: { n: CoachNotes; pid: str
   );
 }
 const lineMini = (l: Line) => `${l.pts} pts · ${reb(l)} reb · ${l.pd} pd`;
+
+/** Portée des stats (gardée pendant la session) : championnat par défaut ; amicaux et tournois à part */
+function useScope(): [Scope, (s: Scope) => void] {
+  const [v, setV] = useState<Scope>(() => { try { return (sessionStorage.getItem('espace-stats-portee') as Scope) || 'champ'; } catch { return 'champ'; } });
+  return [v, (x) => { setV(x); try { sessionStorage.setItem('espace-stats-portee', x); } catch { /* */ } }];
+}
+/** Choix Championnat / Amicaux / Tout : seulement s'il existe des feuilles de matchs amicaux ou de tournoi */
+function ScopeSeg({ sheets, scope, set }: { sheets: LiveStats[]; scope: Scope; set: (s: Scope) => void }) {
+  if (!sheets.some((x) => x.friendly)) return null;
+  return <div className="seg mini" role="tablist" aria-label={t('Matchs comptés')}>{([['champ', 'Championnat'], ['amical', 'Amicaux et tournois'], ['all', 'Tout']] as const).map(([k, l]) =>
+    <button key={k} role="tab" aria-selected={scope === k} className={scope === k ? 'on' : ''} onClick={() => set(k)}>{t(l)}</button>)}</div>;
+}

@@ -11,9 +11,10 @@ import { addDays, today } from '../hoopcamp/engine';
 import * as A from './api';
 import { useClub, playerName, teamName } from './ctx';
 import { TrainingSheet, planMin } from './Prep';
+import { ExtraSheet, ExtraRow } from './Extra';
 
 const PAST = 21, AHEAD = 60;
-type Item = { kind: 'tr'; d: string; time: string; tr: A.Training } | { kind: 'game'; d: string; time: string; g: Game };
+type Item = { kind: 'tr'; d: string; time: string; tr: A.Training } | { kind: 'game'; d: string; time: string; g: Game } | { kind: 'x'; d: string; time: string; x: A.ExtraGame };
 
 export function Agenda() {
   const k = useClub();
@@ -27,34 +28,41 @@ export function Agenda() {
   const tr = useAsync(() => (ids.length ? A.trainingsOf(ids, from) : Promise.resolve([])), [ids.join()]);
   const att = useAsync(() => (editable.length ? A.attendanceOf(editable) : Promise.resolve([])), [editable.join()]);
   const games = useAsync(async () => (k.club ? (await loadClub(k.club.id)).games : []), [k.club?.id]);
+  // Matchs amicaux, tournois et événements ajoutés par les coachs (hors calendrier officiel)
+  const extra = useAsync(() => (ids.length ? A.extraGamesOf(ids) : Promise.resolve([])), [ids.join()]);
+  const [xOpen, setXOpen] = useState<A.ExtraGame | 'new' | null>(null);
   const [open, setOpen] = useState<A.Training | 'new' | null>(null);
   const [pres, setPres] = useState<A.Training | null>(null);
   const [past, setPast] = useState(false);
   const items = useMemo<Item[]>(() => {
     const l: Item[] = (tr.data ?? []).map((x) => ({ kind: 'tr', d: x.date, time: x.start_time ?? '', tr: x }));
     for (const g of games.data ?? []) if ((ids.includes(String(g.h)) || ids.includes(String(g.a))) && g.d >= from && g.d <= addDays(today(), AHEAD)) l.push({ kind: 'game', d: g.d, time: g.t, g });
+    for (const x of extra.data ?? []) if (x.date >= from) l.push({ kind: 'x', d: x.date, time: x.time ?? '', x });
     return l.sort((a, b) => (a.d + a.time).localeCompare(b.d + b.time));
-  }, [tr.data, games.data, ids.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tr.data, games.data, extra.data, ids.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const upcoming = items.filter((x) => x.d >= today()), before = items.filter((x) => x.d < today()).reverse();
   const todo = before.filter((x) => x.kind === 'tr' && k.canEdit(x.tr.team_id) && !(att.data ?? []).some((a) => a.id === x.tr.id)).length;
   if (!all.length) return <Empty ill="calendar" title={t('Aucune équipe liée à ton compte.')} text={t('L’admin du club t’attribue tes équipes.')} />;
   const row = (x: Item) => x.kind === 'tr' ? <TrainingRow key={`t${x.tr.id}`} x={x.tr} many={ids.length > 1} att={(att.data ?? []).find((a) => a.id === x.tr.id)} onOpen={() => setOpen(x.tr)} onPres={() => setPres(x.tr)} />
+    : x.kind === 'x' ? <ExtraRow key={`x${x.x.id}`} x={x.x} many={ids.length > 1} onOpen={() => setXOpen(x.x)} />
     : <GameItem key={`g${x.g.id}`} g={x.g} ids={ids} many={ids.length > 1} />;
   return (
     <>
       <section className="hc-hero small"><div className="hc-kick"><Ico n="calendar" />{t('Agenda')}</div><h2>{t('Entraînements et matchs')}</h2>
-        <p>{t('Crée et prépare tes entraînements, prends les présences. Les matchs viennent du calendrier officiel.')}</p></section>
+        <p>{t('Crée et prépare tes entraînements, prends les présences. Les matchs officiels viennent du calendrier ; ajoute toi-même les matchs amicaux, tournois et événements.')}</p></section>
       {all.length > 1 && <div className="chips">
         <button className={`chip${!team ? ' on' : ''}`} onClick={() => pickTeam('')}>{k.isClubAdmin && k.coachTeamIds.length ? t('Mes équipes') : t('Toutes')}</button>
         {all.map((id) => <button key={id} className={`chip${team === id ? ' on' : ''}`} onClick={() => pickTeam(id)}>{k.team(id)?.cat ?? id}</button>)}
       </div>}
-      {editable.length > 0 && <button className="btn volt" onClick={() => setOpen('new')}><Ico n="calendarAdd" />{t('Ajouter un entraînement')}</button>}
+      {editable.length > 0 && <div className="ag-add"><button className="btn volt" onClick={() => setOpen('new')}><Ico n="calendarAdd" />{t('Ajouter un entraînement')}</button>
+        <button className="btn secondary" onClick={() => setXOpen('new')}><Ico n="scoreboard" />{t('Match amical, tournoi, événement')}</button></div>}
       {todo > 0 && <button className="row-card mt" onClick={() => setPast(true)}><Ico n="checkCircle" /><span className="grow"><b>{tn(todo, '{n} entraînement sans présences', '{n} entraînements sans présences')}</b><small>{t('Dans les 3 dernières semaines')}</small></span><span className="chev">›</span></button>}
       <h3 className="group-title mt">{t('À venir')}</h3>
-      {tr.loading || games.loading ? <Skeleton n={3} /> : !upcoming.length ? <p className="hint">{t('Rien de prévu pour l’instant.')}</p> : <div className="group">{upcoming.map(row)}</div>}
+      {tr.loading || games.loading || extra.loading ? <Skeleton n={3} /> : !upcoming.length ? <p className="hint">{t('Rien de prévu pour l’instant.')}</p> : <div className="group">{upcoming.map(row)}</div>}
       <button className="btn small ghost mt" onClick={() => setPast(!past)}>{past ? t('Masquer le passé') : t('Voir les 3 dernières semaines')}</button>
       {past && (before.length ? <div className="group mt">{before.map(row)}</div> : <p className="hint">{t('Rien ces 3 dernières semaines.')}</p>)}
       {open && <TrainingSheet tr={open === 'new' ? undefined : open} teamIds={editable.length ? editable : ids} onClose={() => setOpen(null)} onSaved={() => tr.reload()} />}
+      {xOpen && <ExtraSheet x={xOpen === 'new' ? undefined : xOpen} teamIds={editable.length ? editable : ids} onClose={() => setXOpen(null)} onSaved={() => extra.reload()} />}
       {pres && <PresenceSheet tr={pres} cur={(att.data ?? []).find((a) => a.id === pres.id)} onClose={() => setPres(null)} onSaved={() => { setPres(null); att.reload(); }} />}
     </>
   );

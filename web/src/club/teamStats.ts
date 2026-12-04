@@ -10,7 +10,7 @@ import { USE_EMULATOR } from '../lib/config';
 import { matchPerson } from '../../../shared/names';
 
 export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string> }
-export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean; /** minutes (si suivies) */ min?: number; /** efficacité (si les tirs ratés sont notés) */ eff?: number }
+export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean; /** match amical / de tournoi */ friendly?: boolean; /** minutes (si suivies) */ min?: number; /** efficacité (si les tirs ratés sont notés) */ eff?: number }
 export interface PlayerSeason { pid: string; gp: number; tot: Line; sh: Line; games: GameLine[]; /** minutes sur minGp matchs suivis ; efficacité sur effGp matchs */ min: number; minGp: number; eff: number; effGp: number }
 /** Nom vu sur les feuilles (une entrée par clé), avec la fiche reliée ou proposée */
 export interface SheetName { k: string; n: string; name: string; games: number; pid?: string }
@@ -39,6 +39,10 @@ export function pidOf(p: RosterPlayer, r: TeamRosterDoc): string | undefined {
   return undefined;
 }
 
+/** Stats comptées : championnat (par défaut), matchs amicaux / tournois, ou tout. Les amicaux ne se mélangent pas au championnat. */
+export type Scope = 'champ' | 'amical' | 'all';
+export const inScope = (sh: { friendly?: boolean }, s: Scope) => s === 'all' || (s === 'amical') === !!sh.friendly;
+
 /** Saison de chaque fiche joueur : cumul des feuilles de l'équipe */
 export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc): Map<string, PlayerSeason> {
   const out = new Map<string, PlayerSeason>();
@@ -53,7 +57,7 @@ export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc): Map<strin
       const min = mins?.get(p.k), eff = known ? efficiency(line) : undefined;
       if (min !== undefined) { cur.min += min; cur.minGp++; }
       if (eff !== undefined) { cur.eff += eff; cur.effGp++; }
-      cur.games.push({ gameId: sh.gameId, date: sh.date, opp: sh.opp, serie: sh.serie, line, final: sh.status === 'final', ...(min !== undefined ? { min } : {}), ...(eff !== undefined ? { eff } : {}) });
+      cur.games.push({ gameId: sh.gameId, date: sh.date, opp: sh.opp, serie: sh.serie, line, final: sh.status === 'final', ...(sh.friendly ? { friendly: true } : {}), ...(min !== undefined ? { min } : {}), ...(eff !== undefined ? { eff } : {}) });
       out.set(pid, cur);
     }
   }

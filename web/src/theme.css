@@ -217,9 +217,10 @@ html { overflow-x: hidden; }
   :root { --side-w: 248px; }
   body { padding-left: var(--side-w); }
   .tabbar { display: none !important; }
-  .screen { max-width: 820px; padding: 8px 28px 48px; }
+  /* Grand écran : BeHoop s'élargit (≈ 1 000 px, colonne de lecture gardée) ; l'Espace Club va plus loin (club/space.css) */
+  .screen { max-width: 1000px; padding: 8px 32px 48px; }
   .screen.no-tabs { padding-bottom: 48px; }
-  .screen.has-aside { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+  .screen.has-aside { max-width: 1380px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
   .col-aside { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; padding-top: 86px; max-height: 100dvh; overflow: auto; scrollbar-width: none; }
   /* La barre du haut ne répète pas le logo, la langue et l'avatar (ils sont dans la navigation) */
   .navbar .bar > .m-only, .navbar .bar > .lang-switch { display: none; }

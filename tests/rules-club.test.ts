@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-behoop-club', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } }); });
@@ -245,5 +245,26 @@ describe('Observations du coach (privées)', () => {
     await assertFails(setDoc(doc(as('coach5'), 'coachNotes', '41_500'), n));
     await assertFails(setDoc(doc(as('coach5'), 'coachNotes', '42_500'), { ...n, extra: 1 }));
     await assertFails(setDoc(doc(as('coach5'), 'coachNotes', '42_500'), { ...n, note: 'x'.repeat(3001) }));
+  });
+});
+
+describe('Matchs amicaux, tournois et événements (extraGames)', () => {
+  const x = { team_id: 't1', club_id: 'c1', kind: 'amical', date: '2026-12-20', opp: 'BC Ami', home: true, gid: 8_180_000_000_000_001, created_by: 'coach' };
+  it('le coach de l’équipe ou l’admin du club ajoute ; un autre club non ; lisible par un connecté', async () => {
+    await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'users', 'autre'), { role: 'coach', club_id: 'c2', team_ids: ['t9'] }); });
+    await assertSucceeds(setDoc(doc(as('coach'), 'extraGames', 'a'), x));
+    await assertSucceeds(setDoc(doc(as('admin'), 'extraGames', 'b'), { ...x, kind: 'evenement', opp: 'Stage de Noël' }));
+    await assertFails(setDoc(doc(as('autre'), 'extraGames', 'c'), x));
+    await assertSucceeds(getDoc(doc(as('autre'), 'extraGames', 'a')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'extraGames', 'a')));
+  });
+  it('type connu, identifiant de match hors calendrier et immuable, champs connus seulement', async () => {
+    await assertFails(setDoc(doc(as('coach'), 'extraGames', 'a'), { ...x, kind: 'championnat' }));
+    await assertFails(setDoc(doc(as('coach'), 'extraGames', 'a'), { ...x, gid: 12345 }));
+    await assertFails(setDoc(doc(as('coach'), 'extraGames', 'a'), { ...x, note: 'x' }));
+    await assertSucceeds(setDoc(doc(as('coach'), 'extraGames', 'a'), x));
+    await assertFails(setDoc(doc(as('coach'), 'extraGames', 'a'), { ...x, gid: x.gid + 1 }));
+    await assertSucceeds(setDoc(doc(as('coach'), 'extraGames', 'a'), { ...x, us: 50, them: 40 }));
+    await assertSucceeds(deleteDoc(doc(as('coach'), 'extraGames', 'a')));
   });
 });
