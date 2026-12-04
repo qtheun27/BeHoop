@@ -94,7 +94,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
           const l: StatLine = { gameId: c.id, teamId: tid, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line: shotsKnown(doc) ? raw : noAttempts(raw), date: c.d, opp: c.opp, serie: c.g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mn?.has(p.k) ? { min: mn.get(p.k)! } : {}) };
           await D.setDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`), l);
         }
-        // Observations du fichier : notes du coach, privées (coach de l'équipe, admin du club) ; reliées aux fiches par le serveur
+        // Observations du fichier : notes du coach, privées (coachs de l'équipe seulement) ; reliées aux fiches par le serveur
         const obs = Object.fromEntries(rows.map((r, i) => [m.keys[i], r.obs]).filter(([, x]) => x));
         if (Object.keys(obs).length || it.x.note) await saveNotes(teamId, c.id, { ...(it.x.note ? { note: it.x.note } : {}), keys: obs, date: c.d, opp: c.opp }, uid).catch(() => {});
         n++;

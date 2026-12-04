@@ -126,7 +126,7 @@ export function teamTotals(sheets: LiveStats[]): TeamTotals {
   return { games: sheets.length, tot, sh, known };
 }
 
-/** Observations du coach sur un match : coachNotes/{match}_{équipe}. Privées : coach de l'équipe, admin du club, super admin.
+/** Observations du coach sur un match : coachNotes/{match}_{équipe}. Privées : coachs de l'équipe seulement.
  *  note : sur le match ; players : par fiche joueur ; keys : par nom de feuille (import), reliées aux fiches par le serveur. */
 export interface CoachNotes { id: string; teamId: number; gameId: number; note?: string; players?: Record<string, string>; keys?: Record<string, string>; date?: string; opp?: string }
 export async function notesOf(teamId: string): Promise<CoachNotes[]> {

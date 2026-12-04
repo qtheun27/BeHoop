@@ -2087,4 +2087,5 @@ export const NL: Record<string, string> = {
   "Touche le joueur qui sort, puis celui qui entre. En vert : sur le terrain.": "Tik op de speler die eruit gaat, dan op wie erin komt. In het groen: op het veld.",
   "Facultatif, pour les minutes jouées : « Changements », choisis les 5 sur le terrain, puis « Début du Q1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.": "Optioneel, voor de gespeelde minuten: „Wissels”, kies de 5 op het veld, dan „Start Q1”. Bij elke wissel opnieuw „Wissels”. Minuten geschat in verhouding tot de tijd op het veld.",
   "Min : minutes jouées, sur les matchs où le temps de jeu a été suivi. Eff : efficacité (points + rebonds + passes + interceptions + contres − tirs ratés − balles perdues), sur les matchs où les tirs ratés ont été notés.": "Min: gespeelde minuten, in de wedstrijden waarin de speeltijd gevolgd werd. Eff: efficiëntie (punten + rebounds + assists + steals + blocks − gemiste schoten − balverlies), in de wedstrijden waarin de gemiste schoten genoteerd werden.",
+  "Visibles seulement par les coachs de l’équipe.": "Alleen zichtbaar voor de coaches van de ploeg.",
 };

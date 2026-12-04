@@ -232,10 +232,10 @@ describe('Observations du coach (privées)', () => {
     });
   });
   const n = { teamId: 500, gameId: 42, note: 'Bon match', players: { p5: 'Boxer avant le rebond' } };
-  it('coach de l’équipe et admin du club : oui ; parent, responsable sans rôle de coach, autre coach : non', async () => {
+  it('coachs de l’équipe seulement : ni admin du club, ni parent, ni responsable, ni autre coach', async () => {
     await assertSucceeds(setDoc(doc(as('coach5'), 'coachNotes', '42_500'), n));
     await assertSucceeds(getDoc(doc(as('coach5'), 'coachNotes', '42_500')));
-    await assertSucceeds(getDoc(doc(as('admin'), 'coachNotes', '42_500')));
+    await assertFails(getDoc(doc(as('admin'), 'coachNotes', '42_500')));
     await assertFails(getDoc(doc(as('parent5'), 'coachNotes', '42_500')));
     await assertFails(getDoc(doc(as('resp'), 'coachNotes', '42_500')));
     await assertFails(getDoc(doc(as('coach'), 'coachNotes', '42_500')));

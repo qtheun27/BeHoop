@@ -250,15 +250,15 @@ service cloud.firestore {
     }
 
     // --- Observations du coach sur un match (coachNotes/{match}_{équipe}) ----
-    // Remarques sur des mineurs : coach de l'équipe, admin du club, super admin seulement (comme les présences).
+    // Remarques sur des mineurs : les coachs de l'équipe SEULEMENT (ni l'admin du club, ni le super admin).
     // note : sur le match ; players : { idFicheJoueur: texte } ; keys : { cléFeuille: texte } (import, relié aux fiches par le serveur).
     match /coachNotes/{noteId} {
-      allow read, delete: if connecte() && presGere(string(resource.data.get('teamId', '')));
+      allow read, delete: if connecte() && estCoachDeLequipe(string(resource.data.get('teamId', '')));
       allow create, update: if connecte()
                     && request.resource.data.get('teamId', '') is int && request.resource.data.get('gameId', '') is int
                     && noteId == string(request.resource.data.gameId) + '_' + string(request.resource.data.teamId)
                     && (resource == null || resource.data.teamId == request.resource.data.teamId)
-                    && presGere(string(request.resource.data.teamId))
+                    && estCoachDeLequipe(string(request.resource.data.teamId))
                     && request.resource.data.keys().hasOnly(['teamId', 'gameId', 'note', 'players', 'keys', 'date', 'opp', 'updated', 'by'])
                     && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 3000
                     && request.resource.data.get('players', {}) is map && request.resource.data.get('players', {}).size() <= 40
