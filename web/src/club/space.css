@@ -30,6 +30,8 @@
 :root[data-space="work"] html, :root[data-space="work"] { background: var(--bg); }
 /* Pas de médaillon du club (thème BeHoop) en mode travail */
 :root[data-space="work"] body::after { content: none; }
+/* Sur ordinateur, le décor commence après la navigation de gauche : terrain et halos centrés sur le contenu (comme BeHoop) */
+:root[data-space="work"] body::before { inset: 0 0 0 var(--side-w); }
 :root[data-space="work"] body::before {
   background:
     radial-gradient(60vw 36vh at 100% 0%, color-mix(in srgb, var(--volt) 28%, transparent), transparent 70%),

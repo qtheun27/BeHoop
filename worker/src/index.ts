@@ -245,6 +245,7 @@ Trouve chaque match pour lequel des statistiques de joueurs sont notées et rel�
 ${PLAYER_FIELDS}  obs : observation ou commentaire écrit pour ce joueur sur ce match (texte tel quel, "" si absent) ;
 Règles :
 - Le numéro, le nom et la date d'un match peuvent être dans une autre feuille ou un autre tableau (par ex. un identifiant de match renvoyant à une liste des matchs, ou une liste des joueurs avec leur numéro) : relie-les.
+- Chaque match distinct présent dans le tableau des statistiques (identifiant, date ou adversaire différent) est un match à rendre, MÊME s'il manque dans la liste des matchs : prends alors sa date et son adversaire sur ses propres lignes. Parcours le tableau jusqu'au bout, ne t'arrête pas au premier match.
 - Ignore les lignes de total, de moyenne, de synthèse ou de tableau de bord : seulement les lignes d'un joueur pour un match. Ne mets pas un joueur dont la ligne est entièrement vide pour ce match, ni un match sans aucune ligne remplie.
 - Colonne de tirs sans précision (« Tirs », « Tirs réussis / tentés », « Shots ») à côté d'une colonne 3 points : vérifie avec les points des joueurs. Si PTS = LF + 2 × Tirs + 3 × 3pts, ce sont des tirs à 2 points (m2, a2). Si PTS = LF + 2 × (Tirs − 3pts) + 3 × 3pts, ce sont des tirs du terrain : m2 = Tirs − 3pts.
 - Une valeur « réussis/tentés » écrite dans une seule case (« 3/7 ») : m = 3, a = 7.
