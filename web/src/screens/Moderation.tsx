@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { Conversation, type SupportThread } from '../ui/Help';
 import { Screen, Empty, Skeleton, useAsync, Avatar, Sheet, MoreList } from '../ui/kit';
 import { PostCard } from './Feed';
+import { RELATION_FR } from './Explore';
 import { t } from '../lib/i18n';
 import { usageItems, type UsageSnapshot, type UsageItem } from '../../../shared/usage';
 import { AI_MODELS, AI_USES, type AiUse } from '../../../shared/aiModels';
@@ -14,7 +15,7 @@ import { AI_MODELS, AI_USES, type AiUse } from '../../../shared/aiModels';
 export default function Moderation() {
   const s = useSession();
   useEffect(() => { if (!s.isAdmin) return; try { if (sessionStorage.getItem('clean-resp')) return; sessionStorage.setItem('clean-resp', '1'); } catch { /* */ }
-    api('/admin/clean-responsables', {}).catch(() => {}); }, [s.isAdmin]);
+    (async () => { let after: string | null = ''; for (let i = 0; after != null && i < 200; i++) after = (await api<{ next: string | null }>('/admin/clean-responsables', { after })).next; })().catch(() => {}); }, [s.isAdmin]);
   const [tab, setTab] = useState<'requests' | 'reports' | 'hidden' | 'teams' | 'users' | 'clubs' | 'support' | 'youtube' | 'costs'>(() => { const q = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab'); return q === 'support' || q === 'youtube' || q === 'costs' ? q : 'requests'; });
   if (!s.isAdmin) return <Screen title={t('Modération')} back="profil"><Empty ill="ban" title={t('Réservé au super admin')} /></Screen>;
   return (
@@ -107,8 +108,8 @@ function Teams() {
         <label className="label">{t('Nommer le coach de l’équipe')}</label>
         <AccountPicker onPick={() => {}} action={(a) => <button className="btn small" onClick={async () => { const e = idx.data?.get(sel); if (!e) return;
           // Responsable d'équipe = coach de l'équipe (un seul système de rôles)
-          await api('/admin/set-role', { uid: a.uid, club_id: e.club.id, club_name: e.club.name, role: 'coach', add_team: String(sel), name: a.name, email: a.email });
-          await D.setDoc(D.doc(D.db, 'teamMembers', String(sel), 'members', a.uid), { uid: a.uid, teamId: sel, role: 'responsable', status: 'accepted', displayName: a.name, createdAt: D.serverTimestamp() }); s.toast(t('{n} est coach de l’équipe', { n: a.name })); }}>{t('Nommer coach')}</button>} />
+          // Le serveur pose le rôle coach et en déduit l'accès « responsable » de l'équipe
+          await api('/admin/set-role', { uid: a.uid, club_id: e.club.id, club_name: e.club.name, role: 'coach', add_team: String(sel), name: a.name, email: a.email }); s.toast(t('{n} est coach de l’équipe', { n: a.name })); }}>{t('Nommer coach')}</button>} />
       </div>}
     </>
   );
@@ -225,11 +226,13 @@ function AccountSheet({ a, all, onClose }: { a: Account; all: Account[]; onClose
     <Sheet title={a.name} onClose={() => onClose(false)}>
       <div style={{ padding: '0 16px 24px' }}>
         <p className="muted" style={{ fontSize: 13 }}>{a.email ?? ''}{a.superAdmin ? ` · ${t('Super admin')}` : ''}{a.profile ? '' : ` · ${t('pas de profil BeHoop')}`}</p>
-        <h3 className="group-title">{t('Espace Club')}</h3>
-        {!a.clubs?.length && <p className="muted">{t('Pas d’Espace Club')}</p>}
+        <h3 className="group-title">{t('Rôles dans les clubs')}</h3>
+        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>{t('C’est la référence : les accès aux équipes (Vestiaire) en découlent automatiquement.')}</p>
+        {!a.clubs?.length && <p className="muted">{t('Aucun rôle dans un club')}</p>}
         {a.clubs?.map((c) => <RoleRow key={`${c.club_id}~${c.role}`} c={c} a={a} all={all} teams={club(c.club_id)?.teams ?? []} clubName={club(c.club_id)?.name ?? c.club_name ?? c.club_id} busy={busy}
           onSave={(role, team_ids, team_id) => run('/admin/set-role', { uid: a.uid, club_id: c.club_id, club_name: club(c.club_id)?.name ?? c.club_name, role, old_role: c.role, team_ids, team_id, name: a.name, email: a.email }, t('Enregistré.'))}
           onRemove={() => confirm(t('Retirer ce rôle ?')) && run('/admin/set-role', { uid: a.uid, club_id: c.club_id, role: null, old_role: c.role }, t('Retiré du club.'))} />)}
+        <AccountTeams uid={a.uid} />
         <h3 className="group-title mt">{t('Ajouter à un club')}</h3>
         <input className="field" placeholder={t('Rechercher un club')} value={add.club ? add.club.name : add.q} onChange={(e) => setAdd({ ...add, q: e.target.value, club: null })} />
         {!add.club && add.q.length > 1 && <div className="group">{(idx.data?.clubs ?? []).filter((c) => c.name.toLowerCase().includes(add.q.toLowerCase())).slice(0, 8)
@@ -245,6 +248,30 @@ function AccountSheet({ a, all, onClose }: { a: Account; all: Account[]; onClose
           onClick={() => confirm(t('Supprimer définitivement le compte de {n} ? Il ne pourra plus se connecter.', { n: a.name })) && run('/admin/delete-account', { uid: a.uid }, t('Compte supprimé.'))}>{t('Supprimer le compte')}</button>}
       </div>
     </Sheet>
+  );
+}
+/** Équipes du compte dans BeHoop (Vestiaire) : celles qui viennent d'un rôle de club, et les autres (membre accepté sur demande) */
+function AccountTeams({ uid }: { uid: string }) {
+  const s = useSession();
+  const idx = useAsync(teamIndex, []);
+  const ms = useAsync(async () => (await D.getDocs(D.query(D.collectionGroup(D.db, 'members'), D.where('uid', '==', uid)))).docs.map((d) => d.data() as D.Membership & { source?: string }), [uid]);
+  const act = async (f: () => Promise<unknown>, msg: string) => { try { await f(); s.toast(msg); ms.reload(); } catch { s.toast(t('Accès refusé.')); } };
+  const label = (id: number) => { const e = idx.data?.get(id); return e ? `${e.club.short || e.club.name} · ${teamLabel(e.team)}` : t('Équipe {n}', { n: id }); };
+  return (
+    <>
+      <h3 className="group-title mt">{t('Équipes dans BeHoop (Vestiaire)')}</h3>
+      {ms.loading ? <Skeleton n={1} h={40} /> : !ms.data?.length ? <p className="muted">{t('Aucune équipe')}</p> : (
+        <div className="group">{ms.data.map((m) => (
+          <div key={m.teamId} className="row" style={{ display: 'block' }}>
+            <div className="hstack"><span className="grow" style={{ fontWeight: 600 }}>{label(m.teamId)}</span>
+              <span className="pill">{m.status === 'pending' ? t('En attente') : m.role === 'responsable' ? t('Responsable') : t('Membre')}</span></div>
+            <div className="sub">{m.source === 'club' ? t('Vient de son rôle dans le club : change le rôle ci-dessus pour le modifier.') : m.relation ? t('Accepté sur demande ({r})', { r: t(RELATION_FR[m.relation]) }) : t('Accepté sur demande')}</div>
+            {m.source !== 'club' && <div className="hstack mt">
+              {m.role === 'responsable' && <button className="btn small secondary" onClick={() => act(() => D.setMember(m.teamId, uid, { role: 'membre' }), t('Passé membre.'))}>{t('Passer membre')}</button>}
+              <button className="btn small danger" onClick={() => confirm(t('Retirer l’accès à cette équipe ?')) && act(() => D.removeMember(m.teamId, uid), t('Accès retiré.'))}>{t('Retirer de l’équipe')}</button>
+            </div>}
+          </div>))}</div>)}
+    </>
   );
 }
 function RoleRow({ c, a, all, teams, clubName, busy, onSave, onRemove }: { c: { club_id: string; role: string; team_ids?: string[]; team_id?: string | null }; a: Account; all: Account[]; teams: { id: number; cat: string }[]; clubName: string; busy: boolean;

@@ -42,26 +42,39 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
     await fs.set(`teams/${team}`, { club_id: club, coach_uids: [...l] } as any);
   };
 
-  /** Liens Espace Club → Équipes BeHoop, pour tous les espaces : coach → responsable ; joueur, parent → membre accepté. Jamais de rétrogradation. */
+  /** Rôles du club = référence unique pour les Équipes BeHoop (Vestiaire), dans les deux sens :
+   *  coach → responsable de ses équipes ; admin du club → responsable de toutes les équipes du club ; joueur, parent → membre
+   *  de l'équipe de la fiche. Ces accès sont marqués source « club » et retirés quand le rôle disparaît. Un responsable sans
+   *  rôle qui le justifie redevient membre. Les membres acceptés sur demande (famille, supporters) restent. Le super admin
+   *  n'est pas un rôle de club : il ne donne aucun accès d'équipe. */
   const sync = async (uid: string) => {
     const u = await fs.get<any>(`users/${uid}`);
-    if (!u) return [];
     const sp = Object.values(spacesOf(u));
     const want = new Map<string, { role: 'responsable' | 'membre'; relation: string }>();
+    let complete = true;
     for (const s of sp) if (s.role === 'coach') for (const t of s.team_ids ?? []) want.set(String(t), { role: 'responsable', relation: 'coach' });
     // Admin du club : responsable de toutes les équipes du club (il accepte les demandes quand une équipe n'a pas de coach)
     if (sp.some((s) => s.role === 'club_admin')) {
-      const idx: any = await fetch(`${env.SITE_URL}/app-data/index.json`).then((r) => r.json()).catch(() => null);
+      const idx: any = await fetch(`${env.SITE_URL}/app-data/index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!idx?.clubs) complete = false; // liste des équipes indisponible : on ajoute seulement, on ne retire rien
       for (const s of sp) if (s.role === 'club_admin') for (const t of idx?.clubs?.find((c: any) => String(c.id) === s.club_id)?.teams ?? []) if (!want.has(String(t.id))) want.set(String(t.id), { role: 'responsable', relation: 'autre' });
     }
     const add = (t: string | null, relation: string) => { if (t && !want.has(String(t))) want.set(String(t), { role: 'membre', relation }); };
     if (sp.some((s) => s.role === 'player')) for (const p of await fs.query('players', [['account_uid', 'EQUAL', uid]])) add(p.team_id, 'joueur');
     if (sp.some((s) => s.role === 'parent')) for (const p of await fs.query('players', [['parent_uids', 'ARRAY_CONTAINS', uid]])) add(p.team_id, 'parent');
+    const name = uid === user.uid ? profile?.displayName : (await fs.get<any>(`profiles/${uid}`))?.displayName;
+    const mine = new Map<string, any>((await fs.query('members', [['uid', 'EQUAL', uid]], { allDescendants: true })).map((m: any) => [String(m.teamId), m]));
     for (const [t, w] of want) {
       if (!/^\d+$/.test(t)) continue;
-      const path = `teamMembers/${t}/members/${uid}`, cur = await fs.get<any>(path);
-      if (cur?.status === 'accepted' && (cur.role === 'responsable' || w.role === 'membre')) continue;
-      await fs.set(path, { uid, teamId: Number(t), role: w.role, status: 'accepted', relation: w.relation, displayName: profile?.displayName ?? u.display_name ?? '', ...(cur ? {} : { createdAt: new Date() }) } as any);
+      const cur = mine.get(t);
+      if (cur?.status === 'accepted' && cur.role === w.role && cur.source === 'club') continue;
+      await fs.set(`teamMembers/${t}/members/${uid}`, { uid, teamId: Number(t), role: w.role, status: 'accepted', relation: cur?.relation && w.role === 'membre' ? cur.relation : w.relation, source: 'club',
+        displayName: name ?? cur?.displayName ?? u?.display_name ?? '', ...(cur ? {} : { createdAt: new Date() }) } as any);
+    }
+    if (complete) for (const [t, m] of mine) {
+      if (want.has(t)) continue;
+      if (m.source === 'club') await fs.delete(m._path);
+      else if (m.role === 'responsable') await fs.set(m._path, { role: 'membre' } as any);
     }
     return [...want.keys()];
   };
@@ -110,6 +123,7 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
       }
     }
     await save(uid, u, sp, k ?? (u ? key(String(u.club_id), u.role) : null), { email: String(body.email ?? ''), name: String(body.name ?? '') });
+    await sync(uid);
     return true;
   };
 
@@ -236,6 +250,7 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
       sp[k] = { ...s, children_player_ids: [...kids] };
       await save(parent, u, sp, u ? key(String(u.club_id), u.role) : k, { email: String(body.email ?? ''), name: String(body.name ?? '') });
     }
+    await sync(parent);
     return json({ ok: true });
   }
 
@@ -263,20 +278,15 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
 
 
   if (path === '/admin/clean-responsables') {
-    // Unification des statuts : seuls les coachs de l'équipe et les admins du club restent responsables ; les autres redeviennent membres
-    const idx: any = await fetch(`${env.SITE_URL}/app-data/index.json`).then((r) => r.json()).catch(() => null);
-    const clubOf = (team: string) => String(idx?.clubs?.find((c: any) => c.teams?.some((t: any) => String(t.id) === team))?.id ?? '');
-    const users = new Map<string, Record<string, Space>>();
-    let n = 0;
-    for (const m of await fs.query('members', [['role', 'EQUAL', 'responsable']], { allDescendants: true })) {
-      const team = String(m.teamId), uid = String(m.uid);
-      if (uid === user.uid) continue;
-      if (!users.has(uid)) users.set(uid, spacesOf(await fs.get<any>(`users/${uid}`)));
-      const sp = Object.values(users.get(uid)!), club = clubOf(team);
-      const ok = sp.some((s) => (s.role === 'coach' && (s.team_ids ?? []).map(String).includes(team)) || (s.role === 'club_admin' && s.club_id === club) || s.role === 'super_admin');
-      if (!ok) { await fs.set(m._path, { role: 'membre' } as any); n++; }
-    }
-    return json({ ok: true, n });
+    // Remise en ordre (à l'ouverture de la modération) : chaque compte qui a un rôle de club ou un accès « responsable »
+    // repasse par la synchronisation rôles du club → équipes (le super admin compris : ce n'est pas un rôle de club)
+    const uids = new Set<string>([...(await fs.query('users', [])).map((u: any) => u._path.split('/').pop() as string),
+      ...(await fs.query('members', [['role', 'EQUAL', 'responsable']], { allDescendants: true })).map((m: any) => String(m.uid))]);
+    // Par lots de 3 comptes (limite de 50 appels sortants par requête sur l'offre gratuite de Cloudflare) : l'appli rappelle avec `after` = `next`
+    // Curseur = dernier compte traité (la liste rétrécit pendant la remise en ordre : un décalage numérique en sauterait)
+    const after = String(body.after ?? ''), rest = [...uids].sort().filter((x) => x > after), batch = rest.slice(0, 3);
+    for (const uid of batch) { try { await sync(uid); } catch (e) { console.error('sync', uid, String(e)); } }
+    return json({ ok: true, next: rest.length > 3 ? batch[batch.length - 1] : null });
   }
 
   if (path === '/admin/invite-admin') {
@@ -308,6 +318,7 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
     const uid = String(body.uid ?? '').replace(/[^\w-]/g, '');
     if (!uid || uid === user.uid) return json({ ok: false }, 400);
     await fs.delete(`users/${uid}`);
+    await sync(uid);
     return json({ ok: true });
   }
 
