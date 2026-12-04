@@ -919,6 +919,24 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   // ----- Espace Club : espaces (club + rôle), liens avec les Équipes BeHoop, QR code, outils du super admin (worker/src/club.ts)
   if (path.startsWith('/club/') || path.startsWith('/admin/') || path.startsWith('/support/')) { const r = await clubApi(path, { fs, env, user, profile, isAdmin, body, json, notify: (uids, title, text, url) => sendToUsers(fs, env, uids, { title: { fr: title, nl: title, en: title }, body: { fr: text, nl: text, en: text }, url }, 'support', null) }); if (r) return r; }
 
+  if (path === '/notify/convocation') {
+    // Convocation enregistrée par le coach (règles Firestore) : on prévient les joueurs convoqués et leurs parents.
+    // Vérifié ici aussi : coach de l'équipe ou admin du club ; seulement des fiches de cette équipe.
+    const id = String(body.id ?? '').replace(/[^\w-]/g, '').slice(0, 80);
+    const c = id ? await fs.get<any>(`convocations/${id}`) : null;
+    if (!c) return json({ ok: false }, 404);
+    const team = String(c.team_id ?? ''), me = await fs.get<any>(`users/${user.uid}`), sp = Object.values(spacesOf(me));
+    let ok = isAdmin || sp.some((x) => x.role === 'coach' && (x.team_ids ?? []).map(String).includes(team)) || (me?.coach_team_ids ?? []).map(String).includes(team);
+    if (!ok) { const tm = await fs.get<any>(`teams/${team}`); ok = !!tm?.club_id && sp.some((x) => x.role === 'club_admin' && x.club_id === tm.club_id); }
+    if (!ok) return json({ ok: false }, 403);
+    const want = Array.isArray(body.pids) ? body.pids.map(String) : null;
+    const pids = ((c.pids ?? []) as string[]).filter((p) => !want || want.includes(p)).slice(0, 40);
+    const cards = await Promise.all(pids.map((p) => fs.get<any>(`players/${p.replace(/[^\w-]/g, '')}`)));
+    const to = cards.filter((p) => p && String(p.team_id) === team).flatMap((p) => [p.account_uid, ...(p.parent_uids ?? [])]).filter((u) => u && u !== user.uid);
+    if (to.length) await sendToUsers(fs, env, to, { title: N.convocation, body: N.convocationBody(String(c.kind ?? ''), String(c.title ?? '').slice(0, 80), String(c.date ?? ''), c.time ? String(c.time).slice(0, 5) : undefined), url: '/app/#/equipes' }, 'convocation', null);
+    return json({ ok: true, sent: new Set(to).size });
+  }
+
   if (path === '/notify/hoopcamp') {
     // assign : un coach envoie un programme (joueurs et parents prévenus) ; done : séance finie → parents et coach ;
     // rated : séance validée → le joueur (ou le parent qui gère l'enfant). Vérifié côté serveur avec les liens de l'Espace Club.

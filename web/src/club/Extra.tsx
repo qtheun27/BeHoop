@@ -59,7 +59,7 @@ export function ExtraSheet({ x, kind0, teamIds, onClose, onSaved }: { x?: A.Extr
 }
 
 /** Ligne d'agenda d'un match amical / tournoi / événement */
-export function ExtraRow({ x, many, onOpen }: { x: A.ExtraGame; many: boolean; onOpen?: () => void }) {
+export function ExtraRow({ x, many, onOpen, conv }: { x: A.ExtraGame; many: boolean; onOpen?: () => void; conv?: React.ReactNode }) {
   const k = useClub();
   const played = x.us != null && x.them != null, ev = x.kind === 'evenement', after = x.date <= today();
   const edit = k.canEdit(x.team_id);
@@ -71,6 +71,7 @@ export function ExtraRow({ x, many, onOpen }: { x: A.ExtraGame; many: boolean; o
         <span className="sub">{played ? `${x.us! > x.them! ? t('V') : x.us! < x.them! ? t('D') : t('N')} ${x.us}-${x.them}` : x.time ?? ''}{x.kind === 'tournoi' && x.tournament ? ` · ${x.tournament}` : ''}{many && k.team(x.team_id) ? ` · ${k.team(x.team_id)!.cat}` : ''}{x.location ? ` · ${x.location}` : ''}</span>
       </button>
       {!ev && after && edit && <a className="prep-pill" href={`#/espace/stats/0-${x.gid}`}>{t('Stats')}</a>}
+      {conv}
     </div>
   );
 }

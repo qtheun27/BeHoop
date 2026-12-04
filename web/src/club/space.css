@@ -487,3 +487,7 @@
 /* Agenda : deux façons d'ajouter (entraînement ; match amical, tournoi, événement) */
 .ag-add { display: grid; gap: 8px; }
 @media (min-width: 900px) { .ag-add { grid-template-columns: 1fr 1fr; } }
+/* Convocations (Vestiaire) */
+.conv-card { margin-bottom: 10px; }
+.conv-answer { border-top: 1px solid var(--sep); margin-top: 10px; padding-top: 10px; }
+.conv-answer .seg.mini { flex: none; }

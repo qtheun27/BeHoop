@@ -175,3 +175,32 @@ test('Espace Club : observations du coach sur un match, retrouvées sur la fiche
   await expect(page.getByText('Observations du coach')).toBeVisible();
   await expect(page.getByText('Boxer avant le rebond.')).toBeVisible();
 });
+
+test('Convocation : le coach convoque, le joueur répond, le coach voit la réponse', async ({ page, browser }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/agenda');
+  const row = page.locator('.ag-row', { hasText: 'Entraînement' }).filter({ has: page.getByRole('button', { name: 'Convoquer' }) }).first();
+  await row.getByRole('button', { name: 'Convoquer' }).click();
+  // Entraînement : toute l'équipe cochée par défaut
+  await expect(page.getByText('2 convoqués')).toBeVisible();
+  await page.getByRole('button', { name: 'Envoyer la convocation' }).click();
+  await expect(page.getByText('Convocation envoyée.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '✓ 2 convoqués' }).first()).toBeVisible();
+
+  const ctx = await browser.newContext();
+  const p2 = await ctx.newPage();
+  await login(p2, 'joueur');
+  await p2.goto('/app/#/equipes');
+  await expect(p2.getByText('Convoqués : Léo, Noah')).toBeVisible();
+  await p2.getByRole('radio', { name: 'Absent' }).click();
+  await expect(p2.getByText('Réponse envoyée au coach.')).toBeVisible();
+  await p2.getByPlaceholder(/Motif/).fill('Malade');
+  await p2.getByRole('button', { name: 'Envoyer', exact: true }).click();
+  await expect(p2.getByText('Réponse envoyée au coach.').first()).toBeVisible();
+  await ctx.close();
+
+  await page.reload();
+  await page.getByRole('button', { name: '✓ 2 convoqués' }).first().click();
+  await expect(page.getByText('✗ Absent · Malade')).toBeVisible();
+  await expect(page.getByText('0 présents · 1 absents · 1 sans réponse')).toBeVisible();
+});

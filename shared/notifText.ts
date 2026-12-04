@@ -26,6 +26,13 @@ export const N = {
   welcomeTitle: { fr: 'Bienvenue dans l’Équipe 🔒', nl: 'Welkom in de Ploeg 🔒', en: 'Welcome to the Team 🔒' },
   welcomeBody: { fr: 'Ta demande est acceptée : tu vois maintenant les photos et vidéos de l’équipe.', nl: 'Je aanvraag is aanvaard: je ziet nu de foto’s en video’s van de ploeg.', en: 'Your request was accepted: you can now see the team’s photos and videos.' },
   hoopcamp: { fr: 'Hoop Camp', nl: 'Hoop Camp', en: 'Hoop Camp' },
+  convocation: { fr: 'Convocation 🏀', nl: 'Oproeping 🏀', en: 'Call-up 🏀' },
+  convocationBody: (kind: string, title: string, date: string, time?: string) => {
+    const d = (l: string) => { const x = new Date(`${date}T12:00:00Z`); return isNaN(+x) ? date : x.toLocaleDateString(l, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' }); };
+    const h = time ? ` · ${time}` : '';
+    const w = (tr: string, m: string) => (kind === 'training' ? tr : kind === 'match' ? `${m} · ${title}` : title);
+    return { fr: `${w('Entraînement', 'Match')} · ${d('fr-BE')}${h}. Réponds présent ou absent.`, nl: `${w('Training', 'Wedstrijd')} · ${d('nl-BE')}${h}. Laat weten of je aanwezig of afwezig bent.`, en: `${w('Practice', 'Game')} · ${d('en-GB')}${h}. Reply present or absent.` };
+  },
   hoopcampAssign: (name: string | undefined, prog: string) => ({ fr: `${name ?? someone.fr} t’envoie un programme : ${prog}.`, nl: `${name ?? someone.nl} stuurt je een programma: ${prog}.`, en: `${name ?? someone.en} sent you a programme: ${prog}.` }),
   hoopcampDone: (name: string | undefined, n: number) => ({ fr: `${name ?? someone.fr} a fini sa séance : ${n} exercice(s) à valider.`, nl: `${name ?? someone.nl} heeft de training af: ${n} oefening(en) te beoordelen.`, en: `${name ?? someone.en} finished a session: ${n} exercise(s) to review.` }),
   hoopcampRated: (name: string | undefined) => ({ fr: `${name ?? someone.fr} a validé ta séance. Va voir tes points !`, nl: `${name ?? someone.nl} heeft je training beoordeeld. Bekijk je punten!`, en: `${name ?? someone.en} reviewed your session. Check your points!` }),

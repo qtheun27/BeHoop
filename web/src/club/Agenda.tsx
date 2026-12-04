@@ -12,6 +12,8 @@ import * as A from './api';
 import { useClub, playerName, teamName } from './ctx';
 import { TrainingSheet, planMin } from './Prep';
 import { ExtraSheet, ExtraRow } from './Extra';
+import { ConvokeSheet } from './Convoke';
+import { convsOf, repliesOf, convId, marksFromReplies, type ConvEvent, type Convocation } from './convoc';
 
 const PAST = 21, AHEAD = 60;
 type Item = { kind: 'tr'; d: string; time: string; tr: A.Training } | { kind: 'game'; d: string; time: string; g: Game } | { kind: 'x'; d: string; time: string; x: A.ExtraGame };
@@ -34,6 +36,10 @@ export function Agenda() {
   const [open, setOpen] = useState<A.Training | 'new' | null>(null);
   const [pres, setPres] = useState<A.Training | null>(null);
   const [past, setPast] = useState(false);
+  // Convocations des équipes que je gère (coach, admin) : bouton « Convoquer » sur ce qui arrive
+  const convs = useAsync(() => (editable.length ? convsOf(editable) : Promise.resolve([] as Convocation[])), [editable.join()]);
+  const [conv, setConv] = useState<ConvEvent | null>(null);
+  const convOf = (team: string, ref: string) => (convs.data ?? []).find((c) => c.id === convId(team, ref));
   const items = useMemo<Item[]>(() => {
     const l: Item[] = (tr.data ?? []).map((x) => ({ kind: 'tr', d: x.date, time: x.start_time ?? '', tr: x }));
     for (const g of games.data ?? []) if ((ids.includes(String(g.h)) || ids.includes(String(g.a))) && g.d >= from && g.d <= addDays(today(), AHEAD)) l.push({ kind: 'game', d: g.d, time: g.t, g });
@@ -43,9 +49,10 @@ export function Agenda() {
   const upcoming = items.filter((x) => x.d >= today()), before = items.filter((x) => x.d < today()).reverse();
   const todo = before.filter((x) => x.kind === 'tr' && k.canEdit(x.tr.team_id) && !(att.data ?? []).some((a) => a.id === x.tr.id)).length;
   if (!all.length) return <Empty ill="calendar" title={t('Aucune équipe liée à ton compte.')} text={t('L’admin du club t’attribue tes équipes.')} />;
-  const row = (x: Item) => x.kind === 'tr' ? <TrainingRow key={`t${x.tr.id}`} x={x.tr} many={ids.length > 1} att={(att.data ?? []).find((a) => a.id === x.tr.id)} onOpen={() => setOpen(x.tr)} onPres={() => setPres(x.tr)} />
-    : x.kind === 'x' ? <ExtraRow key={`x${x.x.id}`} x={x.x} many={ids.length > 1} onOpen={() => setXOpen(x.x)} />
-    : <GameItem key={`g${x.g.id}`} g={x.g} ids={ids} many={ids.length > 1} />;
+  const convBtn = (ev: ConvEvent) => (ev.date >= today() && k.canEdit(ev.team_id) ? <ConvPill c={convOf(ev.team_id, ev.ref)} onClick={() => setConv(ev)} /> : null);
+  const row = (x: Item) => x.kind === 'tr' ? <TrainingRow key={`t${x.tr.id}`} x={x.tr} many={ids.length > 1} att={(att.data ?? []).find((a) => a.id === x.tr.id)} onOpen={() => setOpen(x.tr)} onPres={() => setPres(x.tr)} conv={convBtn(trEvent(x.tr))} />
+    : x.kind === 'x' ? <ExtraRow key={`x${x.x.id}`} x={x.x} many={ids.length > 1} onOpen={() => setXOpen(x.x)} conv={convBtn(xEvent(x.x))} />
+    : <GameItem key={`g${x.g.id}`} g={x.g} ids={ids} many={ids.length > 1} conv={(mine) => convBtn(gEvent(x.g, mine))} />;
   return (
     <>
       <section className="hc-hero small"><div className="hc-kick"><Ico n="calendar" />{t('Agenda')}</div><h2>{t('Entraînements et matchs')}</h2>
@@ -63,13 +70,14 @@ export function Agenda() {
       {past && (before.length ? <div className="group mt">{before.map(row)}</div> : <p className="hint">{t('Rien ces 3 dernières semaines.')}</p>)}
       {open && <TrainingSheet tr={open === 'new' ? undefined : open} teamIds={editable.length ? editable : ids} onClose={() => setOpen(null)} onSaved={() => tr.reload()} />}
       {xOpen && <ExtraSheet x={xOpen === 'new' ? undefined : xOpen} teamIds={editable.length ? editable : ids} onClose={() => setXOpen(null)} onSaved={() => extra.reload()} />}
+      {conv && <ConvokeSheet ev={conv} onClose={() => setConv(null)} onSaved={() => convs.reload()} />}
       {pres && <PresenceSheet tr={pres} cur={(att.data ?? []).find((a) => a.id === pres.id)} onClose={() => setPres(null)} onSaved={() => { setPres(null); att.reload(); }} />}
     </>
   );
 }
 
 const chip = (d: string) => <span className="date-chip"><b>{+d.slice(8)}</b><small>{new Date(`${d}T12:00`).toLocaleDateString(locale(), { month: 'short' })}</small></span>;
-function TrainingRow({ x, many, att, onOpen, onPres }: { x: A.Training; many: boolean; att?: A.Attendance; onOpen: () => void; onPres: () => void }) {
+function TrainingRow({ x, many, att, onOpen, onPres, conv }: { x: A.Training; many: boolean; att?: A.Attendance; onOpen: () => void; onPres: () => void; conv?: React.ReactNode }) {
   const k = useClub();
   const edit = k.canEdit(x.team_id), n = x.plan?.length ?? 0, started = x.date <= today();
   const m = att ? Object.values(att.marks) : [], here = m.filter((v) => v === 'p' || v === 'r').length;
@@ -82,10 +90,11 @@ function TrainingRow({ x, many, att, onOpen, onPres }: { x: A.Training; many: bo
         {edit && !started && <span className={`prep-pill${n ? ' ok' : ''}`}>{n ? `✓ ${tn(n, '{n} exercice', '{n} exercices')} · ${planMin(x.plan)} min` : t('À préparer')}</span>}
       </button>
       {edit && started && <button className={`prep-pill${att ? ' ok' : ''}`} onClick={onPres}>{att ? `✓ ${here}/${m.length}` : t('Présences')}</button>}
+      {!started && conv}
     </div>
   );
 }
-function GameItem({ g, ids, many }: { g: Game; ids: string[]; many: boolean }) {
+function GameItem({ g, ids, many, conv }: { g: Game; ids: string[]; many: boolean; conv?: (mine: string) => React.ReactNode }) {
   const k = useClub();
   const mine = ids.find((x) => x === String(g.h) || x === String(g.a))!, home = String(g.h) === mine, played = isPlayed(g);
   const us = home ? g.hs : g.as, them = home ? g.as : g.hs;
@@ -97,6 +106,7 @@ function GameItem({ g, ids, many }: { g: Game; ids: string[]; many: boolean }) {
         <span className="sub">{played ? `${us! > them! ? t('V') : t('D')} ${us}-${them}` : g.t}{many ? ` · ${k.team(mine)?.cat ?? ''}` : ''}{g.v ? ` · ${g.v}` : ''}</span>
       </a>
       {played && k.canEdit(mine) && statsSource(g.id) && <a className="prep-pill" href={`#/espace/stats/${g.s}-${g.id}`}>{t('Stats')}</a>}
+      {!played && conv?.(mine)}
     </div>
   );
 }
@@ -108,6 +118,13 @@ function PresenceSheet({ tr, cur, onClose, onSaved }: { tr: A.Training; cur?: A.
   const k = useClub();
   const ps = useAsync(() => A.playersOfTeam(tr.team_id), [tr.team_id]);
   const [marks, setMarks] = useState<Record<string, A.Mark>>(cur?.marks ?? {});
+  // Pas encore de présences : pré-remplies avec les réponses à la convocation (présent → P, absent → E) ; le coach confirme
+  const pre = useAsync(async () => {
+    if (cur) return 0;
+    const m = marksFromReplies(await repliesOf(convId(tr.team_id, `t${tr.id}`)));
+    if (Object.keys(m).length) setMarks((x) => (Object.keys(x).length ? x : m));
+    return Object.keys(m).length;
+  }, [tr.id]);
   const [busy, setBusy] = useState(false);
   const list = (ps.data ?? []).sort((a, b) => playerName(a).localeCompare(playerName(b)));
   const n = (m: A.Mark) => Object.values(marks).filter((x) => x === m).length;
@@ -128,10 +145,19 @@ function PresenceSheet({ tr, cur, onClose, onSaved }: { tr: A.Training; cur?: A.
               <span className="pres-seg" role="radiogroup" aria-label={playerName(p)}>{MARKS.map((x) => (
                 <button key={x.m} role="radio" aria-checked={marks[p.id] === x.m} className={`pm pm-${x.m}${marks[p.id] === x.m ? ' on' : ''}`} title={t(x.label)} aria-label={t(x.label)}
                   onClick={() => setMarks({ ...marks, [p.id]: x.m })}>{t(x.short)}</button>))}</span></div>))}</div>
+          {!!pre.data && <p className="hint">{t('Pré-rempli avec les réponses à la convocation (absent = excusé). Vérifie puis enregistre.')}</p>}
           <p className="hint">{t('P présent · R en retard · E excusé · A absent. Visible seulement par les coachs de l’équipe et l’admin du club.')}</p>
           <button className="btn volt" disabled={busy || !Object.keys(marks).length} onClick={save}>{t('Enregistrer')}</button>
         </>}
       </div>
     </Sheet>
   );
+}
+
+/** Ce que l'on convoque, pour chaque ligne de l'Agenda */
+const trEvent = (x: A.Training): ConvEvent => ({ team_id: x.team_id, ref: `t${x.id}`, kind: 'training', date: x.date, time: x.start_time, title: x.focus ?? '', location: x.location });
+const xEvent = (x: A.ExtraGame): ConvEvent => ({ team_id: x.team_id, ref: `x${x.gid}`, kind: x.kind === 'evenement' ? 'event' : 'match', date: x.date, time: x.time, title: x.opp, location: x.location });
+const gEvent = (g: Game, mine: string): ConvEvent => ({ team_id: mine, ref: `g${g.id}`, kind: 'match', date: g.d, time: g.t || undefined, title: String(g.h) === mine ? g.an : g.hn, location: g.v || undefined });
+function ConvPill({ c, onClick }: { c?: Convocation; onClick: () => void }) {
+  return <button className={`prep-pill${c ? ' ok' : ''}`} onClick={onClick}>{c ? `✓ ${tn(c.pids.length, '{n} convoqué', '{n} convoqués')}` : t('Convoquer')}</button>;
 }

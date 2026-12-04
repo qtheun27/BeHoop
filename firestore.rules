@@ -266,6 +266,44 @@ service cloud.firestore {
                     && request.resource.data.get('marks', {}) is map && request.resource.data.get('marks', {}).size() <= 60;
     }
 
+    // --- Convocations (convocations/{équipe}_{t|g|x}{id}) -----------------------------------
+    // Le coach convoque des joueurs à un entraînement, un match ou un événement. Les comptes de l'équipe (uids : joueurs et
+    // parents des fiches de l'équipe) voient les prénoms des convoqués ; les réponses (replies/{fiche}) et leurs motifs
+    // ne sont vus que par le coach (et l'admin du club) et par le joueur concerné et ses parents.
+    function estLeJoueur(pid) {
+      let p = get(/databases/$(database)/documents/players/$(pid)).data;
+      return p.get('account_uid', '') == request.auth.uid || request.auth.uid in p.get('parent_uids', []);
+    }
+    function convDoc(id) { return get(/databases/$(database)/documents/convocations/$(id)).data; }
+    match /convocations/{id} {
+      allow read: if connecte() && (request.auth.uid in resource.data.get('uids', []) || presGere(resource.data.get('team_id', '')));
+      allow create, update: if connecte()
+                    && request.resource.data.get('team_id', '') is string
+                    && presGere(request.resource.data.team_id)
+                    && id == request.resource.data.team_id + '_' + request.resource.data.get('ref', '')
+                    && request.resource.data.ref.matches('[tgx][A-Za-z0-9_-]{1,60}')
+                    && request.resource.data.keys().hasOnly(['team_id', 'club_id', 'ref', 'kind', 'date', 'time', 'title', 'location', 'pids', 'called', 'uids', 'by', 'created_at', 'updated_at'])
+                    && request.resource.data.kind in ['training', 'match', 'event']
+                    && request.resource.data.date is string && request.resource.data.title is string && request.resource.data.title.size() <= 120
+                    && request.resource.data.pids is list && request.resource.data.pids.size() <= 40
+                    && request.resource.data.called is list && request.resource.data.called.size() <= 40
+                    && request.resource.data.uids is list && request.resource.data.uids.size() <= 150
+                    && request.resource.data.by == request.auth.uid
+                    && (resource == null || resource.data.team_id == request.resource.data.team_id);
+      allow delete: if connecte() && presGere(resource.data.get('team_id', ''));
+      match /replies/{pid} {
+        allow read: if connecte() && (estLeJoueur(pid) || presGere(convDoc(id).get('team_id', '')));
+        allow create, update: if connecte()
+                    && pid in convDoc(id).get('pids', [])
+                    && (estLeJoueur(pid) || presGere(convDoc(id).get('team_id', '')))
+                    && request.resource.data.keys().hasOnly(['pid', 's', 'reason', 'by', 'at'])
+                    && request.resource.data.pid == pid && request.resource.data.s in ['p', 'a']
+                    && request.resource.data.get('reason', '') is string && request.resource.data.get('reason', '').size() <= 200
+                    && request.resource.data.by == request.auth.uid;
+        allow delete: if connecte() && presGere(convDoc(id).get('team_id', ''));
+      }
+    }
+
     // --- Observations du coach sur un match (coachNotes/{match}_{équipe}) ----
     // Remarques sur des mineurs : les coachs de l'équipe SEULEMENT (ni l'admin du club, ni le super admin).
     // note : sur le match ; players : { idFicheJoueur: texte } ; keys : { cléFeuille: texte } (import, relié aux fiches par le serveur).

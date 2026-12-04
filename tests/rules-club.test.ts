@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-behoop-club', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } }); });
@@ -266,5 +266,50 @@ describe('Matchs amicaux, tournois et événements (extraGames)', () => {
     await assertFails(setDoc(doc(as('coach'), 'extraGames', 'a'), { ...x, gid: x.gid + 1 }));
     await assertSucceeds(setDoc(doc(as('coach'), 'extraGames', 'a'), { ...x, us: 50, them: 40 }));
     await assertSucceeds(deleteDoc(doc(as('coach'), 'extraGames', 'a')));
+  });
+});
+
+describe('Convocations', () => {
+  const id = 't1_ttr-1';
+  const conv = { team_id: 't1', club_id: 'c1', ref: 'ttr-1', kind: 'training', date: '2026-12-20', title: 'Entraînement', pids: ['joueur', 'enfant'],
+    called: [{ pid: 'joueur', name: 'Léo' }, { pid: 'enfant', name: 'Mia' }], uids: ['joueur', 'parent', 'equipier'], by: 'coach' };
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      for (const u of ['joueur', 'parent', 'equipier', 'intrus']) await setDoc(doc(db, 'users', u), { role: u === 'parent' ? 'parent' : 'player', club_id: 'c1' });
+      await setDoc(doc(db, 'users', 'coach2'), { role: 'coach', club_id: 'c1', team_ids: ['t2'] });
+      await setDoc(doc(db, 'players', 'joueur'), { club_id: 'c1', team_id: 't1', account_uid: 'joueur', parent_uids: ['parent'] });
+      await setDoc(doc(db, 'players', 'enfant'), { club_id: 'c1', team_id: 't1', account_uid: '', parent_uids: ['parent'] });
+      await setDoc(doc(db, 'players', 'autre'), { club_id: 'c1', team_id: 't1', account_uid: 'equipier', parent_uids: [] });
+    });
+  });
+  it('le coach de l’équipe convoque ; l’équipe voit les convoqués ; un autre coach ou un intrus non', async () => {
+    await assertFails(setDoc(doc(as('coach2'), 'convocations', id), { ...conv, by: 'coach2' }));
+    await assertFails(setDoc(doc(as('joueur'), 'convocations', id), { ...conv, by: 'joueur' }));
+    await assertFails(setDoc(doc(as('coach'), 'convocations', 't1_tautre'), conv)); // identifiant ≠ équipe + ref
+    await assertFails(setDoc(doc(as('coach'), 'convocations', id), { ...conv, note: 'x' }));
+    await assertSucceeds(setDoc(doc(as('coach'), 'convocations', id), conv));
+    await assertSucceeds(getDoc(doc(as('equipier'), 'convocations', id)));
+    await assertSucceeds(getDoc(doc(as('admin'), 'convocations', id)));
+    await assertFails(getDoc(doc(as('intrus'), 'convocations', id)));
+  });
+  it('réponse : le joueur convoqué ou son parent ; motif vu par le coach, pas par l’équipe', async () => {
+    await assertSucceeds(setDoc(doc(as('coach'), 'convocations', id), conv));
+    const r = { pid: 'enfant', s: 'a', reason: 'Malade', by: 'parent' };
+    await assertSucceeds(setDoc(doc(as('parent'), 'convocations', id, 'replies', 'enfant'), r));
+    await assertSucceeds(setDoc(doc(as('joueur'), 'convocations', id, 'replies', 'joueur'), { pid: 'joueur', s: 'p', by: 'joueur' }));
+    await assertFails(setDoc(doc(as('joueur'), 'convocations', id, 'replies', 'enfant'), { ...r, by: 'joueur' })); // pas son enfant
+    await assertFails(setDoc(doc(as('equipier'), 'convocations', id, 'replies', 'autre'), { pid: 'autre', s: 'p', by: 'equipier' })); // pas convoqué
+    await assertFails(setDoc(doc(as('parent'), 'convocations', id, 'replies', 'enfant'), { ...r, s: 'peut-être' }));
+    await assertSucceeds(getDoc(doc(as('coach'), 'convocations', id, 'replies', 'enfant')));
+    await assertSucceeds(getDoc(doc(as('parent'), 'convocations', id, 'replies', 'enfant')));
+    await assertFails(getDoc(doc(as('equipier'), 'convocations', id, 'replies', 'enfant')));
+    await assertFails(getDoc(doc(as('joueur'), 'convocations', id, 'replies', 'enfant')));
+    await assertSucceeds(getDocs(collection(as('coach'), 'convocations', id, 'replies')));
+    await assertFails(getDocs(collection(as('equipier'), 'convocations', id, 'replies')));
+    await assertSucceeds(getDocs(query(collection(as('equipier'), 'convocations'), where('uids', 'array-contains', 'equipier'))));
+    await assertSucceeds(getDocs(query(collection(as('coach'), 'convocations'), where('team_id', '==', 't1'))));
+    await assertSucceeds(getDocs(query(collection(as('admin'), 'convocations'), where('team_id', '==', 't1'))));
+    await assertFails(getDocs(query(collection(as('coach2'), 'convocations'), where('team_id', '==', 't1'))));
   });
 });
