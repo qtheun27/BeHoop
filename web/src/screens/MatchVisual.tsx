@@ -22,17 +22,18 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
   const th = useAsync(() => teamSettingsOf(String(st.teamId)).then((x) => x.th).catch(() => TH0), [st.teamId]).data ?? TH0;
   if (!players.length) return null;
   const lead = (f: (l: typeof tot) => number, label: string) => {
-    const best = [...players].sort((a, b) => f(b.l) - f(a.l))[0];
-    return best && f(best.l) > 0 ? { label, name: who(best.k), v: f(best.l) } : null;
+    // Égalité : tous les joueurs à la meilleure valeur, par ordre de la feuille
+    const v = Math.max(...players.map((p) => f(p.l)));
+    return v > 0 ? { label, names: players.filter((p) => f(p.l) === v).map((p) => who(p.k)), v } : null;
   };
   const leaders = [lead((l) => l.pts, 'Points'), lead((l) => reb(l), 'Rebonds'), lead((l) => l.pd, 'Passes'), lead((l) => l.in, 'Interceptions'),
-    ...(known ? [lead((l) => efficiency(l), 'Efficacité')] : [])].filter(Boolean) as { label: string; name: string; v: number }[];
+    ...(known ? [lead((l) => efficiency(l), 'Efficacité')] : [])].filter(Boolean) as { label: string; names: string[]; v: number }[];
   const s = season.data;
   const cmp: [string, number, number | null, boolean][] = s ? [['Points', tot.pts, s.tot.pts / s.games, false], ['Rebonds', reb(tot), reb(s.tot) / s.games, false],
     ['Passes', tot.pd, s.tot.pd / s.games, false], ['Interceptions', tot.in, s.tot.in / s.games, false], ['Balles perdues', tot.bp, s.tot.bp / s.games, true], ['Fautes', tot.f, s.tot.f / s.games, true]] : [];
   return (
     <div className="mv">
-      <div className="mv-leaders">{leaders.map((x) => <div key={x.label} className="mv-lead"><small>{t(x.label)}</small><b>{x.v}</b><span className="ellipsis">{x.name}</span></div>)}</div>
+      <div className="mv-leaders">{leaders.map((x) => <div key={x.label} className="mv-lead"><small>{t(x.label)}</small><b>{x.v}</b>{x.names.map((n, i) => <span key={i} className="ellipsis">{n}</span>)}{x.names.length > 1 && <small className="mv-tie">{t('ex æquo')}</small>}</div>)}</div>
       {known && <div className="mv-rings">
         {([['2 pts', tot.m2, tot.a2, 'p2'], ['3 pts', tot.m3, tot.a3, 'p3'], ['LF', tot.m1, tot.a1, 'p1']] as const).map(([l, m, a, k]) =>
           <Ring key={l} value={a ? `${Math.round((m / a) * 100)}%` : '–'} fill={a ? m / a : 0} level={a ? pctLevel(m / a, th[k]) : undefined} label={t(l)} sub={`${m}/${a}`} />)}

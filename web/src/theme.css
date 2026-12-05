@@ -754,10 +754,11 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 /* Feuille de stats : le match en un coup d'œil (meilleurs joueurs, réussite au tir, comparaison avec la saison) */
 .mv { display: grid; gap: 12px; margin: 4px 0 14px; }
 .mv-leaders { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.mv-lead { display: grid; gap: 2px; padding: 12px; border-radius: 16px; background: var(--bg2); min-width: 0; }
+.mv-lead { display: grid; align-content: start; gap: 2px; padding: 12px; border-radius: 16px; background: var(--bg2); min-width: 0; }
 .mv-lead small { color: var(--text2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .mv-lead b { font: 400 30px/1 Anton, Impact, sans-serif; color: var(--accent); }
 .mv-lead span { font-weight: 600; font-size: 14px; }
+.mv-lead small.mv-tie { font-size: 11px; text-transform: none; letter-spacing: 0; }
 .mv-rings { display: flex; justify-content: space-around; gap: 8px; padding: 12px; border-radius: 16px; background: var(--bg2); }
 .ring { display: grid; justify-items: center; gap: 2px; }
 .ring small { color: var(--text2); font-size: 12px; }

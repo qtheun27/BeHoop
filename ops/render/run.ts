@@ -33,6 +33,19 @@ export function run(bin: string, args: string[]): Promise<string> {
   });
 }
 export const ff = (args: string[]) => run(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...args]);
+/** ffmpeg avec avancement réel : temps déjà encodé (-progress) / durée totale → onFrac(0–1) */
+export function ffProgress(args: string[], total: number, onFrac: (f: number) => void): Promise<void> {
+  return new Promise((ok, ko) => {
+    const p = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = '', buf = '';
+    p.stdout.on('data', (d) => {
+      buf += d; const lines = buf.split('\n'); buf = lines.pop() ?? '';
+      for (const l of lines) { const m = l.match(/^out_time_us=(\d+)/); if (m && total > 0) onFrac(Math.min(1, Number(m[1]) / 1e6 / total)); }
+    });
+    p.stderr.on('data', (d) => (err = (err + d).slice(-4000)));
+    p.on('close', (c) => (c === 0 ? ok() : ko(new Error(`ffmpeg a échoué (${c}) : ${err.slice(-800)}`))));
+  });
+}
 
 export async function probe(file: string): Promise<ProbeInfo> {
   const j = JSON.parse(await run(FFPROBE, ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file]));
@@ -86,7 +99,8 @@ export interface Job {
   visibility: 'public' | 'team'; teamIdPrivate: number | null;
 }
 export interface Hooks {
-  progress: (p: number, step: string) => Promise<void>; fetchMedia: (m: MediaItem, to: string) => Promise<void>;
+  /** sub : avancement de l'étape en cours (0–100), affiché à côté de son nom */
+  progress: (p: number, step: string, sub?: number) => Promise<void>; fetchMedia: (m: MediaItem, to: string) => Promise<void>;
   /** Vidéo déjà préparée en parallèle (render.yml, tâches « norm ») : récupérée telle quelle ; false → on la prépare ici */
   fetchNormalized?: (m: MediaItem, to: string) => Promise<boolean>;
 }
@@ -209,7 +223,16 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   mkdirSync(join(hls, '1080p'), { recursive: true }); mkdirSync(join(hls, '720p'), { recursive: true });
   writeFileSync(join(hls, 'chapters.vtt'), chaptersToVtt(chapters));
   await P(88, 'Préparation de la lecture en streaming');
-  await ff(hlsArgs(film, hls));
+  // Étape longue (réencodage 720p de tout le film) : avancement réel, de 88 à 91 %, et % de l'étape
+  {
+    const total = await durationOf(film);
+    let busy = false;
+    await ffProgress(hlsArgs(film, hls), total, (f) => {
+      if (busy) return; busy = true;
+      P(88 + Math.floor(f * 3.99), 'Préparation de la lecture en streaming', Math.floor(f * 100)).catch(() => {}).finally(() => (busy = false));
+    });
+    while (busy) await new Promise((r) => setTimeout(r, 200));
+  }
   // Affiches mises en ligne avec la vidéo (même dossier, même accès)
   if (existsSync(affichesDir)) { mkdirSync(join(hls, 'affiches'), { recursive: true }); for (const f of readdirSync(affichesDir)) copyFileSync(join(affichesDir, f), join(hls, 'affiches', f)); }
   await ff(['-y', '-i', join(work, 'poster.jpg'), '-vf', 'scale=1280:-2', '-q:v', '3', join(hls, 'poster.jpg')]);
@@ -239,13 +262,19 @@ async function remote(id: string) {
     if (!mv) throw new Error('Montage introuvable');
     const version = (mv.version ?? 0) + 1;
     const job: Job = { id, version, settings: settingsFromStore(mv.settings), media: mv.media, visibility: mv.visibility, teamIdPrivate: mv.teamIdPrivate ?? null };
-    let last = from;
+    let last = from, lastSub = -5;
     const res = await render(job, join(ROOT, 'out', 'render', id), {
-      progress: async (p, step) => { if (p - last >= 2) { last = p; await jobRef.update({ progress: p, step }); } },
+      // Toutes les 2 % ; dans une étape longue, aussi tous les 5 % de l'étape (sub)
+      progress: async (p, step, sub) => {
+        if (sub === undefined ? p - last >= 2 : p > last || sub - lastSub >= 5) {
+          last = Math.max(last, p); lastSub = sub ?? -5;
+          await jobRef.update({ progress: last, step, sub: sub ?? FieldValue.delete() });
+        }
+      },
       fetchMedia: (m, to) => r2.download(m.r2Key, to),
       fetchNormalized: async (m, to) => { try { await r2.download(normKey(id, m.id), to); return true; } catch { return false; } },
     });
-    await jobRef.update({ progress: 92, step: 'Mise en ligne' });
+    await jobRef.update({ progress: 92, step: 'Mise en ligne', sub: FieldValue.delete() });
     const prefix = `videos/${job.visibility === 'team' ? `team-${job.teamIdPrivate}` : 'public'}/${id}/v${version}`;
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
     const ct: Record<string, string> = { '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t', '.vtt': 'text/vtt', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };

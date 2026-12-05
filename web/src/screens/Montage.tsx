@@ -535,7 +535,7 @@ function SendStep({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => v
 }
 
 /* ---------- 5. Suivi du rendu (temps réel Firestore) ---------- */
-interface Job { status: 'queued' | 'running' | 'done' | 'error'; step: string; progress: number; error?: string; ghRunUrl?: string }
+interface Job { status: 'queued' | 'running' | 'done' | 'error'; step: string; progress: number; /** avancement de l'étape en cours (%) */ sub?: number; error?: string; ghRunUrl?: string }
 function RenderStatus({ id }: { id: string }) {
   const s = useSession();
   const [job, setJob] = useState<Job | null | undefined>(undefined);
@@ -550,7 +550,7 @@ function RenderStatus({ id }: { id: string }) {
         <div className="center" style={{ paddingTop: 30 }}>
           <div className="ill-tile" aria-hidden><Ico n={job.status === 'done' ? 'checkCircle' : job.status === 'error' ? 'alert' : 'video'} /></div>
           <h2>{job.status === 'done' ? t('Ta vidéo est prête !') : job.status === 'error' ? t('Le montage a échoué') : t('Montage en cours…')}</h2>
-          <p className="muted">{job.status === 'error' ? job.error : t(job.step ?? '')}</p>
+          <p className="muted">{job.status === 'error' ? job.error : t(job.step ?? '')}{job.status !== 'error' && job.sub !== undefined && ` · ${job.sub} %`}</p>
           {job.status !== 'done' && job.status !== 'error' && <><div className="progress"><i style={{ width: `${job.progress}%` }} /></div><p className="muted">{job.progress} % · {t('tu recevras une notification quand ce sera prêt.')}</p></>}
           {job.status === 'done' && <a className="btn" href={`#/video/${id}`}>{t('▶ Regarder')}</a>}
           {job.status === 'error' && <><button className="btn" onClick={relaunch}>{t('Relancer')}</button>{job.ghRunUrl && <a className="btn ghost" href={job.ghRunUrl} target="_blank" rel="noopener">{t('Voir le détail technique')}</a>}</>}
