@@ -103,6 +103,9 @@ await db.collection('trainings').doc('demo-tr-passe').set({ team_id: T, date: is
   }
   await db.doc(`teamStats/${AMLL}`).set({ teamId: AMLL, games: teamGames });
   await db.doc(`teamSettings/${AMLL}`).set({ teamId: AMLL, team: true, players: true, by: uid.responsable, updatedAt: new Date() });
-  await db.doc(`teamRosters/${AMLL}`).set({ teamId: AMLL, roster, links: { leo: 'leo', noah: uid.joueur } });
+  // Sami : fiche en U12 (PU12HM A), surclassé en U14 → reste dans les stats U14 avec la pastille « PU12HM A ↑ »
+  await db.doc('teams/51650').set({ club_id: C });
+  await db.doc('players/sami').set({ club_id: C, team_id: '51650', account_uid: '', parent_uids: [], prenom: 'Sami', nom: 'L.' });
+  await db.doc(`teamRosters/${AMLL}`).set({ teamId: AMLL, roster, links: { leo: 'leo', noah: uid.joueur, sami: 'sami' } });
 }
 console.log('✅ Démo chargée :', Object.entries(users).filter(([k]) => k !== '_note').map(([k, u]: any) => `${k} = ${u.email}`).join(' · '));

@@ -80,7 +80,14 @@ export async function claimInvitation(user: User, inv: Invitation, name: string,
 export const renameMe = (uid: string, display_name: string) => updateDoc(doc(db, 'users', uid), { display_name });
 
 // ---------- Joueurs ----------
-export const playersOfTeam = (teamId: string) => list<Player>(query(collection(db, 'players'), where('team_id', '==', teamId)));
+/** Fiches d'une équipe. Admin du club (sans être coach de l'équipe) : les règles demandent aussi le club dans la requête */
+export async function playersOfTeam(teamId: string): Promise<Player[]> {
+  try { return await list<Player>(query(collection(db, 'players'), where('team_id', '==', teamId))); } catch (e) {
+    const club = (await getDoc(doc(db, 'teams', teamId)).catch(() => null))?.data()?.club_id;
+    if (!club) throw e;
+    return list<Player>(query(collection(db, 'players'), where('team_id', '==', teamId), where('club_id', '==', String(club))));
+  }
+}
 export const playersOfClub = (clubId: string) => list<Player>(query(collection(db, 'players'), where('club_id', '==', clubId)));
 export const myPlayerCards = (uid: string) => list<Player>(query(collection(db, 'players'), where('account_uid', '==', uid)));
 export const childrenOf = (uid: string) => list<Player>(query(collection(db, 'players'), where('parent_uids', 'array-contains', uid)));

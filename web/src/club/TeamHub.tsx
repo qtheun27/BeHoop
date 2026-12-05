@@ -26,6 +26,7 @@ import { Observations } from './Observations';
 import { photoOf, photosOf } from './identity';
 import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
 import { PreviewError } from '../lib/preview';
+import { pidOf } from './teamStats';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
 import type { LiveStats, StatLine } from '../lib/stats';
 
@@ -48,8 +49,26 @@ export function useTeamStats(teamId: string, on: boolean) {
   return useAsync(async () => {
     if (!on) return null;
     const [sheets, roster] = await Promise.all([teamSheets(teamId).catch(() => null), teamRosterDoc(teamId).catch(() => ({ roster: [], links: {} }) as TeamRosterDoc)]);
-    return sheets ? { sheets, roster } : null;
+    return sheets ? { sheets, roster: await withMovedPlayers(teamId, sheets, roster) } : null;
   }, [teamId, on, tick]);
+}
+
+/** Joueur surclassé dont la fiche est dans une autre équipe du club (ex. fiche passée en U12 A, mais il joue aussi en U14) :
+ * il reste dans les stats de cette équipe, avec la pastille de sa catégorie, comme s'il avait été relié comme surclassé. */
+async function withMovedPlayers(teamId: string, sheets: LiveStats[], roster: TeamRosterDoc): Promise<TeamRosterDoc> {
+  const linked = new Set<string>();
+  for (const sh of sheets) for (const p of sh.roster) { const pid = pidOf(p, roster); if (pid) linked.add(pid); }
+  const known = roster.guests ?? {}, todo = [...linked].filter((pid) => known[pid] === undefined);
+  if (!todo.length) return roster;
+  const mine = new Set((await A.playersOfTeam(teamId).catch(() => [] as A.Player[])).map((p) => p.id));
+  const guests = { ...known };
+  await Promise.all(todo.filter((pid) => !mine.has(pid)).map(async (pid) => {
+    try { const c = await A.getPlayer(pid); if (c && c.team_id && c.team_id !== teamId) guests[pid] = c.team_id; }
+    catch { guests[pid] = ''; } // fiche d'une équipe que je ne vois pas : « autre équipe » en attendant le serveur
+  }));
+  // Le serveur enregistre l'équipe principale de ces fiches (teamRosters.guests) : pastille exacte au prochain chargement
+  if (Object.keys(guests).length > Object.keys(known).length) void autoLink(teamId).catch(() => null);
+  return { ...roster, guests };
 }
 
 /** Observations des coachs de l'équipe (null si refusé : admin du club sans rôle de coach, etc.) */

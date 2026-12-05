@@ -366,11 +366,11 @@ test('Cotisations : l’admin règle la saison et coche un paiement ; le parent 
   await page.getByLabel('IBAN du club').fill('BE68 5390 0754 7034');
   await page.getByLabel('Montant par joueur (€)').fill('150');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('.fee-sum')).toContainText('/ 300 €');
+  await expect(page.locator('.fee-sum')).toContainText('/ 450 €');
   await page.locator('.row', { hasText: 'Noah' }).first().click();
   await expect(page.locator('.fee-comm b')).toHaveText(/^\+\+\+\d{3}\/\d{4}\/\d{5}\+\+\+$/);
   await page.getByRole('button', { name: /Payé en entier/ }).click();
-  await expect(page.locator('.fee-sum')).toContainText('150 € / 300 €');
+  await expect(page.locator('.fee-sum')).toContainText('150 € / 450 €');
   await expect(page.locator('.row', { hasText: 'Noah' }).first()).toContainText('Payé');
 
   const p2 = await (await browser.newContext()).newPage();
@@ -503,4 +503,21 @@ test('Notes sur 100 : jamais dans BeHoop (parent)', async ({ page }) => {
   await page.goto('/app/#/stats-saison/51656'); await ready(page);
   await expect(page.getByRole('tab', { name: 'Léo' })).toBeVisible();
   await expect(page.locator('.ovr')).toHaveCount(0);
+});
+
+test('Surclassé : fiche dans une autre équipe du club, toujours dans les stats U14 avec la pastille de sa catégorie', async ({ page }) => {
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/equipe/51656'); await ready(page);
+  await page.getByRole('tab', { name: 'Joueurs' }).click();
+  // Le coach U14 ne lit pas la fiche U12 : « autre équipe ↑ » (le serveur, absent de l'émulateur, donne la catégorie exacte)
+  await expect(page.locator('.pcard', { hasText: 'Sami' })).toContainText('↑');
+  await page.getByRole('tab', { name: 'Collectif' }).click();
+  await expect(page.locator('table.k2 tr', { hasText: 'Sami' })).toContainText('↑');
+  // L'admin du club lit la fiche : la catégorie exacte
+  await page.context().clearCookies();
+  const p2 = await page.context().browser()!.newPage();
+  await login(p2, 'admin');
+  await p2.goto('/app/#/espace/equipe/51656'); await ready(p2);
+  await p2.getByRole('tab', { name: 'Joueurs' }).click();
+  await expect(p2.locator('.pcard', { hasText: 'Sami' })).toContainText('PU12HM A ↑');
 });
