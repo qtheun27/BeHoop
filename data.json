@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T23:26:09.763414Z",
+  "generated_at": "2026-12-05T06:08:27.918480Z",
   "organization": {
     "metadata": [],
     "reference": "AW",
@@ -244841,6 +244841,28 @@
       "match_type": "championnat"
     },
     {
+      "id": 482741,
+      "date": "2026-12-11",
+      "time": "17:30:00",
+      "serie_id": 6518,
+      "serie_name": "U12MX A",
+      "serie_short_name": "U12MX A",
+      "home_team_id": 52700,
+      "away_team_id": 52470,
+      "home_team_name": "PU12HM Royal Excelsior Brussels A",
+      "away_team_name": "PU12HM RBC Éclair A",
+      "home_team_short_name": "Royal Excelsior Brussels A",
+      "away_team_short_name": "RBC Éclair A",
+      "game_status_id": 1,
+      "venue_name": "Complexe sportif de Neder-Over-Heembeek",
+      "venue_city": "Neder-Over-Heembeek",
+      "venue_street": "Rue De Lombardzijde 120",
+      "venue_zip": "1120",
+      "venue_lat": "50.89287990000000000000",
+      "venue_lng": "4.37695350000000000000",
+      "match_type": "championnat"
+    },
+    {
       "id": 475040,
       "date": "2026-12-11",
       "time": "19:00:00",
@@ -250888,28 +250910,6 @@
       "venue_zip": "1180",
       "venue_lat": "50.79457810000000000000",
       "venue_lng": "4.36730120000000000000",
-      "match_type": "championnat"
-    },
-    {
-      "id": 482741,
-      "date": "2026-12-20",
-      "time": "09:00:00",
-      "serie_id": 6518,
-      "serie_name": "U12MX A",
-      "serie_short_name": "U12MX A",
-      "home_team_id": 52700,
-      "away_team_id": 52470,
-      "home_team_name": "PU12HM Royal Excelsior Brussels A",
-      "away_team_name": "PU12HM RBC Éclair A",
-      "home_team_short_name": "Royal Excelsior Brussels A",
-      "away_team_short_name": "RBC Éclair A",
-      "game_status_id": 1,
-      "venue_name": "Complexe sportif de Neder-Over-Heembeek",
-      "venue_city": "Neder-Over-Heembeek",
-      "venue_street": "Rue De Lombardzijde 120",
-      "venue_zip": "1120",
-      "venue_lat": "50.89287990000000000000",
-      "venue_lng": "4.37695350000000000000",
       "match_type": "championnat"
     },
     {

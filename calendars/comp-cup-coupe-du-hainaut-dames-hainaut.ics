@@ -5,7 +5,7 @@ X-WR-CALNAME:Coupe du Hainaut Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-496075-comp-cup-coupe-du-hainaut-dames-hainaut@behoop.be
-DTSTAMP:20261204T233520Z
+DTSTAMP:20261205T061831Z
 DTSTART;TZID=Europe/Brussels:20270110T110000
 DTEND;TZID=Europe/Brussels:20270110T130000
 SUMMARY:GGBC Colfontaine A – BC Féminin Quaregnon A
@@ -14,7 +14,7 @@ DESCRIPTION:CH Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496076-comp-cup-coupe-du-hainaut-dames-hainaut@behoop.be
-DTSTAMP:20261204T233520Z
+DTSTAMP:20261205T061831Z
 DTSTART;TZID=Europe/Brussels:20270112T200000
 DTEND;TZID=Europe/Brussels:20270112T220000
 SUMMARY:ABC B Péronnes A – Fémina Docherie A
@@ -23,7 +23,7 @@ DESCRIPTION:CH Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496079-comp-cup-coupe-du-hainaut-dames-hainaut@behoop.be
-DTSTAMP:20261204T233520Z
+DTSTAMP:20261205T061831Z
 DTSTART;TZID=Europe/Brussels:20270122T200000
 DTEND;TZID=Europe/Brussels:20270122T220000
 SUMMARY:Fémina Docherie A – ABC B Péronnes A
@@ -32,7 +32,7 @@ DESCRIPTION:CH Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496078-comp-cup-coupe-du-hainaut-dames-hainaut@behoop.be
-DTSTAMP:20261204T233520Z
+DTSTAMP:20261205T061831Z
 DTSTART;TZID=Europe/Brussels:20270122T203000
 DTEND;TZID=Europe/Brussels:20270122T223000
 SUMMARY:BC Féminin Quaregnon A – GGBC Colfontaine A
@@ -41,7 +41,7 @@ DESCRIPTION:CH Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496077-comp-cup-coupe-du-hainaut-dames-hainaut@behoop.be
-DTSTAMP:20261204T233520Z
+DTSTAMP:20261205T061831Z
 DTSTART;TZID=Europe/Brussels:20270315T180000
 DTEND;TZID=Europe/Brussels:20270315T200000
 SUMMARY:Vainqueur HA229013R – Vainqueur HA229014R
