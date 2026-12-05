@@ -34,7 +34,7 @@ export interface Index { generated_at: string; season: string; clubs: Club[]; al
 export const loadIndex = () => get<Index>('index.json');
 /** Note d'une équipe (ops/build-ratings.ts) : r note (rang 0–100 dans sa catégorie), n équipes comparées, gp matchs, w victoires,
  * d écart moyen de points par match, v rang des victoires, e rang de l'écart */
-export interface TeamRating { r: number; n: number; gp: number; w: number; d: number; v: number; e: number }
+export interface TeamRating { r: number; n: number; gp: number; w: number; d: number; v: number; e: number; /** mini-basket : classement interne (pas de classement officiel) */ u?: 1 }
 export const loadRatings = () => get<{ generated_at: string; teams: Record<string, TeamRating> }>('ratings.json');
 /** Page d'accueil behoop.be : chiffres, compétitions mises en avant et derniers résultats (ops/build-app-data.ts) */
 export interface TickerSide { n: string; l: string | null; c: string }

@@ -258,7 +258,7 @@ function TeamRatingCard({ r, cat }: { r: import('../lib/data').TeamRating; cat?:
           <span><i style={{ width: `${r.v}%` }} /></span><em>{t('Victoires')} · {r.w}/{r.gp} · {r.v}</em>
           <span><i style={{ width: `${r.e}%` }} /></span><em>{t('Écart de points')} · {r.d > 0 ? '+' : ''}{r.d}/{t('match')} · {r.e}</em>
         </div>
-        <small className="muted">{t('Résultats officiels du championnat (pas les coupes). Mise à jour deux fois par jour.')}</small>
+        <small className="muted">{r.u ? t('Mini-basket : pas de classement officiel, donc classement interne BeHoop calculé à partir des scores des matchs (pas les coupes). Mise à jour deux fois par jour.') : t('Résultats officiels du championnat (pas les coupes). Mise à jour deux fois par jour.')}</small>
       </div>
     </section>
   );

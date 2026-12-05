@@ -2587,4 +2587,5 @@ export const EN: Record<string, string> = {
   "Écart de points": "Point differential",
   "match": "game",
   "Résultats officiels du championnat (pas les coupes). Mise à jour deux fois par jour.": "Official league results (not cups). Updated twice a day.",
+  "Mini-basket : pas de classement officiel, donc classement interne BeHoop calculé à partir des scores des matchs (pas les coupes). Mise à jour deux fois par jour.": "Mini-basketball: no official standings, so an internal BeHoop ranking calculated from game scores (not cups). Updated twice a day.",
 };

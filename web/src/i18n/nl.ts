@@ -2587,4 +2587,5 @@ export const NL: Record<string, string> = {
   "Écart de points": "Puntenverschil",
   "match": "wedstrijd",
   "Résultats officiels du championnat (pas les coupes). Mise à jour deux fois par jour.": "Officiële competitieresultaten (geen bekers). Twee keer per dag bijgewerkt.",
+  "Mini-basket : pas de classement officiel, donc classement interne BeHoop calculé à partir des scores des matchs (pas les coupes). Mise à jour deux fois par jour.": "Minibasket: geen officiële rangschikking, dus interne BeHoop-rangschikking berekend op basis van de wedstrijdscores (geen bekers). Twee keer per dag bijgewerkt.",
 };
