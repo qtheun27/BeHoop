@@ -1,6 +1,6 @@
 // Espace Club › Équipe › Stats : les joueurs de l'équipe en cartes (chiffres clés, forme, jauges forces / à travailler)
 // ou en tableau triable (par numéro par défaut, comme un fichier Excel ; clic sur une colonne pour trier).
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { t } from '../lib/i18n';
 import { reb, type Line, type LiveStats } from '../lib/stats';
 import type * as A from './api';
@@ -173,9 +173,21 @@ export function Spark({ v }: { v: number[] }) {
     <circle cx={(v.length - 1) * step} cy={h - 2 - (v[v.length - 1] / max) * (h - 4)} r="2.5" fill="currentColor" /></svg>;
 }
 
-/** Note sur 100 : pastille aux couleurs du niveau (bronze, argent, or, élite) */
+/** Note sur 100 : anneau (comme le tableau de bord), rempli jusqu'à la note, en dégradé selon le niveau */
+const OVR_GRAD: Record<string, [string, string]> = { bronze: ['#ffb347', '#ff5f6d'], silver: ['#4facfe', '#2f54ff'], gold: ['#43e97b', '#12a150'], elite: ['#8e5cff', '#ff4fd8'] };
 export function Ovr({ v, small, label = 'Note' }: { v: number; small?: boolean; label?: string }) {
-  return <span className={`ovr ${tier(v)}${small ? ' sm' : ''}`} title={t('Note globale sur 100')}><b>{v}</b>{!small && <small>{t(label)}</small>}</span>;
+  const id = useId(), size = small ? 38 : 58, w = small ? 4 : 6, r = size / 2 - w / 2 - 1, c = 2 * Math.PI * r, m = size / 2, [c1, c2] = OVR_GRAD[tier(v)];
+  return (
+    <span className={`ovr${small ? ' sm' : ''}`} title={`${t('Note globale sur 100')} : ${v}`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c1} /><stop offset="1" stopColor={c2} /></linearGradient></defs>
+        <circle cx={m} cy={m} r={r} fill="none" stroke="var(--fill, rgba(127,127,127,.15))" strokeWidth={w} />
+        <circle cx={m} cy={m} r={r} fill="none" stroke={`url(#${id})`} strokeWidth={w} strokeLinecap="round"
+          strokeDasharray={`${((Math.max(2, v) / 100) * c).toFixed(1)} ${c.toFixed(1)}`} transform={`rotate(-90 ${m} ${m})`} />
+      </svg>
+      <span className="ovr-in"><b style={{ backgroundImage: `linear-gradient(135deg, ${c1}, ${c2})` }}>{v}</b>{!small && <small>{t(label)}</small>}</span>
+    </span>
+  );
 }
 /** Explication de la note des joueurs (affichée sous les cartes et le tableau) */
 function RatingNote({ r }: { r: PlayerRating }) {
