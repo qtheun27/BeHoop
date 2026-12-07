@@ -3,4 +3,13 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Club Sportiv Rapid Bucuresti
 X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-30500135410-30000285533@behoop.be
+DTSTAMP:20261207T181259Z
+DTSTART;TZID=Europe/Brussels:20270113T183000
+DTEND;TZID=Europe/Brussels:20270113T203000
+SUMMARY:Club Sportiv Rapid Bucuresti – TTT Riga
+LOCATION:Rapid Polyvalent Hall\, Bucharest\, Romania
+DESCRIPTION:EuroCup Women
+END:VEVENT
 END:VCALENDAR

@@ -3,4 +3,13 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Athinaikos Qualco
 X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-30500135437-30000285531@behoop.be
+DTSTAMP:20261207T181259Z
+DTSTART;TZID=Europe/Brussels:20270114T190000
+DTEND;TZID=Europe/Brussels:20270114T210000
+SUMMARY:Athinaikos Qualco – Landerneau Bretagne Basket
+LOCATION:Ergani Indoor Hall\, Vyronas\, Greece
+DESCRIPTION:EuroCup Women
+END:VEVENT
 END:VCALENDAR

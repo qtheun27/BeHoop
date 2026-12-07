@@ -1,0 +1,51 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:Molenbeek Rebels Basketball G08 B
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-11614849049-14246304561@behoop.be
+DTSTAMP:20261207T180917Z
+DTSTART;TZID=Europe/Brussels:20261213T091000
+DTEND;TZID=Europe/Brussels:20261213T111000
+SUMMARY:BC Machelen-Diegem G08 B – Molenbeek Rebels Basketball G08 B
+LOCATION:Sporthal Heirbaan Machelen\, Heirbaan 10\, 1830 Machelen
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 04 MACHELEN
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10460695005-14246304561@behoop.be
+DTSTAMP:20261207T180917Z
+DTSTART;TZID=Europe/Brussels:20261213T094000
+DTEND;TZID=Europe/Brussels:20261213T114000
+SUMMARY:Molenbeek Rebels Basketball G08 B – Merchtem Eagles G08 B
+LOCATION:Sporthal Heirbaan Machelen\, Heirbaan 10\, 1830 Machelen
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 04 MACHELEN
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10810906433-14246304561@behoop.be
+DTSTAMP:20261207T180917Z
+DTSTART;TZID=Europe/Brussels:20261213T100000
+DTEND;TZID=Europe/Brussels:20261213T120000
+SUMMARY:Molenbeek Rebels Basketball G08 A – Molenbeek Rebels Basketball G08 B
+LOCATION:Sporthal Heirbaan Machelen\, Heirbaan 10\, 1830 Machelen
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 04 MACHELEN
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10576461052-14246304561@behoop.be
+DTSTAMP:20261207T180917Z
+DTSTART;TZID=Europe/Brussels:20261213T104500
+DTEND;TZID=Europe/Brussels:20261213T124500
+SUMMARY:De Rode Leeuwen G08 C – Molenbeek Rebels Basketball G08 B
+LOCATION:Sporthal Heirbaan Machelen\, Heirbaan 10\, 1830 Machelen
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 04 MACHELEN
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10641997410-14246304561@behoop.be
+DTSTAMP:20261207T180917Z
+DTSTART;TZID=Europe/Brussels:20261213T110500
+DTEND;TZID=Europe/Brussels:20261213T130500
+SUMMARY:BBC Putte G08 A – Molenbeek Rebels Basketball G08 B
+LOCATION:Sporthal Heirbaan Machelen\, Heirbaan 10\, 1830 Machelen
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 04 MACHELEN
+END:VEVENT
+END:VCALENDAR

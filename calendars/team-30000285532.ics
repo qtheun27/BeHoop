@@ -3,4 +3,13 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Kangoeroes Basket Mechelen
 X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-30500135408-30000285532@behoop.be
+DTSTAMP:20261207T181259Z
+DTSTART;TZID=Europe/Brussels:20270114T203000
+DTEND;TZID=Europe/Brussels:20270114T223000
+SUMMARY:Kangoeroes Basket Mechelen – Maccabi Bnot Ashdod
+LOCATION:Sport- & Recreatiedomein De Nekker\, Mechelen\, Belgium
+DESCRIPTION:EuroCup Women
+END:VEVENT
 END:VCALENDAR

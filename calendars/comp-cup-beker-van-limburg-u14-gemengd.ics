@@ -5,7 +5,7 @@ X-WR-CALNAME:Beker van Limburg U14 Gemengd
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-14104807011-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261107T110000
 DTEND;TZID=Europe/Brussels:20261107T130000
 SUMMARY:Basket Lummen G14 B – Koninklijke BBC Union Leopoldsburg G14 A (87-35)
@@ -14,7 +14,7 @@ DESCRIPTION:Beker van Limburg U14 Gemengd 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14155139868-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261107T120000
 DTEND;TZID=Europe/Brussels:20261107T140000
 SUMMARY:Basket Houthalen G14 A – Basket Peer G14 B (72-39)
@@ -23,7 +23,7 @@ DESCRIPTION:Beker van Limburg U14 Gemengd 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14121584630-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261107T140000
 DTEND;TZID=Europe/Brussels:20261107T160000
 SUMMARY:Cosmo Genk BBC G14 A – BBC Croonen Lommel G14 B (70-61)
@@ -32,7 +32,7 @@ DESCRIPTION:Beker van Limburg U14 Gemengd 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14138362249-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261107T143000
 DTEND;TZID=Europe/Brussels:20261107T163000
 SUMMARY:BBC As G14 A – The Valley Basketball Maaseik G14 A (65-60)
@@ -41,16 +41,16 @@ DESCRIPTION:Beker van Limburg U14 Gemengd 1/16 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11305558551-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261205T130000
 DTEND;TZID=Europe/Brussels:20261205T150000
-SUMMARY:Bree Basket G14 A – Hasselt BT G14 B
+SUMMARY:Bree Basket G14 A – Hasselt BT G14 B (72-76)
 LOCATION:Olympia Bree\, Sportlaan 6\, 3960 Bree
 DESCRIPTION:Beker van Limburg U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11339113789-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261219T111500
 DTEND;TZID=Europe/Brussels:20261219T131500
 SUMMARY:BBC As G14 A – Orly Hasselt G14 A
@@ -59,7 +59,7 @@ DESCRIPTION:Beker van Limburg U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11104227123-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261219T140000
 DTEND;TZID=Europe/Brussels:20261219T160000
 SUMMARY:Cosmo Genk BBC G14 A – Basket Zonhoven G14 A
@@ -68,7 +68,7 @@ DESCRIPTION:Beker van Limburg U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11255225694-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261219T160000
 DTEND;TZID=Europe/Brussels:20261219T180000
 SUMMARY:Stevoort BBC G14 B – BasKet Tongeren G14 A
@@ -76,8 +76,17 @@ LOCATION:Sporthal Mariaburcht\, Hofbeemdenstraat\, 3512 Stevoort
 DESCRIPTION:Beker van Limburg U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
+UID:bh-11288780932-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
+DTSTAMP:20261207T181659Z
+DTSTART;TZID=Europe/Brussels:20261220T103000
+DTEND;TZID=Europe/Brussels:20261220T123000
+SUMMARY:Basket Houthalen G14 A – B.C. Gems Diepenbeek G14 A
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:Beker van Limburg U14 Gemengd 1/8 Finale
+END:VEVENT
+BEGIN:VEVENT
 UID:bh-11272003313-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261220T110000
 DTEND;TZID=Europe/Brussels:20261220T130000
 SUMMARY:Basket Lummen G14 B – Kon Sint-Truidense Basketbal (KSTBB) G14 A
@@ -86,7 +95,7 @@ DESCRIPTION:Beker van Limburg U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11221670456-comp-cup-beker-van-limburg-u14-gemengd@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261220T160000
 DTEND;TZID=Europe/Brussels:20261220T180000
 SUMMARY:BBC Optima Tessenderlo G14 B – Hades Kiewit BBC G14 A
