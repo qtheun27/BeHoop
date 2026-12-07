@@ -519,6 +519,14 @@ test('Constats tirés des stats : équipe, joueur et match (staff seulement)', a
   await page.getByRole('tab', { name: 'Joueurs' }).click();
   await page.locator('.pcard', { hasText: 'Léo' }).click();
   await expect(page.locator('.insights li').first()).toBeVisible({ timeout: 15_000 });
+  // Le coach peut partager aux parents (message relu avant l'envoi) ou préparer un Hoop Camp sur mesure
+  await page.getByRole('button', { name: 'Partager aux parents' }).click();
+  await expect(page.getByText('Message privé aux parents de Léo (jamais au joueur).', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Message')).toHaveValue(/Voici quelques constats sur Léo/);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Hoop Camp sur mesure' }).click();
+  await expect(page.getByLabel('Nom affiché aux joueurs')).toHaveValue('Sur mesure pour Léo');
+  await page.getByRole('button', { name: 'Fermer' }).click();
   await page.goto('/app/#/espace/stats/6357-465476'); await ready(page);
   await expect(page.locator('.insights', { hasText: 'Constats du match' }).locator('li').first()).toBeVisible({ timeout: 15_000 });
 });

@@ -3,12 +3,13 @@
 // Fonctions pures (ops/test/insights.test.ts). Les textes sont des clés de traduction (note) avec leurs valeurs (v).
 import { boxScore, emptyLine, forPct, noAttempts, reb, shotsKnown, type Line, type LiveStats, type RosterPlayer } from '../lib/stats';
 import { TH0, type Th } from './thresholds';
+import type { Goal } from '../hoopcamp/types';
 
 export type Level = 'fort' | 'attention' | 'info';
 export interface Insight {
   level: Level; note: string; v?: Record<string, string | number>;
   /** valeurs à traduire elles aussi (libellés) */ tv?: string[];
-  /** exercice Hoop Camp proposé */ ex?: string;
+  /** exercice Hoop Camp proposé et accent du programme sur mesure */ ex?: string; goal?: Goal;
   /** priorité d'affichage */ score: number;
 }
 /** Exercices Hoop Camp proposés (identifiants vérifiés par le test) */
@@ -77,17 +78,17 @@ function shooting(sh: Line, th: Th, min: number, team: boolean): Insight[] {
   const out: Insight[] = [];
   if (sh.a1 >= min) {
     const p = pc(sh.m1, sh.a1);
-    if (p < th.p1[1]) out.push({ level: 'attention', note: 'Lancers francs : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m1, a: sh.a1, s: th.p1[1] }, ex: team ? 'tir-lancers-francs' : 'mec-lf-routine', score: 60 });
+    if (p < th.p1[1]) out.push({ level: 'attention', note: 'Lancers francs : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m1, a: sh.a1, s: th.p1[1] }, ex: team ? 'tir-lancers-francs' : 'mec-lf-routine', goal: 'tir', score: 60 });
     else if (p >= th.p1[0]) out.push({ level: 'fort', note: 'Fiable aux lancers francs : {p} % ({m}/{a}).', v: { p, m: sh.m1, a: sh.a1 }, score: 45 });
   }
   if (sh.a3 >= min) {
     const p = pc(sh.m3, sh.a3);
     if (p >= th.p3[0]) out.push({ level: 'fort', note: 'Belle adresse à 3 pts : {p} % ({m}/{a}).', v: { p, m: sh.m3, a: sh.a3 }, score: 50 });
-    else if (p < th.p3[1] && sh.a3 >= min * 1.5) out.push({ level: 'attention', note: 'Tirs à 3 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m3, a: sh.a3, s: th.p3[1] }, ex: 'tir-trois-points', score: 40 });
+    else if (p < th.p3[1] && sh.a3 >= min * 1.5) out.push({ level: 'attention', note: 'Tirs à 3 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m3, a: sh.a3, s: th.p3[1] }, ex: 'tir-trois-points', goal: 'tir', score: 40 });
   }
   if (sh.a2 >= min * 1.5) {
     const p = pc(sh.m2, sh.a2);
-    if (p < th.p2[1]) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[1] }, ex: 'tir-mikan-tir', score: 55 });
+    if (p < th.p2[1]) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[1] }, ex: 'tir-mikan-tir', goal: 'finition', score: 55 });
     else if (p >= th.p2[0]) out.push({ level: 'fort', note: 'Belle adresse à 2 pts : {p} % ({m}/{a}).', v: { p, m: sh.m2, a: sh.a2 }, score: 40 });
   }
   return out;
@@ -133,10 +134,10 @@ export function playerInsights(games: G[], mates: Map<string, { gp: number; tot:
   }
   // Fautes
   const f = tot.f / n, f4 = games.filter((g) => g.l.f >= 4).length;
-  if (f >= 3 && f4 >= 2) out.push({ level: 'attention', note: 'Fautes : {a} par match, et 4 ou plus dans {n} matchs sur {g}.', v: { a: r1(f), n: f4, g: n }, ex: 'def-position', score: 62 });
+  if (f >= 3 && f4 >= 2) out.push({ level: 'attention', note: 'Fautes : {a} par match, et 4 ou plus dans {n} matchs sur {g}.', v: { a: r1(f), n: f4, g: n }, ex: 'def-position', goal: 'defense', score: 62 });
   // Balles perdues / passes
   const bp = tot.bp / n, pd = tot.pd / n;
-  if (bp >= 2 && bp >= pd * 1.5) out.push({ level: 'attention', note: 'Plus de balles perdues ({b}) que de passes décisives ({p}) par match.', v: { b: r1(bp), p: r1(pd) }, ex: 'dri-petit-espace', score: 58 });
+  if (bp >= 2 && bp >= pd * 1.5) out.push({ level: 'attention', note: 'Plus de balles perdues ({b}) que de passes décisives ({p}) par match.', v: { b: r1(bp), p: r1(pd) }, ex: 'dri-petit-espace', goal: 'dribble', score: 58 });
   else if (pd >= 2.5 && pd >= bp * 2) out.push({ level: 'fort', note: 'Passes fiables : {p} passes décisives pour {b} balle(s) perdue(s) par match.', v: { p: r1(pd), b: r1(bp) }, score: 60 });
   if (tot.in / n >= 2) out.push({ level: 'fort', note: 'Défense active : {n} interceptions par match.', v: { n: r1(tot.in / n) }, score: 55 });
   if (tot.ro / n >= 2) out.push({ level: 'fort', note: 'Va chercher les rebonds offensifs : {n} par match.', v: { n: r1(tot.ro / n) }, score: 52 });
@@ -194,7 +195,7 @@ export function teamInsights(sheets: LiveStats[], o: { th?: Th; results?: Map<nu
     else if (a1 - a2 >= 4) out.push({ level: 'attention', note: 'Moins de points récemment : {b} par match sur les {n} derniers matchs, contre {a} sur les premiers.', v: { a: r1(a1), b: r1(a2), n: n - h }, score: 70 });
   }
   const bp = tot.bp / n, pd = tot.pd / n;
-  if (bp >= 10 && bp >= pd * 2) out.push({ level: 'attention', note: 'Balles perdues : {b} par match, pour {p} passes décisives.', v: { b: r1(bp), p: r1(pd) }, ex: 'pas-dribble-passe', score: 65 });
+  if (bp >= 10 && bp >= pd * 2) out.push({ level: 'attention', note: 'Balles perdues : {b} par match, pour {p} passes décisives.', v: { b: r1(bp), p: r1(pd) }, ex: 'pas-dribble-passe', goal: 'passe', score: 65 });
   out.push(...shooting(sh, th, 20, true));
   return sortI(out);
 }
@@ -228,4 +229,10 @@ export function matchInsights(st: LiveStats, others: LiveStats[], keyOf: (p: Ros
   const q = quarters(st.ev);
   if (q && q.some((x) => x > 0)) { const i = q.indexOf(Math.max(...q)); out.push({ level: 'info', note: 'Meilleur quart-temps du match : le {q} ({n} pts).', v: { q: qLabel(i + 1), n: q[i] }, tv: ['q'], score: 30 }); }
   return sortI(out).slice(0, 6);
+}
+
+/** Hoop Camp sur mesure à partir des points à travailler : accents et exercices mis en avant (le coach relit avant d'envoyer) */
+export function campPlan(items: Insight[]): { goals: Goal[]; focus: string[] } {
+  const todo = items.filter((x) => x.level === 'attention');
+  return { goals: [...new Set(todo.map((x) => x.goal).filter((g): g is Goal => !!g))], focus: [...new Set(todo.map((x) => x.ex).filter((e): e is string => !!e))] };
 }

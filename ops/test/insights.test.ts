@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BY_ID } from '../../web/src/hoopcamp/library';
-import { EX_NAME, matchInsights, playerGames, playerInsights, teamInsights } from '../../web/src/club/insights';
+import { campPlan, EX_NAME, matchInsights, playerGames, playerInsights, teamInsights } from '../../web/src/club/insights';
 import { emptyLine, type LiveStats, type StatEvent } from '../../web/src/lib/stats';
 
 const roster = [{ k: 'a', n: '4', name: 'Léo' }, { k: 'b', n: '7', name: 'Noah' }, { k: 'c', n: '9', name: 'Tom' }, { k: 'd', n: '11', name: 'Adam' }, { k: 'e', n: '13', name: 'Hugo' }];
@@ -39,6 +39,8 @@ describe('constats', () => {
     const lf = ins.find((x) => x.note.startsWith('Lancers francs'))!;
     expect(lf.v).toEqual({ p: 33, m: 6, a: 18, s: 50 });
     expect(lf.ex).toBe('mec-lf-routine');
+    // Hoop Camp sur mesure : accents et exercices des points à travailler
+    expect(campPlan(ins)).toEqual({ goals: ['tir'], focus: ['mec-lf-routine'] });
   });
 
   it('joueur : meilleur de l’équipe seulement s’il dépasse tous les autres (au moins 4 comparés)', () => {

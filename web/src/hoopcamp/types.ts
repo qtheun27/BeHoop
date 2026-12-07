@@ -162,6 +162,8 @@ export interface Program {
   games?: boolean;
   /** Sans panier, même si le joueur en a un */
   noBasket?: boolean;
+  /** Exercices mis en avant par le coach (axes de travail tirés des stats) : proposés plus souvent, s'ils conviennent au joueur */
+  focus?: string[];
 }
 
 /** Un exercice dans la séance du jour */

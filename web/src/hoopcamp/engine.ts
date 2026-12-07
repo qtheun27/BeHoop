@@ -152,6 +152,7 @@ export function generate(inp: GenInput): Session {
     if (s < 0) return s;
     let k = 1 + 0.5 * e.goals.filter((g) => goals.has(g)).length + ((prog.weights?.[e.family] ?? 1) - 1);
     if (e.weakHand && goals.has('main_faible')) k += 0.8;
+    if (prog.focus?.includes(e.id)) k += 2;
     if (e.game && (prog.games || small)) k += 0.6;
     if (prevSet.has(e.id) && !(c && c.due <= date)) k *= 0.4;
     k *= 0.55 ** (famUsed.get(e.family) ?? 0);

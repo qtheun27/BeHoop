@@ -96,6 +96,14 @@ describe('générateur', () => {
       expect(new Set(s.items.map((i) => i.ex)).size).toBe(s.items.length);
     }
   });
+  it('programme sur mesure : les exercices mis en avant par le coach reviennent plus souvent', () => {
+    const p = { ...base, basket: 'panier' as const };
+    const focus = ['mec-lf-routine', 'dri-petit-espace'];
+    const count = (prog: typeof PROGRAMS[number]) => { let n = 0; let d = '2026-10-26'; for (let i = 0; i < 14; i++, d = addDays(d, 1)) n += generate({ profile: p, program: prog, history: {}, date: d, library: EXERCISES }).items.filter((x) => focus.includes(x.ex)).length; return n; };
+    const prog = program('camp-1')!;
+    expect(count({ ...prog, focus })).toBeGreaterThan(count(prog));
+    expect(count({ ...prog, focus })).toBeGreaterThanOrEqual(7);
+  });
   it('sans panier : aucun exercice de panier, mais du tir mécanique ludique', () => {
     const p = { ...base, basket: 'aucun' as const };
     const s = generate({ profile: p, program: program('shooteur')!, history: {}, date: '2026-10-26', library: EXERCISES });

@@ -199,23 +199,27 @@ function AssignCard({ a, players, days, canEdit, reload }: { a: A.Assign; player
   );
 }
 
-function SendSheet({ teamId, players, onClose, onSent }: { teamId: string; players: A.Player[]; onClose: () => void; onSent: () => void }) {
+/** init : programme sur mesure préparé à partir des constats des stats (joueur, accents, exercices mis en avant) */
+export function SendSheet({ teamId, players, onClose, onSent, init }: { teamId: string; players: A.Player[]; onClose: () => void; onSent: () => void; init?: { who: string[]; goals: Goal[]; focus: string[]; title: string } }) {
   const s = useSession();
   const k = useClub();
-  const [base, setBase] = useState(PROGRAMS[0]);
-  const [title, setTitle] = useState(PROGRAMS[0].name);
+  // Sur mesure : le programme dont les accents ressemblent le plus aux points à travailler
+  const start0 = init ? [...PROGRAMS].filter((p) => p.id !== 'libre' && p.days).sort((a, b) => b.goals.filter((g) => init.goals.includes(g)).length - a.goals.filter((g) => init.goals.includes(g)).length)[0] : PROGRAMS[0];
+  const [base, setBase] = useState(start0);
+  const [title, setTitle] = useState(init?.title ?? start0.name);
   const [start, setStart] = useState(today());
-  const [end, setEnd] = useState(addDays(today(), PROGRAMS[0].days - 1));
-  const [goals, setGoals] = useState<Goal[]>(PROGRAMS[0].goals);
+  const [end, setEnd] = useState(addDays(today(), (init ? 21 : start0.days) - 1));
+  const [goals, setGoals] = useState<Goal[]>(init?.goals.length ? init.goals : start0.goals);
+  const [focus, setFocus] = useState<string[]>(init?.focus ?? []);
   const [minutes, setMinutes] = useState<0 | 15 | 30 | 45 | 60>(0);
-  const [who, setWho] = useState<string[]>([]);
+  const [who, setWho] = useState<string[]>(init?.who ?? []);
   const [ranking, setRanking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const pick = (p: Program) => { setBase(p); setTitle(p.name); setGoals(p.goals); setEnd(p.days ? addDays(start, p.days - 1) : ''); };
+  const pick = (p: Program) => { setBase(p); if (!init) { setTitle(p.name); setGoals(p.goals); setEnd(p.days ? addDays(start, p.days - 1) : ''); } };
   const go = async () => {
     setBusy(true);
     try {
-      const custom: Program = { ...base, name: title.trim() || base.name, goals, days: end ? Math.max(1, Math.round((Date.parse(end) - Date.parse(start)) / 864e5) + 1) : 0, ...(minutes ? { minutes } : {}) };
+      const custom: Program = { ...base, name: title.trim() || base.name, goals, days: end ? Math.max(1, Math.round((Date.parse(end) - Date.parse(start)) / 864e5) + 1) : 0, ...(minutes ? { minutes } : {}), ...(focus.length ? { focus } : {}) };
       const ref = await A.createAssign({ club_id: k.me!.club_id, team_id: teamId, title: custom.name, program: custom, start, end: end || null, player_ids: who, ranking, created_by: s.user!.uid });
       const targets = players.filter((p) => !who.length || who.includes(p.id));
       for (const p of targets) await A.sendProgram(p.id, { id: base.id, name: custom.name, start, end: end || null, from: 'coach', by: s.user!.uid, assign: ref.id, custom }).catch(() => {});
@@ -233,6 +237,11 @@ function SendSheet({ teamId, players, onClose, onSent }: { teamId: string; playe
           <label className="lbl">{t('Fin')}<input className="field" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label></div>
         <h3 className="group-title">{t('Accents')}</h3>
         <div className="chips wrap">{GOALS.map((g) => <button key={g} className={`chip${goals.includes(g) ? ' on' : ''}`} onClick={() => setGoals(goals.includes(g) ? goals.filter((x) => x !== g) : [...goals, g])}>{t(GOAL_FR[g])}</button>)}</div>
+        {focus.length > 0 && <>
+          <h3 className="group-title">{t('Exercices mis en avant')}</h3>
+          <div className="chips wrap">{focus.map((id) => <button key={id} className="chip on" aria-label={t('Retirer')} onClick={() => setFocus(focus.filter((x) => x !== id))}>{BY_ID.get(id)?.name ?? id} ✕</button>)}</div>
+          <p className="hint">{t('Tirés des constats des stats : proposés plus souvent dans les séances, s’ils conviennent à l’âge et au matériel du joueur.')}</p>
+        </>}
         <h3 className="group-title">{t('Temps par jour')}</h3>
         <div className="chips wrap">{([0, 15, 30, 45, 60] as const).map((m) => <button key={m} className={`chip${minutes === m ? ' on' : ''}`} onClick={() => setMinutes(m)}>{m ? `${m} min` : t('Au choix du joueur')}</button>)}</div>
         <h3 className="group-title">{t('Pour qui ?')}</h3>

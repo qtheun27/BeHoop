@@ -23,6 +23,7 @@ import { PlayerCardNba } from './StatBoard';
 import { TH0, thOf, type Th } from './thresholds';
 import { IdentityCard } from './IdentityCard';
 import { InsightList } from './InsightList';
+import { InsightActions } from './InsightShare';
 import { playerGames, playerInsights, teamInsights } from './insights';
 import { Observations } from './Observations';
 import { photoOf, photosOf } from './identity';
@@ -426,7 +427,8 @@ export function PlayerCard({ pid }: { pid: string }) {
         })()}
         {(() => {
           const sh = st.data!.sheets.filter((x) => inScope(x, scope));
-          return <InsightList items={playerInsights(playerGames(sh, pid, (x) => pidOf(x, st.data!.roster)), seasonByPlayer(sh, st.data!.roster), pid, th)} />;
+          const items = playerInsights(playerGames(sh, pid, (x) => pidOf(x, st.data!.roster)), seasonByPlayer(sh, st.data!.roster), pid, th);
+          return <><InsightList items={items} />{k.canEdit(teamId) && <InsightActions pl={pl} items={items} teamId={teamId} />}</>;
         })()}
         {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
         <h3 className="group-title mt">{t('Match par match')}</h3>
