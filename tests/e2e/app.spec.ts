@@ -503,6 +503,24 @@ test('Notes sur 100 : jamais dans BeHoop (parent)', async ({ page }) => {
   await page.goto('/app/#/stats-saison/51656'); await ready(page);
   await expect(page.getByRole('tab', { name: 'Léo' })).toBeVisible();
   await expect(page.locator('.ovr')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'L’équipe' }).click();
+  await expect(page.getByText('Pts / match')).toBeVisible();
+  await expect(page.locator('.insights')).toHaveCount(0);
+});
+
+test('Constats tirés des stats : équipe, joueur et match (staff seulement)', async ({ page }) => {
+  // Un autre test rouvre une feuille (« Modifier la feuille ») : les 3 feuilles de démo, terminées
+  const { admin } = await import('../../ops/lib/admin');
+  for (const g of [465464, 465552, 465476]) await admin().db.doc(`liveStats/${g}_51656`).update({ status: 'final' });
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/equipe/51656'); await ready(page);
+  await page.getByRole('tab', { name: 'Collectif' }).click();
+  await expect(page.locator('.insights', { hasText: 'Constats de l’équipe' }).locator('li').first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('tab', { name: 'Joueurs' }).click();
+  await page.locator('.pcard', { hasText: 'Léo' }).click();
+  await expect(page.locator('.insights li').first()).toBeVisible({ timeout: 15_000 });
+  await page.goto('/app/#/espace/stats/6357-465476'); await ready(page);
+  await expect(page.locator('.insights', { hasText: 'Constats du match' }).locator('li').first()).toBeVisible({ timeout: 15_000 });
 });
 
 test('Surclassé : fiche dans une autre équipe du club, toujours dans les stats U14 avec la pastille de sa catégorie', async ({ page }) => {

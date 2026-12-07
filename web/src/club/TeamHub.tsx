@@ -22,6 +22,8 @@ import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
 import { PlayerCardNba } from './StatBoard';
 import { TH0, thOf, type Th } from './thresholds';
 import { IdentityCard } from './IdentityCard';
+import { InsightList } from './InsightList';
+import { playerGames, playerInsights, teamInsights } from './insights';
 import { Observations } from './Observations';
 import { photoOf, photosOf } from './identity';
 import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
@@ -220,6 +222,16 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
   const cat = k.team(teamId)?.cat;
   const ratings = useAsync(() => (staff ? playerRatings(all, roster, cat) : Promise.resolve(undefined)), [all, roster, cat, staff]);
   const tr = useAsync(() => (staff ? teamRating(teamId) : Promise.resolve(null)), [teamId, staff]);
+  // Constats de l'équipe : feuilles terminées, résultats officiels (clés des victoires, série de victoires)
+  const teamIns = useMemo(() => {
+    if (!staff) return [];
+    const res = new Map<number, { us: number; them: number }>();
+    for (const g of played) { const home = String(g.h) === teamId; res.set(g.id, { us: (home ? g.hs : g.as)!, them: (home ? g.as : g.hs)! }); }
+    let streak = 0;
+    for (const g of [...played].sort((a, b) => b.d.localeCompare(a.d))) { const r = res.get(g.id)!; if (r.us > r.them) streak++; else break; }
+    const name = new Map(players.map((p) => [p.id, playerName(p)]));
+    return teamInsights(sheets, { th, results: res, streak, keyOf: (p) => pidOf(p, roster), who: (k) => name.get(k) ?? k });
+  }, [staff, sheets, played.length, roster, players, th, teamId]); // eslint-disable-line react-hooks/exhaustive-deps
   const seg = <div className="seg mini" role="tablist">
         <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
         <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>;
@@ -242,6 +254,7 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
       {scopeUi}
       {tr.data && <TeamRatingCard r={tr.data} cat={cat} />}
       <TeamDash sheets={sheets} record={record} th={th} />
+      {staff && <InsightList items={teamIns} title="Constats de l’équipe" />}
       {rows.length > 0 && <>
         <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
         <StatBoard mode="tableau" rows={board} ratings={ratings.data ?? undefined} per={per} th={th} left={seg} />
@@ -410,6 +423,10 @@ export function PlayerCard({ pid }: { pid: string }) {
           const rows = boardRows(mates.data ?? [pl], seasonByPlayer(st.data!.sheets.filter((x) => inScope(x, scope)), st.data!.roster), st.data!.sheets, st.data!.roster, (id) => k.team(id)?.cat);
           const me = rows.find((x) => x.pid === pid);
           return me ? <div className="pcards one"><PlayerCardNba r={me} all={rows} per={per} th={th} photo={photo.data ?? undefined} /></div> : null;
+        })()}
+        {(() => {
+          const sh = st.data!.sheets.filter((x) => inScope(x, scope));
+          return <InsightList items={playerInsights(playerGames(sh, pid, (x) => pidOf(x, st.data!.roster)), seasonByPlayer(sh, st.data!.roster), pid, th)} />;
         })()}
         {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
         <h3 className="group-title mt">{t('Match par match')}</h3>

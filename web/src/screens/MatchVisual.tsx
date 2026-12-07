@@ -3,7 +3,9 @@
 import { t } from '../lib/i18n';
 import { boxScore, efficiency, reb, shotsKnown, type LiveStats } from '../lib/stats';
 import { useAsync } from '../ui/kit';
-import { teamSheets, teamTotals, teamSettingsOf } from '../club/teamStats';
+import { teamSheets, teamTotals, teamSettingsOf, teamRosterDoc, pidOf } from '../club/teamStats';
+import { matchInsights } from '../club/insights';
+import { InsightList } from '../club/InsightList';
 import { TH0, pctLevel } from '../club/thresholds';
 import { Ring } from '../ui/Ring';
 
@@ -16,8 +18,11 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
   // Moyenne de la saison (autres matchs terminés de l'équipe), pour comparer
   const season = useAsync(async () => {
     if (!staff) return null;
-    const others = (await teamSheets(String(st.teamId)).catch(() => [])).filter((x) => x.status === 'final' && x.gameId !== st.gameId && !!x.friendly === !!st.friendly);
-    return others.length >= 2 ? teamTotals(others) : null;
+    const [all, roster] = await Promise.all([teamSheets(String(st.teamId)).catch(() => []), teamRosterDoc(String(st.teamId)).catch(() => null)]);
+    const others = all.filter((x) => x.status === 'final' && x.gameId !== st.gameId && !!x.friendly === !!st.friendly);
+    // Constats du match (records, premières) : comparés à tous les autres matchs terminés de l'équipe
+    const ins = roster ? matchInsights(st, all, (p) => pidOf(p, roster), who) : [];
+    return { avg: others.length >= 2 ? teamTotals(others) : null, ins };
   }, [st.teamId, st.gameId, staff]);
   const th = useAsync(() => teamSettingsOf(String(st.teamId)).then((x) => x.th).catch(() => TH0), [st.teamId]).data ?? TH0;
   if (!players.length) return null;
@@ -28,7 +33,7 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
   };
   const leaders = [lead((l) => l.pts, 'Points'), lead((l) => reb(l), 'Rebonds'), lead((l) => l.pd, 'Passes'), lead((l) => l.in, 'Interceptions'),
     ...(known ? [lead((l) => efficiency(l), 'Efficacité')] : [])].filter(Boolean) as { label: string; names: string[]; v: number }[];
-  const s = season.data;
+  const s = season.data?.avg;
   const cmp: [string, number, number | null, boolean][] = s ? [['Points', tot.pts, s.tot.pts / s.games, false], ['Rebonds', reb(tot), reb(s.tot) / s.games, false],
     ['Passes', tot.pd, s.tot.pd / s.games, false], ['Interceptions', tot.in, s.tot.in / s.games, false], ['Balles perdues', tot.bp, s.tot.bp / s.games, true], ['Fautes', tot.f, s.tot.f / s.games, true]] : [];
   return (
@@ -46,6 +51,7 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
             {Math.abs(d) < 0.5 ? '=' : `${d > 0 ? '▲' : '▼'} ${r1(Math.abs(d))}`}</span><small className="muted">{t('moy. {n}', { n: r1(avg ?? 0) })}</small></div>;
         })}
       </div>}
+      {!!season.data?.ins.length && <InsightList items={season.data.ins} title="Constats du match" max={6} match />}
     </div>
   );
 }

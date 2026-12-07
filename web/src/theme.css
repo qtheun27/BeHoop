@@ -776,3 +776,13 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .fix-confirm { display: grid; gap: 2px; border-left: 4px solid var(--accent); }
 .stat-table tr.hl td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
 .stat-table tr.hl td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+/* Constats tirés des stats (club/InsightList.tsx) */
+.insights ul { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 10px; }
+.insights li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.insights li svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.insights li.ins-fort svg { color: #1f9d55; }
+.insights li.ins-attention svg { color: #f08c1e; }
+.insights li.ins-info svg { color: var(--accent); }
+.insights .ins-ex { display: block; color: var(--text2); font-size: 12px; margin-top: 2px; }
+.insights > small { display: block; margin-top: 8px; font-size: 12px; }
+.mv .insights { grid-column: 1 / -1; margin: 0; }
