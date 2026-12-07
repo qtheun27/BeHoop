@@ -5,37 +5,37 @@ X-WR-CALNAME:Beker van Vlaanderen Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-12712938873-comp-cup-beker-van-vlaanderen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261205T170000
 DTEND;TZID=Europe/Brussels:20261205T190000
-SUMMARY:Kangoeroes Basket Mechelen DSE B – Basket Houthalen DSE A
+SUMMARY:Kangoeroes Basket Mechelen DSE B – Basket Houthalen DSE A (92-81)
 LOCATION:De Nekker\, Nekkerspoel Borcht 19\, 2800 Mechelen
 DESCRIPTION:Beker van Vlaanderen Dames 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12763271730-comp-cup-beker-van-vlaanderen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261205T193000
 DTEND;TZID=Europe/Brussels:20261205T213000
-SUMMARY:Ford Unicars Avanti Brugge Dames DSE A – Red Vic Wilrijk DSE A
+SUMMARY:Ford Unicars Avanti Brugge Dames DSE A – Red Vic Wilrijk DSE A (68-55)
 LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
 DESCRIPTION:Beker van Vlaanderen Dames 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12729716492-comp-cup-beker-van-vlaanderen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261205T200000
 DTEND;TZID=Europe/Brussels:20261205T220000
-SUMMARY:Partena Professional DBC Okapi Aalst DSE A – Basket Willebroek DSE A
+SUMMARY:Partena Professional DBC Okapi Aalst DSE A – Basket Willebroek DSE A (56-60)
 LOCATION:Forum Aalst\, Albrechtlaan 115\, 9300 Aalst
 DESCRIPTION:Beker van Vlaanderen Dames 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12746494111-comp-cup-beker-van-vlaanderen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261206T170000
 DTEND;TZID=Europe/Brussels:20261206T190000
-SUMMARY:Basket Lummen DSE B – Jumbo Elektrooghe Gembas Knesselare DSE A
+SUMMARY:Basket Lummen DSE B – Jumbo Elektrooghe Gembas Knesselare DSE A (83-62)
 LOCATION:Sportcomplex Vijfsprong\, Sportweg 8\, 3560 Lummen
 DESCRIPTION:Beker van Vlaanderen Dames 1/4 Finale
 END:VEVENT

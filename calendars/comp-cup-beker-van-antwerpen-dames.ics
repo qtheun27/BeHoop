@@ -5,7 +5,7 @@ X-WR-CALNAME:Beker van Antwerpen Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-11471748995-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261203T200000
 DTEND;TZID=Europe/Brussels:20261203T220000
 SUMMARY:Mercurius BBC Hoboken-Berchem DSE A – Aartselaar BBC DSE A (58-74)
@@ -14,7 +14,7 @@ DESCRIPTION:Beker van Antwerpen Dames 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11488526614-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261204T210000
 DTEND;TZID=Europe/Brussels:20261204T230000
 SUMMARY:Antwerp Giants DSE C – Titans Basketball Bonheiden DSE B (74-47)
@@ -23,52 +23,52 @@ DESCRIPTION:Beker van Antwerpen Dames 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11522081852-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261205T170000
 DTEND;TZID=Europe/Brussels:20261205T190000
-SUMMARY:Koninklijke Herentalse BBC DSE A – Aartselaar BBC DSE B
+SUMMARY:Koninklijke Herentalse BBC DSE A – Aartselaar BBC DSE B (85-48)
 LOCATION:Atheneum De Vesten\, Augustijnenlaan 32\, 2200 Herentals
 DESCRIPTION:Beker van Antwerpen Dames 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11555637090-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261205T190000
 DTEND;TZID=Europe/Brussels:20261205T210000
-SUMMARY:Duffel K.B.B.C. DSE A – Guco Lier DSE A
+SUMMARY:Duffel K.B.B.C. DSE A – Guco Lier DSE A (55-44)
 LOCATION:Sporthal Rooienberg\, Rooienberg 58\, 2570 Duffel
 DESCRIPTION:Beker van Antwerpen Dames 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11538859471-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261206T110000
 DTEND;TZID=Europe/Brussels:20261206T130000
-SUMMARY:BC Cobras Schoten-Brasschaat DSE C – Imprenta Kontich Wolves DSE A
+SUMMARY:BC Cobras Schoten-Brasschaat DSE C – Imprenta Kontich Wolves DSE A (55-69)
 LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
 DESCRIPTION:Beker van Antwerpen Dames 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11572414709-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261206T120000
 DTEND;TZID=Europe/Brussels:20261206T140000
-SUMMARY:Antwerp Giants DSE D – BBC Geel DSE A
+SUMMARY:Antwerp Giants DSE D – BBC Geel DSE A (29-106)
 LOCATION:Heylen Vastgoed Basketcampus\, Gasthuishoevestraat 71\, 2170 Antwerpen
 DESCRIPTION:Beker van Antwerpen Dames 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11589192328-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261206T140000
 DTEND;TZID=Europe/Brussels:20261206T160000
-SUMMARY:Fellows Legal Brokers Ekeren BBC DSE A – Basket Willebroek DSE C
+SUMMARY:Fellows Legal Brokers Ekeren BBC DSE A – Basket Willebroek DSE C (35-59)
 LOCATION:Sporthal t Venneke\, Den Geer 19\, 2180 Ekeren
 DESCRIPTION:Beker van Antwerpen Dames 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11505304233-comp-cup-beker-van-antwerpen-dames@behoop.be
-DTSTAMP:20261207T061751Z
+DTSTAMP:20261207T181659Z
 DTSTART;TZID=Europe/Brussels:20261209T210000
 DTEND;TZID=Europe/Brussels:20261209T230000
 SUMMARY:Zuiderkempen Diamonds DSE A – Olicsa Antwerpen DSE A
