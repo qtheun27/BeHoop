@@ -34,12 +34,12 @@ export async function clubContext(k: Club): Promise<string> {
   const [users, inv, games] = await Promise.all([A.usersOf(k.me!.club_id).catch(() => []), A.invitationsOf(k.me!.club_id).catch(() => []), nextGames(k, [], 6)]);
   const n = (r: A.Role) => users.filter((u) => u.role === r).length;
   return [`Club : ${club.name}`,
-    `Équipes (${club.teams.length}, identifiant entre crochets) : ${club.teams.map((tm) => `${tm.name && tm.name !== tm.cat ? `${tm.cat} (${tm.name})` : tm.cat} [${tm.id}]`).join(', ')}`,
+    `Équipes (${club.teams.length}, identifiant entre crochets ; joueurs et stats avec l'outil joueurs_equipe, classements avec competitions_equipe) : ${club.teams.map((tm) => `${tm.name && tm.name !== tm.cat ? `${tm.cat} (${tm.name})` : tm.cat} [${tm.id}]`).join(', ')}`,
     `Comptes dans l'Espace Club : ${n('coach')} coachs, ${n('player')} joueurs, ${n('parent')} parents, ${n('club_admin')} admins ; ${inv.filter((i) => i.status === 'pending').length} invitations en attente`,
     games.length ? `Matchs du club :\n${games.join('\n')}` : ''].filter(Boolean).join('\n');
 }
 
-export async function coachContext(k: Club, teamId: string): Promise<string> {
+export async function coachContext(k: Club, teamId: string, opts?: { nested?: boolean }): Promise<string> {
   const tm = k.team(teamId);
   const [players, sheets, roster, trs, games] = await Promise.all([
     A.playersOfTeam(teamId).catch(() => [] as A.Player[]), teamSheets(teamId).catch(() => []), teamRosterDoc(teamId).catch(() => null),
@@ -47,6 +47,8 @@ export async function coachContext(k: Club, teamId: string): Promise<string> {
   const names = firstNames(players);
   const lines = [`Équipe : ${tm?.cat ?? teamId}${tm?.name && tm.name !== tm.cat ? ` (${tm.name})` : ''} [${teamId}]${k.club ? `, club ${k.club.name}` : ''}`,
     `Joueurs (${players.length}) : ${players.map((p) => names.get(p.id)).join(', ') || 'aucun'}`];
+  const others = (k.club?.teams ?? []).filter((x) => String(x.id) !== String(teamId) && k.canEdit(String(x.id)));
+  if (others.length && !opts?.nested) lines.push(`Autres équipes du club gérées par la personne (identifiant entre crochets ; joueurs et stats avec l'outil joueurs_equipe) : ${others.map((x) => `${x.name && x.name !== x.cat ? `${x.cat} (${x.name})` : x.cat} [${x.id}]`).join(', ')}`);
   if (roster && sheets.length) {
     try {
       // Tous les joueurs des feuilles : fiche de l'équipe, surclassé (fiche d'une autre équipe) ou nom seulement sur la feuille.
@@ -117,9 +119,15 @@ export async function competitionsOf(input: { team_id?: unknown; nom?: unknown }
 }
 
 /** Exécute un outil demandé par Assist (avec les droits de la personne) ; texte renvoyé à Assist */
-export async function runAssistTool(name: string, input: Record<string, unknown>, teamId?: string): Promise<string> {
+export async function runAssistTool(name: string, input: Record<string, unknown>, teamId?: string, k?: Club): Promise<string> {
   try {
     if (name === 'competitions_equipe') return await competitionsOf(input, teamId);
+    if (name === 'joueurs_equipe') {
+      // Mêmes équipes que la carte Assist coach : celles que la personne gère dans l'Espace Club (coach, ou admin du club)
+      const id = String(input.team_id ?? '');
+      if (!k || !k.canEdit(id)) return "Pas d'accès aux joueurs de cette équipe : seulement les équipes que la personne coache ou gère dans l'Espace Club.";
+      return await coachContext(k, id, { nested: true });
+    }
     return 'Outil inconnu.';
   } catch (e) { console.error('Assist : outil', name, e); return 'Données indisponibles pour le moment.'; }
 }

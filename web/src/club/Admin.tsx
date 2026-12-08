@@ -26,7 +26,7 @@ export function AdminSpace() {
         <h2>{k.club?.name ?? clubId}</h2>
         <p>{t('Invite les coachs, les joueurs et les parents. Chacun ne voit que ce qui le concerne.')}</p>
       </section>
-      {!k.preview && <AssistCard mode="club" context={() => clubContext(k)} />}
+      {!k.preview && <AssistCard mode="club" context={() => clubContext(k)} club={k} />}
       <div className="seg work-seg" role="tablist">
         {([['accueil', 'Accueil'], ['membres', 'Membres'], ['joueurs', 'Joueurs'], ['cotisations', 'Cotisations'], ['invitations', 'Inviter']] as const).map(([id, l]) => <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => go(id)}>{t(l)}</button>)}
       </div>

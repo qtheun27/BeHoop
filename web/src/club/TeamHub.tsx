@@ -113,7 +113,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
         <p><a href={`#/equipe/${teamId}`}>{t('Fiche publique de l’équipe (classement, calendrier)')} ›</a></p>
       </section>
       <NextGame teamId={teamId} />
-      {canEdit && !k.preview && <AssistCard key={teamId} mode="coach" teamId={teamId} sub={t('Entraînements, stats et matchs de cette équipe.')} context={() => coachContext(k, teamId)} />}
+      {canEdit && !k.preview && <AssistCard key={teamId} mode="coach" teamId={teamId} sub={t('Entraînements, stats et matchs de cette équipe.')} context={() => coachContext(k, teamId)} club={k} />}
       <div className="seg work-seg" role="tablist">
         {([['joueurs', 'Joueurs'], ['collectif', 'Collectif'], ['matchs', 'Matchs'], ['hoopcamp', 'Hoop Camp']] as const).map(([id, l]) => (
           <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => setTab(id)}>{t(l)}</button>))}

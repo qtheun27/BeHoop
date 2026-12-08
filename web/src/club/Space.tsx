@@ -380,7 +380,7 @@ function WorkHome() {
         <a className="btn secondary" href="#/espace/messages/nouvelle"><Ico n="bell" />{t('Nouvelle annonce')}</a>
         <a className="btn secondary" href="#/espace/club-vie"><Ico n="users" />{t('Bénévoles')}</a>
       </div>}
-      {!k.preview && !k.isClubAdmin && k.coachTeamIds.length === 1 && <AssistCard mode="coach" teamId={k.coachTeamIds[0]} context={() => coachContext(k, k.coachTeamIds[0]!)} />}
+      {!k.preview && !k.isClubAdmin && k.coachTeamIds.length === 1 && <AssistCard mode="coach" teamId={k.coachTeamIds[0]} context={() => coachContext(k, k.coachTeamIds[0]!)} club={k} />}
       {(k.coachTeamIds.length > 0 || k.me?.role === 'club_admin') && <Todo />}
       {k.coachTeamIds.length > 0 && <><h3 className="group-title mt">{t('Mes équipes')}</h3>
         <div className="team-cards">{k.coachTeamIds.map((id) => <CoachTeamCard key={id} id={id} />)}</div></>}

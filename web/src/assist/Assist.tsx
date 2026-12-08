@@ -9,6 +9,8 @@ import { useSession } from '../lib/session';
 import { ASSIST_OPEN } from '../../../shared/assist';
 import { Mascot, miniOf, type Pose } from './Mascot';
 import { runAssistTool } from './context';
+import type { useClub } from '../club/ctx';
+type ClubK = ReturnType<typeof useClub>;
 
 export type AssistMode = 'club' | 'coach' | 'camp';
 const POSE: Record<AssistMode, Pose> = { club: 'ballon', coach: 'tablette', camp: 'sifflet' };
@@ -29,7 +31,7 @@ const ideas = (m: AssistMode) => (m === 'club'
     ? [t('Prépare un entraînement de 90 minutes'), t('Qui progresse le plus cette saison ?'), t('Quelles sont les règles de ma catégorie ?')]
     : [t('Quels exercices faire à la maison ?'), t('Comment le motiver sans le mettre sous pression ?'), t('Quelles sont les règles de sa catégorie ?')]);
 
-export function AssistCard({ mode, teamId, pid, sub, context }: { mode: AssistMode; teamId?: string; pid?: string; sub?: string; context: () => Promise<string> }) {
+export function AssistCard({ mode, teamId, pid, sub, context, club }: { mode: AssistMode; teamId?: string; pid?: string; sub?: string; context: () => Promise<string>; club?: ClubK }) {
   const on = useAssistOn();
   const [open, setOpen] = useState(false);
   if (!on) return null;
@@ -40,12 +42,12 @@ export function AssistCard({ mode, teamId, pid, sub, context }: { mode: AssistMo
         <span className="grow"><b>Assist · {roleName(mode)}</b><small>{sub ?? t('Pose-moi une question, je t’aide.')}</small></span>
         <span className="chev">›</span>
       </button>
-      {open && <AssistChat mode={mode} teamId={teamId} pid={pid} context={context} onClose={() => setOpen(false)} />}
+      {open && <AssistChat mode={mode} teamId={teamId} pid={pid} context={context} club={club} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function AssistChat({ mode, teamId, pid, context, onClose }: { mode: AssistMode; teamId?: string; pid?: string; context: () => Promise<string>; onClose: () => void }) {
+function AssistChat({ mode, teamId, pid, context, club, onClose }: { mode: AssistMode; teamId?: string; pid?: string; context: () => Promise<string>; club?: ClubK; onClose: () => void }) {
   const key = `assist-${mode}-${teamId ?? pid ?? 'club'}`;
   const [msgs, setMsgs] = useState<Msg[]>(() => { try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; } });
   const [text, setText] = useState('');
@@ -72,7 +74,7 @@ function AssistChat({ mode, teamId, pid, context, onClose }: { mode: AssistMode;
         if (r.text != null) { setMsgs([...next, { role: 'assistant', content: r.text }]); break; }
         const calls = (r.content ?? []).filter((b): b is ToolUse => b.type === 'tool_use');
         if (!calls.length || i >= 3) throw new Error('Pas de réponse');
-        const results = await Promise.all(calls.map(async (b) => ({ type: 'tool_result', tool_use_id: b.id, content: await runAssistTool(b.name, b.input, teamId) })));
+        const results = await Promise.all(calls.map(async (b) => ({ type: 'tool_result', tool_use_id: b.id, content: await runAssistTool(b.name, b.input, teamId, club) })));
         conv = [...conv, { role: 'assistant', content: r.content }, { role: 'user', content: results }];
       }
     } catch (e) {

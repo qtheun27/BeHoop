@@ -19,6 +19,10 @@ export const ASSIST_TOOLS = [{
   name: 'competitions_equipe',
   description: "Données publiques d'une équipe (n'importe quel club) : chaque compétition où elle joue (championnat, coupe, amicaux ; il peut y en avoir plusieurs, par ex. un championnat ET une coupe), le classement de chacune (rang, matchs, victoires, défaites, points marqués / encaissés, points au classement) et tous ses matchs de la saison (résultats et à venir). À utiliser seulement si la question porte sur un classement, des résultats, le calendrier ou un adversaire. Donne team_id (identifiant entre crochets dans le contexte ou un résultat précédent) ou nom (nom du club ou de l'équipe, pour un adversaire).",
   input_schema: { type: 'object', properties: { team_id: { type: 'integer', description: "Identifiant de l'équipe" }, nom: { type: 'string', description: "Nom du club ou de l'équipe (si team_id inconnu)" } } },
+}, {
+  name: 'joueurs_equipe',
+  description: "Joueurs (prénoms) et stats de la saison d'une AUTRE équipe du club que la personne coache ou gère (liste et identifiants dans le contexte), avec ses entraînements et matchs. À utiliser quand la question porte sur une équipe autre que celle du contexte (par ex. « les U14 »).",
+  input_schema: { type: 'object', properties: { team_id: { type: 'integer', description: "Identifiant de l'équipe" } }, required: ['team_id'] },
 }] as const;
 const TOOL_NAMES = new Set<string>(ASSIST_TOOLS.map((x) => x.name));
 /** Tours d'outils au plus par question (ensuite Assist doit répondre avec ce qu'il a) */
@@ -102,7 +106,8 @@ const ROLE: Record<AssistMode, string> = {
 };
 const LANG = { fr: 'français', nl: 'néerlandais (Belgique)', en: 'anglais' };
 
-const TOOL_HINT = `- Pour un classement, des résultats, le calendrier ou un adversaire, utilise l'outil competitions_equipe (seulement si la question le demande). Une équipe peut jouer plusieurs compétitions (championnat, coupe, phases) : précise toujours de laquelle tu parles et ne mélange jamais leurs classements.
+const TOOL_HINT = `- Si la personne parle d'une autre équipe que celle du contexte (ex. « les U14 »), ne réponds jamais avec les données de l'équipe du contexte : va chercher cette équipe avec joueurs_equipe (si elle est dans la liste des équipes gérées) et competitions_equipe (classement, prochain match, adversaire).
+- Pour un classement, des résultats, le calendrier ou un adversaire, utilise l'outil competitions_equipe (seulement si la question le demande). Une équipe peut jouer plusieurs compétitions (championnat, coupe, phases) : précise toujours de laquelle tu parles et ne mélange jamais leurs classements.
 `;
 export function assistSystem(mode: AssistMode, lang: 'fr' | 'nl' | 'en', context: string, today: string): string {
   return `${ROLE[mode]}
