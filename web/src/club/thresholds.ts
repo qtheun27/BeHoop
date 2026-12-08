@@ -14,9 +14,9 @@ const pair = (x: unknown, d: [number, number], max: number): [number, number] =>
   return Number.isFinite(a) && Number.isFinite(b) && a > b && b >= 0 && a <= max ? [a, b] : d;
 };
 /** Seuils enregistrés, ou ceux par défaut (valeurs incohérentes ignorées) */
-export function thOf(x: unknown): Th {
+export function thOf(x: unknown, def: Th = TH0): Th {
   const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
-  return { rel: pair(o.rel, TH0.rel, 500), p2: pair(o.p2, TH0.p2, 100), p3: pair(o.p3, TH0.p3, 100), p1: pair(o.p1, TH0.p1, 100) };
+  return { rel: pair(o.rel, def.rel, 500), p2: pair(o.p2, def.p2, 100), p3: pair(o.p3, def.p3, 100), p1: pair(o.p1, def.p1, 100) };
 }
 /** v / moyenne de l'équipe ; low : moins, c'est mieux (seuils inversés) */
 export function relLevel(rel: number, th: Th, low = false): Level {

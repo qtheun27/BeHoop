@@ -8,7 +8,9 @@ import type { Player } from './api';
 import { api } from '../lib/api';
 import { USE_EMULATOR } from '../lib/config';
 import { matchPerson } from '../../../shared/names';
-import { thOf, type Th } from './thresholds';
+import { TH0, thOf, type Th } from './thresholds';
+import { thDefault } from './catProfile';
+import { teamIndex } from '../lib/data';
 
 /** guests : fiches d'autres équipes du club reliées ici (joueur surclassé) → équipe principale de la fiche */
 export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string>; guests?: Record<string, string> }
@@ -166,10 +168,13 @@ export async function saveNotes(teamId: string, gameId: number, patch: { note?: 
 /** Visibilité des stats dans BeHoop, réglée par le coach : players = chacun voit ses stats (oui par défaut) ;
  *  team = les membres voient le bilan de l'équipe, sans noms (non par défaut). */
 export interface TeamSettings { team: boolean; players: boolean; /** seuils des couleurs des jauges et anneaux */ th: Th }
-export async function teamSettingsOf(teamId: string | number): Promise<TeamSettings> {
-  const s = await D.getDoc(D.doc(D.db, 'teamSettings', String(teamId))).catch(() => null);
+/** Seuils : ceux du coach, sinon ceux de la catégorie de l'équipe (des seuils enregistrés identiques aux anciens par défaut
+ *  n'ont pas été choisis par le coach : ils suivent aussi la catégorie) */
+export async function teamSettingsOf(teamId: string | number, /** nom de la série de championnat (niveau) */ serie?: string): Promise<TeamSettings> {
+  const [s, idx] = await Promise.all([D.getDoc(D.doc(D.db, 'teamSettings', String(teamId))).catch(() => null), teamIndex().catch(() => null)]);
   const d = s?.exists() ? s.data() : {};
-  return { team: d.team === true, players: d.players !== false, th: thOf(d.th) };
+  const def = thDefault(idx?.get(Number(teamId))?.team.cat, serie), th = thOf(d.th, def);
+  return { team: d.team === true, players: d.players !== false, th: JSON.stringify(th) === JSON.stringify(TH0) ? def : th };
 }
 export async function saveTeamSettings(teamId: string | number, v: TeamSettings, by: string) {
   if (previewOn()) return blocked();

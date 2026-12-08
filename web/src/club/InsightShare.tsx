@@ -66,7 +66,7 @@ function ShareSheet({ pl, items, shared, onClose }: { pl: A.Player; items: Insig
   return (
     <Sheet title={t('Partager aux parents')} onClose={onClose}>
       <div className="form">
-        {!parents.length ? <p className="hint">{t('Aucun parent n’est relié à la fiche de {p} : invite d’abord un parent.', { p: pl.prenom })}</p> : <>
+        {!parents.length ? <p className="hint">{pl.parent_uids.includes(me) ? t('Tu es le seul parent relié à la fiche de {p} : le message te serait envoyé à toi-même. Relie l’autre parent pour pouvoir partager.', { p: pl.prenom }) : t('Aucun parent n’est relié à la fiche de {p} : invite d’abord un parent.', { p: pl.prenom })}</p> : <>
           <p className="hint" style={{ marginTop: 0 }}>{t('Message privé aux parents de {p} (jamais au joueur). Choisis les constats à partager, puis relis le message.', { p: pl.prenom })}</p>
           <div className="group">{items.map((x, i) => <label key={i} className="row toggle-line">
             <input type="checkbox" checked={on[i]} onChange={() => { setOn(on.map((v, j) => (j === i ? !v : v))); setEdited(null); }} />

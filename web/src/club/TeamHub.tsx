@@ -20,7 +20,8 @@ import { StatBoard, boardRows, Ovr } from './StatBoard';
 import { playerRatings, teamRating } from './ratings';
 import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
 import { PlayerCardNba } from './StatBoard';
-import { TH0, thOf, type Th } from './thresholds';
+import { thOf, type Th } from './thresholds';
+import { catProfile, mainSerie, thDefault } from './catProfile';
 import { IdentityCard } from './IdentityCard';
 import { InsightList } from './InsightList';
 import { InsightActions } from './InsightShare';
@@ -130,6 +131,15 @@ function useTeamGames(teamId: string) {
   const k = useClub();
   return useAsync(async () => (k.club ? (await loadClub(k.club.id)).games.filter((g) => String(g.h) === teamId || String(g.a) === teamId) : []), [k.club?.id, teamId]);
 }
+/** Profil de la catégorie (règles, niveau de la série de championnat) et réglages de l'équipe avec les seuils par défaut de la catégorie */
+function useTeamProfile(teamId: string) {
+  const k = useClub(), games = useTeamGames(teamId);
+  const serie = useMemo(() => mainSerie(games.data ?? []), [games.data]);
+  const cat = k.team(teamId)?.cat;
+  const prof = useMemo(() => catProfile(cat, serie), [cat, serie]);
+  const settings = useAsync(() => (teamId && !games.loading ? teamSettingsOf(teamId, serie) : Promise.resolve(null)), [teamId, serie, games.loading]);
+  return { prof, settings, def: thDefault(cat, serie), th: settings.data?.th ?? thDefault(cat, serie) };
+}
 function Matches({ teamId, sheets, notes, players, reloadNotes }: { teamId: string; sheets: LiveStats[] | null; notes: CoachNotes[] | null; players: A.Player[]; reloadNotes: () => void }) {
   const games = useTeamGames(teamId);
   const k = useClub();
@@ -217,7 +227,7 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
   const played = (games.data ?? []).filter(isPlayed), wins = played.filter((g) => (String(g.h) === teamId ? g.hs! > g.as! : g.as! > g.hs!)).length;
   const record = played.length ? { w: wins, l: played.length - wins } : undefined;
   const board = useMemo(() => boardRows(players, season, sheets, roster, (id) => k.team(id)?.cat), [players, season, sheets, roster]); // eslint-disable-line react-hooks/exhaustive-deps
-  const set = useAsync(() => teamSettingsOf(teamId), [teamId]), th = set.data?.th ?? TH0;
+  const { prof, th, settings: set } = useTeamProfile(teamId);
   // Notes sur 100 : coachs de l'équipe, admins du club et super admin (jamais dans BeHoop)
   const staff = canEdit || k.me?.role === 'super_admin' || k.me?.role === 'club_admin';
   const cat = k.team(teamId)?.cat;
@@ -231,8 +241,8 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
     let streak = 0;
     for (const g of [...played].sort((a, b) => b.d.localeCompare(a.d))) { const r = res.get(g.id)!; if (r.us > r.them) streak++; else break; }
     const name = new Map(players.map((p) => [p.id, playerName(p)]));
-    return teamInsights(sheets, { th, results: res, streak, keyOf: (p) => pidOf(p, roster), who: (k) => name.get(k) ?? k });
-  }, [staff, sheets, played.length, roster, players, th, teamId]); // eslint-disable-line react-hooks/exhaustive-deps
+    return teamInsights(sheets, { prof, th, results: res, streak, keyOf: (p) => pidOf(p, roster), who: (k) => name.get(k) ?? k });
+  }, [staff, sheets, played.length, roster, players, th, teamId, prof]); // eslint-disable-line react-hooks/exhaustive-deps
   const seg = <div className="seg mini" role="tablist">
         <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
         <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>;
@@ -373,7 +383,7 @@ export function PlayerCard({ pid }: { pid: string }) {
   const [scope, setScope] = useScope();
   const notes = useNotes(teamId, !!teamId && (k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin'));
   const noteRo = !k.coachTeamIds.includes(teamId);
-  const th = useAsync(() => (teamId ? teamSettingsOf(teamId).then((x) => x.th).catch(() => TH0) : Promise.resolve(TH0)), [teamId]).data ?? TH0;
+  const { prof, th } = useTeamProfile(teamId);
   const photo = useAsync(() => photoOf(pid), [pid]);
   const [edit, setEdit] = useState<CoachNotes | null>(null);
   // Carte joueur et jauges : comparé aux autres joueurs de son équipe
@@ -428,9 +438,9 @@ export function PlayerCard({ pid }: { pid: string }) {
         {(() => {
           const sh = st.data!.sheets.filter((x) => inScope(x, scope));
           const kf = (x: RosterPlayer) => pidOf(x, st.data!.roster);
-          const items = playerInsights(playerGames(sh, pid, kf), seasonByPlayer(sh, st.data!.roster), pid, th);
+          const items = playerInsights(playerGames(sh, pid, kf), seasonByPlayer(sh, st.data!.roster), pid, th, prof);
           // Points que toute l'équipe partage : entraînement collectif ; les autres : Hoop Camp du joueur
-          const shared = teamThemes(teamInsights(sh, { th, keyOf: kf, who: (x) => x }));
+          const shared = teamThemes(teamInsights(sh, { prof, th, keyOf: kf, who: (x) => x }));
           return <><InsightList items={items} shared={shared} />{k.canEdit(teamId) && <InsightActions pl={pl} items={items} teamId={teamId} shared={shared} />}</>;
         })()}
         {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
@@ -482,7 +492,7 @@ function ScopeSeg({ sheets, scope, set }: { sheets: LiveStats[]; scope: Scope; s
 /** Ce que joueurs et parents voient des stats dans BeHoop (Vestiaire › Stats de la saison) */
 function Visibility({ teamId, onSaved }: { teamId: string; onSaved: () => void }) {
   const s = useSession();
-  const cur = useAsync(() => teamSettingsOf(teamId), [teamId]);
+  const { settings: cur, def } = useTeamProfile(teamId);
   const [v, setV] = useState<TeamSettings | null>(null);
   const [colors, setColors] = useState(false);
   const val = v ?? cur.data;
@@ -504,7 +514,7 @@ function Visibility({ teamId, onSaved }: { teamId: string; onSaved: () => void }
     <p className="hint">{t('Le tableau de tous les joueurs reste réservé au staff de l’équipe (coachs, responsable).')}</p>
     <button className="row-card mt" onClick={() => setColors(true)}><Ico n="stats" /><span className="grow"><b>{t('Couleurs des jauges')}</b>
       <small>{t('Choisis à partir de quand un chiffre est vert (point fort) ou orange (à travailler).')}</small></span><span className="chev">›</span></button>
-    {colors && <ThSheet th={val.th} onClose={() => setColors(false)} onSave={async (th) => { if (await put({ th })) { setColors(false); s.toast(t('Enregistré.')); } }} />}
+    {colors && <ThSheet th={val.th} def={def} onClose={() => setColors(false)} onSave={async (th) => { if (await put({ th })) { setColors(false); s.toast(t('Enregistré.')); } }} />}
   </>);
 }
 
@@ -525,7 +535,7 @@ function OtherTeams({ lines, main }: { lines: StatLine[]; main: string }) {
 }
 
 /** Seuils des couleurs, en pour cent (vert à partir de…, orange sous…) */
-function ThSheet({ th, onClose, onSave }: { th: Th; onClose: () => void; onSave: (th: Th) => void }) {
+function ThSheet({ th, def, onClose, onSave }: { th: Th; /** seuils par défaut de la catégorie */ def: Th; onClose: () => void; onSave: (th: Th) => void }) {
   const [f, setF] = useState(() => Object.fromEntries(Object.entries(th).map(([k, [a, b]]) => [k, [String(a), String(b)]])) as Record<keyof Th, [string, string]>);
   const [busy, setBusy] = useState(false);
   const next = thOf(Object.fromEntries(Object.entries(f).map(([k, [a, b]]) => [k, [Number(a), Number(b)]])));
@@ -543,7 +553,7 @@ function ThSheet({ th, onClose, onSave }: { th: Th; onClose: () => void; onSave:
         {row('p3', 'Réussite à 3 points', 'Pourcentage de tirs réussis.')}
         {row('p1', 'Lancers francs', 'Pourcentage de lancers réussis.')}
         <p className="hint">{t('Entre les deux : bleu (correct). Ces couleurs servent pour toute l’équipe : cartes des joueurs, tableau de bord et fiches de match.')}</p>
-        <div className="hstack"><button className="btn ghost" onClick={() => setF(Object.fromEntries(Object.entries(TH0).map(([k, [a, b]]) => [k, [String(a), String(b)]])) as Record<keyof Th, [string, string]>)}>{t('Valeurs par défaut')}</button>
+        <div className="hstack"><button className="btn ghost" onClick={() => setF(Object.fromEntries(Object.entries(def).map(([k, [a, b]]) => [k, [String(a), String(b)]])) as Record<keyof Th, [string, string]>)}>{t('Valeurs par défaut')}</button>
           <button className="btn volt grow" disabled={busy || bad.length > 0} onClick={async () => { setBusy(true); await onSave(next); setBusy(false); }}>{t('Enregistrer')}</button></div>
       </div>
     </Sheet>

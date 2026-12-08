@@ -4,6 +4,7 @@
 import { boxScore, emptyLine, forPct, noAttempts, reb, shotsKnown, type Line, type LiveStats, type RosterPlayer } from '../lib/stats';
 import { TH0, type Th } from './thresholds';
 import type { Goal } from '../hoopcamp/types';
+import { LEVEL_FR, type CatProfile } from './catProfile';
 
 export type Level = 'fort' | 'attention' | 'info';
 export interface Insight {
@@ -35,6 +36,7 @@ const ADV = {
   lf: { theme: 'lf', train: 'Lancers francs en fin de séance, fatigué, par séries de 2 avec toujours la même routine.', game: 'Même routine à chaque lancer franc : dribbles, respiration, regard sur l’avant du cercle.' },
   p2: { theme: 'p2', train: 'Finitions près du cercle des deux mains, en mouvement et après un contact (main faible, power lay-up).', game: 'Chercher les tirs faciles : contre-attaque, attaque du cercle, passe en plus vers le joueur libre ; éviter les tirs forcés en déséquilibre.' },
   p3: { theme: 'p3', train: 'Réception-tir les pieds prêts, à une distance où le geste reste propre, avant de reculer.', game: 'Ne prendre le 3 pts qu’en réception-tir, seul et équilibré, jamais en fin de dribble forcé.' },
+  p2s: { theme: 'p2', train: 'Finitions près du cercle des deux mains, en mouvement et après un contact (main faible, power lay-up).', game: 'Chercher les tirs faciles : contre-attaque, écrans (porteur et non-porteur) pour libérer un joueur près du cercle, passe en plus ; éviter les tirs forcés.' },
   f: { theme: 'f', train: 'Défense sur porteur sans les mains (mains derrière le dos), glissades, puis contestation main haute.', game: 'Défendre avec les pieds, main haute sur le tir ; ne pas tendre les bras sur le dribbleur ni faire faute loin du panier.' },
 };
 
@@ -98,7 +100,7 @@ function totals(games: G[]) {
 
 /** Constats d'adresse (seuils de couleur réglés par le coach), communs au joueur et à l'équipe */
 // Sous le seuil orange : point à travailler ; entre l'orange et le vert, avec assez de tirs : sous l'objectif (le vert)
-function shooting(sh: Line, th: Th, min: number, team: boolean): Insight[] {
+function shooting(sh: Line, th: Th, min: number, team: boolean, prof?: CatProfile): Insight[] {
   const out: Insight[] = [];
   if (sh.a1 >= min) {
     const p = pc(sh.m1, sh.a1), ex = team ? X('tir-lancers-francs mec-lf-routine') : X('mec-lf-routine tir-lancers-francs');
@@ -106,22 +108,35 @@ function shooting(sh: Line, th: Th, min: number, team: boolean): Insight[] {
     else if (p >= th.p1[0]) out.push({ level: 'fort', note: 'Fiable aux lancers francs : {p} % ({m}/{a}).', v: { p, m: sh.m1, a: sh.a1 }, score: 45 });
     else if (sh.a1 >= min * 2) out.push({ level: 'attention', note: 'Lancers francs : {p} % ({m}/{a}), sous l’objectif de {s} %.', v: { p, m: sh.m1, a: sh.a1, s: th.p1[0] }, ex, goal: 'tir', ...ADV.lf, score: 38 });
   }
-  if (sh.a3 >= min) {
+  if (sh.a3 >= min && prof?.threes !== false) {
     const p = pc(sh.m3, sh.a3);
     if (p >= th.p3[0]) out.push({ level: 'fort', note: 'Belle adresse à 3 pts : {p} % ({m}/{a}).', v: { p, m: sh.m3, a: sh.a3 }, score: 50 });
     else if (p < th.p3[1] && sh.a3 >= min * 1.5) out.push({ level: 'attention', note: 'Tirs à 3 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m3, a: sh.a3, s: th.p3[1] }, ex: X('tir-catch-shoot tir-trois-points'), goal: 'tir', ...ADV.p3, score: 40 });
   }
   if (sh.a2 >= min * 1.5) {
     const p = pc(sh.m2, sh.a2), ex = team ? X('fin-defi-10-lay-ups fin-lay-up-gauche') : X('tir-mikan-tir fin-lay-up-gauche fin-power-layup');
-    if (p < th.p2[1]) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[1] }, ex, goal: 'finition', ...ADV.p2, score: 55 });
+    const adv = team && prof?.screens ? ADV.p2s : ADV.p2;
+    if (p < th.p2[1]) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[1] }, ex, goal: 'finition', ...adv, score: 55 });
     else if (p >= th.p2[0]) out.push({ level: 'fort', note: 'Belle adresse à 2 pts : {p} % ({m}/{a}).', v: { p, m: sh.m2, a: sh.a2 }, score: 40 });
-    else if (sh.a2 >= min * 3) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous l’objectif de {s} % : des paniers faciles manqués.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[0] }, ex, goal: 'finition', ...ADV.p2, score: 50 });
+    else if (sh.a2 >= min * 3) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous l’objectif de {s} % : des paniers faciles manqués.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[0] }, ex, goal: 'finition', ...adv, score: 50 });
   }
   return out;
 }
 
+/** Contexte de la catégorie (règles AWBB) quand il explique des points à travailler : tirs, balles perdues */
+function context(out: Insight[], prof: CatProfile | undefined, team: boolean): Insight[] {
+  if (!prof) return [];
+  const todo = new Set(out.filter((x) => x.level === 'attention').map((x) => x.theme));
+  const shots = todo.has('p2') || todo.has('p3') || todo.has('lf'), r: Insight[] = [];
+  if (prof.age === 14 && (shots || todo.has('bp'))) r.push({ level: 'info', note: 'En U14, passage aux paniers de 3,05 m et aux 24 secondes : l’adresse et les balles perdues sont souvent en retrait, surtout en 1re année. Les seuils par défaut en tiennent compte.', score: 15 });
+  if (prof.age === 16 && !prof.f && shots) r.push({ level: 'info', note: 'En U16 garçons, passage au ballon taille 7 : l’adresse baisse souvent en début de saison.', score: 14 });
+  if (prof.mini && shots) r.push({ level: 'info', note: 'Mini-basket : paniers à 2,60 m, ballon taille 5, pas de tir à 3 points (règlement AWBB). Les seuils par défaut sont adaptés.', score: 14 });
+  if (team && prof.level && prof.level !== 'P' && prof.age !== null && prof.age < 99) r.push({ level: 'info', note: 'Niveau {l} : les seuils de tir par défaut sont un peu plus bas (défenses plus solides).', v: { l: LEVEL_FR[prof.level] }, tv: ['l'], score: 12 });
+  return r;
+}
+
 /** Joueur. mates : moyennes par match des joueurs de l'équipe (≥ 3 matchs), pour « meilleur de l'équipe » */
-export function playerInsights(games: G[], mates: Map<string, { gp: number; tot: Line }>, pid: string, th: Th = TH0): Insight[] {
+export function playerInsights(games: G[], mates: Map<string, { gp: number; tot: Line }>, pid: string, th: Th = TH0, prof?: CatProfile): Insight[] {
   const n = games.length, out: Insight[] = [];
   if (n < MIN_GAMES) return out;
   const { tot, sh } = totals(games), a = (k: M) => val(tot, k) / n;
@@ -191,7 +206,7 @@ export function playerInsights(games: G[], mates: Map<string, { gp: number; tot:
   if (tot.in / n >= 2 && !top.includes('in')) out.push({ level: 'fort', note: 'Défense active : {n} interceptions par match.', v: { n: r1(tot.in / n) }, score: 55 });
   if (tot.ro / n >= 2) out.push({ level: 'fort', note: 'Va chercher les rebonds offensifs : {n} par match.', v: { n: r1(tot.ro / n) }, score: 52 });
   // Adresse : seulement sur les matchs où les tirs ratés sont notés
-  out.push(...shooting(sh, th, 10, false));
+  out.push(...shooting(sh, th, 10, false, prof));
   // Toujours un axe de progression : la statistique la plus en retrait par rapport à l'équipe
   if (!out.some((x) => x.level === 'attention') && others.length >= 3) {
     const AX: Partial<Record<M, Pick<Insight, 'ex' | 'goal' | 'train' | 'game'>>> = {
@@ -203,12 +218,13 @@ export function playerInsights(games: G[], mates: Map<string, { gp: number; tot:
     const lo = (Object.keys(AX) as M[]).map((k) => ({ k, m: teamAvg(k) ?? 0, x: a(k) })).filter((c) => c.m >= 1).map((c) => ({ ...c, r: c.x / c.m })).sort((p, q) => p.r - q.r)[0];
     if (lo && lo.r < 1) out.push({ level: 'attention', note: 'Axe de progression : les {s} ({x} par match, contre {m} en moyenne dans l’équipe).', v: { s: label(lo.k), x: r1(lo.x), m: r1(lo.m) }, tv: ['s'], ...AX[lo.k], theme: lo.k, score: 30 });
   }
+  out.push(...context(out, prof, false));
   return sortI(out);
 }
 
 /** Équipe. results : score officiel de chaque match (gameId → nous / eux), pour les clés des victoires ;
  *  streak : série de victoires en cours (résultats officiels) ; scorers : points par joueur (nom affiché) */
-export function teamInsights(sheets: LiveStats[], o: { th?: Th; results?: Map<number, { us: number; them: number }>; streak?: number; keyOf: (p: RosterPlayer) => string | undefined; who: (key: string) => string }): Insight[] {
+export function teamInsights(sheets: LiveStats[], o: { prof?: CatProfile; th?: Th; results?: Map<number, { us: number; them: number }>; streak?: number; keyOf: (p: RosterPlayer) => string | undefined; who: (key: string) => string }): Insight[] {
   const th = o.th ?? TH0, games = teamGames(sheets), n = games.length, out: Insight[] = [];
   if (o.streak && o.streak >= 3) out.push({ level: 'fort', note: '{n} victoires d’affilée.', v: { n: o.streak }, score: 95 });
   if (n < MIN_GAMES) return sortI(out);
@@ -257,16 +273,22 @@ export function teamInsights(sheets: LiveStats[], o: { th?: Th; results?: Map<nu
     else if (a1 - a2 >= 4) out.push({ level: 'attention', note: 'Moins de points récemment : {b} par match sur les {n} derniers matchs, contre {a} sur les premiers.', v: { a: r1(a1), b: r1(a2), n: n - h }, score: 70 });
   }
   const bp = tot.bp / n, pd = tot.pd / n;
+  const mini = !!o.prof?.mini;
   if (bp >= 15 || (bp >= 10 && bp >= pd * 2)) out.push({ level: 'attention', note: 'Balles perdues : {b} par match, pour {p} passes décisives : autant de possessions sans tir.', v: { b: r1(bp), p: r1(pd) }, ex: X('pas-dribble-passe dri-petit-espace'), goal: 'passe', theme: 'bp',
-    train: 'Jeux à 3 contre 3 ou 4 contre 4 avec 2 dribbles au plus et un point de pénalité par balle perdue ; passes sous pression.',
-    game: 'Moins de dribbles : les joueurs viennent au-devant du ballon, passes à deux mains, attaque patiente ; tout le monde se replie vite après une perte.', score: 78 });
+    train: mini ? 'Jeux à 3 contre 3 avec 2 dribbles au plus ; passes courtes et démarquage vers le ballon.' : 'Jeux à 3 contre 3 ou 4 contre 4 avec 2 dribbles au plus et un point de pénalité par balle perdue ; passes sous pression.',
+    game: mini ? 'Jouer simple : passes courtes, se démarquer vers le ballon, dribbler surtout pour avancer.' : 'Moins de dribbles : les joueurs viennent au-devant du ballon, passes à deux mains, attaque patiente ; tout le monde se replie vite après une perte.', score: 78 });
   // Fautes d'équipe : pénalité (2 lancers francs) dès la 5e faute d'équipe d'un quart-temps
   const f = tot.f / n;
-  if (f >= 16) out.push({ level: 'attention', note: 'Fautes : {a} par match, soit {q} par quart-temps : l’adversaire tire vite des lancers francs (dès la 5e faute d’équipe du quart-temps).', v: { a: r1(f), q: r1(f / 4) }, theme: 'f',
+  // Pénalité dès la 5e faute d'équipe : règles FIBA (U14 et plus) ; mini-basket : règles propres (pas de fautes d'équipe en 4c4)
+  const fiba = o.prof?.teamFouls !== false && !mini;
+  if (f >= 16 && fiba) out.push({ level: 'attention', note: 'Fautes : {a} par match, soit {q} par quart-temps : l’adversaire tire vite des lancers francs (dès la 5e faute d’équipe du quart-temps).', v: { a: r1(f), q: r1(f / 4) }, theme: 'f',
     ex: X('def-glisse-laterale def-position'), goal: 'defense', train: 'Défense sur porteur sans les mains, glissades, aide et reprise sans contact.',
     game: 'Défendre avec les pieds ; éviter les fautes loin du panier et sur les tirs ; surveiller les fautes d’équipe à chaque quart-temps.', score: 68 });
+  else if (f >= 16) out.push({ level: 'attention', note: 'Fautes : {a} par match.', v: { a: r1(f) }, theme: 'f', ex: X('def-glisse-laterale def-position'), goal: 'defense',
+    train: 'Défense individuelle sans les mains : rester entre son joueur et le panier, glissades.', game: 'Défendre avec les pieds, sans toucher le porteur : le contact est interdit.', score: 66 });
   if (tot.in / n >= 12) out.push({ level: 'fort', note: 'Pression défensive : {n} interceptions par match.', v: { n: r1(tot.in / n) }, game: 'Garder cette pression : c’est une arme, surtout pour marquer en contre-attaque.', score: 58 });
-  out.push(...shooting(sh, th, 20, true));
+  out.push(...shooting(sh, th, 20, true, o.prof));
+  out.push(...context(out, o.prof, true));
   return sortI(out);
 }
 
