@@ -2760,4 +2760,6 @@ export const NL: Record<string, string> = {
   "Gagné": "Gewonnen",
   "Nul": "Gelijk",
   "Perdu": "Verloren",
+  "Période de {n} min": "Periode van {n} min",
+  "Facultatif, pour les minutes jouées : « Changements », choisis les 4 sur le terrain, puis « Début du P1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.": "Optioneel, voor de gespeelde minuten: „Wissels”, kies de 4 op het veld, dan „Start P1”. Bij elke wissel opnieuw „Wissels”. Minuten geschat in verhouding tot de tijd op het veld.",
 };

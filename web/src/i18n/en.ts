@@ -2760,4 +2760,6 @@ export const EN: Record<string, string> = {
   "Gagné": "Won",
   "Nul": "Draw",
   "Perdu": "Lost",
+  "Période de {n} min": "{n}-min periods",
+  "Facultatif, pour les minutes jouées : « Changements », choisis les 4 sur le terrain, puis « Début du P1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.": "Optional, for minutes played: “Subs”, pick the 4 on court, then “Start P1”. At each change, “Subs” again. Minutes estimated in proportion to time on court.",
 };

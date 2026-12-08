@@ -404,20 +404,20 @@ function QuarterTable({ q, us, them }: { q: { us: number[]; them: number[]; src:
 
 /** Temps de jeu (facultatif) : les 5 sur le terrain, les changements, début / fin de chaque quart-temps → minutes jouées estimées */
 function PlayTime({ st, subMode, onSubs, onClock, onLen }: { st: LiveStats; subMode: boolean; onSubs: () => void; onClock: (end: boolean) => void; onLen: (n: number) => void }) {
-  const court = onCourt(st.sub), run = running(st.qt), used = !!(st.sub?.length || st.qt?.length);
+  const court = onCourt(st.sub), run = running(st.qt), used = !!(st.sub?.length || st.qt?.length), five = st.pm ? 4 : 5;
   return (
     <div className="card sp play-time">
       <div className="hstack"><b className="grow">{t('Temps de jeu')}</b>
-        <select className="field mini" aria-label={t('Durée d’un quart-temps')} value={st.qlen ?? 10} onChange={(e) => onLen(Number(e.target.value))}>
-          {[4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{t('QT de {n} min', { n })}</option>)}</select></div>
+        <select className="field mini" aria-label={t('Durée d’un quart-temps')} value={st.qlen ?? (st.pm?.n === 8 ? 4 : 10)} onChange={(e) => onLen(Number(e.target.value))}>
+          {[4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{st.pm ? t('Période de {n} min', { n }) : t('QT de {n} min', { n })}</option>)}</select></div>
       <div className="hstack wrap">
         <button className={`btn small ${subMode ? 'volt' : 'secondary'}`} onClick={onSubs}>⇄ {subMode ? t('Changements terminés') : t('Changements')}</button>
         {run ? <button className="btn small" onClick={() => onClock(true)}>■ {t('Fin du {q}', { q: qLabel(run, st.pm) })}</button>
           : <button className="btn small secondary" disabled={!court.size} onClick={() => onClock(false)}>▶ {t('Début du {q}', { q: qLabel(st.q, st.pm) })}</button>}
-        <span className="muted" style={{ fontSize: 13, color: used && court.size !== 5 ? '#d64545' : undefined }}>{t('{n} sur le terrain', { n: court.size })}{run ? ` · ${t('{q} en cours', { q: qLabel(run, st.pm) })}` : ''}</span>
+        <span className="muted" style={{ fontSize: 13, color: used && court.size !== five ? '#d64545' : undefined }}>{t('{n} sur le terrain', { n: court.size })}{run ? ` · ${t('{q} en cours', { q: qLabel(run, st.pm) })}` : ''}</span>
       </div>
       {subMode ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Touche le joueur qui sort, puis celui qui entre. En vert : sur le terrain.')}</p>
-        : !used && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Facultatif, pour les minutes jouées : « Changements », choisis les 5 sur le terrain, puis « Début du Q1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.')}</p>}
+        : !used && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{st.pm ? t('Facultatif, pour les minutes jouées : « Changements », choisis les 4 sur le terrain, puis « Début du P1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.') : t('Facultatif, pour les minutes jouées : « Changements », choisis les 5 sur le terrain, puis « Début du Q1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.')}</p>}
     </div>
   );
 }
