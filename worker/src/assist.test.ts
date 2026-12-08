@@ -25,9 +25,14 @@ describe('Assist', () => {
     expect(s).toContain('Enfant : Léo');
     expect(rulesText()).toContain('AWBB U12 : 5c5');
   });
-  it('fermé à tous sauf le super admin tant que la politique n’est pas publiée', async () => {
-    const fs = { get: async () => ({ role: 'club_admin', club_id: '1', admin_club_ids: ['1'] }) } as any;
-    expect(await assistAllowed(fs, 'u', true, 'club', '', '')).toBe(true);
-    expect(await assistAllowed(fs, 'u', false, 'club', '', '')).toBe(false);
+  it('assistant club : admin de club oui, coach seul non ; Hoop Camp : seulement le parent de l’enfant', async () => {
+    const admin = { get: async () => ({ role: 'club_admin', club_id: '1', admin_club_ids: ['1'] }) } as any;
+    const coach = { get: async (p: string) => (p.startsWith('users/') ? { role: 'coach', club_id: '1', team_ids: ['7'] } : p === 'players/k1' ? { parent_uids: ['par'] } : { club_id: '1' }) } as any;
+    expect(await assistAllowed(admin, 'u', false, 'club', '', '')).toBe(true);
+    expect(await assistAllowed(coach, 'u', false, 'club', '', '')).toBe(false);
+    expect(await assistAllowed(coach, 'u', false, 'coach', '7', '')).toBe(true);
+    expect(await assistAllowed(coach, 'u', false, 'coach', '8', '')).toBe(false);
+    expect(await assistAllowed(coach, 'par', false, 'camp', '', 'k1')).toBe(true);
+    expect(await assistAllowed(coach, 'u', false, 'camp', '', 'k1')).toBe(false);
   });
 });
