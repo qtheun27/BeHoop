@@ -503,6 +503,7 @@ function Join() {
       <div className="group pad">
         <p>{t('L’accès se fait sur invitation de l’admin de ton club. Donne-lui cette adresse :')}</p>
         <p className="mono">{s.user?.email}</p>
+        {s.user && !s.user.emailVerified && <VerifyEmail />}
         <p className="hint">{t('Ton club n’a pas encore d’Espace Club ? Écris-nous depuis la page Mentions légales.')}</p>
       </div>
     </>
@@ -676,5 +677,32 @@ function Account() {
       <button className="btn secondary mt" onClick={() => setHelp(true)}>{t('Aide / Contact')}</button>
       {help && <HelpSheet onClose={() => setHelp(false)} />}
     </>
+  );
+}
+
+/** Compte e-mail + mot de passe : l'adresse doit être confirmée avant d'accepter une invitation (sinon quelqu'un pourrait
+ * créer un compte à l'adresse d'une personne invitée et prendre sa place). Google et le lien par e-mail sont déjà confirmés. */
+function VerifyEmail() {
+  const s = useSession();
+  const [sent, setSent] = useState(false), [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try { const { sendEmailVerification } = await import('firebase/auth'); await sendEmailVerification(s.user!); setSent(true); }
+    catch { s.toast(t('Envoi impossible. Réessaie dans quelques minutes.')); } finally { setBusy(false); }
+  };
+  const done = async () => {
+    setBusy(true);
+    try { await s.user!.reload(); await s.user!.getIdToken(true); location.reload(); } finally { setBusy(false); }
+  };
+  return (
+    <div className="next-card" style={{ margin: '10px 0' }}>
+      <b>{t('Confirme d’abord ton adresse e-mail')}</b>
+      <span>{t('Si ton club t’a invité, tu verras l’invitation dès que ton adresse est confirmée.')}</span>
+      <div className="hc-meta" style={{ marginTop: 8 }}>
+        {!sent ? <button className="btn small volt" disabled={busy} onClick={send}>{t('Envoyer l’e-mail de confirmation')}</button>
+          : <><span>{t('E-mail envoyé : clique sur le lien reçu, puis reviens ici.')}</span>
+            <button className="btn small secondary" disabled={busy} onClick={done}>{t('J’ai confirmé')}</button></>}
+      </div>
+    </div>
   );
 }

@@ -322,8 +322,11 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
 
   if (path === '/club/claim') {
     // Invitation e-mail, aussi pour un compte qui a déjà d'autres espaces
+    // Adresse prouvée seulement : sinon un compte e-mail + mot de passe créé à l'adresse d'une personne invitée prendrait son invitation
+    if (user.email_verified !== true) return json({ ok: false, error: 'verify' }, 403);
     const email = (user.email ?? '').toLowerCase(), inv = email ? await fs.get<any>(`invitations/${email}`) : null;
     if (!inv || inv.status !== 'pending') return json({ ok: false }, 400);
+    if (!['player', 'parent', 'coach', 'club_admin'].includes(inv.role)) return json({ ok: false }, 400);
     const asParent = inv.role === 'parent' || (inv.role === 'player' && !!body.asParent);
     const prenom = String(body.child?.prenom ?? '').trim().slice(0, 40), nom = String(body.child?.nom ?? '').trim().slice(0, 40);
     await join(String(inv.club_id), inv.club_name ?? '', asParent ? 'parent' : inv.role, inv.team_id ?? null, prenom ? { prenom, nom } : undefined, String(body.name ?? '').trim().slice(0, 60));

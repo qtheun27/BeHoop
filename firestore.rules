@@ -30,6 +30,15 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
+    // Adresse e-mail prouvée (Google, lien e-mail, ou e-mail de vérification cliqué). Sans ça, n'importe qui pourrait créer
+    // un compte e-mail + mot de passe à l'adresse d'une personne invitée et prendre son invitation.
+    function emailVerifie() {
+      return request.auth.token.get('email_verified', false) == true;
+    }
+    function monInvitation() {
+      return get(/databases/$(database)/documents/invitations/$(monEmail())).data;
+    }
+
     function monProfil() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -106,11 +115,13 @@ service cloud.firestore {
     // --- Invitations -----------------------------------------------------
     // Id du document = email en minuscules (recherche directe sans requête).
     match /invitations/{email} {
+      // L'admin d'un club n'invite que des rôles de club (jamais super admin)
       allow create: if estSuperAdmin()
-                    || estAdminDuClub(request.resource.data.get('club_id', ''));
+                    || (estAdminDuClub(request.resource.data.get('club_id', ''))
+                        && request.resource.data.get('role', '') in ['player', 'parent', 'coach', 'club_admin']);
 
       allow read: if connecte() && (
-                    monEmail() == email
+                    (monEmail() == email && emailVerifie())
                     || estSuperAdmin()
                     || estAdminDuClub(resource.data.get('club_id', ''))
                   );
@@ -118,7 +129,7 @@ service cloud.firestore {
       // La personne invitée ne peut que marquer son invitation "used",
       // rien d'autre (pas de changement de rôle/club).
       allow update: if (
-                      monEmail() == email
+                      monEmail() == email && emailVerifie()
                       && resource.data.get('status', '') == 'pending'
                       && request.resource.data.get('status', '') == 'used'
                       && request.resource.data.get('role', '') == resource.data.get('role', '')
@@ -146,13 +157,21 @@ service cloud.firestore {
       // Création du profil UNIQUEMENT si une invitation valide existe pour
       // cet email, et que les infos écrites correspondent exactement à
       // l'invitation (impossible de s'auto-attribuer un rôle).
-      allow create: if request.auth.uid == uid
+      // Seulement les champs que l'appli écrit : aucun espace, club ou équipe en plus (ceux-là viennent du serveur) ;
+      // un coach reçoit au plus l'équipe de son invitation.
+      allow create: if request.auth.uid == uid && emailVerifie()
                     && exists(/databases/$(database)/documents/invitations/$(monEmail()))
-                    && get(/databases/$(database)/documents/invitations/$(monEmail())).data.status == 'pending'
-                    && (request.resource.data.get('role', '') == get(/databases/$(database)/documents/invitations/$(monEmail())).data.role
+                    && monInvitation().status == 'pending'
+                    && monInvitation().get('role', '') in ['player', 'parent', 'coach', 'club_admin']
+                    && (request.resource.data.get('role', '') == monInvitation().role
                         // Invitation « joueur » acceptée par le parent qui gère le compte d'un enfant sans e-mail
-                        || (request.resource.data.get('role', '') == 'parent' && get(/databases/$(database)/documents/invitations/$(monEmail())).data.role == 'player'))
-                    && request.resource.data.get('club_id', '') == get(/databases/$(database)/documents/invitations/$(monEmail())).data.club_id;
+                        || (request.resource.data.get('role', '') == 'parent' && monInvitation().role == 'player'))
+                    && request.resource.data.get('club_id', '') == monInvitation().club_id
+                    && request.resource.data.keys().hasOnly(['role', 'club_id', 'email', 'display_name', 'created_at', 'club_name', 'team_ids', 'children_player_ids'])
+                    && request.resource.data.get('email', monEmail()) == monEmail()
+                    && (request.resource.data.get('team_ids', []) == []
+                        || (request.resource.data.get('role', '') == 'coach' && request.resource.data.get('team_ids', []) == [monInvitation().get('team_id', '')]))
+                    && request.resource.data.get('children_player_ids', []) == [];
 
       // Rôles et espaces : seulement via le serveur (worker) ou le super admin. Le compte lui-même (nom, enfants liés)
       // et l'admin de son club ne changent pas ces champs.

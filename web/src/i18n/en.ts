@@ -2766,4 +2766,10 @@ export const EN: Record<string, string> = {
   "Fiche principale : {c}": "Main profile: {c}",
   "Aucune stat dans cette équipe.": "No stats in this team yet.",
   "Ces matchs ne sont pas comptés dans ses stats de {c}.": "These games are not counted in their {c} stats.",
+  "Confirme d’abord ton adresse e-mail": "First confirm your email address",
+  "Si ton club t’a invité, tu verras l’invitation dès que ton adresse est confirmée.": "If your club invited you, you will see the invitation once your address is confirmed.",
+  "Envoyer l’e-mail de confirmation": "Send confirmation email",
+  "E-mail envoyé : clique sur le lien reçu, puis reviens ici.": "Email sent: click the link, then come back here.",
+  "J’ai confirmé": "I have confirmed",
+  "Envoi impossible. Réessaie dans quelques minutes.": "Could not send. Try again in a few minutes.",
 };

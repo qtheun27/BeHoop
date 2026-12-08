@@ -2766,4 +2766,10 @@ export const NL: Record<string, string> = {
   "Fiche principale : {c}": "Hoofdfiche: {c}",
   "Aucune stat dans cette équipe.": "Nog geen stats in deze ploeg.",
   "Ces matchs ne sont pas comptés dans ses stats de {c}.": "Deze wedstrijden tellen niet mee in zijn/haar stats van {c}.",
+  "Confirme d’abord ton adresse e-mail": "Bevestig eerst je e-mailadres",
+  "Si ton club t’a invité, tu verras l’invitation dès que ton adresse est confirmée.": "Als je club je heeft uitgenodigd, zie je de uitnodiging zodra je adres bevestigd is.",
+  "Envoyer l’e-mail de confirmation": "Bevestigingsmail versturen",
+  "E-mail envoyé : clique sur le lien reçu, puis reviens ici.": "Mail verstuurd: klik op de link en kom dan hier terug.",
+  "J’ai confirmé": "Ik heb bevestigd",
+  "Envoi impossible. Réessaie dans quelques minutes.": "Versturen lukt niet. Probeer het over enkele minuten opnieuw.",
 };

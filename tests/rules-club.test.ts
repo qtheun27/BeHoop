@@ -17,7 +17,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'teams', 't1'), { club_id: 'c1' });
   });
 });
-const as = (u: string, email = `${u}@club.be`) => env.authenticatedContext(u, { email }).firestore();
+// Comptes Google : adresse confirmée (email_verified), comme en vrai
+const as = (u: string, email = `${u}@club.be`) => env.authenticatedContext(u, { email, email_verified: true }).firestore();
 
 describe('Espace Club inchangé', () => {
   it('inscription par invitation uniquement', async () => {
@@ -101,6 +102,31 @@ describe('Hoop Camp', () => {
     await assertSucceeds(setDoc(doc(as('coach'), 'hoopcamp_assign', 'a1'), { club_id: 'c1', team_id: 't1', program: { id: 'camp-1' } }));
     await assertFails(setDoc(doc(as('coach2'), 'hoopcamp_assign', 'a2'), { club_id: 'c1', team_id: 't1', program: { id: 'camp-1' } }));
     await assertSucceeds(getDoc(doc(as('joueur'), 'hoopcamp_assign', 'a1')));
+  });
+});
+
+describe('Sécurité des invitations (audit 12/2026)', () => {
+  it('adresse non confirmée (compte e-mail + mot de passe créé à l’adresse de quelqu’un) : ni lecture ni acceptation', async () => {
+    const pirate = env.authenticatedContext('p1', { email: 'nouveau@club.be', email_verified: false }).firestore();
+    await assertFails(getDoc(doc(pirate, 'invitations', 'nouveau@club.be')));
+    await assertFails(setDoc(doc(pirate, 'users', 'p1'), { role: 'coach', club_id: 'c1' }));
+    await assertFails(updateDoc(doc(pirate, 'invitations', 'nouveau@club.be'), { status: 'used', role: 'coach', club_id: 'c1', team_id: 't1' }));
+  });
+  it('à l’inscription : pas d’équipe, d’espace ou de club en plus de l’invitation', async () => {
+    const n = as('n1', 'nouveau@club.be');
+    await assertFails(setDoc(doc(n, 'users', 'n1'), { role: 'coach', club_id: 'c1', team_ids: ['t1', 'equipe-dun-autre-club'] }));
+    await assertFails(setDoc(doc(n, 'users', 'n1'), { role: 'coach', club_id: 'c1', coach_team_ids: ['t9'] }));
+    await assertFails(setDoc(doc(n, 'users', 'n1'), { role: 'coach', club_id: 'c1', admin_club_ids: ['c2'] }));
+    await assertFails(setDoc(doc(n, 'users', 'n1'), { role: 'coach', club_id: 'c1', spaces: { 'c2~club_admin': { club_id: 'c2', role: 'club_admin' } } }));
+    await assertFails(setDoc(doc(n, 'users', 'n1'), { role: 'coach', club_id: 'c1', email: 'autre@club.be' }));
+    await assertSucceeds(setDoc(doc(n, 'users', 'n1'), { role: 'coach', club_id: 'c1', email: 'nouveau@club.be', display_name: 'Coach', team_ids: ['t1'] }));
+  });
+  it('l’admin d’un club n’invite jamais un super admin', async () => {
+    await assertFails(setDoc(doc(as('admin'), 'invitations', 'x@club.be'), { status: 'pending', role: 'super_admin', club_id: 'c1' }));
+    await assertSucceeds(setDoc(doc(as('admin'), 'invitations', 'y@club.be'), { status: 'pending', role: 'coach', club_id: 'c1', team_id: 't1' }));
+    // Invitation « super_admin » déjà en base (ancienne) : inutilisable
+    await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'invitations', 'z@club.be'), { status: 'pending', role: 'super_admin', club_id: 'c1' }); });
+    await assertFails(setDoc(doc(as('z1', 'z@club.be'), 'users', 'z1'), { role: 'super_admin', club_id: 'c1' }));
   });
 });
 
