@@ -1,28 +1,28 @@
-// Profil d'une catégorie d'équipe : règles qui changent les stats et la lecture du coach, et seuils de couleur par défaut.
-// Règles du mini-basket : awbb.be, « Formes de jeux du mini-basket » (3c3 U6-U8, 4c4 U9-U10, 5c5 U12 : panneaux à 2,60 m,
-// ballon taille 5, pas de tir à 3 points, pas de 24 secondes, écrans interdits, défense individuelle obligatoire ; en 4c4
-// lancer franc à 3,50 m valant 2 points et pas de fautes d'équipe ; en 5c5 ligne des lancers francs à 4 m, fautes d'équipe comptées).
-// À partir de U14 : règles FIBA (règlement AWBB, partie Compétitions) : paniers à 3,05 m, 24 secondes, écrans, tir à 3 points.
-// Niveau : championnat régional des jeunes en niveaux Gold, Silver, Bronze (règlement des compétitions régionales de jeunes
+// Profil d’une catégorie d’équipe : règles de sa fédération (shared/rules/belgium.ts, textes 2026-2027), niveau et seuils par défaut.
+// Niveau : championnat régional des jeunes AWBB en niveaux Gold, Silver, Bronze (règlement des compétitions régionales de jeunes
 // 2026-2027) ; « Elite » provinciale ; sinon provincial.
 // Les seuils par défaut sont une estimation BeHoop (pas des chiffres de la fédération) ; le coach peut les changer.
 import { catKey } from '../../../shared/rating';
+import { rulesFor, type CatRules, type Fed } from '../../../shared/rules/belgium';
 import { TH0, type Th } from './thresholds';
 
 export interface CatProfile {
   /** âge de la catégorie (U14 → 14), 99 pour les seniors, null si inconnu */ age: number | null;
   f: boolean; /** niveau de compétition (nom de la série, sinon R / P de la catégorie) */ level: Level | null;
-  mini: boolean; threes: boolean; shotClock: boolean; screens: boolean; /** fautes d'équipe comptées (pénalité) */ teamFouls: boolean;
+  mini: boolean; threes: boolean; shotClock: boolean; /** écrans permis (voir shared/rules/belgium.ts) */ screens: CatRules['screens'];
+  /** fautes d'équipe comptées (pénalité) */ teamFouls: boolean; fed: Fed | null; rules: CatRules | null;
 }
+/** Fédération d'une équipe d'après son identifiant officiel (voir dataSource) */
+export const fedOf = (teamId?: string | number | null): Fed | null => { const n = Number(teamId); return !n ? null : n < 1e10 ? 'AWBB' : n < 20e9 ? 'VBL' : null; };
 export type Level = 'gold' | 'silver' | 'bronze' | 'R' | 'elite' | 'P';
 export const LEVEL_FR: Record<Level, string> = { gold: 'régional Gold', silver: 'régional Silver', bronze: 'régional Bronze', R: 'régional', elite: 'Élite provinciale', P: 'provincial' };
-export function catProfile(cat?: string | null, serie?: string | null): CatProfile {
+export function catProfile(cat?: string | null, serie?: string | null, fed: Fed | null = null): CatProfile {
   const k = cat ? catKey(cat) : null, c = (cat ?? '').trim();
   const age = !k ? null : k.startsWith('SEN') ? 99 : Number(k.slice(1, k.indexOf('-')));
   const sn = serie ?? '';
   const level: Level | null = /gold/i.test(sn) ? 'gold' : /silver/i.test(sn) ? 'silver' : /bronze/i.test(sn) ? 'bronze' : /[ée]lite/i.test(sn) ? 'elite' : /^R/i.test(c) ? 'R' : /^P/i.test(c) ? 'P' : null;
-  const mini = age !== null && age <= 12, fiba = age === null || age >= 13;
-  return { age, f: !!k?.endsWith('-F'), level, mini, threes: fiba, shotClock: fiba, screens: fiba, teamFouls: age === null || age >= 11 };
+  const mini = age !== null && age <= 12, fiba = age === null || age >= 13, r = rulesFor(fed, age, /nation/i.test(sn));
+  return { age, f: !!k?.endsWith('-F'), level, mini, fed, rules: r, threes: r?.threes ?? fiba, shotClock: r?.shotClock ?? fiba, screens: r ? r.screens : 'all', teamFouls: r?.teamFouls ?? (age === null || age >= 11) };
 }
 
 /** Points retirés aux seuils de tir selon le niveau (défenses plus fortes, tirs plus difficiles) : estimation BeHoop */

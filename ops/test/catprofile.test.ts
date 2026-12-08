@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { catProfile, mainSerie, thDefault } from '../../web/src/club/catProfile';
+import { catProfile, fedOf, mainSerie, thDefault } from '../../web/src/club/catProfile';
+import { rulesFor } from '../../shared/rules/belgium';
 import { TH0 } from '../../web/src/club/thresholds';
 import { playerGames, playerInsights, teamInsights } from '../../web/src/club/insights';
 import { type LiveStats, type StatEvent } from '../../web/src/lib/stats';
@@ -7,10 +8,10 @@ import { type LiveStats, type StatEvent } from '../../web/src/lib/stats';
 describe('profil de catégorie', () => {
   it('âge, filles, niveau et règles', () => {
     const u12 = catProfile('PU12', 'U12 Mixte B');
-    expect(u12).toMatchObject({ age: 12, mini: true, threes: false, screens: false, shotClock: false, teamFouls: true, level: 'P' });
+    expect(u12).toMatchObject({ age: 12, mini: true, threes: false, screens: 'none', shotClock: false, teamFouls: true, level: 'P' });
     expect(catProfile('PU10').teamFouls).toBe(false);
     const u14 = catProfile('RU14D', 'U14 Dames Gold A');
-    expect(u14).toMatchObject({ age: 14, f: true, mini: false, threes: true, screens: true, shotClock: true, level: 'gold' });
+    expect(u14).toMatchObject({ age: 14, f: true, mini: false, threes: true, shotClock: true, level: 'gold' });
     expect(catProfile('PU16', 'U16 Hommes A Elite').level).toBe('elite');
     expect(catProfile('R1H').age).toBe(99);
     expect(catProfile(null)).toMatchObject({ age: null, threes: true, level: null });
@@ -43,7 +44,7 @@ describe('constats selon la catégorie', () => {
   const notes = (x: { note: string }[]) => x.map((i) => i.note).join('\n');
   it('U14 : note sur les paniers à 3,05 m', () => {
     const p = catProfile('PU14');
-    expect(notes(playerInsights(playerGames(s, 'a', keyOf), new Map(), 'a', thDefault('PU14'), p))).toMatch(/U14, passage aux paniers de 3,05 m/);
+    expect(notes(playerInsights(playerGames(s, 'a', keyOf), new Map(), 'a', thDefault('PU14'), p))).toMatch(/En U14 : paniers à 3,05 m/);
   });
   it('mini-basket : pas de constat à 3 points, pas de règle FIBA des fautes', () => {
     const p = catProfile('PU12');
@@ -54,5 +55,31 @@ describe('constats selon la catégorie', () => {
   });
   it('niveau Gold : note sur les seuils', () => {
     expect(notes(teamInsights(s, { prof: catProfile('RU16', 'U16H Gold A'), keyOf, who }))).toMatch(/Niveau \{l\}/);
+  });
+});
+
+describe('règles par fédération (textes 2026-2027)', () => {
+  it('U14 : AWBB écran sur porteur, Flandre aucun écran sauf niveau national, ballon 5, pas de zone', () => {
+    expect(rulesFor('AWBB', 14)).toMatchObject({ screens: 'ball', zone: false, ball: 5, rim: 3.05, threes: true });
+    expect(rulesFor('VBL', 14)).toMatchObject({ screens: 'none', zone: false, traps: false, ball: 5 });
+    expect(rulesFor('VBL', 14, true)?.screens).toBe('ball');
+    expect(catProfile('U14 Jongens', 'U14 Nationaal 1A', 'VBL').screens).toBe('ball');
+  });
+  it('U12 : 3 points comptés à l\'AWBB, pas en Flandre ; U10 Flandre sans fautes d\'équipe', () => {
+    expect(rulesFor('AWBB', 12)?.threes).toBe(true);
+    expect(rulesFor('VBL', 12)).toMatchObject({ threes: false, teamFouls: true, shotClock: false });
+    expect(rulesFor('VBL', 10)).toMatchObject({ format: '4c4', teamFouls: false, ftPts: 1 });
+    expect(rulesFor('AWBB', 10)?.ftPts).toBe(2);
+    expect(rulesFor('VBL', 8)?.ball).toBe(4);
+  });
+  it('U16 et plus : FIBA ; fédération d\'après l\'identifiant de l\'équipe', () => {
+    expect(rulesFor('VBL', 16)).toMatchObject({ screens: 'all', zone: true, rim: 3.05 });
+    expect(fedOf('1234')).toBe('AWBB');
+    expect(fedOf(10_000_000_123)).toBe('VBL');
+    expect(fedOf('')).toBe(null);
+  });
+  it('profil : U12 AWBB compte les 3 points, U12 Flandre non', () => {
+    expect(catProfile('PU12', '', 'AWBB').threes).toBe(true);
+    expect(catProfile('U12 Gemengd', '', 'VBL').threes).toBe(false);
   });
 });

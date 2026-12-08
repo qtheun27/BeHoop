@@ -115,7 +115,7 @@ function shooting(sh: Line, th: Th, min: number, team: boolean, prof?: CatProfil
   }
   if (sh.a2 >= min * 1.5) {
     const p = pc(sh.m2, sh.a2), ex = team ? X('fin-defi-10-lay-ups fin-lay-up-gauche') : X('tir-mikan-tir fin-lay-up-gauche fin-power-layup');
-    const adv = team && prof?.screens ? ADV.p2s : ADV.p2;
+    const adv = team && prof?.screens === 'all' ? ADV.p2s : ADV.p2;
     if (p < th.p2[1]) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous le seuil de {s} %.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[1] }, ex, goal: 'finition', ...adv, score: 55 });
     else if (p >= th.p2[0]) out.push({ level: 'fort', note: 'Belle adresse à 2 pts : {p} % ({m}/{a}).', v: { p, m: sh.m2, a: sh.a2 }, score: 40 });
     else if (sh.a2 >= min * 3) out.push({ level: 'attention', note: 'Tirs à 2 pts : {p} % ({m}/{a}), sous l’objectif de {s} % : des paniers faciles manqués.', v: { p, m: sh.m2, a: sh.a2, s: th.p2[0] }, ex, goal: 'finition', ...adv, score: 50 });
@@ -127,12 +127,25 @@ function shooting(sh: Line, th: Th, min: number, team: boolean, prof?: CatProfil
 function context(out: Insight[], prof: CatProfile | undefined, team: boolean): Insight[] {
   if (!prof) return [];
   const todo = new Set(out.filter((x) => x.level === 'attention').map((x) => x.theme));
-  const shots = todo.has('p2') || todo.has('p3') || todo.has('lf'), r: Insight[] = [];
-  if (prof.age === 14 && (shots || todo.has('bp'))) r.push({ level: 'info', note: 'En U14, passage aux paniers de 3,05 m et aux 24 secondes : l’adresse et les balles perdues sont souvent en retrait, surtout en 1re année. Les seuils par défaut en tiennent compte.', score: 15 });
-  if (prof.age === 16 && !prof.f && shots) r.push({ level: 'info', note: 'En U16 garçons, passage au ballon taille 7 : l’adresse baisse souvent en début de saison.', score: 14 });
-  if (prof.mini && shots) r.push({ level: 'info', note: 'Mini-basket : paniers à 2,60 m, ballon taille 5, pas de tir à 3 points (règlement AWBB). Les seuils par défaut sont adaptés.', score: 14 });
-  if (team && prof.level && prof.level !== 'P' && prof.age !== null && prof.age < 99) r.push({ level: 'info', note: 'Niveau {l} : les seuils de tir par défaut sont un peu plus bas (défenses plus solides).', v: { l: LEVEL_FR[prof.level] }, tv: ['l'], score: 12 });
-  return r;
+  const shots = todo.has('p2') || todo.has('p3') || todo.has('lf'), res: Insight[] = [];
+  const a = prof.age;
+  if (a === 14 && (shots || todo.has('bp'))) {
+    res.push({ level: 'info', note: 'En U14 : paniers à 3,05 m, ballon taille 5 et 24 secondes. L’adresse et les balles perdues sont souvent en retrait, surtout en 1re année. Les seuils par défaut en tiennent compte.', score: 15 });
+  }
+  if (a === 14 && team) {
+    if (prof.fed === 'AWBB') res.push({ level: 'info', note: 'Règles U14 AWBB 2026-2027 : défense individuelle obligatoire (pas de zone ni de zone press), écran seulement sur le porteur du ballon.', score: 13 });
+    if (prof.fed === 'VBL' && prof.screens === 'none') res.push({ level: 'info', note: 'Règles U14 Basketbal Vlaanderen 2026-2027 : défense individuelle obligatoire (pas de zone ni de prise à deux), aucun écran (hand-off permis).', score: 13 });
+    if (prof.fed === 'VBL' && prof.screens === 'ball') res.push({ level: 'info', note: 'Règles U14 Basketbal Vlaanderen, niveau national : défense individuelle obligatoire (pas de zone), écran seulement sur le porteur du ballon.', score: 13 });
+  }
+  if (a === 16 && shots && prof.f) res.push({ level: 'info', note: 'En U16 filles, passage au ballon taille 6 (taille 5 en U14) : l’adresse baisse souvent en début de saison.', score: 14 });
+  if (a === 16 && shots && !prof.f) res.push({ level: 'info', note: 'En U16 garçons, passage au ballon taille 7 (taille 5 en U14) : l’adresse baisse souvent en début de saison.', score: 14 });
+  if (prof.mini && shots) {
+    if (prof.fed === 'AWBB' && a !== null && a >= 11) res.push({ level: 'info', note: 'U12 AWBB : paniers à 2,60 m, ballon taille 5, tir à 3 points permis, pas d’écran, défense individuelle obligatoire. Les seuils par défaut sont adaptés.', score: 14 });
+    else if (prof.fed === 'VBL' && a !== null && a >= 9) res.push({ level: 'info', note: 'Minibasket Basketbal Vlaanderen : paniers à 2,60 m, tout panier vaut 2 points (même de loin), pas d’écran, défense individuelle obligatoire. Les seuils par défaut sont adaptés.', score: 14 });
+    else res.push({ level: 'info', note: 'Mini-basket : paniers à 2,60 m. Les seuils par défaut sont adaptés.', score: 14 });
+  }
+  if (team && prof.level && prof.level !== 'P' && prof.age !== null && prof.age < 99) res.push({ level: 'info', note: 'Niveau {l} : les seuils de tir par défaut sont un peu plus bas (défenses plus solides).', v: { l: LEVEL_FR[prof.level] }, tv: ['l'], score: 12 });
+  return res;
 }
 
 /** Joueur. mates : moyennes par match des joueurs de l'équipe (≥ 3 matchs), pour « meilleur de l'équipe » */
@@ -279,8 +292,8 @@ export function teamInsights(sheets: LiveStats[], o: { prof?: CatProfile; th?: T
     game: mini ? 'Jouer simple : passes courtes, se démarquer vers le ballon, dribbler surtout pour avancer.' : 'Moins de dribbles : les joueurs viennent au-devant du ballon, passes à deux mains, attaque patiente ; tout le monde se replie vite après une perte.', score: 78 });
   // Fautes d'équipe : pénalité (2 lancers francs) dès la 5e faute d'équipe d'un quart-temps
   const f = tot.f / n;
-  // Pénalité dès la 5e faute d'équipe : règles FIBA (U14 et plus) ; mini-basket : règles propres (pas de fautes d'équipe en 4c4)
-  const fiba = o.prof?.teamFouls !== false && !mini;
+  // Pénalité dès la 5e faute d'équipe : FIBA (U14 et plus) et U12 (AWBB et Flandre, textes 2026-2027) ; pas de fautes d'équipe en 4c4
+  const fiba = o.prof?.teamFouls !== false && (!mini || o.prof?.rules?.teamFouls === true);
   if (f >= 16 && fiba) out.push({ level: 'attention', note: 'Fautes : {a} par match, soit {q} par quart-temps : l’adversaire tire vite des lancers francs (dès la 5e faute d’équipe du quart-temps).', v: { a: r1(f), q: r1(f / 4) }, theme: 'f',
     ex: X('def-glisse-laterale def-position'), goal: 'defense', train: 'Défense sur porteur sans les mains, glissades, aide et reprise sans contact.',
     game: 'Défendre avec les pieds ; éviter les fautes loin du panier et sur les tirs ; surveiller les fautes d’équipe à chaque quart-temps.', score: 68 });

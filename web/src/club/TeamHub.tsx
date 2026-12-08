@@ -21,7 +21,7 @@ import { playerRatings, teamRating } from './ratings';
 import { guestSearch, linesOfPlayer, type GuestCard } from './teamStats';
 import { PlayerCardNba } from './StatBoard';
 import { thOf, type Th } from './thresholds';
-import { catProfile, mainSerie, thDefault } from './catProfile';
+import { catProfile, fedOf, mainSerie, thDefault } from './catProfile';
 import { IdentityCard } from './IdentityCard';
 import { InsightList } from './InsightList';
 import { InsightActions } from './InsightShare';
@@ -136,7 +136,7 @@ function useTeamProfile(teamId: string) {
   const k = useClub(), games = useTeamGames(teamId);
   const serie = useMemo(() => mainSerie(games.data ?? []), [games.data]);
   const cat = k.team(teamId)?.cat;
-  const prof = useMemo(() => catProfile(cat, serie), [cat, serie]);
+  const prof = useMemo(() => catProfile(cat, serie, fedOf(teamId)), [cat, serie, teamId]);
   const settings = useAsync(() => (teamId && !games.loading ? teamSettingsOf(teamId, serie) : Promise.resolve(null)), [teamId, serie, games.loading]);
   return { prof, settings, def: thDefault(cat, serie), th: settings.data?.th ?? thDefault(cat, serie) };
 }
