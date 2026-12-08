@@ -1,7 +1,7 @@
 // Constats tirés des feuilles de stats (Espace Club, staff seulement) : joueur, équipe, match.
 // Rien d'inventé : chaque constat est une règle de calcul simple, avec un minimum de matchs, et donne ses chiffres.
 // Fonctions pures (ops/test/insights.test.ts). Les textes sont des clés de traduction (note) avec leurs valeurs (v).
-import { boxScore, emptyLine, forPct, noAttempts, reb, shotsKnown, type Line, type LiveStats, type RosterPlayer } from '../lib/stats';
+import { box, emptyLine, forPct, noAttempts, reb, shotsKnown, type Line, type LiveStats, type RosterPlayer } from '../lib/stats';
 import { TH0, type Th } from './thresholds';
 import type { Goal } from '../hoopcamp/types';
 import { LEVEL_FR, type CatProfile } from './catProfile';
@@ -82,7 +82,7 @@ export function playerGames(sheets: LiveStats[], key: string, keyOf: (p: RosterP
   for (const sh of finals(sheets)) {
     const p = sh.roster.find((x) => keyOf(x) === key);
     if (!p) continue;
-    const raw = boxScore(sh.ev).by.get(p.k);
+    const raw = box(sh).by.get(p.k);
     if (!raw) continue;
     const known = shotsKnown(sh);
     out.push({ id: sh.gameId, d: sh.date, opp: sh.opp, l: known ? raw : noAttempts(raw), known, qp: quarters(sh.ev, p.k) });
@@ -90,7 +90,7 @@ export function playerGames(sheets: LiveStats[], key: string, keyOf: (p: RosterP
   return out.sort(byDate);
 }
 export function teamGames(sheets: LiveStats[]): G[] {
-  return finals(sheets).map((sh) => { const known = shotsKnown(sh), t = boxScore(sh.ev).tot; return { id: sh.gameId, d: sh.date, opp: sh.opp, l: known ? t : noAttempts(t), known, qp: quarters(sh.ev) }; }).sort(byDate);
+  return finals(sheets).map((sh) => { const known = shotsKnown(sh), t = box(sh).tot; return { id: sh.gameId, d: sh.date, opp: sh.opp, l: known ? t : noAttempts(t), known, qp: quarters(sh.ev) }; }).sort(byDate);
 }
 function totals(games: G[]) {
   const tot = emptyLine(), sh = emptyLine();
@@ -269,7 +269,7 @@ export function teamInsights(sheets: LiveStats[], o: { prof?: CatProfile; th?: T
   const pts = new Map<string, number>();
   let scorers = 0;
   for (const s of finals(sheets)) {
-    const { by } = boxScore(s.ev);
+    const { by } = box(s);
     let c = 0;
     for (const p of s.roster) { const v = by.get(p.k)?.pts ?? 0; if (v > 0) c++; const k = o.keyOf(p) ?? `#${p.n} ${p.name}`; pts.set(k, (pts.get(k) ?? 0) + v); }
     scorers += c;
@@ -308,7 +308,7 @@ export function teamInsights(sheets: LiveStats[], o: { prof?: CatProfile; th?: T
 /** Match terminé : records et premières, comparés aux autres matchs terminés de l'équipe (others) */
 export function matchInsights(st: LiveStats, others: LiveStats[], keyOf: (p: RosterPlayer) => string | undefined, who: (k: string) => string): Insight[] {
   const out: Insight[] = [], prev = finals(others).filter((x) => x.gameId !== st.gameId);
-  const { by, tot } = boxScore(st.ev);
+  const { by, tot } = box(st);
   const MIN: Record<string, number> = { pts: 6, reb: 5, pd: 3, in: 3 };
   for (const p of st.roster) {
     const l = by.get(p.k), key = keyOf(p) ?? p.k;
@@ -328,7 +328,7 @@ export function matchInsights(st: LiveStats, others: LiveStats[], keyOf: (p: Ros
       if (c > b) out.push({ level: 'fort', note: 'Meilleur total de la saison : {n} {s} (avant : {b}).', v: { n: c, s: label(k), b }, tv: ['s'], score: 85 });
     }
     const sc = st.roster.filter((p) => (by.get(p.k)?.pts ?? 0) > 0).length;
-    const scPrev = Math.max(...finals(prev).map((s) => { const b2 = boxScore(s.ev).by; return s.roster.filter((p) => (b2.get(p.k)?.pts ?? 0) > 0).length; }));
+    const scPrev = Math.max(...finals(prev).map((s) => { const b2 = box(s).by; return s.roster.filter((p) => (b2.get(p.k)?.pts ?? 0) > 0).length; }));
     if (sc >= 5 && sc > scPrev) out.push({ level: 'fort', note: '{n} joueurs différents ont marqué : du jamais vu cette saison.', v: { n: sc }, score: 75 });
   }
   if (tg.length >= 2) {

@@ -4,7 +4,7 @@
 //    couleur = forme : moyenne des 3 derniers matchs comparée à celle de la saison (seuils du coach).
 //  - Anneau de réussite au tir : rempli selon le pourcentage ; couleur selon les seuils du coach.
 import { t, tn } from '../lib/i18n';
-import { boxScore, emptyLine, forPct, noAttempts, reb, shotsKnown, type Line, type LiveStats } from '../lib/stats';
+import { box, emptyLine, forPct, noAttempts, reb, shotsKnown, type Line, type LiveStats } from '../lib/stats';
 import { Ring } from '../ui/Ring';
 import { TH0, pctLevel, relLevel, type Th } from './thresholds';
 
@@ -12,7 +12,7 @@ const r1 = (v: number) => String(Math.round(v * 10) / 10);
 
 /** Un match de l'équipe : sa ligne cumulée, tirs ratés notés ou non */
 export interface DashGame { d?: string; l: Line; known: boolean }
-export const dashGames = (sheets: LiveStats[]): DashGame[] => sheets.filter((x) => x.status === 'final').map((x) => ({ d: x.date, l: boxScore(x.ev).tot, known: shotsKnown(x) }));
+export const dashGames = (sheets: LiveStats[]): DashGame[] => sheets.filter((x) => x.status === 'final').map((x) => ({ d: x.date, l: box(x).tot, known: shotsKnown(x) }));
 
 /** sheets (staff : les feuilles de l'équipe) ou games (membres : le bilan de l'équipe, sans noms) */
 export function TeamDash({ sheets, games: g0, record, th = TH0, title = 'Tableau de bord de l’équipe' }: { sheets?: LiveStats[]; games?: DashGame[]; record?: { w: number; l: number }; th?: Th; title?: string }) {

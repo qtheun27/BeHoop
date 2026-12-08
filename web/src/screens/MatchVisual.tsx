@@ -1,7 +1,7 @@
 // Feuille de stats › Fiche : le match en un coup d'œil. Meilleurs joueurs du match, réussite au tir (anneaux),
 // et l'équipe comparée à sa moyenne de la saison (staff : coach, responsable, admin).
 import { t } from '../lib/i18n';
-import { boxScore, efficiency, reb, shotsKnown, type LiveStats } from '../lib/stats';
+import { box, efficiency, reb, shotsKnown, type LiveStats } from '../lib/stats';
 import { useAsync } from '../ui/kit';
 import { teamSheets, teamTotals, teamSettingsOf, teamRosterDoc, pidOf } from '../club/teamStats';
 import { matchInsights } from '../club/insights';
@@ -12,7 +12,7 @@ import { Ring } from '../ui/Ring';
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string) => string; staff: boolean }) {
-  const { by, tot } = boxScore(st.ev);
+  const { by, tot } = box(st);
   const known = shotsKnown(st);
   const players = st.roster.map((p) => ({ k: p.k, l: by.get(p.k) })).filter((x): x is { k: string; l: NonNullable<typeof x.l> } => !!x.l);
   // Moyenne de la saison (autres matchs terminés de l'équipe), pour comparer

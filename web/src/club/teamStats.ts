@@ -3,7 +3,7 @@
 // les clés restent les mêmes d'un match à l'autre (effectif réutilisé), donc un lien compte aussi pour les feuilles déjà faites.
 import * as D from '../lib/db';
 import { previewOn, blocked } from '../lib/preview';
-import { type LiveStats, type Line, type RosterPlayer, type StatLine, boxScore, emptyLine, forPct, noAttempts, shotsKnown, minutes, efficiency } from '../lib/stats';
+import { type LiveStats, type Line, type RosterPlayer, type StatLine, box, emptyLine, forPct, noAttempts, shotsKnown, minutes, efficiency } from '../lib/stats';
 import type { Player } from './api';
 import { api } from '../lib/api';
 import { USE_EMULATOR } from '../lib/config';
@@ -52,7 +52,7 @@ export const inScope = (sh: { friendly?: boolean }, s: Scope) => s === 'all' || 
 export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc, keyOf: (p: RosterPlayer) => string | undefined = (p) => pidOf(p, r)): Map<string, PlayerSeason> {
   const out = new Map<string, PlayerSeason>();
   for (const sh of sheets) {
-    const { by } = boxScore(sh.ev), known = shotsKnown(sh), mins = minutes(sh);
+    const { by } = box(sh), known = shotsKnown(sh), mins = minutes(sh);
     for (const p of sh.roster) {
       // Match joué : au moins une action notée, ou du temps de jeu (feuille avec les changements)
       const raw = by.get(p.k) ?? (mins?.get(p.k) ? emptyLine() : undefined), pid = keyOf(p);
@@ -146,7 +146,7 @@ export function teamTotals(sheets: LiveStats[]): TeamTotals {
   const tot = emptyLine(), sh = emptyLine();
   let known = 0;
   for (const x of sheets) {
-    const { tot: t } = boxScore(x.ev), k = shotsKnown(x);
+    const { tot: t } = box(x), k = shotsKnown(x);
     add(tot, k ? t : noAttempts(t));
     if (k) { add(sh, forPct(t)); known++; }
   }

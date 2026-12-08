@@ -10,7 +10,7 @@ import * as D from '../lib/db';
 import { isPlayed, type Game } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
 import { ACCEPT, FileError, toPayload } from '../lib/fileText';
-import { boxScore, noAttempts, shotsKnown, minutes, type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine } from '../lib/stats';
+import { box, pointValues, noAttempts, shotsKnown, minutes, type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine } from '../lib/stats';
 import { cleanSeason, matchGame, mergeByName, rowEvents, rowPoints, type SeasonGame } from '../../../shared/statsImport';
 import { Sheet } from '../ui/kit';
 import { Ico } from '../ui/icons';
@@ -142,12 +142,12 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
         const mine = new Set(m.keys);
         const mins = Object.fromEntries(rows.map((r, i) => [m.keys[i], r.min]).filter(([, x]) => x !== null)) as Record<string, number>;
         const doc: LiveStats = { gameId: c.id, teamId: tid, roster: roster.filter((p) => mine.has(p.k)).sort((a, b) => (+a.n || 999) - (+b.n || 999)), ev: ev.slice(0, 1500), q: 1,
-          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att, ...(friendly ? { friendly: true } : {}), ...(Object.keys(mins).length ? { mins } : {}) };
+          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att, ...(friendly ? { friendly: true } : {}), ...(pointValues(k.team(teamId)?.cat, tid) ? { pv: pointValues(k.team(teamId)?.cat, tid)! } : {}), ...(Object.keys(mins).length ? { mins } : {}) };
         await D.setDoc(D.doc(D.db, 'liveStats', `${c.id}_${tid}`), { ...doc, updatedAt: D.serverTimestamp() });
         // Feuille remplacée : les lignes de joueurs absents du fichier disparaissent (pas de doublon sur leurs fiches)
         for (const p of sheetOf(c.id)?.roster ?? []) if (!mine.has(p.k)) await D.deleteDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`)).catch(() => {});
         // Lignes des joueurs (lisibles par le joueur et ses parents une fois reliés à la fiche)
-        const { by } = boxScore(doc.ev), mn = minutes(doc);
+        const { by } = box(doc), mn = minutes(doc);
         for (const p of doc.roster) {
           const raw = by.get(p.k); if (!raw) continue;
           const l: StatLine = { gameId: c.id, teamId: tid, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line: shotsKnown(doc) ? raw : noAttempts(raw), date: c.d, opp: c.opp, serie: c.g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mn?.has(p.k) ? { min: mn.get(p.k)! } : {}), ...(friendly ? { friendly: true } : {}) };

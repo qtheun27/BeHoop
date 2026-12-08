@@ -20,7 +20,7 @@ import * as A from '../club/api';
 import { statsSource } from '../lib/statsButton';
 import { PreviewError } from '../lib/preview';
 import { loadGameVideos } from '../lib/matchVideos';
-import { type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, boxScore, points, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency } from '../lib/stats';
+import { type Kind, type Line, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, type PointValues, box, points, pointValues, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency } from '../lib/stats';
 
 const ACTIONS: [Kind, string, string][] = [
   ['2+', '2 pts', 'ok'], ['2-', '2 pts', 'ko'], ['3+', '3 pts', 'ok'], ['3-', '3 pts', 'ko'], ['1+', 'LF', 'ok'], ['1-', 'LF', 'ko'],
@@ -90,17 +90,20 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   const [fix, setFix] = useState(false);
   const uid = s.user?.uid ?? '', name = s.profile?.displayName ?? '';
   const keeper = !!st && st.keeper === uid;
+  // Valeur des paniers selon le règlement de la catégorie (minibasket : tout panier à 2 en Flandre, lancer franc à 2 en 4c4 AWBB)
+  const pvq = useAsync(async () => pointValues((await teamIndex()).get(teamId)?.team.cat, teamId), [teamId]);
+  const pv: PointValues | undefined = pvq.data ?? st?.pv ?? undefined;
 
   const write = async (next: Partial<LiveStats>) => {
     const base: LiveStats = st ?? { gameId: g.id, teamId, roster: [], ev: [], q: 1, keeper: uid, keeperName: name, status: 'live' };
-    const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, ...(extra ? { friendly: true } : {}), updatedAt: D.serverTimestamp() };
+    const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, ...(extra ? { friendly: true } : {}), ...(pv ? { pv } : {}), updatedAt: D.serverTimestamp() };
     try { await D.setDoc(ref, doc); } catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); throw new Error('stats'); }
     if (doc.status === 'final' && (next.ev || next.roster || next.status)) await publish(doc).catch(() => s.toast(t('Lignes des joueurs non publiées : réessaie « Terminer la feuille ».')));
     return doc;
   };
   // Fin de feuille : une ligne par joueur, lisible par lui / ses parents (comptes reliés dans l'effectif)
   const publish = async (doc: LiveStats) => {
-    const { by } = boxScore(doc.ev), mins = minutes(doc);
+    const { by } = box(doc), mins = minutes(doc);
     for (const p of doc.roster) {
       const raw = by.get(p.k); if (!raw) continue;
       const line = shotsKnown(doc) ? raw : noAttempts(raw);
@@ -113,7 +116,7 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   // Score en direct : nos points = somme de la feuille ; ceux de l'adversaire = boutons +1/+2/+3
   const sync = async (ev: StatEvent[], q: number, opp?: number, status: 'live' | 'final' = 'live') => {
     if (after || extra) return; // match déjà joué : le score officiel fait foi ; amical : pas de score en direct public
-    const ours = points(ev), theirs = opp ?? (live ? (side === 'h' ? live.away : live.home) : 0);
+    const ours = points(ev, pv), theirs = opp ?? (live ? (side === 'h' ? live.away : live.home) : 0);
     await pushScore(g, g.hn, g.an, live, { home: side === 'h' ? ours : theirs, away: side === 'h' ? theirs : ours, quarter: Math.min(q, 4), status }, uid, name);
   };
   const record = async (k: Kind) => {
@@ -193,9 +196,9 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   }, [g.id, after, uid]);
   const video = vq.data?.video ?? null;
   const quarters = st?.quarters && (st.quarters.us.length || st.quarters.them.length) ? { ...st.quarters, src: t('feuille importée') } : vq.data?.q ? { ...vq.data.q, src: t('vidéo du match') } : null;
-  const box = st ? boxScore(st.ev) : null;
+  const bx = st ? box({ ev: st.ev, pv }) : null;
   const court = onCourt(st?.sub), mins = st ? minutes(st) : null;
-  const ours = st ? points(st.ev) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
+  const ours = st ? points(st.ev, pv) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
   return (
     <Frame right={inClub ? <a className="btn small ghost" href={`#/espace/equipe/${teamId}`} onClick={() => { try { sessionStorage.setItem('espace-equipe-onglet', 'stats'); } catch { /* */ } }}>{t('Saison')}</a> : <a className="btn small ghost" href={`#/stats-saison/${teamId}`}>{t('Saison')}</a>}>
       {video && <MatchVideoInline v={video} />}
@@ -239,12 +242,12 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
                 {(court.size || subMode ? [...st.roster].sort((a, b) => Number(court.has(b.k)) - Number(court.has(a.k))) : st.roster).map((p) => (
                   <button key={p.k} className={`stat-p${sel === p.k ? ' on' : ''}${court.has(p.k) ? ' court' : ''}${fouls(st.ev, p.k) >= 5 ? ' out' : ''}`} aria-pressed={subMode ? court.has(p.k) : undefined}
                     onClick={() => (subMode ? toggleCourt(p.k) : setSel(sel === p.k ? null : p.k))}>
-                    <b>{p.n}</b><span className="ellipsis">{p.name}</span><small>{box!.by.get(p.k)?.pts ?? 0} pts · {fouls(st.ev, p.k)} f{mins?.has(p.k) ? ` · ${mins.get(p.k)}′` : ''}</small>
+                    <b>{p.n}</b><span className="ellipsis">{p.name}</span><small>{bx!.by.get(p.k)?.pts ?? 0} pts · {fouls(st.ev, p.k)} f{mins?.has(p.k) ? ` · ${mins.get(p.k)}′` : ''}</small>
                   </button>))}
                 {!subMode && <button className={`stat-p${sel === '' ? ' on' : ''}`} onClick={() => setSel(sel === '' ? null : '')}><b>⛹</b><span>{t('Équipe')}</span><small>{t('rebond, perte…')}</small></button>}
               </div>
               {!subMode && <div className={`stat-actions${sel === null ? ' off' : ''}`}>
-                {ACTIONS.map(([k, l, ok]) => <button key={k} className={`stat-a ${ok}`} disabled={sel === null} onClick={() => record(k)}>{t(l)}{ok === 'ok' ? ' ✓' : ok === 'ko' ? ' ✗' : ''}</button>)}
+                {ACTIONS.filter(([k]) => !(pv?.three && (k === '3+' || k === '3-'))).map(([k, l, ok]) => <button key={k} className={`stat-a ${ok}`} disabled={sel === null} onClick={() => record(k)}>{t(l)}{ok === 'ok' ? ' ✓' : ok === 'ko' ? ' ✗' : ''}</button>)}
               </div>}
               {sel === null && !subMode && <p className="muted center" style={{ fontSize: 14 }}>{t('Touche un joueur, puis l’action.')}</p>}
               {!after && <div className="card sp">
@@ -395,18 +398,18 @@ function Fiche({ st, who, staff, hl }: { st: LiveStats; who: (p: string) => stri
   // Joueur venu de sa fiche : sa ligne est mise en avant (lien nom de feuille → fiche : sur la feuille ou dans teamRosters)
   const links = useAsync(async () => (hl ? ((await D.getDoc(D.doc(D.db, 'teamRosters', String(st.teamId))).catch(() => null))?.data()?.links ?? {}) as Record<string, string> : {}), [hl, st.teamId]);
   const isHl = (k: string) => !!hl && !!k && (st.roster.find((p) => p.k === k)?.pid === hl || links.data?.[k] === hl);
-  const { by, tot } = boxScore(st.ev, q || undefined);
+  const { by, tot } = box(st, q || undefined);
   const rows = [...st.roster.map((p) => p.k), ''].filter((k) => by.has(k));
   if (!st.ev.length) return <p className="muted center">{t('Aucune action notée pour l’instant.')}</p>;
   // Feuille importée sans tirs ratés notés : seulement les paniers réussis, pas de pourcentage
   const known = shotsKnown(st), sh = (m: number, a: number) => (known ? `${m}/${a}` : `${m}`);
   // Minutes (si le temps de jeu a été suivi, match entier) ; efficacité seulement si les tirs ratés sont notés
   const mins = q ? null : minutes(st);
-  const cols: [string, (l: ReturnType<typeof boxScore>['tot'], k?: string) => string | number][] = [
-    ...(mins ? [['Min', (_l: ReturnType<typeof boxScore>['tot'], k?: string) => (k === undefined ? '' : mins.get(k) ?? 0)] as [string, (l: ReturnType<typeof boxScore>['tot'], k?: string) => string | number]] : []),
+  const cols: [string, (l: Line, k?: string) => string | number][] = [
+    ...(mins ? [['Min', (_l: Line, k?: string) => (k === undefined ? '' : mins.get(k) ?? 0)] as [string, (l: Line, k?: string) => string | number]] : []),
     ['Pts', (l) => l.pts], ['2 pts', (l) => sh(l.m2, l.a2)], ['3 pts', (l) => sh(l.m3, l.a3)], ['LF', (l) => sh(l.m1, l.a1)],
     ['Reb', (l) => reb(l)], ['PD', (l) => l.pd], ['Int', (l) => l.in], ['BP', (l) => l.bp], ['Ct', (l) => l.ct], ['F', (l) => l.f],
-    ...(known ? [['Eff', (l: ReturnType<typeof boxScore>['tot']) => efficiency(l)] as [string, (l: ReturnType<typeof boxScore>['tot'], k?: string) => string | number]] : []),
+    ...(known ? [['Eff', (l: Line) => efficiency(l)] as [string, (l: Line, k?: string) => string | number]] : []),
   ];
   return (
     <>

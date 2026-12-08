@@ -4,6 +4,8 @@
 /** Actions notées : tirs (réussi « + » / raté « - »), rebonds offensifs/défensifs (r : rebond non précisé, import d'une feuille
  *  qui ne donne que le total), passes décisives, interceptions, balles perdues, contres, fautes */
 import type { QMark, Sub } from '../../../shared/minutes';
+import { catKey } from '../../../shared/rating';
+import { rulesFor, type Fed } from '../../../shared/rules/belgium';
 export { minutes, onCourt, running, efficiency, type QMark, type Sub } from '../../../shared/minutes';
 
 export const KINDS = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'r', 'pd', 'in', 'bp', 'ct', 'f'] as const;
@@ -25,6 +27,19 @@ export interface LiveStats {
   qt?: QMark[]; sub?: Sub[]; qlen?: number; mins?: Record<string, number>;
   /** Match amical ou de tournoi (hors calendrier officiel) : compté à part du championnat */
   friendly?: boolean;
+  /** Valeur des paniers selon le règlement de la catégorie (voir pointValues) ; absent : FIBA */
+  pv?: PointValues;
+}
+/** ft : lancer franc réussi (2 en 4c4 AWBB) ; three : tir lointain (2 en minibasket Basketbal Vlaanderen, où tout panier vaut 2) */
+export interface PointValues { ft?: number; three?: number }
+/** Valeur des paniers d'une équipe : catégorie (« PU10 », « U12 Gemengd »…), fédération d'après l'identifiant officiel (AWBB < 1e10, VBL ensuite) */
+export function pointValues(cat: string | null | undefined, teamId: number): PointValues | null {
+  const k = cat ? catKey(cat) : null, age = !k ? null : k.startsWith('SEN') ? 99 : Number(k.slice(1, k.indexOf('-')));
+  const fed: Fed | null = !teamId ? null : teamId < 1e10 ? 'AWBB' : teamId < 20e9 ? 'VBL' : null;
+  const r = fed ? rulesFor(fed, age) : null, pv: PointValues = {};
+  if (r?.ftPts === 2) pv.ft = 2;
+  if (r?.threes === false) pv.three = 2;
+  return pv.ft || pv.three ? pv : null;
 }
 /** Ligne d'un joueur pour un match, lisible par lui / ses parents : statLines/{match}_{équipe}_{clé} */
 export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number; /** minutes jouées (si suivies) */ min?: number; /** amical / tournoi */ friendly?: boolean }
@@ -32,30 +47,32 @@ export interface StatLine { gameId: number; teamId: number; k: string; n: string
 export interface Line { pts: number; m2: number; a2: number; m3: number; a3: number; m1: number; a1: number; ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number }
 export const emptyLine = (): Line => ({ pts: 0, m2: 0, a2: 0, m3: 0, a3: 0, m1: 0, a1: 0, ro: 0, rd: 0, r: 0, pd: 0, in: 0, bp: 0, ct: 0, f: 0 });
 
-export function addTo(l: Line, k: Kind) {
+export function addTo(l: Line, k: Kind, pv?: PointValues) {
   switch (k) {
     case '2+': l.m2++; l.a2++; l.pts += 2; break;
     case '2-': l.a2++; break;
-    case '3+': l.m3++; l.a3++; l.pts += 3; break;
+    case '3+': l.m3++; l.a3++; l.pts += pv?.three ?? 3; break;
     case '3-': l.a3++; break;
-    case '1+': l.m1++; l.a1++; l.pts += 1; break;
+    case '1+': l.m1++; l.a1++; l.pts += pv?.ft ?? 1; break;
     case '1-': l.a1++; break;
     default: l[k] = (l[k] ?? 0) + 1; // lignes publiées avant l'ajout de « r » : champ absent
   }
 }
 
 /** Fiche par joueur (clé '' = actions d'équipe) et total, éventuellement limitées à un quart-temps */
-export function boxScore(ev: StatEvent[], q?: number) {
+export function boxScore(ev: StatEvent[], q?: number, pv?: PointValues) {
   const by = new Map<string, Line>(), tot = emptyLine();
   for (const e of ev) {
     if (q && e.q !== q) continue;
     if (!by.has(e.p)) by.set(e.p, emptyLine());
-    addTo(by.get(e.p)!, e.k); addTo(tot, e.k);
+    addTo(by.get(e.p)!, e.k, pv); addTo(tot, e.k, pv);
   }
   return { by, tot };
 }
 
-export const points = (ev: StatEvent[]) => ev.reduce((s, e) => s + (POINTS[e.k] ?? 0), 0);
+export const points = (ev: StatEvent[], pv?: PointValues) => ev.reduce((s, e) => s + (e.k === '3+' ? pv?.three ?? 3 : e.k === '1+' ? pv?.ft ?? 1 : POINTS[e.k] ?? 0), 0);
+/** Fiche d'une feuille avec la valeur des paniers de sa catégorie */
+export const box = (st: Pick<LiveStats, 'ev' | 'pv'>, q?: number) => boxScore(st.ev, q, st.pv ?? undefined);
 export const fouls = (ev: StatEvent[], p: string) => ev.filter((e) => e.p === p && e.k === 'f').length;
 /** Fautes d'équipe du quart-temps en cours (pénalité à partir de la 5e) */
 export const teamFouls = (ev: StatEvent[], q: number) => ev.filter((e) => e.k === 'f' && e.q === q).length;

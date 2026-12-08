@@ -83,3 +83,18 @@ describe('règles par fédération (textes 2026-2027)', () => {
     expect(catProfile('U12 Gemengd', '', 'VBL').threes).toBe(false);
   });
 });
+
+import { boxScore, points, pointValues } from '../../web/src/lib/stats';
+describe('valeur des paniers selon la catégorie', () => {
+  const ev = [{ p: 'a', k: '3+' as const, q: 1, t: 1 }, { p: 'a', k: '1+' as const, q: 1, t: 2 }, { p: 'a', k: '2+' as const, q: 1, t: 3 }];
+  it('FIBA par défaut, minibasket flamand : tout panier à 2, 4c4 AWBB : lancer franc à 2', () => {
+    expect(pointValues('PU14', 1234)).toBe(null);
+    expect(pointValues('U12 Gemengd', 10_000_000_001)).toEqual({ three: 2 });
+    expect(pointValues('U10 Gemengd', 10_000_000_001)).toEqual({ three: 2 });
+    expect(pointValues('PU10', 1234)).toEqual({ ft: 2, three: 2 });
+    expect(pointValues('PU12', 1234)).toBe(null);
+    expect(points(ev)).toBe(6);
+    expect(points(ev, { three: 2 })).toBe(5);
+    expect(boxScore(ev, undefined, { ft: 2 }).tot.pts).toBe(7);
+  });
+});
