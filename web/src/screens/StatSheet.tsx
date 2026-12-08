@@ -20,14 +20,17 @@ import * as A from '../club/api';
 import { statsSource } from '../lib/statsButton';
 import { PreviewError } from '../lib/preview';
 import { loadGameVideos } from '../lib/matchVideos';
-import { type Kind, type Line, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, type PointValues, box, points, pointValues, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency } from '../lib/stats';
+import { type Kind, type Line, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, type PointValues, type PeriodMode, box, points, pointValues, periodMode, periodResult, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency } from '../lib/stats';
 
 const ACTIONS: [Kind, string, string][] = [
   ['2+', '2 pts', 'ok'], ['2-', '2 pts', 'ko'], ['3+', '3 pts', 'ok'], ['3-', '3 pts', 'ko'], ['1+', 'LF', 'ok'], ['1-', 'LF', 'ko'],
   ['ro', 'Rebond off.', ''], ['rd', 'Rebond déf.', ''], ['pd', 'Passe déc.', ''], ['in', 'Interception', ''], ['bp', 'Balle perdue', ''], ['ct', 'Contre', ''], ['f', 'Faute', ''],
 ];
 const label = (k: Kind) => { const a = ACTIONS.find((x) => x[0] === k) ?? (['r', 'Rebond', ''] as const); return `${t(a[1])}${a[2] === 'ok' ? ' ✓' : a[2] === 'ko' ? ' ✗' : ''}`; };
-const qLabel = (q: number) => (q <= 4 ? `Q${q}` : `${t('Prol.')} ${q - 4}`);
+/** Concours AWBB (U9-U10) : points de période gagnés */
+const CONTEST = [{ c: 3, label: 'Gagné' }, { c: 2, label: 'Nul' }, { c: 1, label: 'Perdu' }];
+/** pm : U9-U10 en résultat par période (AWBB : 8 périodes P1-P8 ; Flandre : quarts-temps) */
+const qLabel = (q: number, pm?: PeriodMode | null) => (pm?.n === 8 ? `P${q}` : q <= 4 || pm ? `Q${q}` : `${t('Prol.')} ${q - 4}`);
 
 /** Accès à la feuille d'une équipe : membre accepté, coach / admin de l'Espace Club, super admin. staff = voit tout et peut reprendre. */
 export function useStatAccess(teams: number[]) {
@@ -91,12 +94,13 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   const uid = s.user?.uid ?? '', name = s.profile?.displayName ?? '';
   const keeper = !!st && st.keeper === uid;
   // Valeur des paniers selon le règlement de la catégorie (minibasket : tout panier à 2 en Flandre, lancer franc à 2 en 4c4 AWBB)
-  const pvq = useAsync(async () => pointValues((await teamIndex()).get(teamId)?.team.cat, teamId), [teamId]);
-  const pv: PointValues | undefined = pvq.data ?? st?.pv ?? undefined;
+  const pvq = useAsync(async () => { const cat = (await teamIndex()).get(teamId)?.team.cat; return { pv: pointValues(cat, teamId), pm: periodMode(cat, teamId) }; }, [teamId]);
+  const pv: PointValues | undefined = pvq.data?.pv ?? st?.pv ?? undefined;
+  const pm: PeriodMode | undefined = pvq.data?.pm ?? st?.pm ?? undefined;
 
   const write = async (next: Partial<LiveStats>) => {
     const base: LiveStats = st ?? { gameId: g.id, teamId, roster: [], ev: [], q: 1, keeper: uid, keeperName: name, status: 'live' };
-    const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, ...(extra ? { friendly: true } : {}), ...(pv ? { pv } : {}), updatedAt: D.serverTimestamp() };
+    const doc = { ...base, ...next, keeper: uid, keeperName: name, date: g.d, opp: them, serie: g.s, ...(extra ? { friendly: true } : {}), ...(pv ? { pv } : {}), ...(pm ? { pm } : {}), updatedAt: D.serverTimestamp() };
     try { await D.setDoc(ref, doc); } catch (e) { if (!(e instanceof PreviewError)) s.toast(t('Pas enregistré : vérifie ta connexion et réessaie.')); throw new Error('stats'); }
     if (doc.status === 'final' && (next.ev || next.roster || next.status)) await publish(doc).catch(() => s.toast(t('Lignes des joueurs non publiées : réessaie « Terminer la feuille ».')));
     return doc;
@@ -114,8 +118,10 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
     void autoLink(teamId);
   };
   // Score en direct : nos points = somme de la feuille ; ceux de l'adversaire = boutons +1/+2/+3
-  const sync = async (ev: StatEvent[], q: number, opp?: number, status: 'live' | 'final' = 'live') => {
+  const sync = async (ev: StatEvent[], q: number, opp?: number, status: 'live' | 'final' = 'live', per?: { oq?: number[]; contest?: number }) => {
     if (after || extra) return; // match déjà joué : le score officiel fait foi ; amical : pas de score en direct public
+    // U9-U10 : le score affiché est celui des périodes (3 / 2 / 1), comme au marquoir officiel
+    if (pm && st) { const r = periodResult({ ev, pv, oq: per?.oq ?? st.oq, contest: per?.contest ?? st.contest }, pm, q); await pushScore(g, g.hn, g.an, live, { home: side === 'h' ? r.us : r.them, away: side === 'h' ? r.them : r.us, quarter: Math.min(q, 4), status }, uid, name); return; }
     const ours = points(ev, pv), theirs = opp ?? (live ? (side === 'h' ? live.away : live.home) : 0);
     await pushScore(g, g.hn, g.an, live, { home: side === 'h' ? ours : theirs, away: side === 'h' ? theirs : ours, quarter: Math.min(q, 4), status }, uid, name);
   };
@@ -146,6 +152,9 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
     s.toast(next ? t('Action corrigée.') : t('Action supprimée.'));
     return true;
   };
+  // U9-U10 : points de l'adversaire de la période en cours, et concours (AWBB)
+  const oppQ = async (n: number) => { haptic(); if (!st || !pm) return; const oq = Array.from({ length: pm.n }, (_, i) => st.oq?.[i] ?? 0); oq[st.q - 1] = Math.max(0, oq[st.q - 1] + n); await write({ oq }); await sync(st.ev, st.q, undefined, 'live', { oq }); };
+  const setContest = async (c: number) => { if (!st) return; haptic(); const contest = st.contest === c ? 0 : c; await write({ contest }); await sync(st.ev, st.q, undefined, 'live', { contest }); };
   const opp = async (n: number) => { haptic(); if (!st) return; const cur = live ? (side === 'h' ? live.away : live.home) : 0; await sync(st.ev, st.q, Math.max(0, cur + n)); };
   // Changer de quart-temps arrête le chrono du quart-temps en cours (le suivant démarre avec « Début »)
   const setQ = async (q: number) => { if (!st) return; const r = running(st.qt); await write({ q, ...(r && r !== q ? { qt: [...(st.qt ?? []), { q: r, t: Date.now(), end: true }] } : {}) }); await sync(st.ev, q); };
@@ -198,7 +207,8 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   const quarters = st?.quarters && (st.quarters.us.length || st.quarters.them.length) ? { ...st.quarters, src: t('feuille importée') } : vq.data?.q ? { ...vq.data.q, src: t('vidéo du match') } : null;
   const bx = st ? box({ ev: st.ev, pv }) : null;
   const court = onCourt(st?.sub), mins = st ? minutes(st) : null;
-  const ours = st ? points(st.ev, pv) : 0, theirs = official ? official.them : live ? (side === 'h' ? live.away : live.home) : 0;
+  const per = st && pm ? periodResult({ ev: st.ev, pv, oq: st.oq, contest: st.contest }, pm, st.status === 'final' ? pm.n : st.q) : null;
+  const ours = per ? per.us : st ? points(st.ev, pv) : 0, theirs = official ? official.them : per ? per.them : live ? (side === 'h' ? live.away : live.home) : 0;
   return (
     <Frame right={inClub ? <a className="btn small ghost" href={`#/espace/equipe/${teamId}`} onClick={() => { try { sessionStorage.setItem('espace-equipe-onglet', 'stats'); } catch { /* */ } }}>{t('Saison')}</a> : <a className="btn small ghost" href={`#/stats-saison/${teamId}`}>{t('Saison')}</a>}>
       {video && <MatchVideoInline v={video} />}
@@ -210,13 +220,16 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
           <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><div className="ellipsis muted">{them}</div><div className="stat-big">{official.them}</div></div>
         </div>
         {quarters && <QuarterTable q={quarters} us={us} them={them} />}
+        {per && per.rows.length > 0 && <PeriodTable per={per} pm={pm!} us={us} them={them} contest={st?.contest} />}
         {st && <div className="muted" style={{ fontSize: 13, marginTop: 6, color: ours === official.us ? '#1f9d55' : undefined }}>
           {ours === official.us ? t('Feuille de stats : {n} pts ✓ complète', { n: ours }) : ours < official.us ? t('Feuille de stats : {n} pts noté(s) sur {o} (il manque {d} pts)', { n: ours, o: official.us, d: official.us - ours }) : t('Feuille de stats : {n} pts noté(s), {d} de plus que le score officiel ({o}) : vérifie', { n: ours, o: official.us, d: ours - official.us })}</div>}
       </div> : <div className="card sp stat-score">
         <div style={{ flex: 1, minWidth: 0 }}><div className="ellipsis muted">{us}</div><div className="stat-big">{ours}</div></div>
-        <div className="center muted">{st ? qLabel(st.q) : ''}{st && <div style={{ fontSize: 13 }}>{t('Fautes d’équipe : {n}', { n: teamFouls(st.ev, st.q) })}</div>}</div>
+        <div className="center muted">{st ? qLabel(st.q, pm) : ''}{st && !pm && <div style={{ fontSize: 13 }}>{t('Fautes d’équipe : {n}', { n: teamFouls(st.ev, st.q) })}</div>}
+          {st && pm && <div style={{ fontSize: 13 }}>{t('Points de période')}<br />{t('Paniers {q} : {a} – {b}', { q: qLabel(st.q, pm), a: points(st.ev.filter((e) => e.q === st.q), pv), b: st.oq?.[st.q - 1] ?? 0 })}</div>}</div>
         <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><div className="ellipsis muted">{them}</div><div className="stat-big">{theirs}</div></div>
       </div>}
+      {!official && per && per.rows.length > 0 && <div className="card sp"><PeriodTable per={per} pm={pm!} us={us} them={them} contest={st?.contest} /></div>}
       {denied ? <Empty ill="lock" title={t('Feuille tenue par un autre membre')} text={t('Les stats complètes sont visibles du coach et du responsable. Chaque joueur et ses parents verront les siennes à la fin du match.')} /> : st === undefined ? null : !st ? (
         <Empty ill="stats" title={t('Pas encore de feuille pour ce match')} text={after ? t('Match déjà joué : note les stats après coup, par exemple en regardant la vidéo. Le score officiel ne change pas.') : t('Une seule personne tient la feuille, sur une tablette ou un téléphone. Les points notés mettent à jour le score en direct.')}
           action={<div style={{ display: 'grid', gap: 8 }}><button className="btn" onClick={start}>{t('Tenir la feuille de stats')}</button>
@@ -236,7 +249,7 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
             <div className="stat-entry">
               {after && <button className="btn secondary" onClick={() => setImp(true)}><Ico n="folder" />{st.imported ? t('Importer à nouveau une feuille') : t('Pré-remplir avec une feuille (photo, PDF, Excel…)')}</button>}
               {st.imported && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Stats reprises d’une feuille importée (quart-temps inconnu). Tu peux compléter ce qui manque en regardant la vidéo.')}</p>}
-              <div className="seg">{[1, 2, 3, 4, 5].map((q) => <button key={q} className={st.q === q ? 'on' : ''} onClick={() => setQ(q)}>{qLabel(q)}</button>)}</div>
+              <div className="seg">{(pm ? Array.from({ length: pm.n }, (_, i) => i + 1) : [1, 2, 3, 4, 5]).map((q) => <button key={q} className={st.q === q ? 'on' : ''} onClick={() => setQ(q)}>{qLabel(q, pm)}</button>)}</div>
               <PlayTime st={st} subMode={subMode} onSubs={() => { setSubMode(!subMode); setSel(null); }} onClock={clock} onLen={(qlen) => write({ qlen })} />
               <div className={`stat-players${subMode ? ' subs' : ''}`}>
                 {(court.size || subMode ? [...st.roster].sort((a, b) => Number(court.has(b.k)) - Number(court.has(a.k))) : st.roster).map((p) => (
@@ -250,11 +263,15 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
                 {ACTIONS.filter(([k]) => !(pv?.three && (k === '3+' || k === '3-'))).map(([k, l, ok]) => <button key={k} className={`stat-a ${ok}`} disabled={sel === null} onClick={() => record(k)}>{t(l)}{ok === 'ok' ? ' ✓' : ok === 'ko' ? ' ✗' : ''}</button>)}
               </div>}
               {sel === null && !subMode && <p className="muted center" style={{ fontSize: 14 }}>{t('Touche un joueur, puis l’action.')}</p>}
-              {!after && <div className="card sp">
+              {pm && <div className="card sp">
+                <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire ({q})', { q: qLabel(st.q, pm) })}</b>{[1, 2].map((n) => <button key={n} className="btn small" onClick={() => oppQ(n)}>+{n}</button>)}<button className="btn small ghost" onClick={() => oppQ(-1)}>−1</button></div>
+                {pm.contest && <div className="hstack mt"><span style={{ flex: 1, minWidth: 0 }}>{t('Concours')}</span>{CONTEST.map(({ c, label: l }) => <button key={c} className={`btn small${st.contest === c ? '' : ' ghost'}`} onClick={() => setContest(c)}>{t(l)}</button>)}</div>}
+              </div>}
+              {!after && !pm && <div className="card sp">
                 <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire')}</b>{[1, 2, 3].map((n) => <button key={n} className="btn small" onClick={() => opp(n)}>+{n}</button>)}<button className="btn small ghost" onClick={() => opp(-1)}>−1</button></div>
               </div>}
               <div className="hstack mt"><button className="stat-a" style={{ flex: 1 }} disabled={!st.ev.length} onClick={undo}>↶ {t('Annuler la dernière action')}</button></div>
-              {st.ev.length > 0 && <div className="card sp muted" style={{ fontSize: 14 }}>{[...st.ev].reverse().slice(0, 6).map((e, i) => <div key={i}>{qLabel(e.q)} · {who(e.p)} · {label(e.k)}</div>)}
+              {st.ev.length > 0 && <div className="card sp muted" style={{ fontSize: 14 }}>{[...st.ev].reverse().slice(0, 6).map((e, i) => <div key={i}>{qLabel(e.q, pm)} · {who(e.p)} · {label(e.k)}</div>)}
                 <button className="btn small ghost mt" onClick={() => setFix(true)}><Ico n="edit" />{t('Corriger une action plus ancienne')}</button></div>}
               <button className="stat-a mt" onClick={finish}>{after ? t('Terminer la feuille') : t('Fin du match')}</button>
             </div>
@@ -363,6 +380,18 @@ function MatchVideoInline({ v }: { v: { id: string; masterKey: string; chapters:
 }
 
 /** Points par quart-temps des deux équipes (match joué) */
+/** U9-U10 : points par période (3 victoire, 2 nul, 1 défaite) et paniers de chaque période */
+function PeriodTable({ per, pm, us, them, contest }: { per: ReturnType<typeof periodResult>; pm: PeriodMode; us: string; them: string; contest?: number }) {
+  return (
+    <div className="stat-table-wrap"><table className="stat-table">
+      <thead><tr><th className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{t('Points de période (paniers)')}</th>{per.rows.map((r) => <th key={r.q}>{qLabel(r.q, pm)}</th>)}{pm.contest && <th>{t('Conc.')}</th>}<th>{t('Total')}</th></tr></thead>
+      <tbody>
+        <tr><td className="ellipsis">{us}</td>{per.rows.map((r) => <td key={r.q}><b>{r.pu}</b> <small className="muted">({r.us})</small></td>)}{pm.contest && <td>{contest || '–'}</td>}<td><b>{per.us}</b></td></tr>
+        <tr><td className="ellipsis">{them}</td>{per.rows.map((r) => <td key={r.q}><b>{r.pt}</b> <small className="muted">({r.them})</small></td>)}{pm.contest && <td>{contest ? 4 - contest : '–'}</td>}<td><b>{per.them}</b></td></tr>
+      </tbody>
+    </table></div>
+  );
+}
 function QuarterTable({ q, us, them }: { q: { us: number[]; them: number[]; src: string }; us: string; them: string }) {
   const n = Math.max(q.us.length, q.them.length);
   return (
@@ -383,9 +412,9 @@ function PlayTime({ st, subMode, onSubs, onClock, onLen }: { st: LiveStats; subM
           {[4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{t('QT de {n} min', { n })}</option>)}</select></div>
       <div className="hstack wrap">
         <button className={`btn small ${subMode ? 'volt' : 'secondary'}`} onClick={onSubs}>⇄ {subMode ? t('Changements terminés') : t('Changements')}</button>
-        {run ? <button className="btn small" onClick={() => onClock(true)}>■ {t('Fin du {q}', { q: qLabel(run) })}</button>
-          : <button className="btn small secondary" disabled={!court.size} onClick={() => onClock(false)}>▶ {t('Début du {q}', { q: qLabel(st.q) })}</button>}
-        <span className="muted" style={{ fontSize: 13, color: used && court.size !== 5 ? '#d64545' : undefined }}>{t('{n} sur le terrain', { n: court.size })}{run ? ` · ${t('{q} en cours', { q: qLabel(run) })}` : ''}</span>
+        {run ? <button className="btn small" onClick={() => onClock(true)}>■ {t('Fin du {q}', { q: qLabel(run, st.pm) })}</button>
+          : <button className="btn small secondary" disabled={!court.size} onClick={() => onClock(false)}>▶ {t('Début du {q}', { q: qLabel(st.q, st.pm) })}</button>}
+        <span className="muted" style={{ fontSize: 13, color: used && court.size !== 5 ? '#d64545' : undefined }}>{t('{n} sur le terrain', { n: court.size })}{run ? ` · ${t('{q} en cours', { q: qLabel(run, st.pm) })}` : ''}</span>
       </div>
       {subMode ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Touche le joueur qui sort, puis celui qui entre. En vert : sur le terrain.')}</p>
         : !used && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t('Facultatif, pour les minutes jouées : « Changements », choisis les 5 sur le terrain, puis « Début du Q1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.')}</p>}
@@ -414,7 +443,7 @@ function Fiche({ st, who, staff, hl }: { st: LiveStats; who: (p: string) => stri
   return (
     <>
       {st.status === 'final' && <MatchVisual st={st} who={who} staff={staff} />}
-      <div className="seg">{[0, 1, 2, 3, 4].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n ? qLabel(n) : t('Match')}</button>)}</div>
+      <div className="seg">{[0, ...Array.from({ length: st.pm?.n ?? 4 }, (_, i) => i + 1)].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n ? qLabel(n, st.pm) : t('Match')}</button>)}</div>
       <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>
         <tbody>{rows.map((k) => <tr key={k} className={isHl(k) ? 'hl' : undefined} ref={(el) => { if (el?.classList.contains('hl') && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'center' }); } }}><td className="ellipsis">{who(k)}</td>{cols.map(([c, f]) => <td key={c}>{k || c !== 'Min' ? f(by.get(k)!, k) : ''}</td>)}</tr>)}

@@ -144,7 +144,7 @@ function context(out: Insight[], prof: CatProfile | undefined, team: boolean): I
     else if (prof.fed === 'VBL' && a !== null && a >= 9) res.push({ level: 'info', note: 'Minibasket Basketbal Vlaanderen : paniers à 2,60 m, tout panier vaut 2 points (même de loin), pas d’écran, défense individuelle obligatoire. Les seuils par défaut sont adaptés.', score: 14 });
     else res.push({ level: 'info', note: 'Mini-basket : paniers à 2,60 m. Les seuils par défaut sont adaptés.', score: 14 });
   }
-  if (team && prof.level && prof.level !== 'P' && prof.age !== null && prof.age < 99) res.push({ level: 'info', note: 'Niveau {l} : les seuils de tir par défaut sont un peu plus bas (défenses plus solides).', v: { l: LEVEL_FR[prof.level] }, tv: ['l'], score: 12 });
+  if (team && prof.level && prof.level !== 'P' && prof.level !== 'n4' && prof.age !== null && prof.age < 99) res.push({ level: 'info', note: 'Niveau {l} : les seuils de tir par défaut sont un peu plus bas (défenses plus solides).', v: { l: LEVEL_FR[prof.level] }, tv: ['l'], score: 12 });
   return res;
 }
 

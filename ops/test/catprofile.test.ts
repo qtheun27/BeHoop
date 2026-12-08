@@ -84,7 +84,7 @@ describe('règles par fédération (textes 2026-2027)', () => {
   });
 });
 
-import { boxScore, points, pointValues } from '../../web/src/lib/stats';
+import { boxScore, points, pointValues, periodMode, periodResult } from '../../web/src/lib/stats';
 describe('valeur des paniers selon la catégorie', () => {
   const ev = [{ p: 'a', k: '3+' as const, q: 1, t: 1 }, { p: 'a', k: '1+' as const, q: 1, t: 2 }, { p: 'a', k: '2+' as const, q: 1, t: 3 }];
   it('FIBA par défaut, minibasket flamand : tout panier à 2, 4c4 AWBB : lancer franc à 2', () => {
@@ -96,5 +96,21 @@ describe('valeur des paniers selon la catégorie', () => {
     expect(points(ev)).toBe(6);
     expect(points(ev, { three: 2 })).toBe(5);
     expect(boxScore(ev, undefined, { ft: 2 }).tot.pts).toBe(7);
+  });
+});
+
+
+describe('U9-U10 : résultat par période', () => {
+  it('AWBB 8 périodes + concours, Flandre par quart-temps, rien au-dessus', () => {
+    expect(periodMode('PU10', 1234)).toEqual({ n: 8, contest: true });
+    expect(periodMode('U10 Gemengd', 10_000_000_001)).toEqual({ n: 4 });
+    expect(periodMode('PU12', 1234)).toBe(null);
+    expect(periodMode('U12 Gemengd', 10_000_000_001)).toBe(null);
+  });
+  it('3 / 2 / 1 par période, concours compris', () => {
+    const ev = [{ p: 'a', k: '2+' as const, q: 1, t: 1 }, { p: 'a', k: '2+' as const, q: 2, t: 2 }];
+    const r = periodResult({ ev, oq: [0, 2, 6], contest: 3 }, { n: 8, contest: true }, 3);
+    expect(r.rows.map((x) => [x.pu, x.pt])).toEqual([[3, 1], [2, 2], [1, 3]]);
+    expect([r.us, r.them]).toEqual([9, 7]);
   });
 });

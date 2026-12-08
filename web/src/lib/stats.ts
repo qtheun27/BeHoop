@@ -29,7 +29,11 @@ export interface LiveStats {
   friendly?: boolean;
   /** Valeur des paniers selon le règlement de la catégorie (voir pointValues) ; absent : FIBA */
   pv?: PointValues;
+  /** U9-U10 (4c4) : résultat par période (voir periodMode) ; oq : points de l'adversaire par période ; contest : concours AWBB (3 / 2 / 1) */
+  pm?: PeriodMode; oq?: number[]; contest?: number;
 }
+/** Résultat par période (3 pts victoire, 2 nul, 1 défaite) : AWBB 4c4 en 8 périodes (+ concours), Basketbal Vlaanderen U10 par quart-temps */
+export interface PeriodMode { n: number; contest?: boolean }
 /** ft : lancer franc réussi (2 en 4c4 AWBB) ; three : tir lointain (2 en minibasket Basketbal Vlaanderen, où tout panier vaut 2) */
 export interface PointValues { ft?: number; three?: number }
 /** Valeur des paniers d'une équipe : catégorie (« PU10 », « U12 Gemengd »…), fédération d'après l'identifiant officiel (AWBB < 1e10, VBL ensuite) */
@@ -71,6 +75,25 @@ export function boxScore(ev: StatEvent[], q?: number, pv?: PointValues) {
 }
 
 export const points = (ev: StatEvent[], pv?: PointValues) => ev.reduce((s, e) => s + (e.k === '3+' ? pv?.three ?? 3 : e.k === '1+' ? pv?.ft ?? 1 : POINTS[e.k] ?? 0), 0);
+/** Mode « résultat par période » d'une équipe (4c4 : U9-U10) — AWBB : règlement mini-basket, feuille U10 (8 périodes, concours) ;
+ *  Basketbal Vlaanderen : Spelregels U10 2026-2027 (points par quart-temps, score final non noté) */
+export function periodMode(cat: string | null | undefined, teamId: number): PeriodMode | null {
+  const k = cat ? catKey(cat) : null, age = !k ? null : k.startsWith('SEN') ? 99 : Number(k.slice(1, k.indexOf('-')));
+  const fed: Fed | null = !teamId ? null : teamId < 1e10 ? 'AWBB' : teamId < 20e9 ? 'VBL' : null;
+  if (!fed || rulesFor(fed, age)?.format !== '4c4') return null;
+  return fed === 'AWBB' ? { n: 8, contest: true } : { n: 4 };
+}
+/** Points de période : pour chaque période jouée (1 à upto), 3 / 2 / 1 selon nos points et ceux de l'adversaire, plus le concours */
+export function periodResult(st: Pick<LiveStats, 'ev' | 'pv' | 'oq' | 'contest'>, pm: PeriodMode, upto: number) {
+  const rows: { q: number; us: number; them: number; pu: number; pt: number }[] = [];
+  for (let q = 1; q <= Math.min(upto, pm.n); q++) {
+    const us = points(st.ev.filter((e) => e.q === q), st.pv), them = st.oq?.[q - 1] ?? 0;
+    const pu = us > them ? 3 : us === them ? 2 : 1;
+    rows.push({ q, us, them, pu, pt: 4 - pu });
+  }
+  const c = pm.contest && st.contest ? st.contest : 0;
+  return { rows, us: rows.reduce((a, r) => a + r.pu, 0) + c, them: rows.reduce((a, r) => a + r.pt, 0) + (c ? 4 - c : 0) };
+}
 /** Fiche d'une feuille avec la valeur des paniers de sa catégorie */
 export const box = (st: Pick<LiveStats, 'ev' | 'pv'>, q?: number) => boxScore(st.ev, q, st.pv ?? undefined);
 export const fouls = (ev: StatEvent[], p: string) => ev.filter((e) => e.p === p && e.k === 'f').length;
