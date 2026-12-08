@@ -24,14 +24,14 @@ import { TH0, thOf, type Th } from './thresholds';
 import { IdentityCard } from './IdentityCard';
 import { InsightList } from './InsightList';
 import { InsightActions } from './InsightShare';
-import { playerGames, playerInsights, teamInsights } from './insights';
+import { playerGames, playerInsights, teamInsights, teamThemes } from './insights';
 import { Observations } from './Observations';
 import { photoOf, photosOf } from './identity';
 import { inScope, teamSettingsOf, saveTeamSettings, type Scope, type TeamSettings } from './teamStats';
 import { PreviewError } from '../lib/preview';
 import { pidOf } from './teamStats';
 import { teamSheets, teamRosterDoc, seasonByPlayer, sheetNames, suggest, saveLinks, autoLink, notesOf, saveNotes, type CoachNotes, type PlayerSeason, type TeamRosterDoc } from './teamStats';
-import type { LiveStats, StatLine } from '../lib/stats';
+import type { LiveStats, RosterPlayer, StatLine } from '../lib/stats';
 
 type TabId = 'joueurs' | 'collectif' | 'matchs' | 'hoopcamp';
 const TAB_KEY = 'espace-equipe-onglet';
@@ -427,8 +427,11 @@ export function PlayerCard({ pid }: { pid: string }) {
         })()}
         {(() => {
           const sh = st.data!.sheets.filter((x) => inScope(x, scope));
-          const items = playerInsights(playerGames(sh, pid, (x) => pidOf(x, st.data!.roster)), seasonByPlayer(sh, st.data!.roster), pid, th);
-          return <><InsightList items={items} />{k.canEdit(teamId) && <InsightActions pl={pl} items={items} teamId={teamId} />}</>;
+          const kf = (x: RosterPlayer) => pidOf(x, st.data!.roster);
+          const items = playerInsights(playerGames(sh, pid, kf), seasonByPlayer(sh, st.data!.roster), pid, th);
+          // Points que toute l'équipe partage : entraînement collectif ; les autres : Hoop Camp du joueur
+          const shared = teamThemes(teamInsights(sh, { th, keyOf: kf, who: (x) => x }));
+          return <><InsightList items={items} shared={shared} />{k.canEdit(teamId) && <InsightActions pl={pl} items={items} teamId={teamId} shared={shared} />}</>;
         })()}
         {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
         <h3 className="group-title mt">{t('Match par match')}</h3>

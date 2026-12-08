@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BY_ID } from '../../web/src/hoopcamp/library';
-import { campPlan, EX_NAME, matchInsights, playerGames, playerInsights, teamInsights } from '../../web/src/club/insights';
+import { campPlan, coachPlan, EX_NAME, matchInsights, playerGames, playerInsights, teamInsights, type Insight } from '../../web/src/club/insights';
 import { emptyLine, type LiveStats, type StatEvent } from '../../web/src/lib/stats';
 
 const roster = [{ k: 'a', n: '4', name: 'Léo' }, { k: 'b', n: '7', name: 'Noah' }, { k: 'c', n: '9', name: 'Tom' }, { k: 'd', n: '11', name: 'Adam' }, { k: 'e', n: '13', name: 'Hugo' }];
@@ -38,9 +38,11 @@ describe('constats', () => {
     expect(notes).toContain('Finit fort : {p} % de ses points au 4e quart-temps.');
     const lf = ins.find((x) => x.note.startsWith('Lancers francs'))!;
     expect(lf.v).toEqual({ p: 33, m: 6, a: 18, s: 50 });
-    expect(lf.ex).toBe('mec-lf-routine');
+    expect(lf.ex).toEqual(['mec-lf-routine', 'tir-lancers-francs']);
+    expect(lf.train && lf.game).toBeTruthy();
     // Hoop Camp sur mesure : accents et exercices des points à travailler
-    expect(campPlan(ins)).toEqual({ goals: ['tir'], focus: ['mec-lf-routine'] });
+    expect(campPlan(ins).goals).toContain('tir');
+    expect(campPlan(ins).focus).toContain('mec-lf-routine');
   });
 
   it('joueur : meilleur de l’équipe seulement s’il dépasse tous les autres (au moins 4 comparés)', () => {
@@ -63,7 +65,7 @@ describe('constats', () => {
     const by = (p: string) => ins.find((x) => x.note.startsWith(p));
     expect(by('{n} victoires d’affilée')!.v).toEqual({ n: 3 });
     expect(by('Quart-temps le plus faible')!.v).toEqual({ q: '3e', a: '0', b: '8' });
-    expect(by('Clé des victoires')!.v).toEqual({ a: '6', s: 'interceptions', b: '1' });
+    expect(by('Clé des victoires')!.v).toEqual({ a: '6', s: 'interceptions', b: '1', o: 6 });
     expect(by('{p} marque')!.v).toEqual({ p: 'Léo', s: 75 });
   });
 
@@ -74,6 +76,58 @@ describe('constats', () => {
     expect(ins.find((x) => x.note.startsWith('Premiers points'))!.v).toEqual({ p: 'Noah' });
     expect(ins.find((x) => x.note.startsWith('Record personnel pour'))!.v).toEqual({ p: 'Léo', n: 8, s: 'points', b: 4 });
     expect(ins.find((x) => x.note.startsWith('Meilleur total'))!.v).toEqual({ n: 10, s: 'points', b: 4 });
+  });
+
+  it('regard de coach : un leader a aussi ses points à travailler (balles perdues, irrégularité), avec conseils', () => {
+    const line = (pts: number, bp = 1) => ({ ...emptyLine(), pts: pts * 5, pd: 5, bp: bp * 5 });
+    const mates = new Map([['a', { gp: 5, tot: { ...line(15, 5), reb: 0, rd: 40, in: 40 } }], ['b', { gp: 5, tot: line(6) }], ['c', { gp: 5, tot: line(5) }], ['d', { gp: 5, tot: line(4) }]]);
+    const pts = [9, 4, 24, 8, 29]; // très irrégulier
+    const s = pts.map((n, i) => sheet(i + 1, `2026-11-0${i + 1}`, { a: { '1+': [n % 2, 0, 0, 0], '2+': [Math.floor(n / 2), 0, 0, 0], pd: [6, 0, 0, 0], bp: [5, 0, 0, 0], in: [8, 0, 0, 0], rd: [8, 0, 0, 0] } }));
+    const ins = playerInsights(playerGames(s, 'a', keyOf), mates, 'a');
+    const by = (p: string) => ins.find((x) => x.note.startsWith(p));
+    // Une seule ligne « leader »
+    expect(ins.filter((x) => x.note.startsWith('N°1')).length).toBe(0);
+    expect(by('Leader de l’équipe')!.v!.s).toBe('points|rebonds|passes décisives|interceptions');
+    expect(ins.some((x) => x.note.startsWith('Défense active'))).toBe(false);
+    const bp = by('Balles perdues')!;
+    expect(bp.level).toBe('attention');
+    expect(bp.v).toEqual({ b: '5', p: '6', r: '1.2' });
+    expect(bp.train && bp.game && bp.ex!.length).toBeTruthy();
+    expect(by('Irrégulier')!.v).toEqual({ a: 4, b: 29, t: 9, n: 2, g: 5 });
+  });
+
+  it('équipe : beaucoup de balles perdues et de fautes → à travailler, avec consignes de match', () => {
+    const s = [1, 2, 3].map((i) => sheet(i, `2026-10-0${i}`, { a: { bp: [5, 5, 5, 5], f: [5, 4, 4, 4], pd: [3, 3, 3, 3], in: [4, 4, 3, 3] } }));
+    const ins = teamInsights(s, { keyOf, who });
+    const by = (p: string) => ins.find((x) => x.note.startsWith(p));
+    expect(by('Balles perdues')).toMatchObject({ level: 'attention', v: { b: '20', p: '12' } });
+    expect(by('Fautes')).toMatchObject({ level: 'attention', v: { a: '17', q: '4.3' } });
+    expect(by('Fautes')!.game).toBeTruthy();
+    expect(by('Pression défensive')).toMatchObject({ level: 'fort', v: { n: '14' } });
+  });
+
+  it('joueur sans point faible net : un axe de progression quand même', () => {
+    const line = (r: number) => ({ ...emptyLine(), pts: 15, rd: r * 3 });
+    const mates = new Map([['a', { gp: 3, tot: line(1) }], ['b', { gp: 3, tot: line(5) }], ['c', { gp: 3, tot: line(5) }], ['d', { gp: 3, tot: line(5) }]]);
+    const s = [1, 2, 3].map((i) => sheet(i, `2026-10-0${i}`, { a: { '2+': [1, 1, 0, 0], rd: [1, 0, 0, 0] } }));
+    const ax = playerInsights(playerGames(s, 'a', keyOf), mates, 'a').find((x) => x.note.startsWith('Axe de progression'))!;
+    expect(ax).toMatchObject({ level: 'attention', v: { s: 'rebonds', x: '1', m: '5' }, ex: ['def-boxout'] });
+  });
+
+  it('plan du coach : point propre au joueur → Hoop Camp ; point de toute l’équipe → entraînement collectif ; conseils regroupés', () => {
+    const lf: Insight = { level: 'attention', note: 'LF', theme: 'lf', ex: ['mec-lf-routine'], train: 'T-lf', game: 'G-lf', score: 60 };
+    const bp: Insight = { level: 'attention', note: 'BP', theme: 'bp', ex: ['dri-petit-espace'], train: 'T-bp', game: 'G-bp', score: 70 };
+    const info: Insight = { level: 'info', note: 'I', game: 'G-info', score: 10 };
+    // Joueur : l'équipe entière perd trop de ballons, pas ses lancers francs
+    const p = coachPlan([bp, lf, info], new Set(['bp']));
+    expect(p.train.map((a) => a.key)).toEqual(['T-bp']);
+    expect(p.camp).toEqual(['mec-lf-routine']);
+    expect(p.game.map((a) => a.key)).toEqual(['G-bp', 'G-lf', 'G-info']);
+    expect(campPlan([bp, lf], new Set(['bp'])).focus).toEqual(['mec-lf-routine']);
+    // Équipe : pas de Hoop Camp individuel, entraînement collectif
+    const t = coachPlan([bp, lf]);
+    expect(t.camp).toEqual([]);
+    expect(t.train.map((a) => a.key)).toEqual(['T-bp', 'T-lf']);
   });
 
   it('feuille importée sans quarts-temps : pas de constat de quart-temps', () => {

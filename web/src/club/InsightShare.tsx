@@ -8,19 +8,18 @@ import * as A from './api';
 import * as T from './talk';
 import { short } from './myClubs';
 import { SendSheet } from './Team';
-import { campPlan, EX_NAME, type Insight } from './insights';
+import { campPlan, type Insight } from './insights';
+import { exList, insightVars } from './InsightList';
 
 const MARK = { fort: '✅', attention: '🎯', info: 'ℹ️' } as const;
 export function insightText(x: Insight) {
-  const v = { ...x.v };
-  for (const k of x.tv ?? []) v[k] = t(String(v[k]));
-  return t(x.note, v);
+  return t(x.note, insightVars(x));
 }
 
 /** Boutons sous les constats d'un joueur (staff qui peut modifier l'équipe) */
-export function InsightActions({ pl, items, teamId }: { pl: A.Player; items: Insight[]; teamId: string }) {
+export function InsightActions({ pl, items, teamId, shared }: { pl: A.Player; items: Insight[]; teamId: string; /** thèmes de toute l'équipe */ shared?: Set<string> }) {
   const [open, setOpen] = useState<'share' | 'camp' | null>(null);
-  const plan = useMemo(() => campPlan(items), [items]);
+  const plan = useMemo(() => campPlan(items, shared), [items, shared]);
   if (!items.length) return null;
   return (
     <>
@@ -28,23 +27,26 @@ export function InsightActions({ pl, items, teamId }: { pl: A.Player; items: Ins
         <button className="btn small" onClick={() => setOpen('share')}>{t('Partager aux parents')}</button>
         <button className="btn small ghost" onClick={() => setOpen('camp')}>{t('Hoop Camp sur mesure')}</button>
       </div>
-      {open === 'share' && <ShareSheet pl={pl} items={items} onClose={() => setOpen(null)} />}
+      {open === 'share' && <ShareSheet pl={pl} items={items} shared={shared} onClose={() => setOpen(null)} />}
       {open === 'camp' && <SendSheet teamId={teamId} players={[pl]} onClose={() => setOpen(null)} onSent={() => setOpen(null)}
         init={{ who: [pl.id], goals: plan.goals, focus: plan.focus, title: t('Sur mesure pour {p}', { p: pl.prenom }) }} />}
     </>
   );
 }
 
-function ShareSheet({ pl, items, onClose }: { pl: A.Player; items: Insight[]; onClose: () => void }) {
+function ShareSheet({ pl, items, shared, onClose }: { pl: A.Player; items: Insight[]; shared?: Set<string>; onClose: () => void }) {
   const s = useSession();
   const me = s.user?.uid ?? '', name = short(s.profile?.displayName) || '—';
   const [on, setOn] = useState<boolean[]>(() => items.map(() => true));
   const [edited, setEdited] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const draft = useMemo(() => {
-    const l = items.filter((_, i) => on[i]).map((x) => `${MARK[x.level]} ${insightText(x)}${x.ex && EX_NAME[x.ex] ? ` (${t('Hoop Camp : « {e} »', { e: EX_NAME[x.ex] })})` : ''}`);
+    // Pour les parents : les constats choisis et, à la fin, les exercices Hoop Camp des points à travailler (pas les consignes de match)
+    const sel = items.filter((_, i) => on[i]), ex = exList(campPlan(sel, shared).focus);
+    const l = sel.map((x) => `${MARK[x.level]} ${insightText(x)}`);
+    if (ex) l.push('', t('À travailler à la maison avec le Hoop Camp : {e}', { e: ex }));
     return `${t('Bonjour,')}\n\n${t('Voici quelques constats sur {p}, tirés des feuilles de stats de l’équipe :', { p: pl.prenom })}\n${l.join('\n')}\n\n${name}`;
-  }, [items, on, pl.prenom, name]);
+  }, [items, on, pl.prenom, name, shared]);
   const text = edited ?? draft;
   const parents = pl.parent_uids.filter((u) => u && u !== me);
   const send = async () => {

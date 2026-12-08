@@ -784,5 +784,12 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .insights li.ins-attention svg { color: #f08c1e; }
 .insights li.ins-info svg { color: var(--accent); }
 .insights .ins-ex { display: block; color: var(--text2); font-size: 12px; margin-top: 2px; }
+.insights .ins-group h4 { margin: 12px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text2); }
+.insights .ins-g-fort h4 { color: #1f9d55; } .insights .ins-g-attention h4 { color: #f08c1e; }
+.insights .ins-plan { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.07); border-left: 3px solid var(--accent); }
+.insights .ins-plan h4 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.insights .ins-plan > div { margin-top: 6px; font-size: 13.5px; }
+.insights .ins-plan ul { margin: 4px 0 0; gap: 4px; padding-left: 18px; list-style: disc; display: block; }
+.insights .ins-plan li { display: list-item; font-size: 13.5px; color: var(--text2); margin-top: 3px; }
 .insights > small { display: block; margin-top: 8px; font-size: 12px; }
 .mv .insights { grid-column: 1 / -1; margin: 0; }
