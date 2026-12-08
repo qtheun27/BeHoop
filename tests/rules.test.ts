@@ -229,6 +229,11 @@ describe('Feuille de stats (option : stats des joueurs réservées)', () => {
     await assertSucceeds(getDoc(doc(as('resp'), 'teamRosters', String(U12))));
     await assertFails(getDoc(doc(as('bob'), 'teamRosters', String(U12))));
     await assertFails(setDoc(doc(as('bob'), 'teamRosters', String(U12)), r));
+    // Un simple membre ne relie pas un nom des feuilles à une fiche (il verrait les stats d'un autre enfant) ; le responsable oui
+    await assertFails(setDoc(doc(as('alice'), 'teamRosters', String(U12)), { ...r, links: { p1: 'mon-enfant' } }, { merge: true }));
+    await assertFails(setDoc(doc(as('alice'), 'teamRosters', String(U12)), { ...r, guests: { p1: '999' } }, { merge: true }));
+    await assertSucceeds(setDoc(doc(as('resp'), 'teamRosters', String(U12)), { ...r, links: { p1: 'fiche-p1' } }, { merge: true }));
+    await assertSucceeds(setDoc(doc(as('alice'), 'teamRosters', String(U12)), { ...r, roster: [{ k: 'p1', n: '8', name: 'Léo' }] }, { merge: true }));
   });
 });
 

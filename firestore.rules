@@ -195,8 +195,9 @@ service cloud.firestore {
       allow create: if estSuperAdmin()
                     || estAdminDuClub(request.resource.data.get('club_id', ''))
                     || estCoachDeLequipe(request.resource.data.get('team_id', ''))
-                    // Un joueur qui crée sa propre fiche à la première connexion
-                    || (connecte() && request.resource.data.get('account_uid', '') == request.auth.uid)
+                    // Un joueur qui crée sa propre fiche à la première connexion : seulement dans un club dont il est membre
+                    || (connecte() && request.resource.data.get('account_uid', '') == request.auth.uid
+                        && estDuClub(request.resource.data.get('club_id', '')))
                     // Un parent qui ajoute un enfant depuis son espace
                     || (
                          estParentDuClub(request.resource.data.get('club_id', ''))
@@ -1032,7 +1033,10 @@ service cloud.firestore {
     }
     match /teamRosters/{teamId} {
       allow read: if statsStaff(int(teamId)) || isMember(int(teamId));
-      allow write: if adult() && (isMember(int(teamId)) || estCoachDeLequipe(teamId)) && request.resource.data.teamId == int(teamId) && validStatRoster(request.resource.data.roster);
+      // Les liens nom → fiche (links) et les surclassés (guests) décident qui voit quelles stats : staff seulement.
+      // Un membre (celui qui tient la feuille) met à jour l'effectif, pas les liens.
+      allow write: if adult() && (isMember(int(teamId)) || estCoachDeLequipe(teamId)) && request.resource.data.teamId == int(teamId) && validStatRoster(request.resource.data.roster)
+        && (statsStaff(int(teamId)) || !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['links', 'guests']));
     }
     // Ligne d'un joueur pour un match : id {match}_{équipe}_{clé joueur}
     match /statLines/{id} {

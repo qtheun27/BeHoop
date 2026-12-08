@@ -130,6 +130,15 @@ describe('Sécurité des invitations (audit 12/2026)', () => {
   });
 });
 
+describe('Fiche joueur créée par soi-même', () => {
+  it('seulement dans un club dont on est membre', async () => {
+    await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'users', 'j1'), { role: 'player', club_id: 'c1' }); });
+    await assertSucceeds(setDoc(doc(as('j1'), 'players', 'j1'), { club_id: 'c1', team_id: 't1', account_uid: 'j1', parent_uids: [], prenom: 'Jo' }));
+    await assertFails(setDoc(doc(as('j1'), 'players', 'j1_c2'), { club_id: 'c2', team_id: 'x', account_uid: 'j1', parent_uids: [], prenom: 'Jo' }));
+    await assertFails(setDoc(doc(as('inconnu', 'qui@x.be'), 'players', 'inconnu'), { club_id: 'c1', team_id: 't1', account_uid: 'inconnu', parent_uids: [], prenom: 'X' }));
+  });
+});
+
 describe('Invitation joueur acceptée par un parent', () => {
   it('rôle parent permis, jamais coach ou admin', async () => {
     await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'invitations', 'maman@club.be'), { status: 'pending', role: 'player', club_id: 'c1', team_id: 't1' }); });
