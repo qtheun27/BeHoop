@@ -11,7 +11,7 @@ import { TH0, relLevel, pctLevel, type Th, type Level } from './thresholds';
 import { tier, WEIGHTS, RATING_MIN_GP, type PlayerRating } from './ratings';
 
 /** Une ligne par joueur : moyennes par match (ou totaux) prêtes à afficher */
-export interface BoardRow { pid: string; name: string; first: string; n: string; gp: number; tot: Line; sh: Line; /** moyennes par match joué (minutes : matchs où le temps est suivi ; efficacité : matchs où les tirs ratés sont notés) et totaux */ min: number | null; eff: number | null; minTot: number; effTot: number; form: number[]; badge?: string; /** fiche d'une autre équipe (surclassé) : pas de lien vers la fiche */ guest?: boolean; /** note sur 100 (Espace Club) */ ovr?: number }
+export interface BoardRow { pid: string; name: string; first: string; n: string; gp: number; tot: Line; sh: Line; /** moyennes par match joué (minutes : matchs où le temps est suivi ; efficacité : matchs où les tirs ratés sont notés) et totaux */ min: number | null; eff: number | null; minTot: number; effTot: number; form: number[]; badge?: string; /** fiche d’une autre équipe (surclassé) : le lien ouvre sa fiche dans son équipe principale */ guest?: boolean; /** note sur 100 (Espace Club) */ ovr?: number }
 type Key = 'ovr' | 'n' | 'name' | 'gp' | 'min' | 'pts' | 'reb' | 'pd' | 'in' | 'bp' | 'ct' | 'f' | 'p2' | 'p3' | 'p1' | 'eff';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -75,7 +75,7 @@ const COLS: [Key, string, string?][] = [['n', '#'], ['name', 'Joueur'], ['ovr', 
   ['in', 'Int', 'Interceptions'], ['bp', 'BP', 'Balles perdues'], ['ct', 'Ct', 'Contres'], ['f', 'F', 'Fautes'], ['p2', '2 pts', 'Réussite à 2 points'], ['p3', '3 pts', 'Réussite à 3 points'], ['p1', 'LF', 'Réussite aux lancers francs'], ['eff', 'Eff', 'Efficacité']];
 
 /** link : adresse de la fiche d'un joueur (Espace Club par défaut ; aucune pour un joueur d'une autre équipe) */
-export function StatBoard({ rows: rows0, ratings, per, left, th = TH0, photos, mode, link = (r) => (r.guest ? undefined : `#/espace/joueur/${r.pid}`) }: { /** une seule vue, sans bouton Cartes / Tableau (Espace Club : cartes dans Joueurs, tableau dans Collectif) */ mode?: 'cartes' | 'tableau'; rows: BoardRow[]; /** notes sur 100 (Espace Club, coachs et admins) */ ratings?: Map<string, PlayerRating>; per: 'moy' | 'tot'; left?: ReactNode; th?: Th; photos?: Record<string, string>; link?: (r: BoardRow) => string | undefined }) {
+export function StatBoard({ rows: rows0, ratings, per, left, th = TH0, photos, mode, link = (r) => `#/espace/joueur/${r.pid}` }: { /** une seule vue, sans bouton Cartes / Tableau (Espace Club : cartes dans Joueurs, tableau dans Collectif) */ mode?: 'cartes' | 'tableau'; rows: BoardRow[]; /** notes sur 100 (Espace Club, coachs et admins) */ ratings?: Map<string, PlayerRating>; per: 'moy' | 'tot'; left?: ReactNode; th?: Th; photos?: Record<string, string>; link?: (r: BoardRow) => string | undefined }) {
   const [view0, setView] = useState<'cartes' | 'tableau'>(() => { try { return (localStorage.getItem('behoop.statboard') as 'cartes' | 'tableau') || 'cartes'; } catch { return 'cartes'; } });
   const view = mode ?? view0;
   const rows = useMemo(() => (ratings ? rows0.map((r) => ({ ...r, ovr: ratings.get(r.pid)?.ovr })) : rows0), [rows0, ratings]);
