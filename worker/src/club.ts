@@ -86,6 +86,10 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
       if (!same(u.coach_team_ids, sum.coach_team_ids) || !same(u.admin_club_ids, sum.admin_club_ids) || !same(u.club_ids, sum.club_ids) || !u.spaces)
         await fs.set(`users/${uid}`, { ...sum, spaces: spacesOf(u) } as any);
     }
+    // Fiche équipe manquante (coach arrivé par une ancienne invitation) : les règles en ont besoin pour savoir de quel club est l'équipe
+    // (horaires d'entraînement visibles par les membres du club)
+    for (const s of sp) if (s.role === 'coach') for (const t of (s.team_ids ?? []).map(String))
+      if (/^\w+$/.test(t) && !(await fs.get(`teams/${t}`))) await fs.set(`teams/${t}`, { club_id: String(s.club_id), coach_uids: [uid] } as any);
     const want = new Map<string, { role: 'responsable' | 'membre'; relation: string }>();
     let complete = true;
     for (const s of sp) if (s.role === 'coach') for (const t of s.team_ids ?? []) want.set(String(t), { role: 'responsable', relation: 'coach' });

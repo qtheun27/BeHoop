@@ -130,6 +130,35 @@ describe('Sécurité des invitations (audit 12/2026)', () => {
   });
 });
 
+describe('Horaires d’entraînement', () => {
+  it('membres du club et de l’équipe seulement, aussi en requête', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'teams', '51656'), { club_id: 'c1' });
+      await setDoc(doc(db, 'trainings', 'tr1'), { team_id: '51656', date: '2026-12-10', location: 'Salle' });
+      await setDoc(doc(db, 'users', 'par'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(db, 'teamMembers', '51656', 'members', 'fan'), { uid: 'fan', status: 'accepted', role: 'membre', teamId: 51656 });
+    });
+    const q = (u: string) => getDocs(query(collection(as(u), 'trainings'), where('team_id', 'in', ['51656'])));
+    await assertSucceeds(q('par'));
+    await assertSucceeds(q('fan'));
+    await assertSucceeds(getDoc(doc(as('coach'), 'trainings', 'tr1')));
+    await assertFails(q('inconnu'));
+    await assertFails(getDoc(doc(as('inconnu'), 'trainings', 'tr1')));
+  });
+});
+
+describe('Lien parent → enfant', () => {
+  it('un parent du club ne se lie pas seul à un enfant sans parent ; le coach peut le relier', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'users', 'par'), { role: 'parent', club_id: 'c1' });
+      await setDoc(doc(c.firestore(), 'players', 'seul'), { club_id: 'c1', team_id: 't1', account_uid: '', parent_uids: [] });
+    });
+    await assertFails(updateDoc(doc(as('par'), 'players', 'seul'), { parent_uids: ['par'] }));
+    await assertSucceeds(updateDoc(doc(as('coach'), 'players', 'seul'), { parent_uids: ['par'] }));
+  });
+});
+
 describe('Fiche joueur créée par soi-même', () => {
   it('seulement dans un club dont on est membre', async () => {
     await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'users', 'j1'), { role: 'player', club_id: 'c1' }); });
@@ -228,8 +257,8 @@ describe('Plusieurs rôles sur un même compte (tous les espaces comptent)', () 
     await assertSucceeds(updateDoc(doc(as('multi'), 'teams', 't4'), { name: 'U16' }));
     await assertFails(updateDoc(doc(as('multi'), 'teams', 't2'), { name: 'U16' }));
   });
-  it('parent dans c1 : lie une fiche enfant libre de son club seulement', async () => {
-    await assertSucceeds(updateDoc(doc(as('multi'), 'players', 'p1'), { parent_uids: ['multi'] }));
+  it('parent dans c1 : ne se lie pas seul à une fiche enfant libre (audit 12/2026 : passe par le coach ou l’admin)', async () => {
+    await assertFails(updateDoc(doc(as('multi'), 'players', 'p1'), { parent_uids: ['multi'] }));
     await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'players', 'p9'), { club_id: 'c9', team_id: 't9', account_uid: '', parent_uids: [] }));
     await assertFails(updateDoc(doc(as('multi'), 'players', 'p9'), { parent_uids: ['multi'] }));
   });

@@ -81,6 +81,8 @@ export function AuthForm({ onDone, intro = true }: { onDone?: () => void; intro?
   const finish = () => run(async () => {
     if (!s.user) return;
     const p = await D.createProfile(s.user.uid, shortName(`${first} ${last}`));
+    // Prévenir le super admin d'une nouvelle inscription (sans bloquer si ça échoue)
+    void import('../lib/api').then(({ api }) => api('/notify/signup', {})).catch(() => {});
     s.setProfile(p); haptic();
     finished();
   });

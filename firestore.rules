@@ -209,15 +209,9 @@ service cloud.firestore {
                     || estAdminDuClub(resource.data.get('club_id', ''))
                     || estCoachDeLequipe(resource.data.get('team_id', ''))
                     || resource.data.get('account_uid', '') == request.auth.uid
-                    || request.auth.uid in resource.data.get('parent_uids', [])
-                    // Un parent qui se lie lui-même à un enfant déjà créé
-                    // (sans compte, sans parent) depuis son propre espace.
-                    || (
-                         estParentDuClub(resource.data.get('club_id', ''))
-                         && resource.data.get('account_uid', '') == ''
-                         && resource.data.get('parent_uids', []).size() == 0
-                         && request.auth.uid in request.resource.data.get('parent_uids', [])
-                       );
+                    || request.auth.uid in resource.data.get('parent_uids', []);
+                    // (Retiré, audit 12/2026 : un parent du club ne se lie plus seul à la fiche d'un enfant sans parent —
+                    // il aurait vu sa date de naissance et sa photo. Le lien passe par le coach ou l'admin du club.)
 
       allow delete: if estSuperAdmin() || estAdminDuClub(resource.data.get('club_id', ''));
     }
@@ -263,8 +257,13 @@ service cloud.firestore {
     }
 
     // --- Entraînements ------------------------------------------------------
+    // Horaires et lieux d'entraînement (souvent d'enfants) : membres du club de l'équipe, coach, membres de l'équipe dans BeHoop
+    function entrainementVisible(teamId) {
+      return estSuperAdmin() || estCoachDeLequipe(teamId) || estDuClub(clubDeLequipe(teamId))
+        || (teamId is string && teamId.matches('[0-9]+') && isMember(int(teamId)));
+    }
     match /trainings/{trainingId} {
-      allow read: if connecte();
+      allow read: if connecte() && entrainementVisible(resource.data.get('team_id', ''));
 
       allow create: if estSuperAdmin()
                     || estCoachDeLequipe(request.resource.data.get('team_id', ''))

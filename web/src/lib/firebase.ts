@@ -5,6 +5,12 @@ import { initializeFirestore, connectFirestoreEmulator, persistentLocalCache, pe
 import { firebaseConfig, USE_EMULATOR } from './config';
 
 export const app = initializeApp(USE_EMULATOR ? { ...firebaseConfig, projectId: 'demo-behoop', apiKey: 'demo-key' } : firebaseConfig);
+// Anti-robots (Firebase App Check, reCAPTCHA Enterprise) : prouve que les requêtes viennent de l'appli BeHoop.
+// Désactivé tant que la clé de site (publique) n'est pas renseignée ; à activer avec la mention dans la politique de confidentialité.
+const APP_CHECK_SITE_KEY = '';
+if (APP_CHECK_SITE_KEY && !USE_EMULATOR)
+  void import('firebase/app-check').then(({ initializeAppCheck, ReCaptchaEnterpriseProvider }) =>
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true })).catch(() => {});
 export const auth = getAuth(app);
 auth.languageCode = lang();
 export const db = initializeFirestore(app, USE_EMULATOR ? {} : { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });

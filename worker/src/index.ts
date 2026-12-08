@@ -840,6 +840,17 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
 
   // ----- Notifications déclenchées par l'appli
+  if (path === '/notify/signup') {
+    // Nouvelle inscription (profil BeHoop créé) : une seule notification au super admin, par compte
+    const log = `notifLog/signup_${user.uid}`;
+    if (!profile || isAdmin || (await fs.get(log))) return json({ ok: true });
+    await fs.set(log, { at: new Date() }, false);
+    const admin = env.SUPER_ADMIN_UID || (await fs.get<any>('config/superAdmin'))?.uid;
+    const name = String(profile.displayName ?? '?').slice(0, 40);
+    if (admin) await sendToUsers(fs, env, [admin], { title: { fr: 'Nouvelle inscription', nl: 'Nieuwe inschrijving', en: 'New sign-up' },
+      body: { fr: `${name} vient de créer un compte BeHoop.`, nl: `${name} heeft een BeHoop-account aangemaakt.`, en: `${name} just created a BeHoop account.` }, url: '/app/#/moderation' }, 'support', null);
+    return json({ ok: true });
+  }
   if (path === '/notify/parent-removal') {
     const p = await fs.get<any>(`posts/${body.postId}`);
     if (!p?.hidden || p.hiddenReason !== 'parent') return fail('rien à faire');
@@ -1165,10 +1176,16 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
 async function childLogin(req: Request, env: Env): Promise<Response> {
   const fs = new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT));
   const body: any = await req.json().catch(() => ({}));
+  // Limite d'essais : 10 codes faux par heure et par adresse IP (adresse jamais stockée en clair : empreinte salée)
+  const ip = req.headers.get('CF-Connecting-IP') ?? '?', hour = new Date().toISOString().slice(0, 13);
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.MEDIA_COOKIE_SECRET}|${ip}`)))].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const triesPath = `kidLoginTries/${h}_${hour.replace(/\D/g, '')}`, tries = Number((await fs.get<any>(triesPath))?.n ?? 0);
+  if (tries >= 10) return fail('Trop d’essais. Réessaie dans une heure.', 429);
+  const wrong = async (m: string) => { await fs.set(triesPath, { n: tries + 1, at: new Date() } as any, false).catch(() => {}); return fail(m, 400); };
   const code = kidCode(String(body.code ?? ''));
-  if (!code) return fail('Code invalide', 400);
+  if (!code) return wrong('Code invalide');
   const c = await fs.get<any>(`kidCodes/${code}`);
-  if (!c || Number(c.exp) < Date.now()) { if (c) await fs.delete(`kidCodes/${code}`).catch(() => {}); return fail('Code invalide ou expiré', 400); }
+  if (!c || Number(c.exp) < Date.now()) { if (c) await fs.delete(`kidCodes/${code}`).catch(() => {}); return wrong('Code invalide ou expiré'); }
   await fs.delete(`kidCodes/${code}`); // usage unique
   const k = await fs.get<any>(`kids/${c.kidUid}`);
   if (!k || k.parentUid !== c.parentUid) return fail('Accès supprimé', 400);
