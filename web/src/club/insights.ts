@@ -303,7 +303,7 @@ export function matchInsights(st: LiveStats, others: LiveStats[], keyOf: (p: Ros
   if (shotsKnown(st) && tot.a1 >= 8 && pc(tot.m1, tot.a1) < 50) out.push({ level: 'attention', note: 'Lancers francs : {m}/{a} ce match ({p} %).', v: { m: tot.m1, a: tot.a1, p: pc(tot.m1, tot.a1) }, theme: 'lf', train: ADV.lf.train, score: 60 });
   const q = quarters(st.ev);
   if (q && q.some((x) => x > 0)) { const i = q.indexOf(Math.max(...q)); out.push({ level: 'info', note: 'Meilleur quart-temps du match : le {q} ({n} pts).', v: { q: qLabel(i + 1), n: q[i] }, tv: ['q'], score: 30 }); }
-  return sortI(out).slice(0, 6);
+  return sortI(out);
 }
 
 /** Thèmes travaillés par toute l'équipe (points à travailler des constats de l'équipe) */

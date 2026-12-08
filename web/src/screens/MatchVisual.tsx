@@ -51,7 +51,7 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
             {Math.abs(d) < 0.5 ? '=' : `${d > 0 ? '▲' : '▼'} ${r1(Math.abs(d))}`}</span><small className="muted">{t('moy. {n}', { n: r1(avg ?? 0) })}</small></div>;
         })}
       </div>}
-      {!!season.data?.ins.length && <InsightList items={season.data.ins} title="Constats du match" max={6} match />}
+      {!!season.data?.ins.length && <InsightList items={season.data.ins} title="Constats du match" match />}
     </div>
   );
 }
