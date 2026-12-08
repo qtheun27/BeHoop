@@ -2772,4 +2772,13 @@ export const NL: Record<string, string> = {
   "E-mail envoyé : clique sur le lien reçu, puis reviens ici.": "Mail verstuurd: klik op de link en kom dan hier terug.",
   "J’ai confirmé": "Ik heb bevestigd",
   "Envoi impossible. Réessaie dans quelques minutes.": "Versturen lukt niet. Probeer het over enkele minuten opnieuw.",
+  "Coach caché d’équipes : {d}": "Verborgen coach van ploegen: {d}",
+  "Admin caché de clubs : {d}": "Verborgen admin van clubs: {d}",
+  "Membre caché de clubs : {d}": "Verborgen lid van clubs: {d}",
+  "Équipe d’un autre club : {d}": "Ploeg van een andere club: {d}",
+  "Rôle super admin": "Rol superadmin",
+  "{n} compte avec des droits suspects": "{n} account met verdachte rechten",
+  "{n} comptes avec des droits suspects": "{n} accounts met verdachte rechten",
+  "Droits qui ne correspondent pas à ses espaces visibles. Vérifie qui c’est ; en cas de doute, retire-le de l’Espace Club.": "Rechten die niet overeenkomen met de zichtbare ruimtes. Controleer wie het is; bij twijfel verwijder je het uit de Clubruimte.",
+  "Droits suspects": "Verdachte rechten",
 };

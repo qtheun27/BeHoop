@@ -2772,4 +2772,13 @@ export const EN: Record<string, string> = {
   "E-mail envoyé : clique sur le lien reçu, puis reviens ici.": "Email sent: click the link, then come back here.",
   "J’ai confirmé": "I have confirmed",
   "Envoi impossible. Réessaie dans quelques minutes.": "Could not send. Try again in a few minutes.",
+  "Coach caché d’équipes : {d}": "Hidden coach of teams: {d}",
+  "Admin caché de clubs : {d}": "Hidden admin of clubs: {d}",
+  "Membre caché de clubs : {d}": "Hidden member of clubs: {d}",
+  "Équipe d’un autre club : {d}": "Team from another club: {d}",
+  "Rôle super admin": "Super admin role",
+  "{n} compte avec des droits suspects": "{n} account with suspicious rights",
+  "{n} comptes avec des droits suspects": "{n} accounts with suspicious rights",
+  "Droits qui ne correspondent pas à ses espaces visibles. Vérifie qui c’est ; en cas de doute, retire-le de l’Espace Club.": "Rights that do not match the visible spaces. Check who it is; if in doubt, remove them from the Club Space.",
+  "Droits suspects": "Suspicious rights",
 };

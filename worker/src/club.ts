@@ -21,6 +21,24 @@ export function summary(spaces: Record<string, Space>) {
   };
 }
 
+/** Droits suspects d'un compte (console super admin) : champs lus par les règles qui donnent plus que ses espaces visibles,
+ * équipe rattachée à un autre club, rôle super admin. teamClub : équipe → club (fiches teams). */
+export interface Alert { code: 'hidden_coach' | 'hidden_admin' | 'hidden_club' | 'foreign_team' | 'super_role'; detail: string }
+export function suspicious(u: any, teamClub: Map<string, string>, isSuper = false): Alert[] {
+  const sp = spacesOf(u), sum = summary(sp), out: Alert[] = [];
+  const extra = (have: unknown, ok: string[]) => (Array.isArray(have) ? have.map(String) : []).filter((x) => !ok.includes(x));
+  const ct = extra(u?.coach_team_ids, sum.coach_team_ids), ac = extra(u?.admin_club_ids, sum.admin_club_ids), cl = extra(u?.club_ids, sum.club_ids);
+  if (ct.length) out.push({ code: 'hidden_coach', detail: ct.join(', ') });
+  if (ac.length) out.push({ code: 'hidden_admin', detail: ac.join(', ') });
+  if (cl.length) out.push({ code: 'hidden_club', detail: cl.join(', ') });
+  for (const s of Object.values(sp)) for (const t of (s.team_ids ?? []).map(String)) {
+    const c = teamClub.get(t);
+    if (c && String(c) !== String(s.club_id)) out.push({ code: 'foreign_team', detail: `${t} (club ${c}) → ${s.club_id}` });
+  }
+  if (!isSuper && Object.values(sp).some((s) => s.role === 'super_admin')) out.push({ code: 'super_role', detail: '' });
+  return out;
+}
+
 /** Tous les espaces d'un compte (anciens formats compris : un seul rôle à plat, ou `clubs` par club) */
 export function spacesOf(u: any): Record<string, Space> {
   const out: Record<string, Space> = {};
@@ -369,12 +387,14 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
 
   if (path === '/admin/accounts') {
     // Comptes BeHoop (profiles) et Espace Club (users) réunis
-    const [ps, us] = await Promise.all([fs.query('profiles', []), fs.query('users', [])]);
+    const [ps, us, teams] = await Promise.all([fs.query('profiles', []), fs.query('users', []), fs.query('teams', []).catch(() => [])]);
+    const teamClub = new Map<string, string>(teams.filter((t: any) => t.club_id).map((t: any) => [String(t._path.split('/').pop()), String(t.club_id)]));
     const out = new Map<string, any>();
     for (const p of ps) { const id = p._path.split('/').pop(); out.set(id, { uid: id, name: p.displayName ?? '?', avatar: p.avatarUrl ?? null, banned: !!p.banned, created: p.createdAt ?? null, profile: true }); }
     for (const u of us) {
       const id = u._path.split('/').pop(), o = out.get(id) ?? { uid: id, name: u.display_name ?? u.email ?? '?', profile: false };
       o.email = u.email ?? null; o.clubs = Object.values(spacesOf(u)).map((s) => ({ club_id: s.club_id, club_name: s.club_name, role: s.role, team_ids: s.team_ids ?? [] }));
+      const al = suspicious(u, teamClub, id === user.uid); if (al.length) o.alerts = al;
       out.set(id, o);
     }
     // Comptes de connexion (Firebase Auth) qui n'ont ni profil BeHoop ni espace club : visibles aussi

@@ -8,7 +8,7 @@ import { Conversation, type SupportThread } from '../ui/Help';
 import { Screen, Empty, Skeleton, useAsync, Avatar, Sheet, MoreList } from '../ui/kit';
 import { PostCard } from './Feed';
 import { RELATION_FR } from './Explore';
-import { t } from '../lib/i18n';
+import { t, tn } from '../lib/i18n';
 import { usageItems, type UsageSnapshot, type UsageItem } from '../../../shared/usage';
 import { AI_MODELS, AI_USES, type AiUse } from '../../../shared/aiModels';
 
@@ -159,7 +159,17 @@ function Teams() {
   );
 }
 /** Tous les comptes BeHoop (profils) avec leur rôle éventuel dans l'Espace Club : recherche par nom */
-interface Account { superAdmin?: boolean; uid: string; name: string; avatar?: string; banned?: boolean; created?: string | number; profile: boolean; email?: string; clubs?: { role: string; club_name?: string; club_id: string; team_ids?: string[]; team_id?: string | null }[] }
+interface Account { superAdmin?: boolean; uid: string; name: string; avatar?: string; banned?: boolean; created?: string | number; profile: boolean; email?: string; clubs?: { role: string; club_name?: string; club_id: string; team_ids?: string[]; team_id?: string | null }[];
+  /** droits suspects détectés par le serveur (champs cachés, équipe d'un autre club, rôle super admin) */ alerts?: { code: string; detail: string }[] }
+/** Explication d'un droit suspect */
+function alertText(a: { code: string; detail: string }) {
+  if (a.code === 'hidden_coach') return t('Coach caché d’équipes : {d}', { d: a.detail });
+  if (a.code === 'hidden_admin') return t('Admin caché de clubs : {d}', { d: a.detail });
+  if (a.code === 'hidden_club') return t('Membre caché de clubs : {d}', { d: a.detail });
+  if (a.code === 'foreign_team') return t('Équipe d’un autre club : {d}', { d: a.detail });
+  if (a.code === 'super_role') return t('Rôle super admin');
+  return a.code;
+}
 /** Liste fusionnée côté serveur (réservée au super admin) : comptes BeHoop et comptes Espace Club */
 const loadAccounts = async () => (await api<Account[]>('/admin/accounts')).sort((a, b) => a.name.localeCompare(b.name));
 const ROLE_FR: Record<string, string> = { super_admin: 'Super admin', club_admin: 'Admin du club', coach: 'Coach', player: 'Joueur', parent: 'Parent' };
@@ -170,15 +180,22 @@ function AccountPicker({ onPick, action }: { onPick: (a: Account) => void; actio
   const [q, setQ] = useState('');
   if (acc.loading) return <Skeleton n={3} />;
   if (acc.error) return <Empty ill="alert" title={acc.error} />;
-  const list = (acc.data ?? []).filter((a) => !q || a.name.toLowerCase().includes(q.toLowerCase()) || (a.clubs ?? []).some((c) => (c.club_name ?? '').toLowerCase().includes(q.toLowerCase())) || (a.email ?? '').toLowerCase().includes(q.toLowerCase()));
+  const list = (acc.data ?? []).filter((a) => !q || a.name.toLowerCase().includes(q.toLowerCase()) || (a.clubs ?? []).some((c) => (c.club_name ?? '').toLowerCase().includes(q.toLowerCase())) || (a.email ?? '').toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => Number(!!b.alerts?.length) - Number(!!a.alerts?.length)); // droits suspects en premier
+  const bad = (acc.data ?? []).filter((a) => a.alerts?.length).length;
   return (
     <>
+      {bad > 0 && <div className="next-card" style={{ borderColor: 'var(--red)', marginBottom: 10 }}>
+        <b style={{ color: 'var(--red)' }}>⚠ {tn(bad, '{n} compte avec des droits suspects', '{n} comptes avec des droits suspects')}</b>
+        <span>{t('Droits qui ne correspondent pas à ses espaces visibles. Vérifie qui c’est ; en cas de doute, retire-le de l’Espace Club.')}</span></div>}
       <div className="search"><input className="field" placeholder={t('Rechercher un compte (nom ou club)')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <p className="muted" style={{ fontSize: 13, margin: '0 4px 8px' }}>{t('{n} comptes', { n: list.length })}</p>
       <MoreList items={list} step={100} resetKey={q} render={(a) => (
           <div key={a.uid} className="row" style={{ cursor: 'pointer' }} onClick={() => onPick(a)}>
             <Avatar name={a.name} src={a.avatar} />
             <div className="grow">{a.name}{a.banned && <b style={{ color: 'var(--red)' }}> · {t('banni')}</b>}
+              {!!a.alerts?.length && <b style={{ color: 'var(--red)' }}> · ⚠ {t('Droits suspects')}</b>}
+              {!!a.alerts?.length && <div className="sub" style={{ color: 'var(--red)' }}>{a.alerts.map(alertText).join(' · ')}</div>}
               <div className="sub">{a.superAdmin ? `${t('Super admin')} · ` : ''}{a.clubs?.length ? a.clubs.map((c) => `${t(ROLE_FR[c.role] ?? c.role)}${cname(c) ? ` · ${cname(c)}` : ''}`).join(' / ') : t('Pas d’Espace Club')}{!a.profile ? ` · ${t('pas de profil BeHoop')}` : ''}{a.email ? ` · ${a.email}` : ''}{a.created ? ` · ${new Date(a.created).toLocaleDateString()}` : ''}</div></div>
             <span onClick={(e) => e.stopPropagation()}>{action(a)}</span>
           </div>
