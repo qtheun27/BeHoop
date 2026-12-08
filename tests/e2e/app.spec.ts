@@ -158,6 +158,28 @@ test('Espace Club : le coach importe plusieurs matchs d’un coup (lecture IA si
   await expect(page.getByText(/feuilles? de stats/).first()).toBeVisible();
 });
 
+test('Espace Club : import de plusieurs fichiers (feuilles PDF) — un fichier illisible n’arrête pas les autres', async ({ page }) => {
+  const bodies: any[] = [];
+  await page.route('**/api/stats-season', (r) => {
+    const b = r.request().postDataJSON(); bodies.push(b);
+    return b.name === 'abime.pdf' ? r.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'Fichier illisible' }) })
+      : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ games: [{ date: '', opp: '', players: [{ n: '4', first: 'Hugo', pts: 4, m2: 2 }] }] }) });
+  });
+  await login(page, 'responsable');
+  await page.goto('/app/#/espace/equipe/51656');
+  await page.getByRole('tab', { name: 'Collectif' }).click();
+  await page.getByRole('button', { name: /Importer plusieurs matchs/ }).click();
+  const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+  await page.locator('.sheet input[type=file], [role=dialog] input[type=file]').first().setInputFiles([pdf('feuille-1.pdf'), pdf('feuille-2.pdf'), pdf('abime.pdf')]);
+  await expect(page.getByText('2 matchs trouvés dans le fichier', { exact: false })).toBeVisible();
+  await expect(page.getByText('1 fichier non lu')).toBeVisible();
+  await expect(page.getByText(/abime\.pdf : /)).toBeVisible();
+  await expect(page.getByText('feuille-1.pdf')).toBeVisible();
+  // Chaque fichier : notre équipe donnée (feuille officielle à deux équipes), compté comme envoi de plusieurs fichiers
+  expect(bodies).toHaveLength(3);
+  for (const b of bodies) { expect(b.batch).toBe(true); expect(b.team).toBeTruthy(); }
+});
+
 test('Espace Club : observations du coach sur un match, retrouvées sur la fiche du joueur', async ({ page }) => {
   await login(page, 'responsable');
   await page.goto('/app/#/espace/equipe/51656');

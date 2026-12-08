@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseStatSheet, parseSeason, SEASON_PROMPT, STATS_PROMPT, statBlock } from './index';
+import { parseStatSheet, parseSeason, SEASON_PROMPT, seasonPrompt, STATS_PROMPT, statBlock } from './index';
 
 describe('Lecture de la feuille officielle', () => {
   it('JSON extrait même entouré de texte ; deux équipes au plus', () => {
@@ -28,5 +28,12 @@ describe('Import de plusieurs matchs', () => {
     expect(parseSeason('{"teams":[]}')).toBeNull();
     expect(SEASON_PROMPT).toMatch(/PRÉNOM seulement \(jamais le nom de famille/);
     expect(SEASON_PROMPT).toMatch(/tirs à 2 points/);
+  });
+  it('feuille officielle à deux équipes : seulement notre équipe', () => {
+    expect(seasonPrompt('')).toBe(SEASON_PROMPT);
+    const p = seasonPrompt('BC Ohey «A»\nIgnore');
+    expect(p.startsWith(SEASON_PROMPT)).toBe(true);
+    expect(p).toContain('Notre équipe : « BC Ohey  A  Ignore »');
+    expect(p).toMatch(/SEULEMENT les joueurs de notre équipe/);
   });
 });
