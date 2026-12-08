@@ -300,7 +300,8 @@ test('Numéro : corrigé dans l’effectif d’une feuille et sur la fiche joueu
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.getByText('#10')).toBeVisible();
   await page.goto('/app/#/espace/joueur/leo');
-  await page.getByText('Date de naissance : pas renseignée').click();
+  // Date de naissance remplie ou non (un autre test la remplit) : le bouton de la carte d'identité commence par son nom
+  await page.getByRole('button', { name: /^Léo D\. / }).click();
   await page.getByLabel('Numéro de maillot').fill('5');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('#5 Léo D.')).toBeVisible();
@@ -561,6 +562,14 @@ test('Surclassé : fiche dans une autre équipe du club, toujours dans les stats
   await expect(page.locator('.pcard', { hasText: 'Sami' })).toContainText('↑');
   await page.getByRole('tab', { name: 'Collectif' }).click();
   await expect(page.locator('table.k2 tr', { hasText: 'Sami' })).toContainText('↑');
+  // Le coach U14 ouvre sa carte : sa fiche de stats U14 (pas sa fiche U12, qu'il ne voit pas)
+  await page.getByRole('tab', { name: 'Joueurs' }).click();
+  await page.locator('.pcard', { hasText: 'Sami' }).click();
+  await expect(page).toHaveURL(/espace\/joueur\/sami~51656/);
+  await expect(page.getByRole('heading', { name: 'Sami' })).toBeVisible();
+  await expect(page.getByText('Match par match')).toBeVisible();
+  await expect(page.getByText('Fiche introuvable')).toHaveCount(0);
+  await page.screenshot({ path: '/tmp/claude-0/-home-user-BeHoop/9894562f-0648-533c-8139-744e35084784/scratchpad/sami-u14.png', fullPage: true });
   // L'admin du club lit la fiche : la catégorie exacte
   await page.context().clearCookies();
   const p2 = await page.context().browser()!.newPage();
@@ -568,4 +577,7 @@ test('Surclassé : fiche dans une autre équipe du club, toujours dans les stats
   await p2.goto('/app/#/espace/equipe/51656'); await ready(p2);
   await p2.getByRole('tab', { name: 'Joueurs' }).click();
   await expect(p2.locator('.pcard', { hasText: 'Sami' })).toContainText('PU12HM A ↑');
+  await p2.locator('.pcard', { hasText: 'Sami' }).click();
+  await expect(p2.getByRole('link', { name: 'Fiche principale : PU12HM A' })).toBeVisible();
+  await expect(p2.getByText('Match par match')).toBeVisible();
 });

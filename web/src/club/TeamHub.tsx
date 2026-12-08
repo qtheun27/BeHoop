@@ -228,6 +228,8 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
   const record = played.length ? { w: wins, l: played.length - wins } : undefined;
   const board = useMemo(() => boardRows(players, season, sheets, roster, (id) => k.team(id)?.cat), [players, season, sheets, roster]); // eslint-disable-line react-hooks/exhaustive-deps
   const { prof, th, settings: set } = useTeamProfile(teamId);
+  // Surclassé (fiche d'une autre équipe du club) : sa fiche de stats de cette équipe
+  const plLink = (r: { pid: string; guest?: boolean }) => (r.guest ? `#/espace/joueur/${r.pid}~${teamId}` : `#/espace/joueur/${r.pid}`);
   // Notes sur 100 : coachs de l'équipe, admins du club et super admin (jamais dans BeHoop)
   const staff = canEdit || k.me?.role === 'super_admin' || k.me?.role === 'club_admin';
   const cat = k.team(teamId)?.cat;
@@ -257,7 +259,7 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
     <>
       {scopeUi}
       {linkUi}
-      {rows.length > 0 && <StatBoard mode="cartes" rows={board} ratings={ratings.data ?? undefined} per={per} th={th} photos={photos.data ?? undefined} left={seg} />}
+      {rows.length > 0 && <StatBoard mode="cartes" link={plLink} rows={board} ratings={ratings.data ?? undefined} per={per} th={th} photos={photos.data ?? undefined} left={seg} />}
     </>
   );
   return (
@@ -268,7 +270,7 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
       {staff && <InsightList items={teamIns} title="Constats de l’équipe" />}
       {rows.length > 0 && <>
         <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
-        <StatBoard mode="tableau" rows={board} ratings={ratings.data ?? undefined} per={per} th={th} left={seg} />
+        <StatBoard mode="tableau" link={plLink} rows={board} ratings={ratings.data ?? undefined} per={per} th={th} left={seg} />
       </>}
       <p className="muted" style={{ fontSize: 14 }}>{tn(sheets.length, '{n} feuille de stats', '{n} feuilles de stats')} · <a href={`#/espace/stats-saison/${teamId}`}>{t('Détail match par match')} ›</a></p>
       {unlinked.length === 0 && canEdit && names.length > 0 && <button className="btn small ghost" onClick={() => setLink(true)}>{t('Relier les noms des feuilles aux fiches')}</button>}
@@ -370,11 +372,14 @@ function LinkSheet({ teamId, sheets, roster, players, canEdit, onClose, onSaved 
 }
 
 // ---------- Fiche joueur ----------
-export function PlayerCard({ pid }: { pid: string }) {
+export function PlayerCard({ pid, ctx }: { pid: string; /** équipe d'où on l'ouvre (surclassé : ses stats dans cette équipe) */ ctx?: string }) {
   const k = useClub();
   const me = useSession().user?.uid ?? '';
-  const p = useAsync(() => A.getPlayer(pid), [pid]);
-  const teamId = p.data?.team_id ?? '';
+  // Fiche d'une autre équipe que le coach ne voit pas : null (on montre quand même ses stats dans l'équipe ctx)
+  const p = useAsync(() => A.getPlayer(pid).catch(() => null), [pid]);
+  // Surclassé ouvert depuis l'équipe où il joue aussi : sa fiche de stats de cette équipe (ex. U12 qui joue en U14 → stats U14)
+  const guest = !!ctx && !p.loading && p.data?.team_id !== ctx;
+  const teamId = guest ? ctx! : p.data?.team_id ?? '';
   const staff = !!teamId && (k.canEdit(teamId) || k.me?.role === 'super_admin');
   const st = useTeamStats(teamId, staff);
   const pres = useAsync(async () => (staff ? (await A.attendanceOf([teamId])).filter((a) => a.marks[pid]) : []), [teamId, staff, pid]);
@@ -392,6 +397,7 @@ export function PlayerCard({ pid }: { pid: string }) {
   const other = useAsync(async () => (teamId && (k.coachTeamIds.includes(teamId) || k.me?.role === 'super_admin') ? (await linesOfPlayer(pid).catch(() => [])).filter((l) => String(l.teamId) !== teamId) : []), [pid, teamId]);
   useEffect(() => { if (p.data) document.title = `${playerName(p.data)} · BeHoop`; }, [p.data]);
   if (p.loading) return <Skeleton n={3} />;
+  if (guest) return <GuestPlayerCard pid={pid} teamId={teamId} pl={p.data ?? null} />;
   if (!p.data) return <Empty ill="lock" title={t('Fiche introuvable ou accès refusé.')} />;
   const pl = p.data, tm = k.team(pl.team_id);
   const se = st.data ? seasonByPlayer(st.data.sheets.filter((x) => inScope(x, scope)), st.data.roster).get(pid) : undefined;
@@ -454,6 +460,62 @@ export function PlayerCard({ pid }: { pid: string }) {
       <a className="row-card" href={`#/espace/hoopcamp/${pid}`}><Ico n="bolt" /><span className="grow"><b>{t('Programme et progrès')}</b>
         <small>{tn(trained, '{n} jour d’entraînement sur 4 semaines', '{n} jours d’entraînement sur 4 semaines')}{pending ? ` · ${tn(pending, '{n} à valider', '{n} à valider')}` : ''}</small></span><span className="chev">›</span></a>
       {pending > 0 && k.coachTeamIds.includes(teamId) && <a className="btn volt mt" href={`#/espace/valider/${pid}`}>{tn(pending, 'Valider {n} exercice', 'Valider {n} exercices')}</a>}
+    </>
+  );
+}
+/** Surclassé vu depuis l'équipe où il joue aussi (ex. U12 en U14) : ses stats de cette équipe seulement, pour le coach de cette équipe.
+ * Sa fiche principale (identité, présences, Hoop Camp) reste dans son équipe principale. */
+function GuestPlayerCard({ pid, teamId, pl }: { pid: string; teamId: string; pl: A.Player | null }) {
+  const k = useClub();
+  const staff = k.canEdit(teamId) || k.me?.role === 'super_admin';
+  const st = useTeamStats(teamId, staff);
+  const { prof, th } = useTeamProfile(teamId);
+  const mates = useAsync(() => (staff ? A.playersOfTeam(teamId).catch(() => [] as A.Player[]) : Promise.resolve([] as A.Player[])), [teamId, staff]);
+  const [per, setPer] = useState<'moy' | 'tot'>('moy');
+  const [scope, setScope] = useScope();
+  const here = k.team(teamId), main = st.data?.roster.guests?.[pid] || pl?.team_id || '', mainTm = main ? k.team(main) : undefined;
+  const sh = st.data ? st.data.sheets.filter((x) => inScope(x, scope)) : [];
+  const season = st.data ? seasonByPlayer(sh, st.data.roster) : new Map<string, PlayerSeason>();
+  const se = season.get(pid);
+  const rows = st.data ? boardRows(mates.data ?? [], season, st.data.sheets, st.data.roster, (id) => k.team(id)?.cat) : [];
+  const row = rows.find((x) => x.pid === pid);
+  const name = pl ? playerName(pl) : row?.name ?? t('Joueur');
+  useEffect(() => { document.title = `${name} · BeHoop`; }, [name]);
+  const v = (x: number) => (per === 'moy' ? avg(x, se!.gp) : String(x));
+  return (
+    <>
+      <section className="hc-hero small">
+        <div className="hc-kick"><Ico n="user" />{t('Fiche de stats')}{here ? ` · ${here.cat}` : ''}</div>
+        <h2>{name}</h2>
+        <p>{here ? <a href={`#/espace/equipe/${here.id}`}>{teamName(here)}</a> : ''}{' · '}<span className="cat-badge" style={{ marginLeft: 0 }}>{mainTm?.cat ?? t('autre équipe')} ↑</span>{' '}
+          {pl ? <a href={`#/espace/joueur/${pid}`}>{t('Fiche principale : {c}', { c: mainTm?.cat ?? t('autre équipe') })}</a> : t('Fiche principale : {c}', { c: mainTm?.cat ?? t('autre équipe') })}</p>
+      </section>
+      <h3 className="group-title mt">{t('Stats de la saison')}{here ? ` · ${here.cat}` : ''}</h3>
+      {staff && st.data && <ScopeSeg sheets={st.data.sheets} scope={scope} set={setScope} />}
+      {!staff ? <p className="hint">{t('Les stats sont visibles par le coach de l’équipe.')}</p> : st.loading ? <Skeleton n={2} /> : !se ? <p className="hint">{t('Aucune stat dans cette équipe.')}</p> : <>
+        <div className="seg mini" role="tablist">
+          <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
+          <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>
+        <div className="kpis small">
+          <div><b>{v(se.tot.pts)}</b><span>{t('Pts')}</span></div><div><b>{v(reb(se.tot))}</b><span>{t('Reb')}</span></div>
+          <div><b>{v(se.tot.pd)}</b><span>{t('PD')}</span></div><div><b>{v(se.tot.in)}</b><span>{t('Int')}</span></div>
+          <div><b>{v(se.tot.ct)}</b><span>{t('Contres')}</span></div><div><b>{v(se.tot.f)}</b><span>{t('Fautes')}</span></div>
+          {se.minGp > 0 && <div><b>{per === 'moy' ? avg(se.min, se.minGp) : se.min}</b><span>{t('Minutes')}</span></div>}
+          {se.effGp > 0 && <div><b>{per === 'moy' ? avg(se.eff, se.effGp) : se.eff}</b><span>{t('Efficacité')}</span></div>}
+        </div>
+        <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(se.sh.m2, se.sh.a2), b: pct(se.sh.m3, se.sh.a3), c: pct(se.sh.m1, se.sh.a1) })}</p>
+        {row && <div className="pcards one"><PlayerCardNba r={row} all={rows} per={per} th={th} /></div>}
+        {(() => {
+          const kf = (x: RosterPlayer) => pidOf(x, st.data!.roster);
+          const items = playerInsights(playerGames(sh, pid, kf), season, pid, th, prof);
+          return <InsightList items={items} shared={teamThemes(teamInsights(sh, { prof, th, keyOf: kf, who: (x) => x }))} />;
+        })()}
+        <p className="hint">{t('Ces matchs ne sont pas comptés dans ses stats de {c}.', { c: mainTm?.cat ?? t('sa catégorie') })}</p>
+        <h3 className="group-title mt">{t('Match par match')}</h3>
+        <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}-${pid}` : undefined}>
+          <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span></span>
+          <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
+      </>}
     </>
   );
 }

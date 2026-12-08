@@ -124,7 +124,7 @@ function Shell({ sub, arg }: { sub?: string; arg?: string }) {
     case 'hoopcamp': el = <HoopCampPage key={arg} pid={arg!} />; break;
     case 'valider': el = <Validate pid={arg!} />; break;
     case 'equipe': el = arg ? <TeamSpace key={arg} teamId={arg} /> : <Home />; break;
-    case 'joueur': el = <PlayerCard key={arg} pid={arg!} />; break;
+    case 'joueur': { const [pid, ctx] = arg!.split('~'); el = <PlayerCard key={arg} pid={pid!} ctx={ctx} />; break; }
     case 'club': el = k.isClubAdmin ? <AdminSpace /> : <Home />; break;
     case 'agenda': case 'calendrier': el = <Agenda />; break;
     case 'stats': { const [se, gid, ...hl] = (arg ?? '').split('-'); el = <StatSheet key={arg} serie={Number(se)} id={Number(gid)} hl={hl.join('-') || undefined} club />; break; }

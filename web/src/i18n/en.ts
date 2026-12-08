@@ -2762,4 +2762,8 @@ export const EN: Record<string, string> = {
   "Perdu": "Lost",
   "Période de {n} min": "{n}-min periods",
   "Facultatif, pour les minutes jouées : « Changements », choisis les 4 sur le terrain, puis « Début du P1 ». À chaque changement, refais « Changements ». Minutes estimées au prorata du temps passé sur le terrain.": "Optional, for minutes played: “Subs”, pick the 4 on court, then “Start P1”. At each change, “Subs” again. Minutes estimated in proportion to time on court.",
+  "Fiche de stats": "Stats card",
+  "Fiche principale : {c}": "Main profile: {c}",
+  "Aucune stat dans cette équipe.": "No stats in this team yet.",
+  "Ces matchs ne sont pas comptés dans ses stats de {c}.": "These games are not counted in their {c} stats.",
 };
