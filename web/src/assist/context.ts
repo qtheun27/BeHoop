@@ -1,7 +1,7 @@
 // Contexte envoyé à Assist avec la question : seulement des données que la personne voit déjà dans l'appli.
 // Jeunes : prénom seulement (initiale du nom si deux joueurs ont le même prénom), jamais de date de naissance, de photo ni de contact.
 import * as A from '../club/api';
-import { loadClub, isPlayed } from '../lib/data';
+import { loadClub, loadSerie, isPlayed, ranked, teamIndex, normalize } from '../lib/data';
 import { addDays, today } from '../hoopcamp/engine';
 import { teamSheets, teamRosterDoc, seasonByPlayer, pidOf } from '../club/teamStats';
 import { reb, type RosterPlayer } from '../lib/stats';
@@ -34,7 +34,7 @@ export async function clubContext(k: Club): Promise<string> {
   const [users, inv, games] = await Promise.all([A.usersOf(k.me!.club_id).catch(() => []), A.invitationsOf(k.me!.club_id).catch(() => []), nextGames(k, [], 6)]);
   const n = (r: A.Role) => users.filter((u) => u.role === r).length;
   return [`Club : ${club.name}`,
-    `Équipes (${club.teams.length}) : ${club.teams.map((tm) => (tm.name && tm.name !== tm.cat ? `${tm.cat} (${tm.name})` : tm.cat)).join(', ')}`,
+    `Équipes (${club.teams.length}, identifiant entre crochets) : ${club.teams.map((tm) => `${tm.name && tm.name !== tm.cat ? `${tm.cat} (${tm.name})` : tm.cat} [${tm.id}]`).join(', ')}`,
     `Comptes dans l'Espace Club : ${n('coach')} coachs, ${n('player')} joueurs, ${n('parent')} parents, ${n('club_admin')} admins ; ${inv.filter((i) => i.status === 'pending').length} invitations en attente`,
     games.length ? `Matchs du club :\n${games.join('\n')}` : ''].filter(Boolean).join('\n');
 }
@@ -45,7 +45,7 @@ export async function coachContext(k: Club, teamId: string): Promise<string> {
     A.playersOfTeam(teamId).catch(() => [] as A.Player[]), teamSheets(teamId).catch(() => []), teamRosterDoc(teamId).catch(() => null),
     A.trainingsOf([teamId], today()).catch(() => [] as A.Training[]), nextGames(k, [teamId], 4)]);
   const names = firstNames(players);
-  const lines = [`Équipe : ${tm?.cat ?? teamId}${tm?.name && tm.name !== tm.cat ? ` (${tm.name})` : ''}${k.club ? `, club ${k.club.name}` : ''}`,
+  const lines = [`Équipe : ${tm?.cat ?? teamId}${tm?.name && tm.name !== tm.cat ? ` (${tm.name})` : ''} [${teamId}]${k.club ? `, club ${k.club.name}` : ''}`,
     `Joueurs (${players.length}) : ${players.map((p) => names.get(p.id)).join(', ') || 'aucun'}`];
   if (roster && sheets.length) {
     try {
@@ -77,4 +77,49 @@ export async function campContext(p: A.Player, team?: string, club?: string): Pr
   const progs = [...new Set(days.map((d) => d.program).filter(Boolean))];
   return [`Enfant : ${p.prenom.trim()}${team ? `, équipe ${team}` : ''}${club ? `, club ${club}` : ''}`,
     `Hoop Camp (4 dernières semaines) : ${done.length} séances faites, ${ex} exercices cochés${done.length ? `, dernière séance le ${done.map((d) => d.date).sort().pop()}` : ''}${progs.length ? ` ; programmes : ${progs.join(', ')}` : ''}`].join('\n');
+}
+
+/* ---------- Outil d'Assist : données publiques (classements et matchs officiels) ---------- */
+const COMP_TYPE: Record<string, string> = { championnat: 'championnat', coupe: 'coupe', amical: 'matchs amicaux / tournoi' };
+
+/** competitions_equipe : chaque compétition de l'équipe (championnat, coupe, amicaux), son classement et les matchs de l'équipe */
+export async function competitionsOf(input: { team_id?: unknown; nom?: unknown }, fallback?: string): Promise<string> {
+  const idx = await teamIndex();
+  const byName = typeof input.nom === 'string' && input.nom.trim() !== '';
+  let id = Number(input.team_id ?? (byName ? 0 : fallback) ?? 0);
+  if (!idx.has(id) && byName) {
+    const q = normalize(String(input.nom).trim());
+    const hits = [...idx.values()].filter(({ team, club }) => normalize(`${club.name} ${club.short} ${team.name}`).includes(q));
+    if (!hits.length) return `Aucune équipe trouvée pour « ${input.nom} ».`;
+    if (hits.length > 1) return `Plusieurs équipes correspondent, rappelle l'outil avec team_id :\n${hits.slice(0, 25).map(({ team, club }) => `- ${club.name} ${team.cat} [${team.id}]`).join('\n')}`;
+    id = hits[0]!.team.id;
+  }
+  const hit = idx.get(id);
+  if (!hit) return 'Équipe inconnue : donne un team_id ou un nom.';
+  const { games } = await loadClub(hit.club.id);
+  const mine = games.filter((g) => g.h === id || g.a === id);
+  const series = [...new Map(mine.map((g) => [g.s, g])).values()];
+  const out = [`Équipe : ${hit.club.name} ${hit.team.cat} [${id}] — ${series.length} compétition(s)`];
+  for (const g0 of series) {
+    const s = await loadSerie(g0.s).catch(() => null);
+    const name = s?.serie.name && s.serie.name !== g0.sn ? `${g0.sn} — ${s.serie.name}` : g0.sn;
+    out.push('', `« ${name} » (${COMP_TYPE[g0.ty] ?? g0.ty})`);
+    if (s?.standings.length) {
+      const names = new Map<number, string>();
+      for (const g of s.games) { names.set(g.h, g.hn); names.set(g.a, g.an); }
+      out.push(`Classement ${s.unofficial ? 'BeHoop (pas de classement officiel, calculé sur les scores encodés)' : s.provisional ? 'provisoire (résultats rapides pas encore officiels)' : 'officiel'} :`);
+      for (const r of ranked(s.standings)) out.push(`${r.rank}. ${names.get(r.team) ?? (idx.get(r.team) ? `${idx.get(r.team)!.club.name} ${idx.get(r.team)!.team.cat}` : 'équipe sans nom')} [${r.team}]${r.team === id ? ' ← cette équipe' : ''} : ${r.played} matchs, ${r.wins} V, ${r.losses} D${r.draws ? `, ${r.draws} N` : ''}, ${r.pf}-${r.pa}, ${r.pts} pts`);
+    } else out.push('Pas de classement publié pour cette compétition.');
+    const list = (s?.games ?? mine).filter((g) => g.h === id || g.a === id).sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
+    out.push('Matchs de cette équipe :', ...list.map((g) => `- ${g.d} ${g.hn} [${g.h}] – ${g.an} [${g.a}] : ${isPlayed(g) ? `${g.hs}-${g.as}` : g.locked ? 'joué (score réservé)' : 'à venir'}`));
+  }
+  return out.join('\n').slice(0, 12_000);
+}
+
+/** Exécute un outil demandé par Assist (avec les droits de la personne) ; texte renvoyé à Assist */
+export async function runAssistTool(name: string, input: Record<string, unknown>, teamId?: string): Promise<string> {
+  try {
+    if (name === 'competitions_equipe') return await competitionsOf(input, teamId);
+    return 'Outil inconnu.';
+  } catch (e) { console.error('Assist : outil', name, e); return 'Données indisponibles pour le moment.'; }
 }

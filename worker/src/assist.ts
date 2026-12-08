@@ -9,20 +9,57 @@ export type AssistMode = 'club' | 'coach' | 'camp';
 import { ASSIST_OPEN } from '../../shared/assist';
 export { ASSIST_DAILY } from '../../shared/assist';
 
-export interface AssistMsg { role: 'user' | 'assistant'; content: string }
+export type AssistBlock = { type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+  | { type: 'tool_result'; tool_use_id: string; content: string };
+export interface AssistMsg { role: 'user' | 'assistant'; content: string | AssistBlock[] }
 
-/** Nettoie la requête : mode, conversation (12 derniers messages, 2 000 caractères chacun), contexte (10 000 caractères) */
-export function cleanAssist(body: any): { mode: AssistMode; teamId: string; pid: string; lang: 'fr' | 'nl' | 'en'; context: string; messages: AssistMsg[] } | null {
+/** Outils qu'Assist peut demander quand la question le demande (exécutés par l'appli, avec les droits de la personne) :
+ *  seulement des données publiques de BeHoop (classements et matchs officiels). */
+export const ASSIST_TOOLS = [{
+  name: 'competitions_equipe',
+  description: "Données publiques d'une équipe (n'importe quel club) : chaque compétition où elle joue (championnat, coupe, amicaux ; il peut y en avoir plusieurs, par ex. un championnat ET une coupe), le classement de chacune (rang, matchs, victoires, défaites, points marqués / encaissés, points au classement) et tous ses matchs de la saison (résultats et à venir). À utiliser seulement si la question porte sur un classement, des résultats, le calendrier ou un adversaire. Donne team_id (identifiant entre crochets dans le contexte ou un résultat précédent) ou nom (nom du club ou de l'équipe, pour un adversaire).",
+  input_schema: { type: 'object', properties: { team_id: { type: 'integer', description: "Identifiant de l'équipe" }, nom: { type: 'string', description: "Nom du club ou de l'équipe (si team_id inconnu)" } } },
+}] as const;
+const TOOL_NAMES = new Set<string>(ASSIST_TOOLS.map((x) => x.name));
+/** Tours d'outils au plus par question (ensuite Assist doit répondre avec ce qu'il a) */
+export const ASSIST_TOOL_ROUNDS = 3;
+
+const str = (v: unknown, n: number) => String(v ?? '').slice(0, n).trim();
+function cleanBlocks(role: 'user' | 'assistant', c: unknown): string | AssistBlock[] {
+  if (!Array.isArray(c)) return str(c, 2000);
+  const out: AssistBlock[] = [];
+  for (const b of c.slice(0, 8) as any[]) {
+    if (b?.type === 'text' && str(b.text, 2000)) out.push({ type: 'text', text: str(b.text, 2000) });
+    else if (role === 'assistant' && b?.type === 'tool_use' && TOOL_NAMES.has(b.name)) {
+      const input = b.input && typeof b.input === 'object' && JSON.stringify(b.input).length <= 400 ? b.input : {};
+      out.push({ type: 'tool_use', id: str(b.id, 80), name: b.name, input });
+    } else if (role === 'user' && b?.type === 'tool_result') out.push({ type: 'tool_result', tool_use_id: str(b.tool_use_id, 80), content: str(b.content, 12_000) || '(vide)' });
+  }
+  return out;
+}
+const isQuestion = (m: AssistMsg) => m.role === 'user' && typeof m.content === 'string';
+
+/** Nettoie la requête : mode, conversation (12 derniers messages de discussion, 2 000 caractères chacun, plus les échanges d'outils
+ *  de la question en cours), contexte (10 000 caractères) */
+export function cleanAssist(body: any): { mode: AssistMode; teamId: string; pid: string; lang: 'fr' | 'nl' | 'en'; context: string; messages: AssistMsg[]; rounds: number } | null {
   const mode = body?.mode;
   if (mode !== 'club' && mode !== 'coach' && mode !== 'camp') return null;
-  const raw: any[] = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
-  const messages = raw.map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: String(m?.content ?? '').slice(0, 2000).trim() }) as AssistMsg).filter((m) => m.content);
-  // L'API demande une conversation qui commence et finit par un message de la personne
-  while (messages.length && messages[0]!.role !== 'user') messages.shift();
+  const raw: any[] = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
+  const messages = raw.map((m) => { const role = m?.role === 'assistant' ? 'assistant' : 'user'; return { role, content: cleanBlocks(role, m?.content) } as AssistMsg; })
+    .filter((m) => m.content.length);
+  // L'API demande une conversation qui commence par une question de la personne et finit par un message de la personne
+  while (messages.length && !isQuestion(messages[0]!)) messages.shift();
   if (!messages.length || messages[messages.length - 1]!.role !== 'user') return null;
+  const lastQ = messages.map(isQuestion).lastIndexOf(true);
+  // Discussion : 12 messages au plus avant la question en cours
+  let qs = 0; let from = lastQ;
+  while (from > 0 && qs < 11) { from--; qs++; }
+  while (from < lastQ && !isQuestion(messages[from]!)) from++;
+  const kept = messages.slice(from);
+  const rounds = kept.slice(lastQ - from).filter((m) => m.role === 'user' && Array.isArray(m.content)).length;
   const lang = body.lang === 'nl' || body.lang === 'en' ? body.lang : 'fr';
   return { mode, teamId: String(body.teamId ?? '').replace(/\W/g, '').slice(0, 40), pid: String(body.pid ?? '').replace(/[^\w-]/g, '').slice(0, 60),
-    lang, context: String(body.context ?? '').slice(0, 10_000), messages };
+    lang, context: String(body.context ?? '').slice(0, 10_000), messages: kept, rounds };
 }
 
 /** La personne a-t-elle le rôle demandé ? club : admin d'un club ; coach : coach (ou admin du club) de l'équipe ; camp : parent de l'enfant */
@@ -65,13 +102,15 @@ const ROLE: Record<AssistMode, string> = {
 };
 const LANG = { fr: 'français', nl: 'néerlandais (Belgique)', en: 'anglais' };
 
+const TOOL_HINT = `- Pour un classement, des résultats, le calendrier ou un adversaire, utilise l'outil competitions_equipe (seulement si la question le demande). Une équipe peut jouer plusieurs compétitions (championnat, coupe, phases) : précise toujours de laquelle tu parles et ne mélange jamais leurs classements.
+`;
 export function assistSystem(mode: AssistMode, lang: 'fr' | 'nl' | 'en', context: string, today: string): string {
   return `${ROLE[mode]}
 Réponds en ${LANG[lang]}, de façon courte et concrète (quelques phrases ou une petite liste), avec un ton chaleureux et sportif. Tutoie la personne.
 Règles strictes :
 - N'invente jamais un fait, un chiffre, une règle ou une donnée. Si l'information n'est pas dans le contexte ci-dessous ou dans les règles de jeu ci-dessous, dis-le simplement et propose où la trouver (fédération, coach, club).
 - Le contexte ci-dessous contient les vraies données de l'appli (joueurs, stats, matchs, Hoop Camp) que la personne voit déjà : utilise-les et cite les prénoms et les chiffres. Ne dis jamais que tu n'as pas accès aux joueurs ou aux stats s'ils sont dans le contexte. Si un joueur cité par la personne n'y est pas, dis-le pour ce joueur seulement (il n'a peut-être pas encore de feuille de stats) et avance avec le reste.
-- Quand la personne t'apprend quelque chose (joueur blessé, absent…), tiens-en compte dans ta réponse.
+${mode === 'camp' ? '' : TOOL_HINT}- Quand la personne t'apprend quelque chose (joueur blessé, absent…), tiens-en compte dans ta réponse.
 - Les joueurs sont des jeunes : reste positif, jamais de moquerie ni de jugement sur un enfant, pas de comparaison blessante. Priorité au plaisir, à la progression et à la sécurité.
 - Pas de conseil médical : en cas de douleur ou de blessure, conseille d'arrêter et de voir un médecin.
 - Ne demande jamais de données personnelles (nom de famille, adresse, téléphone, photo, santé).

@@ -14,7 +14,7 @@ import { AI_MODELS, AI_USES, aiModel, aiCallCost, type AiUse } from '../../share
 import { N } from '../../shared/notifText';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
-import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY } from './assist';
+import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
 import { contactsOf, newDiscussion, shortName } from './talk';
 import { jamendo, MUSIC_MOODS } from './music';
 import { googleConfig, ytAccess, ytCallback, YT_SCOPE, YT_CALLBACK } from './youtube';
@@ -164,7 +164,8 @@ export async function aiConfig(env: Env) {
 }
 /** Appel à l'API Claude pour un usage de l'appli, avec le modèle choisi ; chaque appel est compté (usage/anthropic-AAAA-MM :
  *  appels, erreurs, jetons, coût en micro-dollars selon le prix du modèle) pour le suivi des coûts de la console admin. */
-async function callClaude(env: Env, use: AiUse, content: unknown[], maxTokens: number, chat?: { system: string; messages: { role: string; content: string }[] }): Promise<string | null> {
+/** Appel brut à l'API Claude (réponse complète, ou null) ; compte l'usage et le coût du mois */
+async function claudeRaw(env: Env, use: AiUse, req: Record<string, unknown>, maxTokens: number): Promise<any | null> {
   const { key, models } = await aiConfig(env);
   if (!key) return null;
   const model = aiModel(use, models);
@@ -173,7 +174,7 @@ async function callClaude(env: Env, use: AiUse, content: unknown[], maxTokens: n
   const params = model === 'claude-haiku-5-5' ? { max_tokens: maxTokens, thinking: { type: 'disabled' } } : { max_tokens: Math.max(maxTokens, 4000), output_config: { effort: 'low' } };
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, ...params, ...(chat ? { system: chat.system, messages: chat.messages } : { messages: [{ role: 'user', content }] }) }),
+    body: JSON.stringify({ model, ...params, ...req }),
   });
   const d = (await r.json().catch(() => null)) as any;
   const u = d?.usage;
@@ -183,7 +184,12 @@ async function callClaude(env: Env, use: AiUse, content: unknown[], maxTokens: n
       pricedIn: inTok, pricedOut: outTok, costMicro: aiCallCost(model, u) * 1e6 })
     .catch((e) => console.error('compteur IA', String(e)));
   if (!r.ok) { console.error('IA', use, model, r.status, JSON.stringify(d?.error ?? '').slice(0, 300)); return null; }
-  return ((d?.content ?? []) as any[]).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  return d;
+}
+const textOf = (d: any) => ((d?.content ?? []) as any[]).filter((b) => b.type === 'text').map((b) => b.text).join('');
+async function callClaude(env: Env, use: AiUse, content: unknown[], maxTokens: number): Promise<string | null> {
+  const d = await claudeRaw(env, use, { messages: [{ role: 'user', content }] }, maxTokens);
+  return d ? textOf(d) : null;
 }
 
 /* ---------------- Score automatique ---------------- */
@@ -846,11 +852,22 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const a = cleanAssist(body);
     if (!a) return fail('Requête invalide');
     if (!(await assistAllowed(fs, user.uid, isAdmin, a.mode, a.teamId, a.pid))) throw new Error('FORBIDDEN');
+    // Compteur du jour : une question = un message ; les tours d'outils d'une question ne comptent pas comme des messages
+    // (plafond de sécurité séparé : 4 appels par message en moyenne).
     const day = `usage/assist-${new Date().toISOString().slice(0, 10)}-${user.uid}`;
-    if (Number((await fs.get<{ n?: number }>(day))?.n ?? 0) >= ASSIST_DAILY) return fail('Limite du jour atteinte', 429);
-    await fs.increment(day, { n: 1 });
-    const out = await callClaude(env, 'assist', [], 900, { system: assistSystem(a.mode, a.lang, a.context, new Date().toISOString().slice(0, 10)), messages: a.messages });
-    return out ? json({ text: out.trim() }) : fail('IA indisponible', 503);
+    const cur = (await fs.get<{ n?: number; c?: number }>(day)) ?? {};
+    const question = typeof a.messages[a.messages.length - 1]!.content === 'string';
+    if (question ? Number(cur.n ?? 0) >= ASSIST_DAILY : Number(cur.c ?? 0) >= ASSIST_DAILY * 4) return fail('Limite du jour atteinte', 429);
+    await fs.increment(day, question ? { n: 1, c: 1 } : { c: 1 });
+    const tools = a.mode === 'camp' ? null : ASSIST_TOOLS;
+    const d = await claudeRaw(env, 'assist', { system: assistSystem(a.mode, a.lang, a.context, new Date().toISOString().slice(0, 10)), messages: a.messages,
+      ...(tools ? { tools, ...(a.rounds >= ASSIST_TOOL_ROUNDS ? { tool_choice: { type: 'none' } } : {}) } : {}) }, 900);
+    if (!d) return fail('IA indisponible', 503);
+    const calls = ((d.content ?? []) as any[]).filter((b) => b.type === 'tool_use');
+    if (d.stop_reason === 'tool_use' && calls.length && a.rounds < ASSIST_TOOL_ROUNDS)
+      return json({ content: (d.content as any[]).filter((b) => b.type === 'text' || b.type === 'tool_use').map((b) => (b.type === 'text' ? { type: 'text', text: b.text } : { type: 'tool_use', id: b.id, name: b.name, input: b.input })) });
+    const out = textOf(d).trim();
+    return out ? json({ text: out }) : fail('IA indisponible', 503);
   }
 
   // ----- Notifications déclenchées par l'appli

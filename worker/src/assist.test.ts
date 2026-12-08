@@ -18,6 +18,18 @@ describe('Assist', () => {
     expect(a.context.length).toBe(10000);
     expect(a.lang).toBe('nl');
   });
+  it('outils : garde les échanges de la question en cours, compte les tours, refuse un outil inconnu', () => {
+    const msgs = [{ role: 'user', content: 'Classement ?' },
+      { role: 'assistant', content: [{ type: 'text', text: 'Je regarde.' }, { type: 'tool_use', id: 't1', name: 'competitions_equipe', input: { team_id: 51656 } }, { type: 'tool_use', id: 't2', name: 'supprimer', input: {} }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'x'.repeat(20000) }] }];
+    const a = cleanAssist({ mode: 'coach', teamId: '51656', messages: msgs })!;
+    expect(a.rounds).toBe(1);
+    expect((a.messages[1]!.content as any[]).map((b) => b.name ?? b.type)).toEqual(['text', 'competitions_equipe']);
+    expect((a.messages[2]!.content as any[])[0].content.length).toBe(12000);
+    expect(cleanAssist({ mode: 'coach', messages: [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'a' }] }] })).toBeNull();
+    expect(assistSystem('coach', 'fr', '', '2026-12-08')).toContain('competitions_equipe');
+    expect(assistSystem('camp', 'fr', '', '2026-12-08')).not.toContain('competitions_equipe');
+  });
   it('consignes : langue, interdiction d’inventer, règles officielles et contexte', () => {
     const s = assistSystem('camp', 'en', 'Enfant : Léo', '2026-12-08');
     expect(s).toContain('anglais');

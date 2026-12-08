@@ -8,10 +8,13 @@ import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { ASSIST_OPEN } from '../../../shared/assist';
 import { Mascot, miniOf, type Pose } from './Mascot';
+import { runAssistTool } from './context';
 
 export type AssistMode = 'club' | 'coach' | 'camp';
 const POSE: Record<AssistMode, Pose> = { club: 'ballon', coach: 'tablette', camp: 'sifflet' };
 interface Msg { role: 'user' | 'assistant'; content: string }
+interface ToolUse { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+type Block = { type: 'text'; text: string } | ToolUse;
 
 /** Visible pour tous les rôles concernés une fois ouvert ; avant, seulement pour le super admin */
 export function useAssistOn() { const s = useSession(); return ASSIST_OPEN || s.isAdmin; }
@@ -61,8 +64,17 @@ function AssistChat({ mode, teamId, pid, context, onClose }: { mode: AssistMode;
     const next = [...msgs, { role: 'user' as const, content: q }];
     setMsgs(next); setText(''); setErr(''); setBusy(true);
     try {
-      const r = await api<{ text: string }>('/assist/chat', { mode, teamId, pid, lang: lang(), context: await ctx.current, messages: next.slice(-12) });
-      setMsgs([...next, { role: 'assistant', content: r.text }]);
+      // Assist peut demander des données publiques (classements, matchs) : l'appli les lit avec les droits de la personne et les renvoie
+      let conv: unknown[] = next.slice(-12);
+      const context = await ctx.current;
+      for (let i = 0; ; i++) {
+        const r = await api<{ text?: string; content?: Block[] }>('/assist/chat', { mode, teamId, pid, lang: lang(), context, messages: conv });
+        if (r.text != null) { setMsgs([...next, { role: 'assistant', content: r.text }]); break; }
+        const calls = (r.content ?? []).filter((b): b is ToolUse => b.type === 'tool_use');
+        if (!calls.length || i >= 3) throw new Error('Pas de réponse');
+        const results = await Promise.all(calls.map(async (b) => ({ type: 'tool_result', tool_use_id: b.id, content: await runAssistTool(b.name, b.input, teamId) })));
+        conv = [...conv, { role: 'assistant', content: r.content }, { role: 'user', content: results }];
+      }
     } catch (e) {
       const m = String((e as Error)?.message ?? '');
       setErr(/Limite/.test(m) ? t('Tu as atteint la limite de messages pour aujourd’hui. À demain !') : t('Assist ne répond pas pour l’instant. Réessaie dans un moment.'));
