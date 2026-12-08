@@ -1,6 +1,8 @@
 // Espace Club · Équipe : tout ce que le coach suit pour une équipe — Joueurs (fiches, stats de la saison, Hoop Camp),
 // Matchs (calendrier, résultats, feuille de stats de chaque match), Stats (tableau de la saison, liens feuille → fiche), Hoop Camp.
 // Les entraînements et les présences sont dans l'Agenda (un seul endroit).
+import { AssistCard } from '../assist/Assist';
+import { coachContext } from '../assist/context';
 import { useEffect, useMemo, useState } from 'react';
 import { useSession } from '../lib/session';
 import { t, tn, locale } from '../lib/i18n';
@@ -111,6 +113,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
         <p><a href={`#/equipe/${teamId}`}>{t('Fiche publique de l’équipe (classement, calendrier)')} ›</a></p>
       </section>
       <NextGame teamId={teamId} />
+      {canEdit && !k.preview && <AssistCard key={teamId} mode="coach" teamId={teamId} sub={t('Entraînements, stats et matchs de cette équipe.')} context={() => coachContext(k, teamId)} />}
       <div className="seg work-seg" role="tablist">
         {([['joueurs', 'Joueurs'], ['collectif', 'Collectif'], ['matchs', 'Matchs'], ['hoopcamp', 'Hoop Camp']] as const).map(([id, l]) => (
           <button key={id} role="tab" className={tab === id ? 'on' : ''} aria-selected={tab === id} onClick={() => setTab(id)}>{t(l)}</button>))}

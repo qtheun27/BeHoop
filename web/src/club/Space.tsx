@@ -25,6 +25,8 @@ import { AdminSpace } from './Admin';
 import { InboxLink } from './InboxLink';
 import { ClubLifeLink } from './ClubLifeLink';
 import { Tactique } from './Tactique';
+import { AssistCard, AssistTip } from '../assist/Assist';
+import { clubContext, coachContext, campContext } from '../assist/context';
 import './space.css';
 
 // Feuille de stats ouverte depuis l'Espace Club : affichée ici, dans l'Espace Club (chargée à la demande)
@@ -283,7 +285,7 @@ function Home() {
       <Upcoming />
       {!k.preview && <InboxLink work adult={me.role !== 'player'} />}
       {!k.preview && <ClubLifeLink work />}
-      {me.role === 'player' && (k.players[0] ? <HoopCampCard p={k.players[0]} viewer="player" /> : <Empty ill="user" title={t('Ta fiche joueur n’existe pas encore')} text={t('Demande à ton coach ou à l’admin du club de t’ajouter.')} />)}
+      {me.role === 'player' && (k.players[0] ? <><HoopCampCard p={k.players[0]} viewer="player" /><AssistTip /></> : <Empty ill="user" title={t('Ta fiche joueur n’existe pas encore')} text={t('Demande à ton coach ou à l’admin du club de t’ajouter.')} />)}
       {me.role === 'parent' && <ParentHome />}
       {(me.role === 'coach' || me.role === 'club_admin' || me.role === 'super_admin') && <WorkHome />}
       <div className="work-links">
@@ -337,6 +339,7 @@ function ChildBlock({ p }: { p: A.Player }) {
         {pending > 0 && <a className="pill-pend big" href={`#/espace/valider/${p.id}`}>{tn(pending, '{n} exercice à valider', '{n} exercices à valider')} ›</a>}
       </div>
       <HoopCampCard p={p} viewer="parent" />
+      {!k.preview && <AssistCard mode="camp" pid={p.id} sub={t('Des idées pour accompagner {n} dans ses progrès.', { n: p.prenom })} context={() => campContext(p, k.team(p.team_id ?? '')?.cat, k.club?.name)} />}
     </section>
   );
 }
@@ -377,6 +380,8 @@ function WorkHome() {
         <a className="btn secondary" href="#/espace/messages/nouvelle"><Ico n="bell" />{t('Nouvelle annonce')}</a>
         <a className="btn secondary" href="#/espace/club-vie"><Ico n="users" />{t('Bénévoles')}</a>
       </div>}
+      {!k.preview && k.isClubAdmin && <AssistCard mode="club" context={() => clubContext(k)} />}
+      {!k.preview && !k.isClubAdmin && k.coachTeamIds.length === 1 && <AssistCard mode="coach" teamId={k.coachTeamIds[0]} context={() => coachContext(k, k.coachTeamIds[0]!)} />}
       {(k.coachTeamIds.length > 0 || k.me?.role === 'club_admin') && <Todo />}
       {k.coachTeamIds.length > 0 && <><h3 className="group-title mt">{t('Mes équipes')}</h3>
         <div className="team-cards">{k.coachTeamIds.map((id) => <CoachTeamCard key={id} id={id} />)}</div></>}

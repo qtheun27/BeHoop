@@ -1,0 +1,42 @@
+/* Assist : mascotte animée + carte d'accès + discussion */
+.mascot { display: block; width: 100%; height: 100%; overflow: visible; }
+.mascot .m-rig { animation: m-bounce 2.6s ease-in-out infinite; }
+.mascot .m-body { animation: m-breath 2.6s ease-in-out infinite; }
+.mascot .m-head { animation: m-head 5.2s ease-in-out infinite -.3s; }
+.mascot.talking .m-head { animation: m-nod .42s ease-in-out infinite; }
+.mascot .m-shadow { transform-box: fill-box; transform-origin: center; animation: m-shadow 2.6s ease-in-out infinite; }
+.mascot .m-lid { transform: translateY(var(--d)); animation: m-blink 4.3s infinite; }
+@keyframes m-bounce { 0%, 100% { transform: translateY(0) scale(1.012, .988); } 50% { transform: translateY(-10px) scale(.995, 1.006); } }
+@keyframes m-breath { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
+@keyframes m-head { 0%, 100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-2deg) translateY(-2px); } 50% { transform: rotate(.5deg) translateY(1px); } 75% { transform: rotate(2deg) translateY(-1px); } }
+@keyframes m-nod { 0%, 100% { transform: rotate(0) translateY(0); } 50% { transform: rotate(-1.2deg) translateY(4px); } }
+@keyframes m-shadow { 0%, 100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.88); opacity: .6; } }
+@keyframes m-blink { 0%, 93%, 100% { transform: translateY(var(--d)); } 95.5% { transform: translateY(var(--c)); } }
+@media (prefers-reduced-motion: reduce) { .mascot * { animation: none !important; } .mascot .m-lid { transform: translateY(var(--d)); } }
+
+/* Carte d'accès (accueil Espace Club, équipe, enfant) */
+.assist-card { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0; padding: 10px 14px 10px 6px; border: 1px solid var(--glass-border, rgba(255,255,255,.12));
+  border-radius: var(--radius, 20px); background: linear-gradient(135deg, rgba(242,106,27,.16), rgba(242,193,78,.06)), var(--bg2); color: inherit; text-align: left; font: inherit; cursor: pointer; box-shadow: var(--card-shadow, none); }
+.assist-card img { width: 58px; height: 74px; object-fit: contain; flex: none; animation: m-bounce 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.assist-card .grow { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.assist-card b { font-size: 16px; }
+.assist-card small { opacity: .75; line-height: 1.3; }
+.assist-card .chev { font-size: 22px; opacity: .6; }
+.assist-tip { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .assist-card img { animation: none; } }
+
+/* Discussion */
+.assist-chat { display: grid; gap: 10px; }
+.assist-hero { display: flex; align-items: flex-end; gap: 6px; }
+.assist-hero .mascot { width: 112px; height: 150px; flex: none; }
+.assist-hero .bubble { margin-bottom: 18px; }
+.assist-list { display: flex; flex-direction: column; gap: 8px; max-height: 46dvh; overflow-y: auto; padding: 2px; }
+.assist-list .bubble { max-width: 88%; }
+.assist-dots span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%; background: currentColor; opacity: .5; animation: assist-dot 1s infinite; }
+.assist-dots span:nth-child(2) { animation-delay: .15s; } .assist-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes assist-dot { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-4px); opacity: 1; } }
+.assist-send { display: flex; gap: 8px; align-items: flex-end; }
+.assist-send textarea { flex: 1 1 auto; min-width: 0; width: auto; resize: none; min-height: 44px; max-height: 120px; }
+.assist-send .btn { flex: 0 0 48px; width: 48px; min-width: 0; height: 44px; padding: 0; }
+.assist-foot { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; font-size: 12px; opacity: .7; line-height: 1.35; }
+.assist-foot button { background: none; border: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; flex: none; padding: 0; }

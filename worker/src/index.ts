@@ -14,6 +14,7 @@ import { AI_MODELS, AI_USES, aiModel, aiCallCost, type AiUse } from '../../share
 import { N } from '../../shared/notifText';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
+import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY } from './assist';
 import { contactsOf, newDiscussion, shortName } from './talk';
 import { jamendo, MUSIC_MOODS } from './music';
 import { googleConfig, ytAccess, ytCallback, YT_SCOPE, YT_CALLBACK } from './youtube';
@@ -163,7 +164,7 @@ export async function aiConfig(env: Env) {
 }
 /** Appel à l'API Claude pour un usage de l'appli, avec le modèle choisi ; chaque appel est compté (usage/anthropic-AAAA-MM :
  *  appels, erreurs, jetons, coût en micro-dollars selon le prix du modèle) pour le suivi des coûts de la console admin. */
-async function callClaude(env: Env, use: AiUse, content: unknown[], maxTokens: number): Promise<string | null> {
+async function callClaude(env: Env, use: AiUse, content: unknown[], maxTokens: number, chat?: { system: string; messages: { role: string; content: string }[] }): Promise<string | null> {
   const { key, models } = await aiConfig(env);
   if (!key) return null;
   const model = aiModel(use, models);
@@ -172,7 +173,7 @@ async function callClaude(env: Env, use: AiUse, content: unknown[], maxTokens: n
   const params = model === 'claude-haiku-5-5' ? { max_tokens: maxTokens, thinking: { type: 'disabled' } } : { max_tokens: Math.max(maxTokens, 4000), output_config: { effort: 'low' } };
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, ...params, messages: [{ role: 'user', content }] }),
+    body: JSON.stringify({ model, ...params, ...(chat ? { system: chat.system, messages: chat.messages } : { messages: [{ role: 'user', content }] }) }),
   });
   const d = (await r.json().catch(() => null)) as any;
   const u = d?.usage;
@@ -837,6 +838,19 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (!src.data) return fail('Fichier vide');
     const out = await readSeason(env, src, typeof body.team === 'string' ? body.team : '');
     return out ? json(out) : fail('Fichier illisible', 422);
+  }
+
+  // ----- Assist : assistant IA (club, coach, Hoop Camp parent). Rôle vérifié ici ; 40 messages par personne et par jour ; rien n'est gardé.
+  if (path === '/assist/chat') {
+    if (!(await aiConfig(env)).key) return fail('IA indisponible', 503);
+    const a = cleanAssist(body);
+    if (!a) return fail('Requête invalide');
+    if (!(await assistAllowed(fs, user.uid, isAdmin, a.mode, a.teamId, a.pid))) throw new Error('FORBIDDEN');
+    const day = `usage/assist-${new Date().toISOString().slice(0, 10)}-${user.uid}`;
+    if (Number((await fs.get<{ n?: number }>(day))?.n ?? 0) >= ASSIST_DAILY) return fail('Limite du jour atteinte', 429);
+    await fs.increment(day, { n: 1 });
+    const out = await callClaude(env, 'assist', [], 900, { system: assistSystem(a.mode, a.lang, a.context, new Date().toISOString().slice(0, 10)), messages: a.messages });
+    return out ? json({ text: out.trim() }) : fail('IA indisponible', 503);
   }
 
   // ----- Notifications déclenchées par l'appli

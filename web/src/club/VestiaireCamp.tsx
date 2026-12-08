@@ -11,6 +11,8 @@ import { useSession } from '../lib/session';
 import { pendingOf } from './Validate';
 import { watchDays, type Player } from './api';
 import { addDays, today } from '../hoopcamp/engine';
+import { AssistCard, AssistTip } from '../assist/Assist';
+import { campContext } from '../assist/context';
 import './space.css';
 
 export default function VestiaireCamp({ players }: { players: Player[] }) {
@@ -30,12 +32,17 @@ export default function VestiaireCamp({ players }: { players: Player[] }) {
   );
 }
 function CampBlock({ p, parent }: { p: Player; parent: boolean }) {
+  const s = useSession();
+  const mine = !!s.user && p.parent_uids.includes(s.user.uid);
   const [pending, setPending] = useState(0);
   useEffect(() => watchDays(p.id, addDays(today(), -21), (d) => setPending(pendingOf(d))), [p.id]);
   return (
     <section className="child">
       {parent && <div className="child-head"><b>{p.prenom}</b>{pending > 0 && <a className="pill-pend big" href={`#/camp/valider/${p.id}`}>{tn(pending, '{n} exercice à valider', '{n} exercices à valider')} ›</a>}</div>}
       <HoopCampCard p={p} viewer={parent ? 'parent' : 'player'} />
+      {/* Parent : discussion avec Assist ; enfant : seulement un conseil tout fait */}
+      {mine ? <AssistCard mode="camp" pid={p.id} sub={t('Des idées pour accompagner {n} dans ses progrès.', { n: p.prenom })} context={() => campContext(p)} />
+        : p.account_uid === s.user?.uid ? <AssistTip /> : null}
     </section>
   );
 }
