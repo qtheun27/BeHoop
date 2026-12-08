@@ -27,7 +27,7 @@ export function StandingsTable({ rows, names, me, pct: forcePct, provisional, un
           <span style={col(24)}>{r.played}</span><span style={col(24)}>{r.wins}</span>{nuls && <span style={col(24)}>{r.draws ?? 0}</span>}<span style={col(24)}>{r.played - r.wins - (r.draws ?? 0)}</span>
           <span style={{ ...col(34, 'right'), fontFamily: 'Anton' }}>{pct ? (r.played ? (r.wins / r.played).toFixed(3).replace(/^0/, '') : '–') : r.pts}</span>
         </a>); })}
-      {list.length > 0 && <div className="source-note">{unofficial ? t('Calcul BeHoop d’après les scores {s}', { s: dataSource(list[0].team) }) : t('Source : {s}', { s: dataSource(list[0].team) })}</div>}
+      {list.length > 0 && <div className="source-note">{unofficial ? t('Calcul BeHoop d’après les scores {s} · BeHoop est indépendant, sans lien avec {s}', { s: dataSource(list[0].team) }) : t('Source : {s} · BeHoop est indépendant, sans lien avec {s}', { s: dataSource(list[0].team) })}</div>}
     </div>
   );
 }

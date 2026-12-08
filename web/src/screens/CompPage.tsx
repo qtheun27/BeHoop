@@ -111,7 +111,7 @@ export function CompPage({ id }: { id: string }) {
         <a key={tid} className="row" href={`#/equipe/${tid}`} style={{ color: 'inherit' }}>
           <Disc src={e?.club.logo} name={name} size={36} ring={e?.club.c1} /><div className="grow ellipsis">{name}<div className="sub">{e?.club.city}</div></div><span className="chev">›</span>
         </a>); })}</div>}
-      {tab !== 'classement' && c.clubs.length > 0 && <div className="source-note">{t('Source : {s}', { s: dataSource(c.clubs[0]) })}</div>}
+      {tab !== 'classement' && c.clubs.length > 0 && <div className="source-note">{t('Source : {s} · BeHoop est indépendant, sans lien avec {s}', { s: dataSource(c.clubs[0]) })}</div>}
     </Screen>
   );
 }

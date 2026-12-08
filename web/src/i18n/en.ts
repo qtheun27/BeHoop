@@ -2655,4 +2655,6 @@ export const EN: Record<string, string> = {
   "Envoyer aux parents": "Send to the parents",
   "Exercices mis en avant": "Highlighted exercises",
   "Tirés des constats des stats : proposés plus souvent dans les séances, s’ils conviennent à l’âge et au matériel du joueur.": "From the stat insights: suggested more often in sessions, if they suit the player's age and equipment.",
+  "Source : {s} · BeHoop est indépendant, sans lien avec {s}": "Source: {s} · BeHoop is independent, not affiliated with {s}",
+  "Calcul BeHoop d’après les scores {s} · BeHoop est indépendant, sans lien avec {s}": "Calculated by BeHoop from {s} scores · BeHoop is independent, not affiliated with {s}",
 };

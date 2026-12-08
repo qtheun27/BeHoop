@@ -2655,4 +2655,6 @@ export const NL: Record<string, string> = {
   "Envoyer aux parents": "Versturen naar de ouders",
   "Exercices mis en avant": "Uitgelichte oefeningen",
   "Tirés des constats des stats : proposés plus souvent dans les séances, s’ils conviennent à l’âge et au matériel du joueur.": "Uit de vaststellingen van de statistieken: vaker voorgesteld in de trainingen, als ze passen bij de leeftijd en het materiaal van de speler.",
+  "Source : {s} · BeHoop est indépendant, sans lien avec {s}": "Bron: {s} · BeHoop is onafhankelijk, zonder band met {s}",
+  "Calcul BeHoop d’après les scores {s} · BeHoop est indépendant, sans lien avec {s}": "Berekening door BeHoop op basis van de scores van {s} · BeHoop is onafhankelijk, zonder band met {s}",
 };
