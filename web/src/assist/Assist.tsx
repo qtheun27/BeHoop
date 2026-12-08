@@ -50,7 +50,9 @@ function AssistChat({ mode, teamId, pid, context, onClose }: { mode: AssistMode;
   const [err, setErr] = useState('');
   const ctx = useRef<Promise<string> | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  if (!ctx.current) ctx.current = context().catch(() => '');
+  if (!ctx.current) ctx.current = context().catch((e) => { console.error('Assist : contexte', e); return ''; });
+  const s = useSession();
+  const [seen, setSeen] = useState<string | null>(null);
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(msgs.slice(-30))); } catch { /* */ } list.current?.scrollTo({ top: 1e6, behavior: 'smooth' }); }, [msgs, busy, key]);
 
   const send = async (q: string) => {
@@ -74,7 +76,7 @@ function AssistChat({ mode, teamId, pid, context, onClose }: { mode: AssistMode;
           <Mascot pose={POSE[mode]} talking={busy} />
           <div className="bubble"><span className="bubble-txt">{hello(mode)}</span></div>
         </div>
-        <div className="assist-list" ref={list}>
+        <div className="assist-list" ref={list} onTouchStart={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
           {msgs.map((m, i) => <div key={i} className={`bubble${m.role === 'user' ? ' me' : ''}`}><span className="bubble-txt">{m.content}</span></div>)}
           {busy && <div className="bubble"><span className="assist-dots"><span /><span /><span /></span></div>}
           {err && <p className="hint">{err}</p>}
@@ -85,6 +87,8 @@ function AssistChat({ mode, teamId, pid, context, onClose }: { mode: AssistMode;
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(text); } }} />
           <button className="btn volt" disabled={busy || !text.trim()} onClick={() => send(text)} aria-label={t('Envoyer')}><Ico n="chevRight" /></button>
         </div>
+        {s.isAdmin && <details className="hint" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && seen === null) void ctx.current!.then((x) => setSeen(x || '(vide)')); }}>
+          <summary>{t('Ce qu’Assist sait (visible seulement par le super admin)')}</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{seen ?? '…'}</pre></details>}
         <div className="assist-foot">
           <span>{t('Assist est une IA : elle peut se tromper, vérifie les infos importantes. Ta question et les données utiles de l’appli sont envoyées à Anthropic pour répondre ; la discussion reste sur cet appareil.')}</span>
           {msgs.length > 0 && <button onClick={() => { setMsgs([]); setErr(''); }}>{t('Effacer')}</button>}
