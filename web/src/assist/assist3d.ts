@@ -157,7 +157,8 @@ export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D): 
 
     let raf = 0, last = performance.now(), visible = true, dead = false;
     const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; }); io.observe(canvas);
-    const loop = (now: number) => { if (dead) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (visible && !document.hidden) tick(dt); };
+    // 30 images/s maximum : assez fluide, deux fois moins de batterie qu'à 60
+    const loop = (now: number) => { if (dead) return; raf = requestAnimationFrame(loop); if (now - last < 31) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; if (visible && !document.hidden) tick(dt); };
     tick(0); raf = requestAnimationFrame(loop);
 
     return {
