@@ -4,44 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Beker van Antwerpen U21 Jongens
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-12870930367-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T130000
-DTEND;TZID=Europe/Brussels:20261108T150000
-SUMMARY:Guco Lier J21 B – Wuustwezel BBC J21 A (98-37)
-LOCATION:Sporthal Stadspark\, Leuvensevest\, 2500 Lier
-DESCRIPTION:Beker van Antwerpen U21 Jongens 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-13038706557-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T143000
-DTEND;TZID=Europe/Brussels:20261108T163000
-SUMMARY:Oxaco BBC Boechout J21 B – BBC Putte J21 A (84-41)
-LOCATION:Sportpark Sneppenbos\, Vremdesesteenweg 224\, 2530 Boechout
-DESCRIPTION:Beker van Antwerpen U21 Jongens 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-12954818462-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T160000
-DTEND;TZID=Europe/Brussels:20261108T180000
-SUMMARY:Antwerp Giants J21 B – Kangoeroes Basket Mechelen J21 B (83-44)
-LOCATION:Heylen Vastgoed Basketcampus\, Gasthuishoevestraat 71\, 2170 Antwerpen
-DESCRIPTION:Beker van Antwerpen U21 Jongens 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-12971596081-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T160000
-DTEND;TZID=Europe/Brussels:20261108T180000
-SUMMARY:Zuiderkempen Diamonds J21 A – Olicsa Antwerpen J21 A (66-106)
-LOCATION:Sportpark Joris Verhaegen\, Industriepark 3\, 2235 hulshout
-DESCRIPTION:Beker van Antwerpen U21 Jongens 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-13517414825-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261218T210000
 DTEND;TZID=Europe/Brussels:20261218T230000
 SUMMARY:Oxaco BBC Boechout J21 B – Olicsa Antwerpen J21 A
@@ -50,7 +14,7 @@ DESCRIPTION:Beker van Antwerpen U21 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-13467081968-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T110000
 DTEND;TZID=Europe/Brussels:20261219T130000
 SUMMARY:Essense Esbac J21 A – Phantoms Basket Boom J21 B
@@ -59,7 +23,7 @@ DESCRIPTION:Beker van Antwerpen U21 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-13500637206-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T130000
 DTEND;TZID=Europe/Brussels:20261219T150000
 SUMMARY:Willibies Antwerpen J21 A – Antwerp Giants J21 B
@@ -68,7 +32,7 @@ DESCRIPTION:Beker van Antwerpen U21 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-13550970063-comp-cup-beker-van-antwerpen-u21-jongens@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261220T123000
 DTEND;TZID=Europe/Brussels:20261220T143000
 SUMMARY:Duffel K.B.B.C. J21 A – Guco Lier J21 B

@@ -4,44 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Beker van Antwerpen U14 Meisjes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-13653504584-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T130000
-DTEND;TZID=Europe/Brussels:20261108T150000
-SUMMARY:BBC Schelle M14 A – Aartselaar BBC M14 A (43-45)
-LOCATION:Sportschuur De Griene\, Kattenberg 1\, 2627 Schelle
-DESCRIPTION:Beker van Antwerpen U14 Meisjes 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-13670282203-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T130000
-DTEND;TZID=Europe/Brussels:20261108T150000
-SUMMARY:BC Cobras Schoten-Brasschaat M14 A – Titans Basketball Bonheiden M14 A (33-85)
-LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
-DESCRIPTION:Beker van Antwerpen U14 Meisjes 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-13737392679-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T133000
-DTEND;TZID=Europe/Brussels:20261108T153000
-SUMMARY:Zuiderkempen Diamonds M14 A – Basket Willebroek M14 B (78-55)
-LOCATION:Sportpark Joris Verhaegen\, Industriepark 3\, 2235 hulshout
-DESCRIPTION:Beker van Antwerpen U14 Meisjes 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-13770947917-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T160000
-DTEND;TZID=Europe/Brussels:20261108T180000
-SUMMARY:Neteland Basket Ladies M14 A – BBC Geel M14 A (58-73)
-LOCATION:Sporthal De Komeet\, Eeuwfeestlaan 183\, 2500 Lier
-DESCRIPTION:Beker van Antwerpen U14 Meisjes 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-12878516240-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T130000
 DTEND;TZID=Europe/Brussels:20261219T150000
 SUMMARY:Koninklijke Herentalse BBC M14 A – Aartselaar BBC M14 A
@@ -50,7 +14,7 @@ DESCRIPTION:Beker van Antwerpen U14 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12979181954-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T160000
 DTEND;TZID=Europe/Brussels:20261219T180000
 SUMMARY:Antwerp Giants M14 A – Campinia Dessel-Retie M14 A
@@ -59,7 +23,7 @@ DESCRIPTION:Beker van Antwerpen U14 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12895293859-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261220T100000
 DTEND;TZID=Europe/Brussels:20261220T120000
 SUMMARY:Zuiderkempen Diamonds M14 A – Titans Basketball Bonheiden M14 A
@@ -68,7 +32,7 @@ DESCRIPTION:Beker van Antwerpen U14 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12928849097-comp-cup-beker-van-antwerpen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261220T120000
 DTEND;TZID=Europe/Brussels:20261220T140000
 SUMMARY:BBC Geel M14 A – Duffel K.B.B.C. M14 A

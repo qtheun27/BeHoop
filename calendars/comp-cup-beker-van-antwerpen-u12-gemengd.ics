@@ -4,35 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Beker van Antwerpen U12 Gemengd
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-13546188477-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T120000
-DTEND;TZID=Europe/Brussels:20261108T140000
-SUMMARY:Basket Stabroek G12 A – Koninklijke Herentalse BBC G12 A (63-88)
-LOCATION:Sporthal Attenhoven\, Kerkstraat 87\, 2940 Hoevenen
-DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/16 finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-13529557953-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T120000
-DTEND;TZID=Europe/Brussels:20261108T140000
-SUMMARY:Aartselaar BBC G12 A – Fellows Legal Brokers Ekeren BBC G12 A (38-62)
-LOCATION:Sporthal De Twee Ringen\, Della Faillelaan 30\, 2630 Aartselaar
-DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/16 finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-13512633239-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T170000
-DTEND;TZID=Europe/Brussels:20261108T190000
-SUMMARY:BC Cobras Schoten-Brasschaat G12 A – Geranimo Bornem Basket G12 A (56-50)
-LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
-DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/16 finale
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-13462447477-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261111T110000
 DTEND;TZID=Europe/Brussels:20261111T130000
 SUMMARY:Titans Basketball Bonheiden G12 A – Rupel Pirates BBC Niel G12 A (20-0)
@@ -41,7 +14,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/16 finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11458878426-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T090000
 DTEND;TZID=Europe/Brussels:20261219T110000
 SUMMARY:Guco Lier G12 A – Phantoms Basket Boom G12 A
@@ -50,7 +23,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11223991760-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T090000
 DTEND;TZID=Europe/Brussels:20261219T110000
 SUMMARY:BBC Laakdal G12 A – BC Cobras Schoten-Brasschaat G12 A
@@ -59,7 +32,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11307879855-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T110000
 DTEND;TZID=Europe/Brussels:20261219T130000
 SUMMARY:Kangoeroes Basket Mechelen G12 A – Basket Malle G12 A
@@ -68,7 +41,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11240769379-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T130000
 DTEND;TZID=Europe/Brussels:20261219T150000
 SUMMARY:Olicsa Antwerpen G12 A – KBBC Okido Arendonk G12 A
@@ -77,7 +50,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11291102236-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T150000
 DTEND;TZID=Europe/Brussels:20261219T170000
 SUMMARY:Antwerp Giants G12 A – Nieuw Brabo Antwerpen G12 A
@@ -86,7 +59,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11341435093-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T160000
 DTEND;TZID=Europe/Brussels:20261219T180000
 SUMMARY:Titans Basketball Bonheiden G12 A – Mercurius BBC Hoboken-Berchem G12 A
@@ -95,7 +68,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11274324617-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T160000
 DTEND;TZID=Europe/Brussels:20261219T180000
 SUMMARY:Fellows Legal Brokers Ekeren BBC G12 A – Basket Willebroek G12 A
@@ -104,7 +77,7 @@ DESCRIPTION:Beker van Antwerpen U12 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11257546998-comp-cup-beker-van-antwerpen-u12-gemengd@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261220T110000
 DTEND;TZID=Europe/Brussels:20261220T130000
 SUMMARY:Campinia Dessel-Retie G12 A – Koninklijke Herentalse BBC G12 A

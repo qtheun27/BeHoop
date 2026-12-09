@@ -4,35 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Beker van West-Vlaanderen U14 Meisjes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-12549498541-comp-cup-beker-van-west-vlaanderen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T090000
-DTEND;TZID=Europe/Brussels:20261108T110000
-SUMMARY:G&V Breakpoint Basket Waregem M14 B – B.C. Blue Stars Brugge M14 A (54-43)
-LOCATION:De Treffer (Stedelijke Sporthal)\, Meersstraat\, 8790 Waregem
-DESCRIPTION:Beker van West-Vlaanderen U14 Meisjes 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-12515943303-comp-cup-beker-van-west-vlaanderen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T090000
-DTEND;TZID=Europe/Brussels:20261108T110000
-SUMMARY:BC Lamett Deerlijk-Zwevegem M14 A – Ford Unicars Avanti Brugge Dames M14 B (32-81)
-LOCATION:Gaverhal\, Vercruyse de Solarstraat 30\, 8540 Deerlijk
-DESCRIPTION:Beker van West-Vlaanderen U14 Meisjes 1/8 Finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-11470806722-comp-cup-beker-van-west-vlaanderen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
-DTSTART;TZID=Europe/Brussels:20261108T100000
-DTEND;TZID=Europe/Brussels:20261108T120000
-SUMMARY:Mibac Middelkerke M14 A – Kon BBC De Panne vzw M14 A (44-76)
-LOCATION:Sporhal De Branding\, Populierenlaan\, 8430 Middelkerke
-DESCRIPTION:Beker van West-Vlaanderen U14 Meisjes 1/4 Finale
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-11454029103-comp-cup-beker-van-west-vlaanderen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T113000
 DTEND;TZID=Europe/Brussels:20261219T133000
 SUMMARY:House Of Talents Kortrijk Spurs M14 B – Ford Unicars Avanti Brugge Dames M14 B
@@ -41,7 +14,7 @@ DESCRIPTION:Beker van West-Vlaanderen U14 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11487584341-comp-cup-beker-van-west-vlaanderen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261219T130000
 DTEND;TZID=Europe/Brussels:20261219T150000
 SUMMARY:KBGOB Finexa Basket@Sea M14 A – G&V Breakpoint Basket Waregem M14 B
@@ -50,7 +23,7 @@ DESCRIPTION:Beker van West-Vlaanderen U14 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11370141008-comp-cup-beker-van-west-vlaanderen-u14-meisjes@behoop.be
-DTSTAMP:20261208T181905Z
+DTSTAMP:20261209T061738Z
 DTSTART;TZID=Europe/Brussels:20261220T090000
 DTEND;TZID=Europe/Brussels:20261220T110000
 SUMMARY:Wytewa Roeselare M14 A – Basket SKT Ieper M14 B
