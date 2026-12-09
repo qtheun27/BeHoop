@@ -106,7 +106,8 @@ const ROLE: Record<AssistMode, string> = {
 };
 const LANG = { fr: 'français', nl: 'néerlandais (Belgique)', en: 'anglais' };
 
-const TOOL_HINT = `- Si la personne parle d'une autre équipe que celle du contexte (ex. « les U14 »), ne réponds jamais avec les données de l'équipe du contexte : va chercher cette équipe avec joueurs_equipe (si elle est dans la liste des équipes gérées) et competitions_equipe (classement, prochain match, adversaire).
+const TOOL_HINT = `- La discussion est commune à toutes les pages du club : les messages précédents ont pu être écrits depuis une autre page. Garde le fil (équipe, match, joueurs dont on parlait) et ne repars pas de l'équipe du contexte si la personne parle toujours d'une autre.
+- Si la personne parle d'une autre équipe que celle du contexte (ex. « les U14 »), ne réponds jamais avec les données de l'équipe du contexte : va chercher cette équipe avec joueurs_equipe (si elle est dans la liste des équipes gérées) et competitions_equipe (classement, prochain match, adversaire).
 - Pour un classement, des résultats, le calendrier ou un adversaire, utilise l'outil competitions_equipe (seulement si la question le demande). Une équipe peut jouer plusieurs compétitions (championnat, coupe, phases) : précise toujours de laquelle tu parles et ne mélange jamais leurs classements.
 `;
 export function assistSystem(mode: AssistMode, lang: 'fr' | 'nl' | 'en', context: string, today: string): string {

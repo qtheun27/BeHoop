@@ -48,15 +48,18 @@ export function AssistCard({ mode, teamId, pid, sub, context, club }: { mode: As
 }
 
 function AssistChat({ mode, teamId, pid, context, club, onClose }: { mode: AssistMode; teamId?: string; pid?: string; context: () => Promise<string>; club?: ClubK; onClose: () => void }) {
-  const key = `assist-${mode}-${teamId ?? pid ?? 'club'}`;
-  const [msgs, setMsgs] = useState<Msg[]>(() => { try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; } });
+  const s = useSession();
+  // Historique commun à toutes les pages du club (assistant club et coach), par compte ; Hoop Camp : un par enfant
+  const key = mode === 'camp' ? `assist-camp-${pid}-${s.user?.uid ?? ''}` : `assist-staff-${club?.club?.id ?? 'x'}-${s.user?.uid ?? ''}`;
+  const [msgs, setMsgs] = useState<Msg[]>(() => {
+    try { return JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(`assist-${mode}-${teamId ?? pid ?? 'club'}`) ?? '[]'); } catch { return []; }
+  });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const ctx = useRef<Promise<string> | null>(null);
   const list = useRef<HTMLDivElement>(null);
   if (!ctx.current) ctx.current = context().catch((e) => { console.error('Assist : contexte', e); return ''; });
-  const s = useSession();
   const [seen, setSeen] = useState<string | null>(null);
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(msgs.slice(-30))); } catch { /* */ } list.current?.scrollTo({ top: 1e6, behavior: 'smooth' }); }, [msgs, busy, key]);
 
