@@ -5,7 +5,7 @@ X-WR-CALNAME:Beker van Vlaanderen U16 Jongens
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-11611306718-comp-cup-beker-van-vlaanderen-u16-jongens@behoop.be
-DTSTAMP:20261209T061738Z
+DTSTAMP:20261209T181815Z
 DTSTART;TZID=Europe/Brussels:20261216T173000
 DTEND;TZID=Europe/Brussels:20261216T193000
 SUMMARY:AB InBev Leuven Bears J16 A – Koninklijke Sint-Niklase Condors J16 A
@@ -14,7 +14,7 @@ DESCRIPTION:Beker van Vlaanderen U16 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11594529099-comp-cup-beker-van-vlaanderen-u16-jongens@behoop.be
-DTSTAMP:20261209T061738Z
+DTSTAMP:20261209T181815Z
 DTSTART;TZID=Europe/Brussels:20261217T203000
 DTEND;TZID=Europe/Brussels:20261217T223000
 SUMMARY:BC Oostende J16 A – Jumbo Elektrooghe Gembas Knesselare J16 A
@@ -23,7 +23,7 @@ DESCRIPTION:Beker van Vlaanderen U16 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11628084337-comp-cup-beker-van-vlaanderen-u16-jongens@behoop.be
-DTSTAMP:20261209T061738Z
+DTSTAMP:20261209T181815Z
 DTSTART;TZID=Europe/Brussels:20261219T143000
 DTEND;TZID=Europe/Brussels:20261219T163000
 SUMMARY:KBBC Miners Beringen J16 A – Bavi Vilvoorde J16 A
@@ -32,7 +32,7 @@ DESCRIPTION:Beker van Vlaanderen U16 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11644861956-comp-cup-beker-van-vlaanderen-u16-jongens@behoop.be
-DTSTAMP:20261209T061738Z
+DTSTAMP:20261209T181815Z
 DTSTART;TZID=Europe/Brussels:20261220T160000
 DTEND;TZID=Europe/Brussels:20261220T180000
 SUMMARY:Antwerp Giants J16 A – Guco Lier J16 A
