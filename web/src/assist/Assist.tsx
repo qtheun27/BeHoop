@@ -7,7 +7,8 @@ import { t, lang } from '../lib/i18n';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { ASSIST_OPEN } from '../../../shared/assist';
-import { Mascot, miniOf, type Pose } from './Mascot';
+import { miniOf, type Pose } from './Mascot';
+import { Mascot3D } from './Mascot3D';
 import { runAssistTool } from './context';
 import type { useClub } from '../club/ctx';
 type ClubK = ReturnType<typeof useClub>;
@@ -90,7 +91,7 @@ function AssistChat({ mode, teamId, pid, context, club, onClose }: { mode: Assis
     <Sheet title={`Assist · ${roleName(mode)}`} onClose={onClose}>
       <div className="assist-chat">
         <div className="assist-hero">
-          <Mascot pose={POSE[mode]} talking={busy} />
+          <Mascot3D mode={mode} pose={POSE[mode]} talking={busy} />
           <div className="bubble"><span className="bubble-txt">{hello(mode)}</span></div>
         </div>
         <div className="assist-list" ref={list} onTouchStart={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>

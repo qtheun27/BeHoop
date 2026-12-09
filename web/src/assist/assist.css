@@ -40,3 +40,8 @@
 .assist-send .btn { flex: 0 0 48px; width: 48px; min-width: 0; height: 44px; padding: 0; }
 .assist-foot { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; font-size: 12px; opacity: .7; line-height: 1.35; }
 .assist-foot button { background: none; border: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; flex: none; padding: 0; }
+/* Assist 3D (l'image 2D reste dessous tant que le modèle charge) */
+.assist-hero .mascot3d { position: relative; width: 124px; height: 166px; flex: none; }
+.assist-hero .mascot3d .mascot { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mascot3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; cursor: pointer; }
+.mascot3d canvas.on { opacity: 1; }
