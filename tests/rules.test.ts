@@ -234,6 +234,8 @@ describe('Feuille de stats (option : stats des joueurs réservées)', () => {
     await assertFails(setDoc(doc(as('alice'), 'teamRosters', String(U12)), { ...r, guests: { p1: '999' } }, { merge: true }));
     await assertSucceeds(setDoc(doc(as('resp'), 'teamRosters', String(U12)), { ...r, links: { p1: 'fiche-p1' } }, { merge: true }));
     await assertSucceeds(setDoc(doc(as('alice'), 'teamRosters', String(U12)), { ...r, roster: [{ k: 'p1', n: '8', name: 'Léo' }] }, { merge: true }));
+    // Super admin (ni membre ni coach de l'équipe) : relie aussi les noms aux fiches
+    await assertSucceeds(setDoc(doc(as('bob', ADMIN), 'teamRosters', String(U12)), { ...r, links: { p1: 'fiche-p2' } }, { merge: true }));
   });
 });
 

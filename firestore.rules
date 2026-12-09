@@ -1034,7 +1034,7 @@ service cloud.firestore {
       allow read: if statsStaff(int(teamId)) || isMember(int(teamId));
       // Les liens nom → fiche (links) et les surclassés (guests) décident qui voit quelles stats : staff seulement.
       // Un membre (celui qui tient la feuille) met à jour l'effectif, pas les liens.
-      allow write: if adult() && (isMember(int(teamId)) || estCoachDeLequipe(teamId)) && request.resource.data.teamId == int(teamId) && validStatRoster(request.resource.data.roster)
+      allow write: if adult() && (isMember(int(teamId)) || estCoachDeLequipe(teamId) || statsStaff(int(teamId))) && request.resource.data.teamId == int(teamId) && validStatRoster(request.resource.data.roster)
         && (statsStaff(int(teamId)) || !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['links', 'guests']));
     }
     // Ligne d'un joueur pour un match : id {match}_{équipe}_{clé joueur}
