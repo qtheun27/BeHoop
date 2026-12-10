@@ -1,0 +1,51 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:Titans Basketball Bonheiden G08 D
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-11519124305-12462778017@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T092000
+DTEND;TZID=Europe/Brussels:20261219T112000
+SUMMARY:BBC Haacht G08 C – Titans Basketball Bonheiden G08 D
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12325729945-12462778017@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T095000
+DTEND;TZID=Europe/Brussels:20261219T115000
+SUMMARY:BC Machelen-Diegem G08 B – Titans Basketball Bonheiden G08 D
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12578527063-12462778017@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T103000
+DTEND;TZID=Europe/Brussels:20261219T123000
+SUMMARY:Titans Basketball Bonheiden G08 D – Stella Artois 0.0 Blue Tigers Leuven G08 B
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11418311496-12462778017@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T110000
+DTEND;TZID=Europe/Brussels:20261219T130000
+SUMMARY:BBC Haacht G08 B – Titans Basketball Bonheiden G08 D
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12863746586-12462778017@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T114000
+DTEND;TZID=Europe/Brussels:20261219T134000
+SUMMARY:Titans Basketball Bonheiden G08 D – 2B|SAFE Tienen G08 C
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+END:VCALENDAR

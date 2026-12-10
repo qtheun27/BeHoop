@@ -5,7 +5,7 @@ X-WR-CALNAME:Beker van Vlaanderen U16 Meisjes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-13902194380-comp-cup-beker-van-vlaanderen-u16-meisjes@behoop.be
-DTSTAMP:20261209T181815Z
+DTSTAMP:20261210T061806Z
 DTSTART;TZID=Europe/Brussels:20261216T180000
 DTEND;TZID=Europe/Brussels:20261216T200000
 SUMMARY:Phantoms Basket Boom M16 A – Amon Jeugd Gentson M16 A
@@ -14,7 +14,7 @@ DESCRIPTION:Beker van Vlaanderen U16 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-13918971999-comp-cup-beker-van-vlaanderen-u16-meisjes@behoop.be
-DTSTAMP:20261209T181815Z
+DTSTAMP:20261210T061806Z
 DTSTART;TZID=Europe/Brussels:20261219T130000
 DTEND;TZID=Europe/Brussels:20261219T150000
 SUMMARY:Kangoeroes Basket Mechelen M16 A – Basket Lummen M16 A
@@ -23,7 +23,7 @@ DESCRIPTION:Beker van Vlaanderen U16 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-13885416761-comp-cup-beker-van-vlaanderen-u16-meisjes@behoop.be
-DTSTAMP:20261209T181815Z
+DTSTAMP:20261210T061806Z
 DTSTART;TZID=Europe/Brussels:20261219T150000
 DTEND;TZID=Europe/Brussels:20261219T170000
 SUMMARY:BBC Croonen Lommel M16 A – Jumbo Elektrooghe Gembas Knesselare M16 A
@@ -32,7 +32,7 @@ DESCRIPTION:Beker van Vlaanderen U16 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-13935749618-comp-cup-beker-van-vlaanderen-u16-meisjes@behoop.be
-DTSTAMP:20261209T181815Z
+DTSTAMP:20261210T061806Z
 DTSTART;TZID=Europe/Brussels:20261220T170000
 DTEND;TZID=Europe/Brussels:20261220T190000
 SUMMARY:Basket Zonhoven M16 A – G&V Breakpoint Basket Waregem M16 A

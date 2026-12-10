@@ -1,0 +1,60 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:Titans Basketball Bonheiden G08 B
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-12491932017-12496333255@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T090000
+DTEND;TZID=Europe/Brussels:20261219T110000
+SUMMARY:BBC Haacht G08 A – Titans Basketball Bonheiden G08 B
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11386433544-12496333255@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T093000
+DTEND;TZID=Europe/Brussels:20261219T113000
+SUMMARY:Dynamo Bertem G08 B – Titans Basketball Bonheiden G08 B
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11149428307-12496333255@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T101000
+DTEND;TZID=Europe/Brussels:20261219T121000
+SUMMARY:2B|SAFE Tienen G08 B – Titans Basketball Bonheiden G08 B
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11236023353-12496333255@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T104000
+DTEND;TZID=Europe/Brussels:20261219T124000
+SUMMARY:Titans Basketball Bonheiden G08 B – Titans Basketball Bonheiden G08 E
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12325582850-12496333255@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T112000
+DTEND;TZID=Europe/Brussels:20261219T132000
+SUMMARY:BC Machelen-Diegem G08 A – Titans Basketball Bonheiden G08 B
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11284634997-12496333255@behoop.be
+DTSTAMP:20261210T060924Z
+DTSTART;TZID=Europe/Brussels:20261219T115000
+DTEND;TZID=Europe/Brussels:20261219T135000
+SUMMARY:BBC Haacht G08 E – Titans Basketball Bonheiden G08 B
+LOCATION:Sportcomplex Den Dijk Wespelaar\, Dijkstraat 1\, 3150 Haacht
+DESCRIPTION:Vlaams-Brabant peanuts event 2026 05 HAACHT
+END:VEVENT
+END:VCALENDAR
