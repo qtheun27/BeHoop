@@ -525,7 +525,9 @@ export async function run(out = 'app-data/news.json') {
   }
   const CAP: Record<Cat, number> = { regional: 400, belgique: 250, international: 120, nba: 120 };
   const perCat: Record<string, number> = {};
-  let items = [...byId.values()].sort((a, b) => b.date.localeCompare(a.date)).filter((n) => (perCat[n.cat] = (perCat[n.cat] ?? 0) + 1) <= CAP[n.cat]);
+  // Plafond par rubrique ET par langue : sinon les articles anglais et français, plus nombreux, prennent toutes les places du néerlandais
+  const capKey = (n: News) => `${n.cat}/${n.lang ?? detectLang(`${n.title} ${n.excerpt}`, n.url)}`;
+  let items = [...byId.values()].sort((a, b) => b.date.localeCompare(a.date)).filter((n) => (perCat[capKey(n)] = (perCat[capKey(n)] ?? 0) + 1) <= CAP[n.cat]);
   for (const n of items) n.image = cleanImg(n.image); // avatar du rédacteur, etc. → retiré avant d'aller chercher la vraie photo
   await enrich(items);
   // Un même article arrive par plusieurs chemins (flux direct, Google, Nieuwsblad = GVA = HBVL…) : un seul exemplaire, de préférence avec image
