@@ -43,6 +43,8 @@ const FEEDS: { source: string; url: string; cat: Cat | 'auto'; keep?: (link: str
   { source: "L'Avenir", url: 'https://www.lavenir.net/arc/outboundfeeds/rss/section/sports/basket/?outputType=xml', cat: 'auto' },
   { source: "L'Avenir", url: 'https://www.lavenir.net/arc/outboundfeeds/rss/section/regions/?outputType=xml', cat: 'regional', keep: isBasket, check: true },
   { source: 'RTBF Sport', url: 'https://rss.rtbf.be/article/rss/highlight_rtbf_sport.xml', cat: 'auto', keep: isBasket },
+  // Sporza : rubrique basket (NBA, BNXT, Cats, Lions… en néerlandais) + la une (filtrée)
+  { source: 'Sporza', url: 'https://sporza.be/nl/categorie/zaalsport/basketbal.rss.xml', cat: 'auto' },
   { source: 'Sporza', url: 'https://sporza.be/nl.rss.xml', cat: 'auto', keep: isBasket },
   { source: 'BasketUSA', url: 'https://www.basketusa.com/feed/', cat: 'auto' },
   { source: 'Basketsession', url: 'https://www.basketsession.com/feed/', cat: 'auto' },
@@ -56,6 +58,11 @@ const FEEDS: { source: string; url: string; cat: Cat | 'auto'; keep?: (link: str
   { source: 'Google Actualités', google: true, cat: 'international', url: gq('EuroLeague+basketball', 'en') },
   // En néerlandais : NBA et international (le basket belge est déjà couvert par HLN, Nieuwsblad, Sporza…)
   { source: 'Google Actualités', google: true, cat: 'nba', url: gq('NBA+basketbal', 'nl') },
+  { source: 'Google Actualités', google: true, cat: 'nba', url: gq(`NBA+${sites(['sporza.be', 'hln.be', 'nieuwsblad.be', 'gva.be', 'hbvl.be', 'standaard.be', 'vrt.be'])}`, 'nl') },
+  // Presse des Pays-Bas (NOS, AD, Telegraaf…) : NBA, Euroleague et BNXT en néerlandais
+  { source: 'Google Actualités', google: true, cat: 'nba', url: `${GN}q=NBA+basketbal+when:7d&hl=nl&gl=NL&ceid=NL:nl` },
+  { source: 'Google Actualités', google: true, cat: 'international', url: `${GN}q=basketbal+(Euroleague+OR+EuroCup+OR+FIBA+OR+WK+OR+EK)+when:7d&hl=nl&gl=NL&ceid=NL:nl` },
+  { source: 'Google Actualités', google: true, cat: 'belgique', url: `${GN}q=BNXT+when:14d&hl=nl&gl=NL&ceid=NL:nl` },
   { source: 'Google Actualités', google: true, cat: 'international', url: gq('basketbal+(Euroleague+OR+EuroBasket+OR+FIBA+OR+%22Belgian+Cats%22)', 'nl') },
 ];
 const INTER = /fiba|eurobasket|euroleague|euroligue|eurocup|belgian (cats|lions)|\bcats\b|\blions\b|mondial|coupe du monde|world cup|jeux olympiques|\bjo\b|équipe de france|bleus|bleues/i;
@@ -134,14 +141,15 @@ export function classify(text: string, fallback: Cat | 'auto', source: string): 
 }
 
 export function parseFeed(xml: string, f: (typeof FEEDS)[number]): News[] {
-  return [...xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)].map(([it]) => {
-    const url = unxml(tag(it, 'link')) || (/<link[^>]+href="([^"]+)"/.exec(it)?.[1] ?? '');
+  // RSS (<item>) ou Atom (<entry>, ex. Sporza : lien alternate, image en enclosure, thèmes dans vrtns:nstag)
+  return [...xml.matchAll(/<item\b[\s\S]*?<\/item>|<entry\b[\s\S]*?<\/entry>/gi)].map(([it]) => {
+    const url = unxml(tag(it, 'link')) || (/<link[^>]+href="([^"]+)"[^>]*rel="alternate"/.exec(it)?.[1] ?? /<link(?![^>]*rel="enclosure")[^>]+href="([^"]+)"/.exec(it)?.[1] ?? '');
     const title = unxml(tag(it, 'title'));
-    const excerpt = cut(unxml(tag(it, 'description')));
+    const excerpt = cut(unxml(tag(it, 'description') || tag(it, 'summary')));
     // Première vraie image de l'article parmi toutes celles du flux (on saute l'avatar de l'auteur)
-    const image = [...it.matchAll(/<media:(?:content|thumbnail)[^>]+url="([^"]+)"/gi), ...it.matchAll(/<enclosure[^>]+url="([^"]+)"[^>]*type="image/gi)].map((m) => cleanImg(m[1])).find(Boolean) ?? null;
-    const date = new Date(unxml(tag(it, 'pubDate')) || unxml(tag(it, 'dc:date')) || Date.now()).toISOString();
-    const cats = [...it.matchAll(/<category[^>]*>([\s\S]*?)<\/category>/gi)].map((m) => unxml(m[1])).join(' ');
+    const image = [...it.matchAll(/<media:(?:content|thumbnail)[^>]+url="([^"]+)"/gi), ...it.matchAll(/<enclosure[^>]+url="([^"]+)"[^>]*type="image/gi), ...it.matchAll(/<link[^>]+href="([^"]+)"[^>]*rel="enclosure"[^>]*type="image/gi)].map((m) => cleanImg(m[1])).find(Boolean) ?? null;
+    const date = new Date(unxml(tag(it, 'pubDate')) || unxml(tag(it, 'dc:date')) || unxml(tag(it, 'published')) || unxml(tag(it, 'updated')) || Date.now()).toISOString();
+    const cats = [...it.matchAll(/<category[^>]*>([\s\S]*?)<\/category>|<vrtns:nstag[^>]*>([\s\S]*?)<\/vrtns:nstag>/gi)].map((m) => unxml(m[1] ?? m[2]).replace(/\|/g, ' ')).join(' ');
     // Google Actualités : « Titre - Média » → titre + vraie source ; pas d'accroche (le flux ne contient que des liens)
     const gsrc = f.google ? unxml(tag(it, 'source')) : '';
     const gtitle = f.google && gsrc ? title.replace(new RegExp(`\\s+-\\s+${gsrc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '') : title;
@@ -152,10 +160,11 @@ export function parseFeed(xml: string, f: (typeof FEEDS)[number]): News[] {
       cat: classify(`${x.title} ${x.excerpt} ${x.cats} ${x.url}`, f.cat, f.source) }));
 }
 
-async function bnxtNews(): Promise<News[]> {
-  const r = await fetch('https://bnxt.sportpress.info/api/v1/article/list?page=1', { headers: { 'X-Authorization': 'BWSyE7sgg9QAurh2JX9cpjzjGc652BWLuNUS', 'X-Localization': 'fr' }, signal: AbortSignal.timeout(20_000) });
+/** Actus de la BNXT League dans une langue (le site publie chaque article en français, néerlandais et anglais) */
+async function bnxtNews(lang: 'fr' | 'nl' | 'en' = 'fr'): Promise<News[]> {
+  const r = await fetch('https://bnxt.sportpress.info/api/v1/article/list?page=1', { headers: { 'X-Authorization': 'BWSyE7sgg9QAurh2JX9cpjzjGc652BWLuNUS', 'X-Localization': lang }, signal: AbortSignal.timeout(20_000) });
   const d = (await r.json()).data ?? [];
-  return d.map((a: any) => ({ id: hashId(`bnxt-${a.id}`), title: a.title, excerpt: cut(unxml(a.lead ?? '')), url: `https://bnxtleague.com/fr/newsvideo/${a.slug}`,
+  return d.map((a: any) => ({ id: hashId(lang === 'fr' ? `bnxt-${a.id}` : `bnxt-${lang}-${a.id}`), title: a.title, excerpt: cut(unxml(a.lead ?? '')), url: `https://bnxtleague.com/${lang}/newsvideo/${a.slug}`, lang,
     source: 'BNXT League', image: a.cover_image?.thumbnails?.medium ?? a.cover_image?.public_url ?? null, date: new Date(a.publish_date ?? a.created_at).toISOString(), cat: 'belgique' as Cat }));
 }
 
@@ -237,9 +246,10 @@ async function enrich(items: News[]) {
 
 // Recherches régionales : Google renvoie aussi le foot, le tennis… de ces médias. On garde ce qui parle de basket
 // ou cite un club de basket (nom propre à un seul club), sauf si l'article parle visiblement d'un autre sport.
-const OTHER_SPORT = /voetbal|football|\bfoot\b|tennis|handbal|handball|volley|wielren|cyclis|hockey|rugby|atletiek|athl[ée]tisme|doelpunt|penalty|rode kaart|carton rouge|croky cup|jupiler|\bgoal|keeper|gardien de but|veldrit|gravel|motocross|judo|zwemmen|natation|\bbox(e|eur|ing)\b|\bmma\b|ballon d.or|bayern|kompany|diables rouges|rode duivels|premier league|bundesliga/i;
+const OTHER_SPORT = /voetbal|football|\bfoot\b|tennis|handbal|handball|volley|wielren|cyclis|hockey|rugby|atletiek|athl[ée]tisme|doelpunt|penalty|rode kaart|carton rouge|croky cup|jupiler|\bgoal|keeper|gardien de but|veldrit|gravel|motocross|judo|zwemmen|natation|\bbox(e|eur|ing)\b|\bmma\b|ballon d.or|bayern|kompany|diables rouges|rode duivels|premier league|bundesliga|mbapp[eé]|messi\b|ronaldo|haaland|courtois/i;
 // Sujets qui ne parlent pas du jeu même si le mot « basket » y figure (conseils de société, émissions jeunesse…)
-const OFF_TOPIC = /harc[eè]lement|pesten\b/i;
+// Lycées américains d'une ville nommée « Belgium » (Wisconsin), remontés par la recherche « basketball Belgium »
+const OFF_TOPIC = /harc[eè]lement|pesten\b|cedar grove|\(WI\)|wisconsin|maxpreps|sheboygan|ozaukee/i;
 /** Le titre parle d'un autre sport ou d'un autre sujet (même avec « basket » dedans : l'entraîneur qui fait de la boxe) */
 export const offTopic = (title: string) => OTHER_SPORT.test(title) || OFF_TOPIC.test(title);
 const GENERIC = new Set('basket basketball basketbal basketbalclub ball bal club royal royale koninklijke kbbc rbc bbc union united sint saint academy dames heren blue black lions centre ville avenir racing sporting cercle etoile espoir jeunesse olympic team new asbl vzw les des the van den het'.split(' '));
@@ -327,20 +337,27 @@ const TOPIC_GENERIC = new Set('basket basketball coupe high school boys girls be
 /** Noms propres d'un titre (personnes, équipes, villes) : mots à majuscule hors premier mot */
 export const titleNames = (t: string) => new Set(t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/)
   .filter((x, i) => i > 0 && x.length >= 4 && /^[A-Z][a-z]/.test(x)).map((x) => x.toLowerCase()).filter((x) => !TOPIC_GENERIC.has(x)));
-/** NBA et international : la même info reprise par plusieurs médias (ou deux fois par le même avec la même photo) à quelques heures d'écart.
+/** NBA, international et basket belge national (BNXT, Cats, Lions) : la même info reprise par plusieurs médias (ou deux fois par le même avec la même photo) à quelques heures d'écart.
  *  Pas pour le régional et la Belgique, où un avant-match et un compte rendu sur les mêmes équipes sont deux infos différentes. */
-export function sameTopic(a: Pick<News, 'title' | 'image' | 'source' | 'date' | 'cat'>, b: Pick<News, 'title' | 'image' | 'source' | 'date' | 'cat'>) {
-  if (!['nba', 'international'].includes(a.cat) || !['nba', 'international'].includes(b.cat)) return false;
+type TopicItem = Pick<News, 'title' | 'image' | 'source' | 'date' | 'cat'> & { url?: string; excerpt?: string; lang?: string };
+export function sameTopic(a: TopicItem, b: TopicItem) {
+  const CATS = ['nba', 'international', 'belgique'];
+  if (!CATS.includes(a.cat) || !CATS.includes(b.cat)) return false;
   // Résumés et fiches de matchs (« Round 9 Highlights », « … 2027-01-08 10:15 | NextGen ») : un match différent à chaque fois
   const listing = (t: string) => /highlights|\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|nextgen/i.test(t);
   if (listing(a.title) || listing(b.title)) return false;
   if (Math.abs(Date.parse(a.date) - Date.parse(b.date)) > 48 * 3600e3) return false;
+  // Une version française et une version néerlandaise (BNXT, Sporza…) servent des lecteurs différents : jamais fusionnées
+  const lg = (x: TopicItem) => x.lang ?? detectLang(`${x.title} ${x.excerpt ?? ''}`, x.url ?? '');
+  if (lg(a) !== lg(b)) return false;
   const na = titleNames(a.title), common = [...titleNames(b.title)].filter((x) => na.has(x)).length;
   const img = (x?: string | null) => (x ? x.split('?')[0].replace(/^.*\//, '').replace(/-\d+x\d+(?=\.\w+$)/, '') : '');
   if (a.source === b.source && common >= 1 && !!img(a.image) && img(a.image) === img(b.image)) return true;
   const w = (t: string) => new Set(normalize(t).split(' ').filter((x) => x.length > 2));
   const [x, y] = [w(a.title), w(b.title)]; const small = x.size <= y.size ? x : y, big = small === x ? y : x;
   const share = small.size ? [...small].filter((k) => big.has(k)).length / small.size : 0;
+  // Basket belge : beaucoup d'avant-matchs et de comptes rendus sur les mêmes équipes, il faut des titres vraiment proches
+  if (a.cat === 'belgique' || b.cat === 'belgique') return small.size >= 4 && common >= 2 && share >= 0.65 && Math.abs(Date.parse(a.date) - Date.parse(b.date)) <= 24 * 3600e3;
   return small.size >= 4 && ((common >= 2 && share >= 0.5) || (common >= 1 && share >= 0.6));
 }
 
@@ -495,7 +512,7 @@ export async function run(out = 'app-data/news.json') {
       if (f.check) items = items.filter((n) => isBasketNews(n, clubHit)); all.push(...items); console.log(`${f.source} : ${items.length}`);
     } catch (e) { console.error(`${f.source} indisponible (${(e as Error).message})`); }
   }
-  try { const b = await bnxtNews(); all.push(...b); console.log(`BNXT League : ${b.length}`); } catch (e) { console.error('BNXT indisponible', (e as Error).message); }
+  for (const l of ['fr', 'nl', 'en'] as const) try { const b = await bnxtNews(l); all.push(...b); console.log(`BNXT League (${l}) : ${b.length}`); } catch (e) { console.error('BNXT indisponible', l, (e as Error).message); }
   // On garde aussi les articles récents déjà connus (si une source est momentanément en panne)
   const since = Date.now() - 21 * 864e5;
   const byId = new Map<string, News>();
@@ -518,6 +535,7 @@ export async function run(out = 'app-data/news.json') {
     const o = seen.get(k) ?? seen.get(n.url);
     if (!o) { seen.set(k, n); seen.set(n.url, n); } else if (!o.image && n.image) o.image = n.image;
   }
+  for (const n of items) n.lang ??= detectLang(`${n.title} ${n.excerpt}`, n.url); // langue connue avant de chercher les doublons
   // Même article repris sous un titre légèrement changé par le même média (même image, ou presque les mêmes mots)
   const kept: News[] = [];
   for (const n of [...new Set(seen.values())]) if (!kept.some((o) => (o.source === n.source && sameStory(o, n)) || sameTopic(o, n))) kept.push(n);
@@ -526,7 +544,7 @@ export async function run(out = 'app-data/news.json') {
   items = items.filter((n) => (n.cat !== 'regional' && n.cat !== 'belgique') || !offTopic(n.title));
   items = items.filter((n) => !/\/(sport\/)?(voetbal|football|foot|tennis|wielrennen|cyclisme|hockey|volley(bal)?|handbal|handball|golf|atletiek|athletisme|rugby|formule-1|f1|motorsport|boxe|boksen)\//i.test(n.url) && !(isGoogle(n.url) && !n.image));
   for (const n of items) n.image = cleanImg(n.image);
-  for (const n of items) n.lang = detectLang(`${n.title} ${n.excerpt}`, n.url);
+  for (const n of items) n.lang ??= detectLang(`${n.title} ${n.excerpt}`, n.url); // BNXT : langue donnée par la source
   await frameCheck(items);
   items = await dropDead(items);
   // NBA et international : au plus 60 articles par langue, pour qu'une langue très active n'écrase pas les autres
