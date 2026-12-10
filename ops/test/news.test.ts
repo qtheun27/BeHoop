@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classify, pageImage, clubMatcher, isBasketNews, clubTagger, compTagger, isSpam, cleanImg, frameAllowed, sameStory } from '../news';
+import { classify, pageImage, clubMatcher, isBasketNews, clubTagger, compTagger, isSpam, cleanImg, frameAllowed, sameStory, sameTopic } from '../news';
 import { detectLang } from '../news-lang';
 describe('classement des actualités', () => {
   it.each([
@@ -129,5 +129,16 @@ describe('actus en double', () => {
     expect(sameStory({ title: 'BASKET - Thierry Wilquin écarté après 37 ans : « Ce club n’est plus vraiment le mien »' }, { title: 'BASKET - Thierry Wilquin : « Ce club n’est plus vraiment le mien »' })).toBe(true);
     expect(sameStory({ title: 'Wilquin quitte Mons après 37 ans', image: 'https://x.be/a/still001.jpeg?itok=1' }, { title: 'Wilquin quitte Mons : « fin »', image: 'https://x.be/b/still001.jpeg?itok=2' })).toBe(true);
     expect(sameStory({ title: 'Charleroi voudra enchaîner en D1 de basket' }, { title: 'Charleroi en déplacement à Bruxelles en D1 de basket' })).toBe(false);
+  });
+  it('NBA / international : même info chez plusieurs médias ou deux fois avec la même photo', () => {
+    const n = (title: string, source: string, image: string | null = null, cat: any = 'nba', date = '2026-12-10T08:00:00Z') => ({ title, source, image, cat, date });
+    expect(sameTopic(n('Jalen Brunson élu sportif de l’année : Time couronne le héros des Knicks', 'Basketsession'), n('Jalen Brunson désigné sportif de l’année 2026 par « TIME »', 'BasketUSA'))).toBe(true);
+    expect(sameTopic(n('Les Sacramento Kings s’intéresseraient à Julius Randle', 'Basketsession', 'https://b.com/u/RANDLE-1811-640x332.jpg'),
+      n('Julius Randle bientôt transféré d’un cancre à un autre ?', 'Basketsession', 'https://b.com/u/RANDLE-1811.jpg'))).toBe(true);
+    // deux résumés de matchs différents, le régional et des infos trop éloignées dans le temps restent séparés
+    expect(sameTopic(n('Hapoel Jerusalem-Cedevita Ljubljana | Round 9 Highlights | EuroCup', 'Euroleague', null, 'international'), n('La Laguna Tenerife - London Lions | Round 9 Highlights | EuroCup', 'Euroleague', null, 'international'))).toBe(false);
+    expect(sameTopic(n('Basket : Enghien s’est promené à Flénu-Frameries', 'Sudinfo', null, 'regional'), n('Basket : Enghien se rend à Flénu-Frameries', 'Sudinfo', null, 'regional'))).toBe(false);
+    expect(sameTopic(n('Jalen Brunson élu sportif de l’année', 'A'), n('Jalen Brunson élu sportif de l’année', 'B', null, 'nba', '2026-12-05T08:00:00Z'))).toBe(false);
+    expect(sameTopic(n('Les Lakers battent les Jazz', 'A'), n('Les Celtics battent les Spurs', 'B'))).toBe(false);
   });
 });
