@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classify, pageImage, clubMatcher, isBasketNews, clubTagger, compTagger, isSpam, cleanImg, frameAllowed, sameStory, sameTopic } from '../news';
+import { classify, pageImage, clubMatcher, isBasketNews, clubTagger, compTagger, isSpam, cleanImg, frameAllowed, sameStory, sameTopic, parseFeed, offTopic } from '../news';
 import { detectLang } from '../news-lang';
 describe('classement des actualités', () => {
   it.each([
@@ -140,5 +140,25 @@ describe('actus en double', () => {
     expect(sameTopic(n('Basket : Enghien s’est promené à Flénu-Frameries', 'Sudinfo', null, 'regional'), n('Basket : Enghien se rend à Flénu-Frameries', 'Sudinfo', null, 'regional'))).toBe(false);
     expect(sameTopic(n('Jalen Brunson élu sportif de l’année', 'A'), n('Jalen Brunson élu sportif de l’année', 'B', null, 'nba', '2026-12-05T08:00:00Z'))).toBe(false);
     expect(sameTopic(n('Les Lakers battent les Jazz', 'A'), n('Les Celtics battent les Spurs', 'B'))).toBe(false);
+  });
+  it('basket belge : doublons proches fusionnés, versions de langues différentes jamais', () => {
+    const n = (title: string, source: string, date = '2026-12-09T18:00:00Z') => ({ title, source, image: null, cat: 'belgique' as const, date });
+    expect(sameTopic(n('Axel Hervelle se confie sur le bon début de saison du Spirou Charleroi : « Nous avons encore une marge de progression de 25 à 30 % »', "L'Avenir"),
+      n('Axel Hervelle s’exprime sur le début de saison encourageant du Spirou : « Nous avons encore une marge de progression de 25 à 30 % »', 'DH'))).toBe(true);
+    expect(sameTopic({ ...n('Landstede Hammers troeft Donar opnieuw af', 'BNXT League'), lang: 'nl' }, { ...n('Landstede Hammers get the better of Donar once again', 'BNXT League'), lang: 'en' })).toBe(false);
+    expect(sameTopic(n('Antwerp Giants moet met gehavende kern naar Leuven Bears: “Maar er is nog veel kwaliteit aanwezig”', 'Nieuwsblad'), n('Antwerp Giants verslikken zich in Leuven: 86-82', 'Sporza'))).toBe(false);
+  });
+  it('autres sujets écartés : foot, lycées du Wisconsin', () => {
+    expect(offTopic('Amper 15 tot 18 jaar oud: zes tieners opgepakt voor ontvoeringsplan Real Madrid-ster Kylian Mbappé')).toBe(true);
+    expect(offTopic('Griffin Knight Takes Lead for Cedar Grove-Belgium Basketball')).toBe(true);
+    expect(offTopic('Real Madrid wint de Euroleague-topper tegen Fenerbahçe')).toBe(false);
+  });
+  it('flux Atom (Sporza)', () => {
+    const xml = '<feed><entry><title type="text">Wembanyama loodst San Antonio naar NBA Cup-finale</title><id>x</id><published>2026-12-09T18:25:12.645Z</published><vrtns:nstag>basketbal|NBA</vrtns:nstag><link href="https://sporza.be/nl/2026/12/09/wemby~1/" rel="alternate" type="text/html"></link><link href="https://images.vrt.be/w/a.png" rel="enclosure" type="image/jpeg"></link></entry></feed>';
+    const [a] = parseFeed(xml, { source: 'Sporza', url: '', cat: 'auto' } as any);
+    expect(a.url).toBe('https://sporza.be/nl/2026/12/09/wemby~1/');
+    expect(a.image).toBe('https://images.vrt.be/w/a.png');
+    expect(a.date).toBe('2026-12-09T18:25:12.645Z');
+    expect(a.cat).toBe('nba');
   });
 });
