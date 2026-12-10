@@ -153,6 +153,10 @@ describe('actus en double', () => {
     expect(offTopic('Griffin Knight Takes Lead for Cedar Grove-Belgium Basketball')).toBe(true);
     expect(offTopic('Real Madrid wint de Euroleague-topper tegen Fenerbahçe')).toBe(false);
   });
+  it('Kortrijk Spurs reste du basket belge', () => {
+    expect(classify('Kortrijk Spurs plaatst zich na 98-106 in cupthriller', 'auto', 'HBVL')).not.toBe('nba');
+    expect(classify('Wembanyama loodst Spurs naar NBA Cup-finale', 'auto', 'Sporza')).toBe('nba');
+  });
   it('flux Atom (Sporza)', () => {
     const xml = '<feed><entry><title type="text">Wembanyama loodst San Antonio naar NBA Cup-finale</title><id>x</id><published>2026-12-09T18:25:12.645Z</published><vrtns:nstag>basketbal|NBA</vrtns:nstag><link href="https://sporza.be/nl/2026/12/09/wemby~1/" rel="alternate" type="text/html"></link><link href="https://images.vrt.be/w/a.png" rel="enclosure" type="image/jpeg"></link></entry></feed>';
     const [a] = parseFeed(xml, { source: 'Sporza', url: '', cat: 'auto' } as any);
