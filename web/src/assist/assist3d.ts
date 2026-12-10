@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import glbUrl from './img/assist3d.glb?url';
 
 export type Mode3D = 'club' | 'coach' | 'camp';
-export interface Mascot3D { setTalking(b: boolean): void; setMode(m: Mode3D): void; poke(): void; play(n: string): void; dispose(): void }
+export interface Mascot3D { setTalking(b: boolean): void; setMode(m: Mode3D): void; poke(): void; play(n: string): void; pause(b: boolean): void; dispose(): void }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -17,12 +18,23 @@ const win = (t: number, a: number, b: number, c: number, d: number) => Math.min(
 const back = (x: number) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.4; x -= 1; return x * x * ((s + 1) * x + s) + 1; };
 
 interface Asset { root: THREE.Group; whistle: THREE.Object3D; clips: Record<string, THREE.AnimationClip>; face: (n: string, w: number) => void; blink: (b: number) => void }
-let assetP: Promise<Asset> | null = null;
+interface Src { scene: THREE.Group; clips: Record<string, THREE.AnimationClip> }
+let assetP: Promise<Src> | null = null;
 
-function load(): Promise<Asset> {
+// le modèle est téléchargé une fois ; chaque Assist affiché (carte, discussion) en reçoit une copie avec son propre squelette
+function load(): Promise<Src> {
   if (!assetP) assetP = (async () => {
     const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(glbUrl);
-    const root = new THREE.Group(); const objs = [...gl.scene.children]; objs.forEach((o) => root.add(o));
+    const clips: Record<string, THREE.AnimationClip> = {};
+    for (const c of gl.animations) { c.tracks = c.tracks.filter((t) => !t.name.startsWith('whistle')); clips[c.name] = c; }
+    return { scene: gl.scene, clips };
+  })().catch((e) => { assetP = null; throw e; });
+  return assetP;
+}
+
+async function instance(): Promise<Asset> {
+    const src = await load();
+    const root = new THREE.Group(); const copy = skClone(src.scene) as THREE.Group; [...copy.children].forEach((o) => root.add(o));
     const whistle = root.getObjectByName('whistle')!;
     root.traverse((o) => { o.frustumCulled = false; });
     const meshes: THREE.Mesh[] = []; root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.morphTargetDictionary) meshes.push(m); });
@@ -33,20 +45,17 @@ function load(): Promise<Asset> {
       for (const [, n] of LS) if (n) face(n, 0);
       for (let k = 1; k < LS.length; k++) if (b >= LS[k][0]) { const f = (LS[k - 1][0] - b) / (LS[k - 1][0] - LS[k][0]); const a = LS[k - 1][1], c = LS[k][1]; if (a) face(a, 1 - f); if (c) face(c, f); break; } };
     blink(0);
-    const clips: Record<string, THREE.AnimationClip> = {};
-    for (const c of gl.animations) { c.tracks = c.tracks.filter((t) => !t.name.startsWith('whistle')); clips[c.name] = c; }
-    return { root, whistle, clips, face, blink };
-  })().catch((e) => { assetP = null; throw e; });
-  return assetP;
+    return { root, whistle, clips: src.clips, face, blink };
 }
 
 /** Préchargement (modèle + animations), sans affichage */
 export function preload() { load().catch(() => {}); }
 
-export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D): Promise<Mascot3D> {
+/** mini : petite version des cartes (moins d'images par seconde, pas de salut à l'arrivée) */
+export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D, mini = false): Promise<Mascot3D> {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
   try {
-    const A = await load();
+    const A = await instance();
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.toneMapping = THREE.NeutralToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0, 0);
     const scene = new THREE.Scene(); const pm = new THREE.PMREMGenerator(r);
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5; pm.dispose();
@@ -88,7 +97,7 @@ export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D): 
     };
     const idleAgain = () => { play(talking ? 'think' : 'idle', false); nextIdle = clock + 7 + Math.random() * 6; };
     const extra = () => (mode === 'camp' ? 'sifflet' : mode === 'coach' ? (Math.random() < 0.5 ? 'clap' : 'happy') : (Math.random() < 0.5 ? 'happy' : 'cheer'));
-    play('wave', true, 0.01);
+    if (mini) { play('idle', false, 0.01); nextIdle = 3 + Math.random() * 8; } else play('wave', true, 0.01);
     A.whistle.visible = cord.visible = mode === 'camp';
     let blinkAt = 1.5, blinkT = -1;
 
@@ -120,16 +129,18 @@ export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D): 
       r.render(scene, cam);
     };
 
-    let raf = 0, last = performance.now(), visible = true, dead = false;
+    let raf = 0, last = performance.now(), visible = true, dead = false, paused = false;
     const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; }); io.observe(canvas);
-    // 30 images/s maximum : assez fluide, deux fois moins de batterie qu'à 60
-    const loop = (now: number) => { if (dead) return; raf = requestAnimationFrame(loop); if (now - last < 31) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; if (visible && !document.hidden) tick(dt); };
+    // 30 images/s maximum (24 en petit) : assez fluide, bien moins de batterie qu'à 60
+    const gap = mini ? 40 : 31;
+    const loop = (now: number) => { if (dead) return; raf = requestAnimationFrame(loop); if (now - last < gap) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; if (visible && !paused && !document.hidden) tick(dt); };
     tick(0); raf = requestAnimationFrame(loop);
 
     return {
       setTalking(b) { if (b === talking) return; talking = b; if (b) play('think', false); else play('talk', true, 0.3); },
       setMode(m) { mode = m; A.whistle.visible = cord.visible = m === 'camp'; },
       play(n) { play(n, true, 0.3); },
+      pause(b) { paused = b; },
       poke() { if (!talking) play(Math.random() < 0.4 ? 'dance' : extra(), true, 0.3); },
       dispose() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); mixer.stopAllAction(); mixer.uncacheRoot(A.root);
         scene.remove(A.root); cord.geometry.dispose(); scene.environment?.dispose(); r.dispose(); r.forceContextLoss(); },
