@@ -40,6 +40,9 @@ function load(): Promise<Asset> {
   return assetP;
 }
 
+/** Préchargement (modèle + animations), sans affichage */
+export function preload() { load().catch(() => {}); }
+
 export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D): Promise<Mascot3D> {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
   try {
@@ -78,6 +81,7 @@ export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D): 
     let mode = mode0, talking = false, cur: THREE.AnimationAction | null = null, curName = '', oneShotEnd = 0, nextIdle = 0, clock = 0;
     const play = (n: string, once: boolean, fade = 0.4) => {
       if (!A.clips[n]) n = 'idle';
+      if (n === curName && cur?.isRunning()) return; // même geste déjà en cours : pas de saut
       const a = act(n); a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.enabled = true; a.setEffectiveWeight(1);
       if (cur && cur !== a) a.crossFadeFrom(cur, fade, false); a.play();
       cur = a; curName = n; oneShotEnd = once ? clock + A.clips[n].duration - fade : 0;
@@ -98,10 +102,10 @@ export async function createMascot3D(canvas: HTMLCanvasElement, mode0: Mode3D): 
       // visage
       let jaw = 0, oo = 0, ee = 0, smile = 0.15, sad = 0, browUp = 0, frown = 0, blink = 0;
       if (curName === 'talk') { // syllabes : ouverture + alternance O / E
-        jaw = Math.max(0, 0.3 + 0.45 * Math.sin(clock * 13) * Math.sin(clock * 3.1 + 1)); const v = Math.sin(clock * 4.3 + Math.sin(clock * 1.7));
+        jaw = Math.max(0, 0.4 + 0.55 * Math.sin(clock * 13) * Math.sin(clock * 3.1 + 1)); const v = Math.sin(clock * 4.3 + Math.sin(clock * 1.7));
         oo = Math.max(0, v) * 0.6; ee = Math.max(0, -v) * 0.6; browUp = 0.25 + 0.2 * Math.sin(clock * 2.3); smile = 0.2; }
       if (curName === 'think') { frown = 0.5; smile = 0; sad = 0.15; }
-      if (curName === 'wave' || curName === 'cheer' || curName === 'happy' || curName === 'clap' || curName === 'dance') { smile = 0.7; browUp = 0.35; jaw = curName === 'cheer' ? 0.5 : 0.15; ee = 0.3; }
+      if (curName === 'wave' || curName === 'cheer' || curName === 'happy' || curName === 'clap' || curName === 'dance') { smile = 0.7; browUp = 0.35; jaw = curName === 'cheer' ? 0.6 + 0.3 * Math.sin(clock * 7) : 0.15; ee = 0.3; }
       let k = 0;
       if (curName === 'sifflet') {
         const up = Math.min(back((t - 0.4) / 0.6), 1 - ramp(t, 3.0, 3.6)), blow = Math.min(1, win(t, 1.05, 1.15, 1.45, 1.55) + win(t, 1.7, 1.78, 2.35, 2.5)), pt = win(t, 2.4, 2.8, 4.4, 5.0);
