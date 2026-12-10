@@ -322,6 +322,28 @@ export function sameStory(a: { title: string; image?: string | null }, b: { titl
   return (small.size >= 5 && share >= 0.85) || (!!img(a.image) && img(a.image) === img(b.image) && share >= 0.5);
 }
 
+/** Mots génériques qui ne désignent ni une personne ni une équipe précise */
+const TOPIC_GENERIC = new Set('basket basketball coupe high school boys girls belgique belgian league ligue finale finales dames messieurs heren video voici revivez photos images club division regionale provinciale nba euroleague eurocup bnxt players player schedule awbb time draft trade free agency playoffs saison season match game'.split(' '));
+/** Noms propres d'un titre (personnes, équipes, villes) : mots à majuscule hors premier mot */
+export const titleNames = (t: string) => new Set(t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/)
+  .filter((x, i) => i > 0 && x.length >= 4 && /^[A-Z][a-z]/.test(x)).map((x) => x.toLowerCase()).filter((x) => !TOPIC_GENERIC.has(x)));
+/** NBA et international : la même info reprise par plusieurs médias (ou deux fois par le même avec la même photo) à quelques heures d'écart.
+ *  Pas pour le régional et la Belgique, où un avant-match et un compte rendu sur les mêmes équipes sont deux infos différentes. */
+export function sameTopic(a: Pick<News, 'title' | 'image' | 'source' | 'date' | 'cat'>, b: Pick<News, 'title' | 'image' | 'source' | 'date' | 'cat'>) {
+  if (!['nba', 'international'].includes(a.cat) || !['nba', 'international'].includes(b.cat)) return false;
+  // Résumés et fiches de matchs (« Round 9 Highlights », « … 2027-01-08 10:15 | NextGen ») : un match différent à chaque fois
+  const listing = (t: string) => /highlights|\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|nextgen/i.test(t);
+  if (listing(a.title) || listing(b.title)) return false;
+  if (Math.abs(Date.parse(a.date) - Date.parse(b.date)) > 48 * 3600e3) return false;
+  const na = titleNames(a.title), common = [...titleNames(b.title)].filter((x) => na.has(x)).length;
+  const img = (x?: string | null) => (x ? x.split('?')[0].replace(/^.*\//, '').replace(/-\d+x\d+(?=\.\w+$)/, '') : '');
+  if (a.source === b.source && common >= 1 && !!img(a.image) && img(a.image) === img(b.image)) return true;
+  const w = (t: string) => new Set(normalize(t).split(' ').filter((x) => x.length > 2));
+  const [x, y] = [w(a.title), w(b.title)]; const small = x.size <= y.size ? x : y, big = small === x ? y : x;
+  const share = small.size ? [...small].filter((k) => big.has(k)).length / small.size : 0;
+  return small.size >= 4 && ((common >= 2 && share >= 0.5) || (common >= 1 && share >= 0.6));
+}
+
 export function isBasketNews(n: Pick<News, 'title' | 'excerpt' | 'url'>, clubHit: (t: string) => boolean) {
   const t = `${n.title} ${n.excerpt}`;
   if (offTopic(n.title)) return false;
@@ -498,7 +520,7 @@ export async function run(out = 'app-data/news.json') {
   }
   // Même article repris sous un titre légèrement changé par le même média (même image, ou presque les mêmes mots)
   const kept: News[] = [];
-  for (const n of [...new Set(seen.values())]) if (!kept.some((o) => o.source === n.source && sameStory(o, n))) kept.push(n);
+  for (const n of [...new Set(seen.values())]) if (!kept.some((o) => (o.source === n.source && sameStory(o, n)) || sameTopic(o, n))) kept.push(n);
   items = kept.filter((n) => n.cat !== 'regional' || !/score'n'co/i.test(n.source) && /(\.be|lavenir\.net|antennecentre\.tv|news\.google\.com)$/.test((() => { try { return new URL(n.url).hostname; } catch { return ''; } })()));
   // Rubrique d'un autre sport dans l'adresse (ex. hbvl.be/sport/voetbal/…) ; lien Google jamais résolu et sans image
   items = items.filter((n) => (n.cat !== 'regional' && n.cat !== 'belgique') || !offTopic(n.title));
