@@ -861,7 +861,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     await fs.increment(day, question ? { n: 1, c: 1 } : { c: 1 });
     const tools = a.mode === 'camp' ? null : ASSIST_TOOLS;
     const d = await claudeRaw(env, 'assist', { system: assistSystem(a.mode, a.lang, a.context, new Date().toISOString().slice(0, 10)), messages: a.messages,
-      ...(tools ? { tools, ...(a.rounds >= ASSIST_TOOL_ROUNDS ? { tool_choice: { type: 'none' } } : {}) } : {}) }, 900);
+      ...(tools ? { tools, ...(a.rounds >= ASSIST_TOOL_ROUNDS ? { tool_choice: { type: 'none' } } : {}) } : {}) }, 1500);
     if (!d) return fail('IA indisponible', 503);
     const calls = ((d.content ?? []) as any[]).filter((b) => b.type === 'tool_use');
     if (d.stop_reason === 'tool_use' && calls.length && a.rounds < ASSIST_TOOL_ROUNDS)
