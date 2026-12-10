@@ -544,7 +544,7 @@ export async function run(out = 'app-data/news.json') {
   for (const n of items) n.lang ??= detectLang(`${n.title} ${n.excerpt}`, n.url); // langue connue avant de chercher les doublons
   // Même article repris sous un titre légèrement changé par le même média (même image, ou presque les mêmes mots)
   const kept: News[] = [];
-  for (const n of [...new Set(seen.values())]) if (!kept.some((o) => (o.source === n.source && sameStory(o, n)) || sameTopic(o, n))) kept.push(n);
+  for (const n of [...new Set(seen.values())]) if (!kept.some((o) => (o.source === n.source && o.lang === n.lang && sameStory(o, n)) || sameTopic(o, n))) kept.push(n); // jamais entre deux langues (BNXT publie chaque article en FR, NL et EN avec la même photo)
   items = kept.filter((n) => n.cat !== 'regional' || !/score'n'co/i.test(n.source) && /(\.be|lavenir\.net|antennecentre\.tv|news\.google\.com)$/.test((() => { try { return new URL(n.url).hostname; } catch { return ''; } })()));
   // Rubrique d'un autre sport dans l'adresse (ex. hbvl.be/sport/voetbal/…) ; lien Google jamais résolu et sans image
   items = items.filter((n) => (n.cat !== 'regional' && n.cat !== 'belgique') || !offTopic(n.title));
