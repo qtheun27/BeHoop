@@ -20,6 +20,8 @@ const GN = 'https://news.google.com/rss/search?';
 const gq = (q: string, lang: 'fr' | 'nl' | 'en') => lang === 'en' ? `${GN}q=${q}+when:7d&hl=en-GB&gl=GB&ceid=GB:en` : `${GN}q=${q}+when:14d&hl=${lang}&gl=BE&ceid=BE:${lang}`;
 const sites = (l: string[]) => `(${l.map((d) => `site:${d}`).join('+OR+')})`;
 const isBasket = (l: string, t: string) => /basket/i.test(l + t);
+/** Recherche Google large : le titre doit parler de basket */
+const basketTitle = (_l: string, t: string) => !OTHER_SPORT.test(t) && /basket|euroleague|eurocup|fiba|belgian (cats|lions)|\bnba\b|wnba/i.test(t);
 /** Recherche « NBA » sur un site : Google remonte aussi des pages qui ne citent la NBA que dans un menu → le titre doit parler de basket */
 const nbaTitle = (_l: string, t: string) => !OTHER_SPORT.test(t) && (/basket|\bnba\b|wnba/i.test(t) || NBA.test(t.replace(/kortrijk spurs/gi, '')));
 const FEEDS: { source: string; url: string; cat: Cat | 'auto'; keep?: (link: string, text: string) => boolean; google?: boolean; max?: number; check?: boolean }[] = [
@@ -63,7 +65,7 @@ const FEEDS: { source: string; url: string; cat: Cat | 'auto'; keep?: (link: str
   { source: 'Google Actualités', google: true, cat: 'nba', keep: nbaTitle, url: gq(`NBA+${sites(['sporza.be', 'hln.be', 'nieuwsblad.be', 'gva.be', 'hbvl.be', 'standaard.be', 'vrt.be'])}`, 'nl') },
   // Presse des Pays-Bas (NOS, AD, Telegraaf…) : NBA, Euroleague et BNXT en néerlandais
   { source: 'Google Actualités', google: true, cat: 'nba', keep: nbaTitle, url: `${GN}q=NBA+basketbal+when:7d&hl=nl&gl=NL&ceid=NL:nl` },
-  { source: 'Google Actualités', google: true, cat: 'international', url: `${GN}q=basketbal+(Euroleague+OR+EuroCup+OR+FIBA+OR+WK+OR+EK)+when:7d&hl=nl&gl=NL&ceid=NL:nl` },
+  { source: 'Google Actualités', google: true, cat: 'international', keep: basketTitle, url: `${GN}q=basketbal+(Euroleague+OR+EuroCup+OR+FIBA+OR+WK+OR+EK)+when:7d&hl=nl&gl=NL&ceid=NL:nl` },
   { source: 'Google Actualités', google: true, cat: 'belgique', url: `${GN}q=BNXT+when:14d&hl=nl&gl=NL&ceid=NL:nl` },
   { source: 'Google Actualités', google: true, cat: 'international', url: gq('basketbal+(Euroleague+OR+EuroBasket+OR+FIBA+OR+%22Belgian+Cats%22)', 'nl') },
 ];
@@ -248,7 +250,7 @@ async function enrich(items: News[]) {
 
 // Recherches régionales : Google renvoie aussi le foot, le tennis… de ces médias. On garde ce qui parle de basket
 // ou cite un club de basket (nom propre à un seul club), sauf si l'article parle visiblement d'un autre sport.
-const OTHER_SPORT = /voetbal|football|\bfoot\b|tennis|handbal|handball|volley|wielren|cyclis|hockey|rugby|atletiek|athl[ée]tisme|doelpunt|penalty|rode kaart|carton rouge|croky cup|jupiler|\bgoal|keeper|gardien de but|veldrit|gravel|motocross|judo|zwemmen|natation|\bbox(e|eur|ing)\b|\bmma\b|ballon d.or|bayern|kompany|diables rouges|rode duivels|premier league|bundesliga|mbapp[eé]|messi\b|ronaldo|haaland|courtois|snooker|ijshockey|hockey sur glace|baseball|honkbal|darts|tijdrit|wielerploeg|formule 1|lamine yamal/i;
+const OTHER_SPORT = /voetbal|football|\bfoot\b|tennis|handbal|handball|volley|wielren|cyclis|hockey|rugby|atletiek|athl[ée]tisme|doelpunt|penalty|rode kaart|carton rouge|croky cup|jupiler|\bgoal|keeper|gardien de but|veldrit|gravel|motocross|judo|zwemmen|natation|\bbox(e|eur|ing)\b|\bmma\b|ballon d.or|bayern|kompany|diables rouges|rode duivels|premier league|bundesliga|mbapp[eé]|messi\b|ronaldo|haaland|courtois|snooker|ijshockey|hockey sur glace|baseball|honkbal|darts|tijdrit|wielerploeg|formule 1|lamine yamal|veldlo(op|pen)/i;
 // Sujets qui ne parlent pas du jeu même si le mot « basket » y figure (conseils de société, émissions jeunesse…)
 // Lycées américains d'une ville nommée « Belgium » (Wisconsin), remontés par la recherche « basketball Belgium »
 const OFF_TOPIC = /harc[eè]lement|pesten\b|cedar grove|\(WI\)|wisconsin|maxpreps|sheboygan|ozaukee/i;
@@ -552,6 +554,8 @@ export async function run(out = 'app-data/news.json') {
   // Kortrijk Spurs est un club belge ; en néerlandais, une « actu NBA » doit vraiment parler de basket (y compris les articles gardés des passages précédents)
   for (const n of items) if (n.cat === 'nba' && /kortrijk spurs/i.test(n.title) && !NBA.test(n.title.replace(/kortrijk spurs/gi, ''))) n.cat = 'belgique';
   items = items.filter((n) => n.cat !== 'nba' || n.lang !== 'nl' || nbaTitle('', `${n.title} ${n.excerpt}`));
+  // Recherche Google aux Pays-Bas : sans les médias belges de basket, le titre doit parler de basket (veldlopen, foot, programme TV…)
+  items = items.filter((n) => n.cat !== 'international' || n.lang !== 'nl' || /Sporza|HLN|HBVL|Nieuwsblad|GVA|Standaard|Focus|BNXT|basket/i.test(n.source) || basketTitle('', `${n.title} ${n.excerpt}`));
   await frameCheck(items);
   items = await dropDead(items);
   // NBA et international : au plus 60 articles par langue, pour qu'une langue très active n'écrase pas les autres
