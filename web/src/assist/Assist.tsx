@@ -7,8 +7,8 @@ import { t, lang } from '../lib/i18n';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { ASSIST_OPEN } from '../../../shared/assist';
-import { miniOf, type Pose } from './Mascot';
-import { Mascot3D } from './Mascot3D';
+import type { Pose } from './Mascot';
+import { Mascot3D, preload3D } from './Mascot3D';
 import { runAssistTool } from './context';
 import type { useClub } from '../club/ctx';
 type ClubK = ReturnType<typeof useClub>;
@@ -38,8 +38,8 @@ export function AssistCard({ mode, teamId, pid, sub, context, club }: { mode: As
   if (!on) return null;
   return (
     <>
-      <button className="assist-card" onClick={() => setOpen(true)}>
-        <img src={miniOf(POSE[mode])} alt="" />
+      <button className="assist-card" onPointerDown={preload3D} onClick={() => setOpen(true)}>
+        <Mascot3D mode={mode} pose={POSE[mode]} mini paused={open} />
         <span className="grow"><b>Assist · {roleName(mode)}</b><small>{sub ?? t('Pose-moi une question, je t’aide.')}</small></span>
         <span className="chev">›</span>
       </button>
@@ -133,7 +133,7 @@ export function AssistTip() {
   const tip = ASSIST_TIPS[Math.floor(Date.now() / 86_400_000) % ASSIST_TIPS.length]!;
   return (
     <div className="assist-card assist-tip">
-      <img src={miniOf('sifflet')} alt="" />
+      <Mascot3D mode="camp" pose="sifflet" mini />
       <span className="grow"><b>{t('Le conseil d’Assist')}</b><small>{t(tip)}</small></span>
     </div>
   );
