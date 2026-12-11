@@ -5,7 +5,7 @@ X-WR-CALNAME:Beker van Oost-Vlaanderen U14 Gemengd
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-12206661044-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261219T110000
 DTEND;TZID=Europe/Brussels:20261219T130000
 SUMMARY:B.B.C. Zele G14 A – Erembodegem Silverbacks G14 A
@@ -14,7 +14,7 @@ DESCRIPTION:Beker van Oost-Vlaanderen U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12089217711-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261219T110000
 DTEND;TZID=Europe/Brussels:20261219T130000
 SUMMARY:Amon Jeugd Gentson G14 B – e5 Sgolba Aalter G14 A
@@ -23,7 +23,7 @@ DESCRIPTION:Beker van Oost-Vlaanderen U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12105995330-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261219T140000
 DTEND;TZID=Europe/Brussels:20261219T160000
 SUMMARY:KBBC Sparta Laarne G14 A – BBC Falco Gent G14 B
@@ -32,7 +32,7 @@ DESCRIPTION:Beker van Oost-Vlaanderen U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12038884854-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261219T151500
 DTEND;TZID=Europe/Brussels:20261219T171500
 SUMMARY:BBC Assenede G14 A – Jumbo Elektrooghe Gembas Knesselare G14 B
@@ -41,7 +41,7 @@ DESCRIPTION:Beker van Oost-Vlaanderen U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12055662473-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261219T163000
 DTEND;TZID=Europe/Brussels:20261219T183000
 SUMMARY:KBBC Eksaarde G14 A – Onderons Grembergen G14 A
@@ -50,7 +50,7 @@ DESCRIPTION:Beker van Oost-Vlaanderen U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12022107235-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261220T090000
 DTEND;TZID=Europe/Brussels:20261220T110000
 SUMMARY:Koninklijke Sint-Niklase Condors G14 B – Partena Professional Okapi Aalst G14 B
@@ -59,7 +59,7 @@ DESCRIPTION:Beker van Oost-Vlaanderen U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12122772949-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261220T130000
 DTEND;TZID=Europe/Brussels:20261220T150000
 SUMMARY:Royal Tigers Evergem G14 A – ABO LDP Donza G14 B
@@ -68,7 +68,7 @@ DESCRIPTION:Beker van Oost-Vlaanderen U14 Gemengd 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12005329616-comp-cup-beker-van-oost-vlaanderen-u14-gemengd@behoop.be
-DTSTAMP:20261210T181701Z
+DTSTAMP:20261211T061957Z
 DTSTART;TZID=Europe/Brussels:20261227T130000
 DTEND;TZID=Europe/Brussels:20261227T150000
 SUMMARY:KBBC Wezen-Vrienden Geraardsbergen G14 A – CSS Outdoor Living Ninove G14 A
