@@ -5,7 +5,7 @@ X-WR-CALNAME:Beker van Limburg U21 Jongens
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-11752592395-comp-cup-beker-van-limburg-u21-jongens@behoop.be
-DTSTAMP:20261211T061957Z
+DTSTAMP:20261211T181906Z
 DTSTART;TZID=Europe/Brussels:20261219T090000
 DTEND;TZID=Europe/Brussels:20261219T110000
 SUMMARY:Hades Kiewit BBC J21 A – B.C. Gems Diepenbeek J21 A
@@ -14,7 +14,7 @@ DESCRIPTION:Beker van Limburg U21 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11802925252-comp-cup-beker-van-limburg-u21-jongens@behoop.be
-DTSTAMP:20261211T061957Z
+DTSTAMP:20261211T181906Z
 DTSTART;TZID=Europe/Brussels:20261219T091500
 DTEND;TZID=Europe/Brussels:20261219T111500
 SUMMARY:Stevoort BBC J21 A – Bree Basket J21 A
@@ -23,7 +23,7 @@ DESCRIPTION:Beker van Limburg U21 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11786147633-comp-cup-beker-van-limburg-u21-jongens@behoop.be
-DTSTAMP:20261211T061957Z
+DTSTAMP:20261211T181906Z
 DTSTART;TZID=Europe/Brussels:20261220T100000
 DTEND;TZID=Europe/Brussels:20261220T120000
 SUMMARY:Orly Hasselt J21 A – Koninklijke BBC Union Leopoldsburg J21 A
@@ -32,7 +32,7 @@ DESCRIPTION:Beker van Limburg U21 Jongens 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-11769370014-comp-cup-beker-van-limburg-u21-jongens@behoop.be
-DTSTAMP:20261211T061957Z
+DTSTAMP:20261211T181906Z
 DTSTART;TZID=Europe/Brussels:20261220T110000
 DTEND;TZID=Europe/Brussels:20261220T130000
 SUMMARY:BasKet Tongeren J21 B – Basket Peer J21 A
