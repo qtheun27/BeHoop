@@ -7,11 +7,12 @@ import type * as A from './api';
 import { playerName } from './ctx';
 import { pidOf, type PlayerSeason, type TeamRosterDoc } from './teamStats';
 import './statboard.css';
+import { SeasonFeats } from './Feats';
 import { TH0, relLevel, pctLevel, type Th, type Level } from './thresholds';
 import { tier, WEIGHTS, RATING_MIN_GP, type PlayerRating } from './ratings';
 
 /** Une ligne par joueur : moyennes par match (ou totaux) prêtes à afficher */
-export interface BoardRow { pid: string; name: string; first: string; n: string; gp: number; tot: Line; sh: Line; /** moyennes par match joué (minutes : matchs où le temps est suivi ; efficacité : matchs où les tirs ratés sont notés) et totaux */ min: number | null; eff: number | null; minTot: number; effTot: number; form: number[]; badge?: string; /** fiche d’une autre équipe (surclassé) : le lien ouvre sa fiche dans son équipe principale */ guest?: boolean; /** note sur 100 (Espace Club) */ ovr?: number }
+export interface BoardRow { pid: string; name: string; first: string; n: string; gp: number; tot: Line; sh: Line; /** moyennes par match joué (minutes : matchs où le temps est suivi ; efficacité : matchs où les tirs ratés sont notés) et totaux */ min: number | null; eff: number | null; minTot: number; effTot: number; form: number[]; badge?: string; /** fiche d’une autre équipe (surclassé) : le lien ouvre sa fiche dans son équipe principale */ guest?: boolean; /** note sur 100 (Espace Club) */ ovr?: number; /** lignes des matchs (exploits de la saison) */ fg?: { line: Line; eff?: number }[] }
 type Key = 'ovr' | 'n' | 'name' | 'gp' | 'min' | 'pts' | 'reb' | 'pd' | 'in' | 'bp' | 'ct' | 'f' | 'p2' | 'p3' | 'p1' | 'eff';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -39,7 +40,7 @@ export function boardRows(players: A.Player[], season: Map<string, PlayerSeason>
 export function rowOf(pid: string, name: string, first: string, n: string, s: PlayerSeason): BoardRow {
   const games = [...s.games].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
   return { pid, name, first, n, gp: s.gp, tot: s.tot, sh: s.sh, min: s.minGp ? s.min / s.minGp : null, eff: s.effGp ? s.eff / s.effGp : null,
-    minTot: s.min, effTot: s.eff, form: games.slice(-6).map((g) => g.line.pts) };
+    minTot: s.min, effTot: s.eff, form: games.slice(-6).map((g) => g.line.pts), fg: games.map((g) => ({ line: g.line, eff: g.eff })) };
 }
 
 /** Valeur d'une colonne : par match (moy) ou total. Pourcentages : sur la saison. */
@@ -154,6 +155,7 @@ export function PlayerCardNba({ r, all, per = 'moy', th = TH0, href, photo, rati
   const body = (<>
     <div className="pc-head">{photo ? <img className="pc-photo" src={photo} alt="" /> : <span className="pc-num">{r.n || '–'}</span>}<span className="grow"><b className="ellipsis">{photo && r.n ? `#${r.n} ` : ''}{r.first}</b>
       <small>{r.gp} {t('MJ')}{r.badge ? ` · ${r.badge}` : ''}{few ? ` · ${t('peu de matchs')}` : ''}</small></span>{rating ? <Ovr v={rating.ovr} /> : <Spark v={r.form} />}</div>
+    {r.fg && <SeasonFeats games={r.fg} />}
     <div className="pc-kpis">
       <div><b>{kv('pts')}</b><span>{t('Pts')}</span></div><div><b>{kv('reb')}</b><span>{t('Reb')}</span></div>
       <div><b>{kv('pd')}</b><span>{t('PD')}</span></div><div><b>{kv('eff')}</b><span>{t('Eff')}</span></div></div>

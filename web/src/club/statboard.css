@@ -81,3 +81,12 @@
 .team-card:has(.ovr)::after { display: none; }
 .stat-table.k2 .ovr circle:first-of-type { stroke: rgba(255,255,255,.12); }
 .pc-head .ovr { margin-left: auto; }
+/* Exploits (double-double, triple-double, 20 points…) */
+.feats { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.feat { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; line-height: 1.4; white-space: nowrap; background: rgba(242,106,27,.14); color: var(--orange, #f26a1b); }
+.feat.big { background: linear-gradient(135deg, #ffb347, #f26a1b); color: #fff; }
+.row .feats, .pcard .feats { margin-top: 4px; }
+.mv-feats { display: grid; gap: 6px; margin: 10px 0; }
+.mv-feats > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stat-table td .feats { margin-left: 6px; vertical-align: middle; }
+.row .grow > .feats { display: flex; }

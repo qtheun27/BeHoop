@@ -13,6 +13,7 @@ import { cleanTeams, pickTeam, mergeRoster, rowPoints, rowOk, rowEvents, replace
 import { toPayload, ACCEPT, FileError } from '../lib/fileText';
 import { Ico, type IconName } from '../ui/icons';
 import { MatchVisual } from './MatchVisual';
+import { FeatChips } from '../club/Feats';
 import { t } from '../lib/i18n';
 import { useLive, pushScore } from './Live';
 import { useClubRoles } from '../club/roles';
@@ -446,7 +447,7 @@ function Fiche({ st, who, staff, hl }: { st: LiveStats; who: (p: string) => stri
       <div className="seg">{[0, ...Array.from({ length: st.pm?.n ?? 4 }, (_, i) => i + 1)].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n ? qLabel(n, st.pm) : t('Match')}</button>)}</div>
       <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>
-        <tbody>{rows.map((k) => <tr key={k} className={isHl(k) ? 'hl' : undefined} ref={(el) => { if (el?.classList.contains('hl') && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'center' }); } }}><td className="ellipsis">{who(k)}</td>{cols.map(([c, f]) => <td key={c}>{k || c !== 'Min' ? f(by.get(k)!, k) : ''}</td>)}</tr>)}
+        <tbody>{rows.map((k) => <tr key={k} className={isHl(k) ? 'hl' : undefined} ref={(el) => { if (el?.classList.contains('hl') && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'center' }); } }}><td className="ellipsis">{who(k)}{!q && k && <FeatChips l={by.get(k)!} known={known} big />}</td>{cols.map(([c, f]) => <td key={c}>{k || c !== 'Min' ? f(by.get(k)!, k) : ''}</td>)}</tr>)}
           <tr className="tot"><td>{t('Total')}</td>{cols.map(([c, f]) => <td key={c}>{f(tot)}</td>)}</tr></tbody>
       </table></div>
       {known ? <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(tot.m2, tot.a2), b: pct(tot.m3, tot.a3), c: pct(tot.m1, tot.a1) })}</p>

@@ -8,6 +8,8 @@ import { matchInsights } from '../club/insights';
 import { InsightList } from '../club/InsightList';
 import { TH0, pctLevel } from '../club/thresholds';
 import { Ring } from '../ui/Ring';
+import { FeatChips } from '../club/Feats';
+import { featsOf } from '../../../shared/feats';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -38,6 +40,8 @@ export function MatchVisual({ st, who, staff }: { st: LiveStats; who: (p: string
     ['Passes', tot.pd, s.tot.pd / s.games, false], ['Interceptions', tot.in, s.tot.in / s.games, false], ['Balles perdues', tot.bp, s.tot.bp / s.games, true], ['Fautes', tot.f, s.tot.f / s.games, true]] : [];
   return (
     <div className="mv">
+      {players.some((p) => featsOf(p.l, known).length > 0) && <div className="mv-feats"><small className="muted">{t('Exploits du match')}</small>
+        {players.filter((p) => featsOf(p.l, known).length > 0).map((p) => <div key={p.k}><b className="ellipsis">{who(p.k)}</b><FeatChips l={p.l} known={known} /></div>)}</div>}
       <div className="mv-leaders">{leaders.map((x) => <div key={x.label} className="mv-lead"><small>{t(x.label)}</small><b>{x.v}</b>{x.names.map((n, i) => <span key={i} className="ellipsis">{n}</span>)}{x.names.length > 1 && <small className="mv-tie">{t('ex æquo')}</small>}</div>)}</div>
       {known && <div className="mv-rings">
         {([['2 pts', tot.m2, tot.a2, 'p2'], ['3 pts', tot.m3, tot.a3, 'p3'], ['LF', tot.m1, tot.a1, 'p1']] as const).map(([l, m, a, k]) =>
