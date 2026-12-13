@@ -15,7 +15,7 @@ import { teamSettingsOf, seasonByPlayer, seasonFromLines } from '../club/teamSta
 import { StatBoard, PlayerCardNba, rowOf, type BoardRow } from '../club/StatBoard';
 import { TH0 } from '../club/thresholds';
 import { photoOf } from '../club/identity';
-import { FeatChips } from '../club/Feats';
+import { FeatChips, recsFor } from '../club/Feats';
 import type { TeamGame } from '../../../shared/teamStats';
 
 const day = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
@@ -94,7 +94,7 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
         {!x.staff && <p className="muted" style={{ fontSize: 13 }}>{t('Jauges des tirs : réussite de la saison. Vert : bonne ; bleu : correcte ; orange : à travailler (repères du coach).')}</p>}
         <div className="group-title">{t('Match par match')}</div>
         <div className="group">{me.games.map((g) => {
-          const body = <><span className="grow"><span className="nm ellipsis">{g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{day(g.date)}</span><FeatChips l={g.line} known={g.eff !== undefined} /></span>
+          const body = <><span className="grow"><span className="nm ellipsis">{g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{day(g.date)}</span><FeatChips l={g.line} known={g.eff !== undefined} recs={recsFor(me.games, g)} /></span>
             <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></>;
           return x.staff && g.serie != null ? <a key={g.gameId} className="row" href={sheetHref(g.serie, g.gameId)}>{body}</a> : <div key={g.gameId} className="row">{body}</div>;
         })}</div>
