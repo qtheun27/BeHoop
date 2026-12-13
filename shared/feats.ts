@@ -38,3 +38,21 @@ export function seasonFeats(games: { l: FeatLine; known: boolean }[]): { k: stri
   for (const g of games) for (const f of featsOf(g.l, g.known)) if (f.big) { const c = m.get(f.k) ?? { k: f.k, label: f.label, n: 0 }; c.n++; m.set(f.k, c); }
   return [...m.values()].sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
 }
+
+/** Records personnels de la saison : match où le joueur a fait mieux que dans tous ses matchs précédents (au moins 2 avant,
+ *  et un minimum pour que ce soit parlant : 6 points, 5 rebonds, 3 passes, 3 interceptions — mêmes seuils que les constats du match). */
+const REC: { k: 'pts' | 'reb' | 'pd' | 'in'; min: number; label: string }[] = [
+  { k: 'pts', min: 6, label: 'Record perso : {n} pts' }, { k: 'reb', min: 5, label: 'Record perso : {n} rebonds' },
+  { k: 'pd', min: 3, label: 'Record perso : {n} passes' }, { k: 'in', min: 3, label: 'Record perso : {n} interceptions' }];
+export interface Rec { k: string; label: string; n: number }
+export function recordsOf<G extends { date?: string; line: FeatLine }>(games: G[]): Map<G, Rec[]> {
+  const v = (l: FeatLine, k: (typeof REC)[number]['k']) => (k === 'reb' ? reb(l) : l[k]);
+  const sorted = [...games].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')), out = new Map<G, Rec[]>();
+  sorted.forEach((g, i) => {
+    if (i < 2) return;
+    const recs = REC.filter((r) => { const c = v(g.line, r.k); return c >= r.min && sorted.slice(0, i).every((p) => v(p.line, r.k) < c); })
+      .map((r) => ({ k: `rec_${r.k}`, label: r.label, n: v(g.line, r.k) }));
+    if (recs.length) out.set(g, recs);
+  });
+  return out;
+}

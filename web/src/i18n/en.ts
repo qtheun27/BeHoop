@@ -2830,4 +2830,9 @@ export const EN: Record<string, string> = {
   "100 % au tir": "100 % shooting",
   "Au moins 10 dans deux catégories (double-double), trois (triple-double)… parmi points, rebonds, passes décisives, interceptions, contres. 5x5 : au moins 5 dans chacune.": "At least 10 in two categories (double-double), three (triple-double)… among points, rebounds, assists, steals, blocks. 5x5: at least 5 in each.",
   "Exploits du match": "Game highlights",
+  "Son meilleur total de la saison jusqu’ici": "Best total of the season so far",
+  "Record perso : {n} pts": "Personal best: {n} pts",
+  "Record perso : {n} rebonds": "Personal best: {n} rebounds",
+  "Record perso : {n} passes": "Personal best: {n} assists",
+  "Record perso : {n} interceptions": "Personal best: {n} steals",
 };

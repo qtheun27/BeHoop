@@ -21,3 +21,14 @@ describe('exploits', () => {
     { l: L({ pts: 10, rd: 10 }), known: true }, { l: L({ pts: 10, rd: 10, pd: 10 }), known: true }, { l: L({ pts: 15, pd: 11 }), known: false }, { l: L({ pts: 25 }), known: true },
   ])).toEqual([{ k: 'td', label: 'Triple-double', n: 1 }, { k: 'dd', label: 'Double-double', n: 2 }]));
 });
+import { recordsOf } from './feats';
+describe('records perso', () => {
+  const g = (date: string, o: Partial<Record<string, number>>) => ({ date, line: L(o) });
+  it('mieux que tous les matchs précédents, à partir du 3e match, avec un minimum', () => {
+    const a = g('2026-10-01', { pts: 8 }), b = g('2026-10-08', { pts: 4 }), c = g('2026-10-15', { pts: 10, rd: 6 }), d = g('2026-10-22', { pts: 10 }), e = g('2026-10-29', { pts: 3, rd: 2 });
+    const m = recordsOf([e, d, c, b, a]);
+    expect(m.get(c)?.map((r) => [r.k, r.n])).toEqual([['rec_pts', 10], ['rec_reb', 6]]);
+    expect(m.has(a)).toBe(false); expect(m.has(b)).toBe(false); expect(m.has(d)).toBe(false); expect(m.has(e)).toBe(false);
+  });
+  it('pas de record sous le minimum', () => expect(recordsOf([g('1', { pts: 1 }), g('2', { pts: 2 }), g('3', { pts: 5 })]).size).toBe(0));
+});

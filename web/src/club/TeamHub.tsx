@@ -26,7 +26,7 @@ import { thOf, type Th } from './thresholds';
 import { catProfile, fedOf, mainSerie, thDefault } from './catProfile';
 import { IdentityCard } from './IdentityCard';
 import { InsightList } from './InsightList';
-import { FeatChips } from './Feats';
+import { FeatChips, recsFor } from './Feats';
 import { InsightActions } from './InsightShare';
 import { playerGames, playerInsights, teamInsights, teamThemes } from './insights';
 import { Observations } from './Observations';
@@ -456,7 +456,7 @@ export function PlayerCard({ pid, ctx }: { pid: string; /** équipe d'où on l'o
         {!!other.data?.length && <OtherTeams lines={other.data} main={tm?.cat ?? ''} />}
         <h3 className="group-title mt">{t('Match par match')}</h3>
         <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}-${pid}` : undefined}>
-          <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span><FeatChips l={g.line} known={g.eff !== undefined} /></span>
+          <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span><FeatChips l={g.line} known={g.eff !== undefined} recs={recsFor(se.games, g)} /></span>
           <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
       </>}
       {edit && <NoteSheet n={edit} pid={pid} name={playerName(pl)} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); notes.reload(); }} />}
@@ -517,7 +517,7 @@ function GuestPlayerCard({ pid, teamId, pl }: { pid: string; teamId: string; pl:
         <p className="hint">{t('Ces matchs ne sont pas comptés dans ses stats de {c}.', { c: mainTm?.cat ?? t('sa catégorie') })}</p>
         <h3 className="group-title mt">{t('Match par match')}</h3>
         <div className="group">{se.games.map((g) => <a key={g.gameId} className="row" href={g.serie != null ? `#/espace/stats/${g.serie}-${g.gameId}-${pid}` : undefined}>
-          <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span><FeatChips l={g.line} known={g.eff !== undefined} /></span>
+          <span className="grow"><span className="nm ellipsis">{g.friendly && <span className="ag-kind game">{t('Amical')}</span>} {g.opp ? t('contre {o}', { o: g.opp }) : t('Match')}</span><span className="sub">{g.date ? fmtDay(g.date) : ''}{g.final ? '' : ` · ${t('en cours')}`}</span><FeatChips l={g.line} known={g.eff !== undefined} recs={recsFor(se.games, g)} /></span>
           <span className="line-mini">{lineMini(g.line)}{g.min !== undefined ? ` · ${g.min}′` : ''}{g.eff !== undefined ? ` · ${t('eff. {n}', { n: g.eff })}` : ''}</span></a>)}</div>
       </>}
     </>

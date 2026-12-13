@@ -2830,4 +2830,9 @@ export const NL: Record<string, string> = {
   "100 % au tir": "100 % rendement",
   "Au moins 10 dans deux catégories (double-double), trois (triple-double)… parmi points, rebonds, passes décisives, interceptions, contres. 5x5 : au moins 5 dans chacune.": "Minstens 10 in twee categorieën (double-double), drie (triple-double)… uit punten, rebounds, assists, onderscheppingen, blocks. 5x5: minstens 5 in elk.",
   "Exploits du match": "Hoogtepunten van de wedstrijd",
+  "Son meilleur total de la saison jusqu’ici": "Beste totaal van het seizoen tot dan",
+  "Record perso : {n} pts": "Persoonlijk record: {n} ptn",
+  "Record perso : {n} rebonds": "Persoonlijk record: {n} rebounds",
+  "Record perso : {n} passes": "Persoonlijk record: {n} assists",
+  "Record perso : {n} interceptions": "Persoonlijk record: {n} onderscheppingen",
 };
