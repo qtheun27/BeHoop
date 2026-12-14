@@ -34,7 +34,7 @@ const LBL: { k: string; label: string; title: string; note: string }[] = [
   { k: 'stl', label: 'Interceptions', title: 'Interceptions par match.', note: AVG }, { k: 'blk', label: 'Contres', title: 'Contres par match.', note: AVG },
   { k: 'stocks', label: 'Int. + contres', title: 'Interceptions + contres par match : les ballons gagnés en défense.', note: AVG }, { k: 'pf', label: 'Fautes', title: 'Fautes commises par match.', note: AVG },
   { k: 'opts', label: 'Points encaissés', title: 'Points de l’adversaire par match, d’après les scores officiels.', note: '{a} points encaissés ÷ {b} matchs' },
-  { k: 'diff', label: 'Écart moyen', title: 'Points marqués moins points encaissés, par match (scores officiels).', note: '({a} marqués − {b} encaissés) ÷ {c} matchs' },
+  { k: 'diff', label: 'Écart moyen', title: 'Points marqués (feuille de stats) moins points encaissés (score officiel), par match.', note: '({a} marqués − {b} encaissés) ÷ {c} matchs' },
   { k: 'pir', label: 'Efficacité par match', title: 'Un nombre de points (pas un pourcentage) : tout ce qui aide (points, rebonds, passes, interceptions, contres) moins ce qui coûte (tirs ratés, balles perdues), en moyenne par match.', note: '{a} au total ÷ {b} matchs' },
   { k: 'gmsc', label: 'Indice de match', title: 'Comme l’efficacité, mais chaque action a son poids (un point vaut 1, une passe 0,7, un tir raté −0,7…). Repère : 10 = bon match, 20 = très grand match.', note: '{a} au total ÷ {b} matchs' },
   { k: 'pm', label: '+/- par match', title: 'Écart de points (nos points − ceux de l’adversaire) pendant qu’il était sur le terrain, en moyenne par match.', note: '{a} points d’écart au total ÷ {b} matchs' },

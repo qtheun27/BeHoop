@@ -3062,4 +3062,6 @@ export const EN: Record<string, string> = {
   "Réussite adverse": "Opponent shooting",
   "Réussite pondérée de l’adversaire (un panier à 3 points compte une fois et demie). Plus bas = meilleure défense.": "Opponent's weighted shooting (a 3-pointer counts one and a half times). Lower = better defence.",
   "Attaques perdues par l’adversaire": "Opponent possessions lost",
+  "Points marqués (feuille de stats) moins points encaissés (score officiel), par match.": "Points scored (stat sheet) minus points allowed (official score), per game.",
+  "Les stats utilisent les points de la feuille de stats ; le score officiel sert seulement pour les points encaissés.": "Stats use the stat sheet points; the official score is only used for points allowed.",
 };
