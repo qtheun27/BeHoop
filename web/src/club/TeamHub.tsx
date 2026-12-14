@@ -8,7 +8,7 @@ import { useSession } from '../lib/session';
 import { t, tn, locale } from '../lib/i18n';
 import { loadClub, isPlayed, type Game } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
-import { pct, reb, type Line } from '../lib/stats';
+import { pct, reb, box, shotsKnown, type Line } from '../lib/stats';
 import { Sheet, Skeleton, Empty, useAsync } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { addDays, today } from '../hoopcamp/engine';
@@ -27,6 +27,8 @@ import { catProfile, fedOf, mainSerie, thDefault } from './catProfile';
 import { IdentityCard } from './IdentityCard';
 import { InsightList } from './InsightList';
 import { FeatChips, recsFor } from './Feats';
+import { AdvStats, advGames } from './AdvStats';
+import { playerAdvanced, teamAdvanced, teamCtx } from '../../../shared/advanced';
 import { InsightActions } from './InsightShare';
 import { playerGames, playerInsights, teamInsights, teamThemes } from './insights';
 import { Observations } from './Observations';
@@ -271,6 +273,7 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
       {scopeUi}
       {tr.data && <TeamRatingCard r={tr.data} cat={cat} />}
       <TeamDash sheets={sheets} record={record} th={th} />
+      {sheets.length > 0 && <AdvStats title="Stats avancées de l’équipe" groups={teamAdvanced(sheets.map((sh) => ({ tot: box(sh).tot, known: shotsKnown(sh) })))} />}
       {staff && <InsightList items={teamIns} title="Constats de l’équipe" />}
       {rows.length > 0 && <>
         <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
@@ -444,6 +447,10 @@ export function PlayerCard({ pid, ctx }: { pid: string; /** équipe d'où on l'o
           const rows = boardRows(mates.data ?? [pl], seasonByPlayer(st.data!.sheets.filter((x) => inScope(x, scope)), st.data!.roster), st.data!.sheets, st.data!.roster, (id) => k.team(id)?.cat);
           const me = rows.find((x) => x.pid === pid);
           return me ? <div className="pcards one"><PlayerCardNba r={me} all={rows} per={per} th={th} photo={photo.data ?? undefined} /></div> : null;
+        })()}
+        {(() => {
+          const ss = seasonByPlayer(st.data!.sheets.filter((x) => inScope(x, scope)), st.data!.roster);
+          { const mine = advGames(se.games); return <AdvStats groups={playerAdvanced(mine, teamCtx([...ss.values()].map((x) => advGames(x.games)), mine))} />; }
         })()}
         {(() => {
           const sh = st.data!.sheets.filter((x) => inScope(x, scope));
