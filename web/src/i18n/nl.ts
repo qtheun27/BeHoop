@@ -3062,4 +3062,6 @@ export const NL: Record<string, string> = {
   "Réussite adverse": "Rendement tegenstander",
   "Réussite pondérée de l’adversaire (un panier à 3 points compte une fois et demie). Plus bas = meilleure défense.": "Gewogen rendement van de tegenstander (een driepunter telt anderhalf keer). Lager = betere verdediging.",
   "Attaques perdues par l’adversaire": "Verloren aanvallen tegenstander",
+  "Points marqués (feuille de stats) moins points encaissés (score officiel), par match.": "Gescoorde punten (statsblad) min tegenpunten (officiële uitslag), per wedstrijd.",
+  "Les stats utilisent les points de la feuille de stats ; le score officiel sert seulement pour les points encaissés.": "De stats gebruiken de punten van het statsblad; de officiële uitslag dient enkel voor de tegenpunten.",
 };

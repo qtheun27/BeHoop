@@ -278,9 +278,10 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
       {tr.data && <TeamRatingCard r={tr.data} cat={cat} />}
       <TeamDash sheets={sheets} record={record} th={th} />
       {staff && offBad.length > 0 && <div className="card sp warn-card"><b>{t('⚠ Points de la feuille différents du score officiel')}</b>
+        <div className="muted" style={{ fontSize: 13.5 }}>{t('Les stats utilisent les points de la feuille de stats ; le score officiel sert seulement pour les points encaissés.')}</div>
         {offBad.map((x) => <div key={x.id} className="muted" style={{ fontSize: 13.5 }}>{t('{d} contre {o} : {a} pts sur la feuille, {b} au score officiel ({e}).', { d: fmtDay(x.d), o: x.opp, a: x.pts, b: x.us, e: x.pts > x.us ? `+${x.pts - x.us}` : `−${x.us - x.pts}` })}</div>)}
         <small className="muted">{t('Les stats des joueurs suivent la feuille : vérifie la ligne du fichier ou de la feuille de ce match.')}</small></div>}
-      {sheets.length > 0 && <TeamAdv games={sheets.map((sh) => ({ d: sh.date, tot: box(sh).tot, known: shotsKnown(sh), ...(official.get(sh.gameId) ? { res: official.get(sh.gameId)! } : {}), ...(sh.oev?.length ? { opp: oppLine(sh.oev, sh.pv), oppFull: sh.oev.some((e) => e.k.endsWith('-')) } : {}) }))} />}
+      {sheets.length > 0 && <TeamAdv games={sheets.map((sh) => ({ d: sh.date, tot: box(sh).tot, known: shotsKnown(sh), ...(official.get(sh.gameId) ? { res: { us: box(sh).tot.pts, them: official.get(sh.gameId)!.them } } : {}), ...(sh.oev?.length ? { opp: oppLine(sh.oev, sh.pv), oppFull: sh.oev.some((e) => e.k.endsWith('-')) } : {}) }))} />}
       {staff && <InsightList items={teamIns} title="Constats de l’équipe" />}
       {rows.length > 0 && <>
         <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
