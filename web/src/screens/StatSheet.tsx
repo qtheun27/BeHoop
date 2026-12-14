@@ -14,6 +14,7 @@ import { toPayload, ACCEPT, FileError } from '../lib/fileText';
 import { Ico, type IconName } from '../ui/icons';
 import { MatchVisual } from './MatchVisual';
 import { FeatChips } from '../club/Feats';
+import { CheckList } from '../club/ImportChecks';
 import { t } from '../lib/i18n';
 import { useLive, pushScore } from './Live';
 import { useClubRoles } from '../club/roles';
@@ -444,6 +445,7 @@ function Fiche({ st, who, staff, hl }: { st: LiveStats; who: (p: string) => stri
   return (
     <>
       {st.status === 'final' && <MatchVisual st={st} who={who} staff={staff} />}
+      {staff && !!st.checks?.length && <div className="card sp warn-card"><b>{t('Fichier importé : lignes qui se contredisaient')}</b><CheckList checks={st.checks} /></div>}
       <div className="seg">{[0, ...Array.from({ length: st.pm?.n ?? 4 }, (_, i) => i + 1)].map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>{n ? qLabel(n, st.pm) : t('Match')}</button>)}</div>
       <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>

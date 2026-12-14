@@ -12,6 +12,7 @@ import { statsSource } from '../lib/statsButton';
 import { ACCEPT, FileError, toPayload } from '../lib/fileText';
 import { box, pointValues, noAttempts, shotsKnown, minutes, type Kind, type LiveStats, type RosterPlayer, type StatEvent, type StatLine } from '../lib/stats';
 import { cleanSeason, matchGame, mergeByName, rowEvents, rowPoints, type SeasonGame } from '../../../shared/statsImport';
+import { checksOf, CheckList } from './ImportChecks';
 import { Sheet } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { previewOn, PreviewError } from '../lib/preview';
@@ -142,7 +143,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
         const mine = new Set(m.keys);
         const mins = Object.fromEntries(rows.map((r, i) => [m.keys[i], r.min]).filter(([, x]) => x !== null)) as Record<string, number>;
         const doc: LiveStats = { gameId: c.id, teamId: tid, roster: roster.filter((p) => mine.has(p.k)).sort((a, b) => (+a.n || 999) - (+b.n || 999)), ev: ev.slice(0, 1500), q: 1,
-          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att, ...(friendly ? { friendly: true } : {}), ...(pointValues(k.team(teamId)?.cat, tid) ? { pv: pointValues(k.team(teamId)?.cat, tid)! } : {}), ...(Object.keys(mins).length ? { mins } : {}) };
+          keeper: uid, keeperName, status: 'final', date: c.d, opp: c.opp, serie: c.g.s, imported: true, shots: it.x.team.has.att, ...(friendly ? { friendly: true } : {}), ...(pointValues(k.team(teamId)?.cat, tid) ? { pv: pointValues(k.team(teamId)?.cat, tid)! } : {}), ...(Object.keys(mins).length ? { mins } : {}), ...(checksOf(rows).length ? { checks: checksOf(rows) } : {}) };
         await D.setDoc(D.doc(D.db, 'liveStats', `${c.id}_${tid}`), { ...doc, updatedAt: D.serverTimestamp() });
         // Feuille remplacée : les lignes de joueurs absents du fichier disparaissent (pas de doublon sur leurs fiches)
         for (const p of sheetOf(c.id)?.roster ?? []) if (!mine.has(p.k)) await D.deleteDoc(D.doc(D.db, 'statLines', `${c.id}_${tid}_${p.k}`)).catch(() => {});
@@ -182,6 +183,9 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
 
         {(phase === 'review' || phase === 'save') && <>
           {fails.length > 0 && <div className="card sp" style={{ color: '#d64545', fontSize: 14 }}><b>{tn(fails.length, '{n} fichier non lu', '{n} fichiers non lus')}</b>{fails.map((f, i) => <div key={i}>{f}</div>)}</div>}
+          {(() => { const n = items.reduce((a, it) => a + checksOf(it.x.team.rows).length, 0);
+            return n > 0 && <div className="card sp warn-card"><b>⚠ {tn(n, '{n} ligne du fichier se contredit', '{n} lignes du fichier se contredisent')}</b>
+              <div style={{ fontSize: 14 }}>{t('Les points notés ne correspondent pas aux paniers notés. Le détail est indiqué sous chaque match : vérifie sur la feuille de match et corrige ton fichier.')}</div></div>; })()}
           <p className="hint" style={{ marginTop: 0 }}>{tn(items.length, '{n} match trouvé dans le fichier. Vérifie le match du calendrier choisi pour chacun.', '{n} matchs trouvés dans le fichier. Vérifie le match du calendrier choisi pour chacun.')}</p>
           {items.map((it, i) => {
             const c = cal.find((g) => g.id === it.gameId), total = it.x.team.rows.reduce((a, r) => a + rowPoints(r), 0), ex = it.gameId ? sheetOf(it.gameId) : undefined;
@@ -196,6 +200,7 @@ export function SeasonImport({ teamId, games, sheets, onClose, onDone }: { teamI
                 </select>
                 <small className="muted">{tn(it.x.team.rows.length, '{n} joueur', '{n} joueurs')} · {t('{n} pts', { n: total })}
                   {c && c.us !== null && <span style={{ color: total === c.us ? '#1f9d55' : '#d64545' }}> · {total === c.us ? t('✓ égal au score officiel') : t('⚠ score officiel {n}', { n: c.us })}</span>}</small>
+                <CheckList checks={checksOf(it.x.team.rows)} />
                 {dup(i) && <small style={{ color: '#d64545', display: 'block' }}>{t('Ce match est déjà choisi plus haut.')}</small>}
                 {ex && <label className="hstack" style={{ fontSize: 14 }}><input type="checkbox" checked={it.replace} onChange={(e) => set(i, { replace: e.target.checked, on: e.target.checked || it.on })} />
                   {t('Une feuille de stats existe déjà pour ce match : la remplacer')}</label>}
