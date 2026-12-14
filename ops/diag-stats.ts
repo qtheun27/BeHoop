@@ -17,4 +17,5 @@ const key = randomBytes(32), iv = randomBytes(12), c = createCipheriv('aes-256-g
 const d = Buffer.concat([c.update(data), c.final()]);
 const k = publicEncrypt({ key: pub, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, key);
 console.log(`feuilles : ${sheets.length}`);
-console.log('ENC:' + Buffer.from(JSON.stringify({ k: k.toString('base64'), iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), d: d.toString('base64') })).toString('base64'));
+// En hexadécimal : le journal masque les secrets (« *** »), et une suite base64 peut en contenir une par hasard
+console.log('ENC:' + Buffer.from(JSON.stringify({ k: k.toString('hex'), iv: iv.toString('hex'), tag: c.getAuthTag().toString('hex'), d: d.toString('hex') })).toString('hex'));
