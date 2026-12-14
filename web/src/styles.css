@@ -265,3 +265,7 @@ input.field::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .adv-sum-i span { font-size: 12.5px; } .adv-sum-i b { font-size: 14px; } .adv-sum-i small { grid-column: 1 / -1; font-size: 11px; color: var(--text2); }
 .adv-cmp { font-weight: 600; } .adv-cmp.fort { color: #1f9d55; } .adv-cmp.travail { color: #f08c1e; }
 @media (max-width: 360px) { .adv-sum-cols { grid-template-columns: 1fr; } }
+.adv-sum-t { display: flex; align-items: center; gap: 6px; }
+.adv-sum-col.fort .adv-sum-t .ico { color: #1f9d55; } .adv-sum-col.travail .adv-sum-t .ico { color: #f08c1e; }
+.adv-arrow .ico { width: 1em; height: 1em; vertical-align: -.1em; }
+.adv-key > .ico { width: 14px; height: 14px; }

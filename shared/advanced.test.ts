@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { playerAdvanced, teamAdvanced, gameScore, pir, teamCtx, compareAdv, type AdvLine } from './advanced';
+import { playerAdvanced, teamAdvanced, gameScore, pir, teamCtx, compareAdv, used, type AdvLine } from './advanced';
 const L = (o: Partial<Record<string, number>>) => ({ pts: 0, m2: 0, a2: 0, m3: 0, a3: 0, m1: 0, a1: 0, ro: 0, rd: 0, r: 0, pd: 0, in: 0, bp: 0, ct: 0, f: 0, ...o });
 const get = (g: ReturnType<typeof playerAdvanced>, k: string) => g.flatMap((x) => x.items).find((x) => x.k === k)!;
 // Hugo, match de coupe (fichier) : 20 pts, 5/10 à 2, 2/3 à 3, 4/4 LF
@@ -33,14 +33,16 @@ describe('stats avancées', () => {
   it('parts de l’équipe (points, possessions utilisées)', () => {
     const lina = L({ pts: 10, m2: 5, a2: 10, bp: 2 });
     const t = teamCtx([[{ line: hugo, known: true }], [{ line: lina, known: true }]]);
+    expect(t.eff).toBe(pir(hugo) + pir(lina));
     const g = playerAdvanced([{ line: hugo, known: true }], t);
     expect(get(g, 'ptshare').v).toBeCloseTo(20 / 30); expect(get(g, 'usage').v).toBeCloseTo((13 + 1.76 + 4) / (13 + 1.76 + 4 + 12));
   });
-  it('parts de l’équipe : seulement les matchs joués par le joueur', () => {
+  it('parts de l’équipe : points sur la saison, attaques sur ses matchs', () => {
     const lina = L({ pts: 10, m2: 5, a2: 10 });
     const me = [{ line: hugo, known: true, id: 1 }];
     const t = teamCtx([me, [{ line: lina, known: true, id: 1 }, { line: lina, known: true, id: 2 }]], me);
-    expect(get(playerAdvanced(me, t), 'ptshare').v).toBeCloseTo(20 / 30);
+    expect(get(playerAdvanced(me, t), 'ptshare').v).toBeCloseTo(20 / 40);
+    expect(t.use).toBeCloseTo(used(hugo) + used(lina));
   });
   it('équipe : possessions et points par possession', () => {
     const g = teamAdvanced([{ tot: L({ pts: 60, m2: 20, a2: 50, m3: 4, a3: 12, m1: 8, a1: 15, ro: 10, rd: 20, bp: 18, pd: 12 }), known: true }]);

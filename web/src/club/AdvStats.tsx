@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../lib/i18n';
 import { Ring } from '../ui/Ring';
+import { Ico } from '../ui/icons';
+import { locale } from '../lib/i18n';
 import { compareAdv, playerAdvanced, teamAdvanced, type Adv, type AdvGroup, type AdvGame, type Cmp, type TeamCtx, type TeamGame, type Why } from '../../../shared/advanced';
 import type { GameLine } from './teamStats';
 
@@ -14,15 +16,15 @@ export const advGames = (games: GameLine[]): AdvGame[] => games.map((g) => ({ li
 // label : nom ; title : ce que ça veut dire ; note : le calcul ({a}, {b}… = nombres de la saison)
 const AVG = '{a} au total ÷ {b} matchs';
 const LBL: { k: string; label: string; title: string; note: string }[] = [
-  { k: 'fg', label: 'Tirs du terrain', title: 'Sur 10 tirs (à 2 ou 3 points, sans les lancers francs), combien rentrent.', note: '{a} paniers réussis ÷ {b} tirs tentés' },
-  { k: 'efg', label: 'eFG %', title: 'Comme la réussite aux tirs, mais un panier à 3 points compte une fois et demie, puisqu’il rapporte plus.', note: '({a} paniers + 0,5 × {c} paniers à 3 pts) ÷ {b} tirs tentés' },
-  { k: 'ts', label: 'TS %', title: 'Réussite réelle : tous les points marqués, lancers francs compris, rapportés aux tirs pris. 50 % = un point par tir, en moyenne.', note: '{a} points ÷ (2 × ({b} tirs + 0,44 × {c} lancers francs))' },
+  { k: 'fg', label: 'Réussite aux tirs', title: 'Tous les tirs (à 2 et à 3 points, sans les lancers francs) : la part qui rentre.', note: '{a} paniers réussis ÷ {b} tirs tentés' },
+  { k: 'efg', label: 'Réussite pondérée', title: 'Comme la réussite aux tirs, mais un panier à 3 points compte une fois et demie, puisqu’il rapporte plus. Sert à comparer un tireur de loin et un joueur qui marque près du panier.', note: '({a} paniers + 0,5 × {c} paniers à 3 pts) ÷ {b} tirs tentés' },
+  { k: 'ts', label: 'Réussite réelle', title: 'Tous les points marqués, lancers francs compris, rapportés aux tirs pris. 50 % = un point par tir en moyenne. La mesure la plus complète de l’adresse.', note: '{a} points ÷ (2 × ({b} tirs + 0,44 × {c} lancers francs))' },
   { k: 'ft', label: 'Lancers francs', title: 'Lancers francs réussis sur lancers tentés.', note: '{a} réussis ÷ {b} tentés' },
-  { k: '3par', label: 'Part des tirs à 3 pts', title: 'Sur tous les tirs pris, la part tentée à 3 points.', note: '{a} tirs à 3 pts ÷ {b} tirs tentés' },
+  { k: '3par', label: 'Tirs pris à 3 pts', title: 'Sur 100 tirs pris, combien sont tentés à 3 points. Ce n’est pas la réussite à 3 points : c’est la façon de jouer (de loin ou près du panier).', note: '{a} tirs à 3 pts ÷ {b} tirs tentés' },
   { k: 'ftr', label: 'Lancers obtenus par tir', title: 'Combien de lancers francs on obtient pour un tir pris : montre si on attaque le panier et provoque des fautes.', note: '{a} lancers francs tentés ÷ {b} tirs tentés' },
   { k: 'ast', label: 'Passes décisives', title: 'Passes décisives par match.', note: AVG },
   { k: 'astto', label: 'Passes / balles perdues', title: 'Passes décisives pour une balle perdue : au-dessus de 1, on crée plus qu’on ne perd.', note: '{a} passes décisives ÷ {b} balles perdues' },
-  { k: 'tov', label: 'Balles perdues %', title: 'Sur 100 attaques terminées (tir, lancers ou perte), combien finissent par une balle perdue.', note: '{a} pertes ÷ ({b} tirs + 0,44 × {c} lancers + {a} pertes)' },
+  { k: 'tov', label: 'Attaques perdues', title: 'Sur 100 attaques qu’il termine (tir, lancers ou perte), combien finissent par une balle perdue. Plus bas = mieux.', note: '{a} pertes ÷ ({b} tirs + 0,44 × {c} lancers + {a} pertes)' },
   { k: 'tovg', label: 'Balles perdues', title: 'Balles perdues par match.', note: AVG },
   { k: 'fd', label: 'Fautes provoquées', title: 'Fautes subies par match (bouton « Faute provoquée » de la feuille).', note: AVG },
   { k: 'reb', label: 'Rebonds', title: 'Rebonds par match.', note: AVG }, { k: 'orb', label: 'Offensifs', title: 'Rebonds offensifs par match.', note: AVG }, { k: 'drb', label: 'Défensifs', title: 'Rebonds défensifs par match.', note: AVG },
@@ -33,21 +35,22 @@ const LBL: { k: string; label: string; title: string; note: string }[] = [
   { k: 'stocks', label: 'Int. + contres', title: 'Interceptions + contres par match : les ballons gagnés en défense.', note: AVG }, { k: 'pf', label: 'Fautes', title: 'Fautes commises par match.', note: AVG },
   { k: 'opts', label: 'Points encaissés', title: 'Points de l’adversaire par match, d’après les scores officiels.', note: '{a} points encaissés ÷ {b} matchs' },
   { k: 'diff', label: 'Écart moyen', title: 'Points marqués moins points encaissés, par match (scores officiels).', note: '({a} marqués − {b} encaissés) ÷ {c} matchs' },
-  { k: 'pir', label: 'Efficacité (PIR)', title: 'Indice FIBA par match : tout ce qui aide (points, rebonds, passes, interceptions, contres) moins ce qui coûte (tirs ratés, balles perdues).', note: '{a} au total ÷ {b} matchs' },
-  { k: 'gmsc', label: 'Game Score', title: 'Indice NBA par match : chaque action a un poids (un point vaut 1, une passe 0,7, un tir raté −0,7…). 10 = bon match, 20 = très grand match.', note: '{a} au total ÷ {b} matchs' },
+  { k: 'pir', label: 'Efficacité par match', title: 'Un nombre de points (pas un pourcentage) : tout ce qui aide (points, rebonds, passes, interceptions, contres) moins ce qui coûte (tirs ratés, balles perdues), en moyenne par match.', note: '{a} au total ÷ {b} matchs' },
+  { k: 'gmsc', label: 'Indice de match', title: 'Comme l’efficacité, mais chaque action a son poids (un point vaut 1, une passe 0,7, un tir raté −0,7…). Repère : 10 = bon match, 20 = très grand match.', note: '{a} au total ÷ {b} matchs' },
   { k: 'pm', label: '+/- par match', title: 'Écart de points (nos points − ceux de l’adversaire) pendant qu’il était sur le terrain, en moyenne par match.', note: '{a} points d’écart au total ÷ {b} matchs' },
-  { k: 'ptshare', label: 'Part des points de l’équipe', title: 'La part des points de l’équipe qu’il a marqués, sur les matchs qu’il a joués.', note: '{a} points ÷ {b} points de l’équipe' },
-  { k: 'usage', label: 'Possessions utilisées', title: 'La part des attaques de l’équipe qu’il termine lui-même (tir, lancers francs ou balle perdue).', note: '{a} attaques terminées ÷ {b} pour toute l’équipe' },
+  { k: 'effshare', label: 'Part de l’efficacité de l’équipe', title: 'Sur toute la saison, sa part de l’efficacité totale de l’équipe (c’est « Eff % équipe » de la carte, en Total).', note: '{a} points d’efficacité ÷ {b} pour toute l’équipe' },
+  { k: 'ptshare', label: 'Part des points de l’équipe', title: 'Sur toute la saison, la part des points de l’équipe qu’il a marqués (un match manqué compte).', note: '{a} points ÷ {b} points de l’équipe' },
+  { k: 'usage', label: 'Attaques terminées', title: 'Sur les matchs qu’il a joués, la part des attaques de l’équipe qu’il termine lui-même (tir, lancers francs ou balle perdue) : son poids dans le jeu.', note: '{a} attaques terminées ÷ {b} pour toute l’équipe' },
   { k: 'pts40', label: 'Points', title: 'Ses points s’il jouait 40 minutes (au moins 20 minutes jouées).', note: '{a} au total ÷ {b} minutes × 40' }, { k: 'reb40', label: 'Rebonds', title: 'Ses rebonds s’il jouait 40 minutes.', note: '{a} au total ÷ {b} minutes × 40' },
   { k: 'ast40', label: 'Passes', title: 'Ses passes décisives s’il jouait 40 minutes.', note: '{a} au total ÷ {b} minutes × 40' }, { k: 'stl40', label: 'Interceptions', title: 'Ses interceptions s’il jouait 40 minutes.', note: '{a} au total ÷ {b} minutes × 40' },
-  { k: 'poss', label: 'Possessions par match', title: 'Le nombre de fois où l’équipe a le ballon en attaque dans un match. Une attaque se termine par un tir (sauf si on reprend le rebond offensif : la même attaque continue), des lancers francs ou une balle perdue.', note: '({a} tirs − {b} rebonds offensifs + {c} balles perdues + 0,44 × {d} lancers francs) ÷ {e} matchs' },
-  { k: 'ppp', label: 'Points par possession', title: 'Points marqués en moyenne à chaque attaque : 1,00 = un point par attaque.', note: '{a} points ÷ {b} possessions' },
+  { k: 'poss', label: 'Attaques par match', title: 'Le nombre de fois où l’équipe a le ballon en attaque dans un match. Une attaque se termine par un tir (sauf si on reprend le rebond offensif : la même attaque continue), des lancers francs ou une balle perdue.', note: '({a} tirs − {b} rebonds offensifs + {c} balles perdues + 0,44 × {d} lancers francs) ÷ {e} matchs' },
+  { k: 'ppp', label: 'Points par attaque', title: 'Points marqués en moyenne à chaque attaque : 1,00 = un point par attaque.', note: '{a} points ÷ {b} possessions' },
   { k: 'astfg', label: 'Paniers assistés', title: 'La part des paniers marqués juste après une passe décisive.', note: '{a} passes décisives ÷ {b} paniers réussis' },
-  { k: 'ortg', label: 'Note offensive', title: 'Points marqués pour 100 attaques.', note: '{a} points ÷ {b} possessions × 100' },
-  { k: 'drtg', label: 'Note défensive', title: 'Points encaissés pour 100 attaques de l’adversaire (plus bas = meilleure défense).', note: '{a} points encaissés ÷ {b} possessions adverses × 100' },
-  { k: 'net', label: 'Écart pour 100 possessions', title: 'Note offensive moins note défensive : positif, l’équipe domine.', note: '{a} − {b}' },
-  { k: 'oefg', label: 'eFG % adverse', title: 'Réussite effective de l’adversaire (plus bas = meilleure défense).', note: '({a} paniers + 0,5 × {c} à 3 pts) ÷ {b} tirs adverses' },
-  { k: 'otov', label: 'Pertes adverses %', title: 'Sur 100 attaques de l’adversaire, combien finissent par une balle perdue.', note: '{a} pertes ÷ ({b} tirs + 0,44 × {c} lancers + {a} pertes)' },
+  { k: 'ortg', label: 'Points pour 100 attaques', title: 'Points marqués pour 100 attaques : mesure l’attaque sans dépendre du rythme du match.', note: '{a} points ÷ {b} possessions × 100' },
+  { k: 'drtg', label: 'Points encaissés pour 100 attaques', title: 'Points encaissés pour 100 attaques de l’adversaire (plus bas = meilleure défense).', note: '{a} points encaissés ÷ {b} possessions adverses × 100' },
+  { k: 'net', label: 'Écart pour 100 attaques', title: 'Points marqués moins points encaissés, pour 100 attaques : positif, l’équipe domine.', note: '{a} − {b}' },
+  { k: 'oefg', label: 'Réussite adverse', title: 'Réussite pondérée de l’adversaire (un panier à 3 points compte une fois et demie). Plus bas = meilleure défense.', note: '({a} paniers + 0,5 × {c} à 3 pts) ÷ {b} tirs adverses' },
+  { k: 'otov', label: 'Attaques perdues par l’adversaire', title: 'Sur 100 attaques de l’adversaire, combien finissent par une balle perdue.', note: '{a} pertes ÷ ({b} tirs + 0,44 × {c} lancers + {a} pertes)' },
 ];
 const HEAD: { k: string; label: string }[] = [{ k: 'tir', label: 'Tir' }, { k: 'creation', label: 'Création' }, { k: 'rebond', label: 'Rebonds' },
   { k: 'defense', label: 'Défense' }, { k: 'impact', label: 'Impact' }, { k: 'per40', label: 'Sur 40 minutes' }, { k: 'attaque', label: 'Attaque' }, { k: 'duel', label: 'Face à l’adversaire' }];
@@ -63,8 +66,8 @@ const NEED: { k: string; note: string }[] = [
 ];
 const lb = (k: string) => LBL.find((x) => x.k === k)!;
 const why = (w?: Why) => t(WHY.find((x) => x.k === w)?.label ?? '');
-const num = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
-const fmt = (a: Adv) => (a.v === null ? '–' : a.fmt === 'pct' ? `${Math.round(a.v * 100)} %` : a.fmt === 'ratio' ? a.v.toFixed(2).replace('.', ',') : a.fmt === 'signed' ? `${a.v > 0 ? '+' : a.v < 0 ? '−' : ''}${num(Math.abs(a.v))}` : num(a.v));
+const num = (v: number, d = 1) => v.toLocaleString(locale(), { maximumFractionDigits: d });
+const fmt = (a: Adv) => (a.v === null ? '–' : a.fmt === 'pct' ? `${Math.round(a.v * 100)} %` : a.fmt === 'ratio' ? a.v.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : a.fmt === 'signed' ? `${a.v > 0 ? '+' : a.v < 0 ? '−' : ''}${num(Math.abs(a.v))}` : num(a.v));
 const it = (g: AdvGroup, k: string) => g.items.find((x) => x.k === k);
 
 type Pick = (k: string) => void;
@@ -91,7 +94,7 @@ const fmtV = (v: number, f: Adv['fmt']) => fmt({ k: '', v, fmt: f });
 function Arrow({ x }: { x?: Cmp }) {
   if (!x || x.level === 'ok') return null;
   const up = x.v >= x.ref;
-  return <i className={`adv-arrow ${x.level}`} aria-label={t(x.level === 'fort' ? 'mieux' : 'moins bien')}>{up ? '↗' : '↘'}</i>;
+  return <span className={`adv-arrow ${x.level}`} aria-label={t(x.level === 'fort' ? 'mieux' : 'moins bien')}><Ico n={up ? 'trendUp' : 'trendDown'} /></span>;
 }
 
 function Tile({ a, big, on, c }: { a?: Adv; big?: boolean; on: Pick; c?: Compare }) {
@@ -144,8 +147,8 @@ function Summary({ c, on, team }: { c: Compare; on: (k: string) => void; team: b
     <div className="adv-h">{t('En bref')}</div>
     <p className="muted" style={{ margin: '0 0 8px', fontSize: 13 }}>{mates ? t('Comparé à ses coéquipiers (sur la saison).') : team ? t('Les 3 derniers matchs comparés aux précédents.') : t('Ses 3 derniers matchs comparés aux précédents.')}</p>
     <div className="adv-sum-cols">
-      <div className="adv-sum-col fort"><div className="adv-sum-t">{mates ? `✅ ${t('Points forts')}` : `📈 ${t('En progrès')}`}</div>{up.length ? up.map(row) : <small className="muted">{t('Rien qui ressort nettement.')}</small>}</div>
-      <div className="adv-sum-col travail"><div className="adv-sum-t">{mates ? `🎯 ${t('À améliorer')}` : `⚠️ ${t('À surveiller')}`}</div>{down.length ? down.map(row) : <small className="muted">{t('Rien qui ressort nettement.')}</small>}</div>
+      <div className="adv-sum-col fort"><div className="adv-sum-t"><Ico n={mates ? 'checkCircle' : 'trendUp'} />{mates ? t('Points forts') : t('En progrès')}</div>{up.length ? up.map(row) : <small className="muted">{t('Rien qui ressort nettement.')}</small>}</div>
+      <div className="adv-sum-col travail"><div className="adv-sum-t"><Ico n={mates ? 'target' : 'alert'} />{mates ? t('À améliorer') : t('À surveiller')}</div>{down.length ? down.map(row) : <small className="muted">{t('Rien qui ressort nettement.')}</small>}</div>
     </div>
   </div>;
 }
@@ -159,7 +162,7 @@ export function AdvStats({ groups, title = 'Stats avancées', cmp, team = false 
       <h3 className="group-title mt">{t(title)}</h3>
       {cmp && <Summary c={cmp} on={openKey} team={team} />}
       {cmp?.by === 'mates' && <div className="adv-key"><i className="fort" />{t('point fort')}<i className="travail" />{t('à améliorer')}<span className="muted">{t('(comparé aux coéquipiers)')}</span></div>}
-      {cmp?.by === 'trend' && <div className="adv-key"><span>{t('↗ ↘ évolution sur les 3 derniers matchs :')}</span><i className="fort" />{t('mieux')}<i className="travail" />{t('moins bien')}</div>}
+      {cmp?.by === 'trend' && <div className="adv-key"><Ico n="trendUp" /><Ico n="trendDown" /><span>{t('évolution sur les 3 derniers matchs :')}</span><i className="fort" />{t('mieux')}<i className="travail" />{t('moins bien')}</div>}
       {groups.map((g0) => {
         // Parent : pas de parts de l'équipe (il ne voit que les stats de son enfant)
         const g = { ...g0, items: g0.items.filter((x) => x.why !== 'team') };
@@ -203,7 +206,7 @@ export function AdvStats({ groups, title = 'Stats avancées', cmp, team = false 
             <NaLine items={na} on={on} /></div>;
         }
         if (g.k === 'impact') {
-          const shares = g.items.filter((a) => (a.k === 'ptshare' || a.k === 'usage') && ok(a));
+          const shares = g.items.filter((a) => (a.k === 'effshare' || a.k === 'ptshare' || a.k === 'usage') && ok(a));
           return <div key={g.k} className="card sp adv-g">{head}
             {tiles(['pir', 'gmsc', 'pm'], () => true)}
             {shares.map((a) => <Share key={a.k} a={a} on={on} c={cmp} />)}{ex}<NaLine items={na} on={on} /></div>;

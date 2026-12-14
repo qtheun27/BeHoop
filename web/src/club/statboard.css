@@ -91,3 +91,4 @@
 .stat-table td .feats { margin-left: 6px; vertical-align: middle; }
 .row .grow > .feats { display: flex; }
 .feat.rec { background: linear-gradient(135deg, #f2c14e, #d4a017); color: #1b1300; }
+.gauge .gsub { font-size: .82em; opacity: .7; font-weight: 500; }
