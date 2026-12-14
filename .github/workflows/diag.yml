@@ -1,0 +1,27 @@
+name: Diagnostic stats (chiffré)
+
+# Relevé chiffré des feuilles de stats d'une équipe pour vérifier les calculs (ops/diag-stats.ts) : le journal ne contient
+# que le nombre de feuilles et un bloc chiffré, lisible seulement avec la clé privée de la personne qui l'a lancé.
+on:
+  workflow_dispatch:
+    inputs:
+      team: { description: 'Identifiant de l’équipe', required: true }
+      pub: { description: 'Clé publique RSA (PEM en base64)', required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx tsx ops/diag-stats.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEAM: ${{ inputs.team }}
+          PUB: ${{ inputs.pub }}
