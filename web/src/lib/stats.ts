@@ -31,7 +31,10 @@ export interface LiveStats {
   pv?: PointValues;
   /** U9-U10 (4c4) : résultat par période (voir periodMode) ; oq : points de l'adversaire par période ; contest : concours AWBB (3 / 2 / 1) */
   pm?: PeriodMode; oq?: number[]; contest?: number;
+  /** Import : lignes du fichier qui se contredisaient (points ≠ paniers notés), et ce qui a été ajusté (voir fitPoints) */
+  checks?: ImportCheck[];
 }
+export interface ImportCheck { name: string; pts: number; calc: number; k: 'm2' | 'ft' | 'none'; was: number; now: number }
 /** Résultat par période (3 pts victoire, 2 nul, 1 défaite) : AWBB 4c4 en 8 périodes (+ concours), Basketbal Vlaanderen U10 par quart-temps */
 export interface PeriodMode { n: number; contest?: boolean }
 /** ft : lancer franc réussi (2 en 4c4 AWBB) ; three : tir lointain (2 en minibasket Basketbal Vlaanderen, où tout panier vaut 2) */
@@ -103,6 +106,8 @@ export const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)} 
 
 /** Les tirs ratés sont-ils notés ? Non pour une feuille seulement importée (la feuille officielle ne donne que les paniers réussis) */
 export const shotsKnown = (st: Pick<LiveStats, 'imported' | 'ev' | 'shots'>) => !st.imported || !!st.shots || st.ev.some((e) => e.k === '2-' || e.k === '3-' || e.k === '1-');
+/** Réussite réelle au tir (« true shooting », NBA / FIBA) : points ÷ (2 × (tirs tentés + 0,44 × lancers francs tentés)) ; null sans tir */
+export const trueShooting = (pts: number, fga: number, fta: number) => (fga + fta > 0 ? pts / (2 * (fga + 0.44 * fta)) : null);
 /** Total des rebonds (offensifs, défensifs, non précisés) */
 export const reb = (l: Line) => l.ro + l.rd + (l.r ?? 0);
 /** Ligne sans tentatives connues : paniers réussis gardés pour les points, mais rien pour les pourcentages */

@@ -9,6 +9,8 @@ export interface ImportRow {
   n: string; first: string; starter: boolean; pts: number | null;
   ft: number; a1: number | null; m2: number; a2: number | null; m3: number; a3: number | null;
   ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number; ok: boolean;
+  /** Points du fichier ≠ paniers notés : calc = points des paniers notés ; k = ce qui a été ajusté (m2 : paniers à 2 pts, ft : lancers francs, none : rien, à corriger) */
+  fix?: { calc: number; k: 'm2' | 'ft' | 'none'; was: number; now: number };
   /** minutes jouées (null : pas dans le fichier) ; observation du coach (import de saison, privée au coach) */
   min: number | null; obs: string;
 }
@@ -143,11 +145,11 @@ export interface SeasonGame { date: string; opp: string; home: boolean | null; u
  *  on ajuste les paniers à 2 points (puis les lancers francs) sans dépasser les tentatives notées ; sinon la ligne reste à vérifier. */
 export function fitPoints(r: ImportRow) {
   if (r.pts === null || rowPoints(r) === r.pts) return;
-  const rest = r.pts - r.ft - 3 * r.m3;
-  if (rest >= 0 && rest % 2 === 0 && (r.a2 === null || rest / 2 <= r.a2)) r.m2 = rest / 2;
+  const calc = rowPoints(r), rest = r.pts - r.ft - 3 * r.m3;
+  if (rest >= 0 && rest % 2 === 0 && (r.a2 === null || rest / 2 <= r.a2)) { r.fix = { calc, k: 'm2', was: r.m2, now: rest / 2 }; r.m2 = rest / 2; }
   else {
     const ft = r.pts - 2 * r.m2 - 3 * r.m3;
-    if (ft >= 0 && (r.a1 === null || ft <= r.a1)) r.ft = ft; else return;
+    if (ft >= 0 && (r.a1 === null || ft <= r.a1)) { r.fix = { calc, k: 'ft', was: r.ft, now: ft }; r.ft = ft; } else { r.fix = { calc, k: 'none', was: 0, now: 0 }; return; }
   }
   r.ok = rowOk(r);
 }

@@ -2,7 +2,7 @@
 // ou en tableau triable (par numéro par défaut, comme un fichier Excel ; clic sur une colonne pour trier).
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { t } from '../lib/i18n';
-import { reb, type Line, type LiveStats } from '../lib/stats';
+import { reb, trueShooting, type Line, type LiveStats } from '../lib/stats';
 import type * as A from './api';
 import { playerName } from './ctx';
 import { pidOf, type PlayerSeason, type TeamRosterDoc } from './teamStats';
@@ -12,8 +12,8 @@ import { TH0, relLevel, pctLevel, type Th, type Level } from './thresholds';
 import { tier, WEIGHTS, RATING_MIN_GP, type PlayerRating } from './ratings';
 
 /** Une ligne par joueur : moyennes par match (ou totaux) prêtes à afficher */
-export interface BoardRow { pid: string; name: string; first: string; n: string; gp: number; tot: Line; sh: Line; /** moyennes par match joué (minutes : matchs où le temps est suivi ; efficacité : matchs où les tirs ratés sont notés) et totaux */ min: number | null; eff: number | null; minTot: number; effTot: number; form: number[]; badge?: string; /** fiche d’une autre équipe (surclassé) : le lien ouvre sa fiche dans son équipe principale */ guest?: boolean; /** note sur 100 (Espace Club) */ ovr?: number; /** lignes des matchs (exploits de la saison) */ fg?: { line: Line; eff?: number }[] }
-type Key = 'ovr' | 'n' | 'name' | 'gp' | 'min' | 'pts' | 'reb' | 'pd' | 'in' | 'bp' | 'ct' | 'f' | 'p2' | 'p3' | 'p1' | 'eff';
+export interface BoardRow { pid: string; name: string; first: string; n: string; gp: number; tot: Line; sh: Line; /** moyennes par match joué (minutes : matchs où le temps est suivi ; efficacité : matchs où les tirs ratés sont notés) et totaux */ min: number | null; eff: number | null; minTot: number; effTot: number; form: number[]; badge?: string; /** fiche d’une autre équipe (surclassé) : le lien ouvre sa fiche dans son équipe principale */ guest?: boolean; /** note sur 100 (Espace Club) */ ovr?: number; /** lignes des matchs (exploits de la saison) */ fg?: { line: Line; eff?: number }[]; /** réussite réelle (matchs où les tirs ratés sont notés) */ ts: number | null; /** part de l'efficacité de l'équipe sur la saison (withShare) */ effShare?: number | null }
+type Key = 'ovr' | 'n' | 'name' | 'gp' | 'min' | 'pts' | 'reb' | 'pd' | 'in' | 'bp' | 'ct' | 'f' | 'p2' | 'p3' | 'p1' | 'ts' | 'eff';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const ratio = (m: number, a: number) => (a ? m / a : null);
@@ -39,8 +39,16 @@ export function boardRows(players: A.Player[], season: Map<string, PlayerSeason>
 /** Une ligne du tableau à partir du cumul de la saison d'un joueur */
 export function rowOf(pid: string, name: string, first: string, n: string, s: PlayerSeason): BoardRow {
   const games = [...s.games].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+  // Réussite réelle : seulement les matchs où les tirs ratés sont notés (efficacité calculée)
+  const kn = games.filter((g) => g.eff !== undefined), sum = (f: (l: Line) => number) => kn.reduce((a, g) => a + f(g.line), 0);
   return { pid, name, first, n, gp: s.gp, tot: s.tot, sh: s.sh, min: s.minGp ? s.min / s.minGp : null, eff: s.effGp ? s.eff / s.effGp : null,
-    minTot: s.min, effTot: s.eff, form: games.slice(-6).map((g) => g.line.pts), fg: games.map((g) => ({ line: g.line, eff: g.eff })) };
+    minTot: s.min, effTot: s.eff, form: games.slice(-6).map((g) => g.line.pts), fg: games.map((g) => ({ line: g.line, eff: g.eff })),
+    ts: trueShooting(sum((l) => l.pts), sum((l) => l.a2 + l.a3), sum((l) => l.a1)) };
+}
+/** Part de chaque joueur dans l'efficacité totale de l'équipe (saison) ; null si l'équipe n'a pas d'efficacité positive ou un seul joueur */
+export function withShare(rows: BoardRow[]): BoardRow[] {
+  const tot = rows.reduce((a, r) => a + (r.eff === null ? 0 : r.effTot), 0);
+  return rows.map((r) => ({ ...r, effShare: rows.length > 1 && tot > 0 && r.eff !== null ? r.effTot / tot : null }));
 }
 
 /** Valeur d'une colonne : par match (moy) ou total. Pourcentages : sur la saison. */
@@ -61,30 +69,33 @@ function val(r: BoardRow, k: Key, per: 'moy' | 'tot'): number | null {
     case 'p2': return ratio(r.sh.m2, r.sh.a2);
     case 'p3': return ratio(r.sh.m3, r.sh.a3);
     case 'p1': return ratio(r.sh.m1, r.sh.a1);
-    case 'eff': return r.eff === null ? null : per === 'moy' ? r.eff : r.effTot;
+    case 'ts': return r.ts;
+    // Total : part de l'efficacité de l'équipe (un seul joueur visible : total de la saison)
+    case 'eff': return r.eff === null ? null : per === 'moy' ? r.eff : r.effShare !== undefined && r.effShare !== null ? r.effShare : r.effTot;
     default: return null;
   }
 }
-const show = (v: number | null, k: Key) => (v === null ? '–' : k === 'p1' || k === 'p2' || k === 'p3' ? `${Math.round(v * 100)} %` : String(r1(v)));
+const PCT = new Set<Key>(['p1', 'p2', 'p3', 'ts']);
+const show = (v: number | null, k: Key, r?: BoardRow, per?: 'moy' | 'tot') => (v === null ? '–' : PCT.has(k) || (k === 'eff' && per === 'tot' && r?.effShare != null) ? `${Math.round(v * 100)} %` : String(r1(v)));
 
 /** Tri des cartes : ordre proposé et libellés */
-const SORTS: Key[] = ['ovr', 'n', 'name', 'pts', 'reb', 'pd', 'in', 'ct', 'eff', 'min', 'gp', 'p2', 'p3', 'p1', 'bp', 'f'];
+const SORTS: Key[] = ['ovr', 'n', 'name', 'pts', 'reb', 'pd', 'in', 'ct', 'eff', 'ts', 'min', 'gp', 'p2', 'p3', 'p1', 'bp', 'f'];
 const SORT_LABEL: Record<Key, string> = { ovr: 'Note globale', n: 'Numéro', name: 'Nom', pts: 'Points', reb: 'Rebonds', pd: 'Passes décisives', in: 'Interceptions', ct: 'Contres', eff: 'Efficacité', min: 'Minutes', gp: 'Matchs joués',
-  p2: 'Réussite à 2 points', p3: 'Réussite à 3 points', p1: 'Réussite aux lancers francs', bp: 'Balles perdues (moins d’abord)', f: 'Fautes (moins d’abord)' };
+  p2: 'Réussite à 2 points', p3: 'Réussite à 3 points', p1: 'Réussite aux lancers francs', ts: 'Réussite réelle au tir', bp: 'Balles perdues (moins d’abord)', f: 'Fautes (moins d’abord)' };
 const UP = new Set<Key>(['n', 'name', 'bp', 'f']);
 const COLS: [Key, string, string?][] = [['n', '#'], ['name', 'Joueur'], ['ovr', 'Note', 'Note globale sur 100'], ['gp', 'MJ', 'Matchs joués'], ['min', 'Min', 'Minutes'], ['pts', 'Pts', 'Points'], ['reb', 'Reb', 'Rebonds'], ['pd', 'PD', 'Passes décisives'],
-  ['in', 'Int', 'Interceptions'], ['bp', 'BP', 'Balles perdues'], ['ct', 'Ct', 'Contres'], ['f', 'F', 'Fautes'], ['p2', '2 pts', 'Réussite à 2 points'], ['p3', '3 pts', 'Réussite à 3 points'], ['p1', 'LF', 'Réussite aux lancers francs'], ['eff', 'Eff', 'Efficacité']];
+  ['in', 'Int', 'Interceptions'], ['bp', 'BP', 'Balles perdues'], ['ct', 'Ct', 'Contres'], ['f', 'F', 'Fautes'], ['p2', '2 pts', 'Réussite à 2 points'], ['p3', '3 pts', 'Réussite à 3 points'], ['p1', 'LF', 'Réussite aux lancers francs'], ['ts', 'TS %', 'Réussite réelle au tir : points ÷ (2 × (tirs tentés + 0,44 × lancers francs tentés))'], ['eff', 'Eff', 'Efficacité (Total : part de l’efficacité de l’équipe)']];
 
 /** link : adresse de la fiche d'un joueur (Espace Club par défaut ; aucune pour un joueur d'une autre équipe) */
 export function StatBoard({ rows: rows0, ratings, per, left, th = TH0, photos, mode, link = (r) => `#/espace/joueur/${r.pid}` }: { /** une seule vue, sans bouton Cartes / Tableau (Espace Club : cartes dans Joueurs, tableau dans Collectif) */ mode?: 'cartes' | 'tableau'; rows: BoardRow[]; /** notes sur 100 (Espace Club, coachs et admins) */ ratings?: Map<string, PlayerRating>; per: 'moy' | 'tot'; left?: ReactNode; th?: Th; photos?: Record<string, string>; link?: (r: BoardRow) => string | undefined }) {
   const [view0, setView] = useState<'cartes' | 'tableau'>(() => { try { return (localStorage.getItem('behoop.statboard') as 'cartes' | 'tableau') || 'cartes'; } catch { return 'cartes'; } });
   const view = mode ?? view0;
-  const rows = useMemo(() => (ratings ? rows0.map((r) => ({ ...r, ovr: ratings.get(r.pid)?.ovr })) : rows0), [rows0, ratings]);
+  const rows = useMemo(() => withShare(ratings ? rows0.map((r) => ({ ...r, ovr: ratings.get(r.pid)?.ovr })) : rows0), [rows0, ratings]);
   const pick = (v: 'cartes' | 'tableau') => { setView(v); try { localStorage.setItem('behoop.statboard', v); } catch { /* */ } };
   const [sort, setSort0] = useState<{ k: Key; up: boolean }>(() => { try { const x = JSON.parse(localStorage.getItem(`behoop.sb-sort-${mode ?? 'x'}`) ?? 'null'); if (x?.k) return x; } catch { /* */ } return { k: 'n', up: true }; });
   const setSort = (x: { k: Key; up: boolean }) => { setSort0(x); try { localStorage.setItem(`behoop.sb-sort-${mode ?? 'x'}`, JSON.stringify(x)); } catch { /* */ } };
   const cols = COLS.filter(([k]) => (k !== 'ovr' || rows.some((r) => r.ovr !== undefined)) && (k !== 'min' || rows.some((r) => r.min !== null)) && (k !== 'eff' || rows.some((r) => r.eff !== null))
-    && (!['p2', 'p3', 'p1'].includes(k) || rows.some((r) => val(r, k, per) !== null)));
+    && (!['p2', 'p3', 'p1', 'ts'].includes(k) || rows.some((r) => val(r, k, per) !== null)));
   const sorted = useMemo(() => [...rows].sort((a, b) => {
     if (sort.k === 'name') return (sort.up ? 1 : -1) * a.name.localeCompare(b.name);
     const x = val(a, sort.k, per), y = val(b, sort.k, per);
@@ -117,7 +128,7 @@ export function StatBoard({ rows: rows0, ratings, per, left, th = TH0, photos, m
         <tbody>{sorted.map((r) => <tr key={r.pid}>{cols.map(([k]) => k === 'name'
           ? <td key={k}>{!link(r) ? r.name : <a href={link(r)}>{r.name}</a>}{r.badge && <span className="cat-badge">{r.badge}</span>}</td>
           : k === 'ovr' ? <td key={k}>{r.ovr !== undefined ? <Ovr v={r.ovr} small /> : '–'}</td>
-          : <td key={k} className={k !== 'n' && k !== 'gp' && lead[k] !== undefined && val(r, k, per) === lead[k] ? 'lead' : undefined}>{k === 'n' ? (mode ? <span className="k2-num">{r.n || '–'}</span> : r.n) : k === 'pts' ? <b>{show(val(r, k, per), k)}</b> : show(val(r, k, per), k)}</td>)}</tr>)}</tbody>
+          : <td key={k} className={k !== 'n' && k !== 'gp' && lead[k] !== undefined && val(r, k, per) === lead[k] ? 'lead' : undefined}>{k === 'n' ? (mode ? <span className="k2-num">{r.n || '–'}</span> : r.n) : k === 'pts' ? <b>{show(val(r, k, per), k)}</b> : show(val(r, k, per), k, r, per)}</td>)}</tr>)}</tbody>
       </table></div>
       <p className="muted" style={{ fontSize: 13 }}>{t('Touche le titre d’une colonne pour trier.')}</p>
       {legend}
@@ -127,13 +138,16 @@ export function StatBoard({ rows: rows0, ratings, per, left, th = TH0, photos, m
 
 /** Jauges : chaque chiffre du joueur (par match) comparé à la moyenne des joueurs de l'équipe */
 const GAUGES: { k: Key; l: string; low?: boolean }[] = [{ k: 'pts', l: 'Points' }, { k: 'reb', l: 'Rebonds' }, { k: 'pd', l: 'Passes' }, { k: 'in', l: 'Interceptions' },
-  { k: 'p2', l: 'Tirs à 2 pts' }, { k: 'p3', l: 'Tirs à 3 pts' }, { k: 'p1', l: 'Lancers francs' }, { k: 'bp', l: 'Balles perdues', low: true }, { k: 'f', l: 'Fautes', low: true }];
+  { k: 'p2', l: 'Tirs à 2 pts' }, { k: 'p3', l: 'Tirs à 3 pts' }, { k: 'p1', l: 'Lancers francs' }, { k: 'ts', l: 'Réussite réelle' }, { k: 'bp', l: 'Balles perdues', low: true }, { k: 'f', l: 'Fautes', low: true }];
 export interface GaugeLine { k: string; l: string; v: number | null; text: string; width: number; level: Level | 'na' }
 export function gauges(r: BoardRow, all: BoardRow[], th: Th = TH0): GaugeLine[] {
   return GAUGES.map(({ k, l, low }) => {
     const v = val(r, k, 'moy'), vals = all.map((x) => val(x, k, 'moy')).filter((x): x is number => x !== null);
     const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0, max = Math.max(...vals, 0);
     const pctK = k === 'p2' || k === 'p3' || k === 'p1';
+    // Réussite réelle : en %, couleur comparée à la moyenne de l'équipe (pas de seuil du coach)
+    if (k === 'ts') return v === null || all.length < 2 || !vals.length ? { k, l, v, text: v === null ? '–' : show(v, k), width: v === null ? 0 : Math.max(4, Math.round(v * 100)), level: v === null ? 'na' as const : relLevel(1, th) }
+      : { k, l, v, text: show(v, k), width: Math.max(4, Math.min(100, Math.round(v * 100))), level: relLevel(avg ? v / avg : 1, th) };
     // Seul (sans le reste de l'équipe pour comparer) : seulement la réussite au tir
     if (v === null || !vals.length || (!pctK && all.length < 2)) return { k, l, v, text: '–', width: 0, level: 'na' as const };
     // Réussite au tir : seuils en % du coach. Le reste : comparé à la moyenne de l'équipe (en dessous pour les pertes et les fautes = mieux)
@@ -151,14 +165,15 @@ function Cards({ rows, per, th, link, photos, ratings }: { rows: BoardRow[]; per
 }
 export function PlayerCardNba({ r, all, per = 'moy', th = TH0, href, photo, rating }: { r: BoardRow; all: BoardRow[]; per?: 'moy' | 'tot'; th?: Th; href?: string; photo?: string; rating?: PlayerRating }) {
   const g = gauges(r, all, th), few = r.gp < 3;
-  const kv = (k: Key) => { const x = val(r, k, per); return x === null ? '–' : r1(x); };
+  const rs = r.effShare === undefined ? withShare(all).find((x) => x.pid === r.pid) ?? r : r;
+  const kv = (k: Key) => { const x = val(rs, k, per); return x === null ? '–' : show(x, k, rs, per); };
   const body = (<>
     <div className="pc-head">{photo ? <img className="pc-photo" src={photo} alt="" /> : <span className="pc-num">{r.n || '–'}</span>}<span className="grow"><b className="ellipsis">{photo && r.n ? `#${r.n} ` : ''}{r.first}</b>
       <small>{r.gp} {t('MJ')}{r.badge ? ` · ${r.badge}` : ''}{few ? ` · ${t('peu de matchs')}` : ''}</small></span>{rating ? <Ovr v={rating.ovr} /> : <Spark v={r.form} />}</div>
     {r.fg && <SeasonFeats games={r.fg} />}
     <div className="pc-kpis">
       <div><b>{kv('pts')}</b><span>{t('Pts')}</span></div><div><b>{kv('reb')}</b><span>{t('Reb')}</span></div>
-      <div><b>{kv('pd')}</b><span>{t('PD')}</span></div><div><b>{kv('eff')}</b><span>{t('Eff')}</span></div></div>
+      <div><b>{kv('pd')}</b><span>{t('PD')}</span></div><div title={per === 'tot' && rs.effShare != null ? t('Part de l’efficacité de l’équipe sur la saison') : undefined}><b>{kv('eff')}</b><span>{per === 'tot' && rs.effShare != null ? t('Eff % équipe') : t('Eff')}</span></div></div>
     {per === 'tot' && <small className="pc-per">{t('Totaux de la saison')}</small>}
     <div className={`pc-gauges${few ? ' few' : ''}`}>{g.filter((x) => x.level !== 'na').map((x) => (
       <div key={x.k} className={`gauge ${x.level}`}><span className="gl">{t(x.l)}</span><span className="gb"><i style={{ width: `${x.width}%` }} /></span><span className="gv">{x.text}</span></div>))}</div>

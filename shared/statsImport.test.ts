@@ -87,6 +87,9 @@ describe('import de plusieurs matchs', () => {
   it('colonne PTS prioritaire sur les tirs réussis quand le fichier se contredit (Cyril : 10 pts, 6 tirs notés)', () => {
     const [g] = cleanSeason({ games: [{ date: '2026-11-01', players: [{ first: 'Cyril', pts: 10, m2: 6, a2: 14, m1: 0, a1: 0 }, { first: 'Léa', pts: 5, m2: 1, a2: 3, m1: 0, a1: 3, m3: 0 }] }] });
     expect(g.team.rows.map((r) => [r.m2, r.ft, rowPoints(r), r.ok])).toEqual([[5, 0, 10, true], [1, 3, 5, true]]);
+    // la correction est signalée (pour le coach) : 6 paniers notés = 12 pts, gardé 10 pts → 5 paniers
+    expect(g.team.rows[0].fix).toEqual({ calc: 12, k: 'm2', was: 6, now: 5 });
+    expect(g.team.rows[1].fix).toEqual({ calc: 2, k: 'ft', was: 0, now: 3 });
   });
   it('date fausse de plusieurs semaines : retrouvé par l’adversaire (seul match contre lui, ou le plus proche)', () => {
     expect(matchGame({ date: '2026-12-27', opp: 'Cuesmes', us: null, them: null }, cal)?.id).toBe(1);
