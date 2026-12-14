@@ -259,7 +259,7 @@ test('Stats Espace Club : Par match / Total change les cartes ; le coach règle 
   await page.evaluate(() => { sessionStorage.setItem('espace-equipe-onglet', 'joueurs'); localStorage.setItem('behoop.statboard', 'cartes'); });
   await page.goto('/app/#/espace/equipe/51656'); await ready(page);
   const leo = page.locator('.pcard', { hasText: 'Léo' });
-  await expect(leo.locator('.pc-kpis b').first()).toHaveText('12.3');
+  await expect(leo.locator('.pc-kpis b').first()).toHaveText('12,3');
   await page.getByRole('button', { name: 'Total', exact: true }).click();
   await expect(leo.locator('.pc-kpis b').first()).toHaveText('37');
   await expect(leo.getByText('Totaux de la saison')).toBeVisible();
@@ -284,7 +284,7 @@ test('Stats BeHoop : le parent voit son enfant à part, et l’équipe sans noms
   await login(page, 'parent');
   await page.goto('/app/#/stats-saison/51656'); await ready(page);
   await expect(page.getByRole('tab', { name: 'Léo' })).toBeVisible();
-  await expect(page.locator('.pcard', { hasText: 'Léo' }).locator('.pc-kpis b').first()).toHaveText('12.3');
+  await expect(page.locator('.pcard', { hasText: 'Léo' }).locator('.pc-kpis b').first()).toHaveText('12,3');
   await expect(page.getByText('contre Mons')).toBeVisible();
   await page.getByRole('tab', { name: 'L’équipe' }).click();
   await expect(page.getByText('Pts / match')).toBeVisible();
