@@ -244,3 +244,24 @@ input.field::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .adv-share.na .adv-track i { width: 0 !important; }
 .adv-track { height: 8px; border-radius: 4px; background: var(--fill, rgba(127,127,127,.15)); overflow: hidden; }
 .adv-track i { display: block; height: 100%; background: linear-gradient(90deg, #8e5cff, #ff4fd8); border-radius: 4px; }
+/* Stats avancées : points forts (vert), à améliorer (orange), progression (flèches), résumé « En bref » */
+.adv-tile.fort { box-shadow: inset 3px 0 0 #1f9d55; background: rgba(31,157,85,.12); }
+.adv-tile.travail { box-shadow: inset 3px 0 0 #f08c1e; background: rgba(240,140,30,.13); }
+.adv-share.fort b { color: #1f9d55; } .adv-share.travail b { color: #f08c1e; }
+.adv-arrow { font-style: normal; font-weight: 800; margin-left: 4px; font-size: .85em; }
+.adv-arrow.fort { color: #1f9d55; } .adv-arrow.travail { color: #f08c1e; }
+.adv-rings button { position: relative; }
+.adv-rings .adv-arrow { position: absolute; top: 0; right: 6px; }
+.adv-na { margin-top: 8px; font-size: 12px; color: var(--text2); line-height: 1.6; }
+.adv-na button { background: none; border: 0; padding: 0 2px; color: inherit; font: inherit; text-decoration: underline dotted; cursor: pointer; }
+.adv-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; margin: 0 0 8px; }
+.adv-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 4px; }
+.adv-key i.fort { background: #1f9d55; } .adv-key i.travail { background: #f08c1e; }
+.adv-sum-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adv-sum-col { border-radius: 12px; padding: 8px; display: grid; gap: 6px; align-content: start; }
+.adv-sum-col.fort { background: rgba(31,157,85,.1); } .adv-sum-col.travail { background: rgba(240,140,30,.1); }
+.adv-sum-t { font-weight: 800; font-size: 13px; }
+.adv-sum-i { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; text-align: left; background: var(--bg2, rgba(255,255,255,.5)); border: 0; border-radius: 9px; padding: 6px 8px; color: inherit; font: inherit; cursor: pointer; }
+.adv-sum-i span { font-size: 12.5px; } .adv-sum-i b { font-size: 14px; } .adv-sum-i small { grid-column: 1 / -1; font-size: 11px; color: var(--text2); }
+.adv-cmp { font-weight: 600; } .adv-cmp.fort { color: #1f9d55; } .adv-cmp.travail { color: #f08c1e; }
+@media (max-width: 360px) { .adv-sum-cols { grid-template-columns: 1fr; } }

@@ -16,8 +16,8 @@ import { StatBoard, PlayerCardNba, rowOf, type BoardRow } from '../club/StatBoar
 import { TH0 } from '../club/thresholds';
 import { photoOf } from '../club/identity';
 import { FeatChips, recsFor } from '../club/Feats';
-import { AdvStats, advGames } from '../club/AdvStats';
-import { playerAdvanced, teamCtx } from '../../../shared/advanced';
+import { AdvStats, advGames, playerView } from '../club/AdvStats';
+import { teamCtx } from '../../../shared/advanced';
 import type { TeamGame } from '../../../shared/teamStats';
 
 const day = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
@@ -93,7 +93,7 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
         {/* Mon enfant (ou moi) : sa carte, comparée à l'équipe quand on la voit (staff), puis ses matchs */}
         <div className="sb-tools">{perSeg}</div>
         <div className="pcards one"><PlayerCardNba r={me.row} all={x.staff ? teamRows : [me.row]} per={per} th={th} photo={photos.data?.[me.row.pid] ?? undefined} /></div>
-        {(() => { const mine = advGames(mineSeason.get(me.row.pid)?.games ?? []); return <AdvStats groups={playerAdvanced(mine, x.staff && teamSeason ? teamCtx([...teamSeason.values()].map((se) => advGames(se.games)), mine) : undefined)} />; })()}
+        {(() => { const g = mineSeason.get(me.row.pid)?.games ?? [], mine = advGames(g); const v = playerView(g, x.staff && teamSeason ? { team: teamCtx([...teamSeason.values()].map((se) => advGames(se.games)), mine) } : {}); return <AdvStats groups={v.groups} cmp={v.cmp} />; })()}
         {!x.staff && <p className="muted" style={{ fontSize: 13 }}>{t('Jauges des tirs : réussite de la saison. Vert : bonne ; bleu : correcte ; orange : à travailler (repères du coach).')}</p>}
         <div className="group-title">{t('Match par match')}</div>
         <div className="group">{me.games.map((g) => {

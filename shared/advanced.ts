@@ -157,3 +157,36 @@ function duel(games: TeamGame[]): AdvGroup {
     { k: 'otov', fmt: 'pct', ...o(div(obp, ofga + 0.44 * ofta + obp), { a: obp, b: ofga, c: ofta }) },
   ] };
 }
+
+// ---------- Comparaison : points forts et points à améliorer ----------
+// Chaque stat est comparée à une référence honnête et nommée : la médiane des coéquipiers (coach), ou les matchs précédents
+// (« 3 derniers matchs comparés aux précédents »). Seuils : ±5 points pour un pourcentage, ±3 pour un écart (+/-),
+// ±20 % (réglable) pour un chiffre par match, avec un écart minimum pour ne pas monter en épingle 0,2 contre 0,1.
+export type Lvl = 'fort' | 'ok' | 'travail';
+export interface Cmp { level: Lvl; v: number; ref: number; fmt: Adv['fmt']; /** importance de l'écart (pour trier le résumé) */ d: number }
+/** Moins, c'est mieux */
+const LOW = new Set(['tov', 'tovg', 'pf', 'opts', 'drtg', 'oefg']);
+/** Pas jugées (style de jeu, parts, doublons d'autres stats) */
+const NEUTRAL = new Set(['poss', '3par', 'usage', 'ptshare', 'stocks', 'gmsc', 'pts40', 'reb40', 'ast40', 'stl40']);
+const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+export function compareAdv(cur: AdvGroup[], refs: AdvGroup[][], o: { minRefs?: number; rel?: [number, number] } = {}): Map<string, Cmp> {
+  const out = new Map<string, Cmp>(), [g, w] = (o.rel ?? [120, 80]).map((x) => x / 100);
+  for (const a of cur.flatMap((x) => x.items)) {
+    if (a.v === null || NEUTRAL.has(a.k)) continue;
+    // Trop peu de tentatives (moins de 10) : un pourcentage ne veut rien dire, on ne le juge pas
+    if (a.fmt === 'pct' && a.n?.b !== undefined && a.n.b < 10 && ['fg', 'efg', 'ts', 'ft', 'oefg'].includes(a.k)) continue;
+    const vals = refs.map((r) => r.flatMap((x) => x.items).find((x) => x.k === a.k)?.v).filter((v): v is number => typeof v === 'number');
+    if (vals.length < (o.minRefs ?? 1)) continue;
+    const ref = median(vals), low = LOW.has(a.k);
+    let d: number;
+    if (a.fmt === 'pct') d = (a.v - ref) / 0.05;
+    else if (a.fmt === 'signed') d = (a.v - ref) / 3;
+    else {
+      if (ref <= 0 || Math.abs(a.v - ref) < (a.fmt === 'ratio' ? 0.1 : 0.5)) { out.set(a.k, { level: 'ok', v: a.v, ref, fmt: a.fmt, d: 0 }); continue; }
+      const r = a.v / ref; d = r >= 1 ? (r - 1) / (g - 1) : -(1 - r) / (1 - w);
+    }
+    if (low) d = -d;
+    out.set(a.k, { level: d >= 1 ? 'fort' : d <= -1 ? 'travail' : 'ok', v: a.v, ref, fmt: a.fmt, d });
+  }
+  return out;
+}
