@@ -11,8 +11,8 @@ export type Why = 'miss' | 'min' | 'split' | 'team' | 'none' | 'opp' | 'nofd' | 
 /** n : nombres du calcul (a, b, c…), affichés avec la formule */
 export interface Adv { k: string; v: number | null; fmt: 'pct' | 'num' | 'ratio' | 'signed'; why?: Why; n?: Record<string, number> }
 export interface AdvGroup { k: 'tir' | 'creation' | 'rebond' | 'defense' | 'impact' | 'per40' | 'attaque' | 'duel'; items: Adv[]; origin?: { two: number; three: number; ft: number } }
-/** Contexte d'équipe (staff) : totaux de toute l'équipe sur les mêmes matchs */
-export interface TeamCtx { pts: number; use: number }
+/** Contexte d'équipe (staff) : points et efficacité de toute l'équipe sur la saison ; attaques terminées sur les matchs joués par le joueur */
+export interface TeamCtx { pts: number; eff: number; use: number }
 
 const sum = (g: AdvGame[], f: (l: AdvLine) => number) => g.reduce((a, x) => a + f(x.line), 0);
 const div = (a: number, b: number) => (b > 0 ? a / b : null);
@@ -74,17 +74,19 @@ export function playerAdvanced(games: AdvGame[], team?: TeamCtx): AdvGroup[] {
       { k: 'pir', fmt: 'num', ...miss(div(sum(kn, pir), kgp), { a: sum(kn, pir), b: kgp }) },
       { k: 'gmsc', fmt: 'num', ...miss(div(sum(kn, gameScore), kgp), { a: sum(kn, gameScore), b: kgp }) },
       { k: 'pm', fmt: 'signed', ...onc(cs((c) => c.pm), ct.length) },
+      { k: 'effshare', fmt: 'pct', ...(!team ? NA('team') : miss(div(sum(kn, pir), team.eff), { a: sum(kn, pir), b: team.eff })) },
       { k: 'ptshare', fmt: 'pct', ...(team ? { v: div(sum(games, (l) => l.pts), team.pts), n: { a: sum(games, (l) => l.pts), b: team.pts } } : NA('team')) },
       { k: 'usage', fmt: 'pct', ...(!team ? NA('team') : miss(div(sum(kn, used), team.use), { a: sum(kn, used), b: team.use })) },
     ] },
     { k: 'per40', items: [p40('pts40', (l) => l.pts), p40('reb40', reb), p40('ast40', (l) => l.pd), p40('stl40', (l) => l.in)] },
   ];
 }
-/** Totaux d'équipe pour les parts, sur les matchs joués par le joueur (only) */
+/** Totaux d'équipe pour les parts : points et efficacité sur toute la saison (comme « Eff % équipe » de la carte) ;
+ *  attaques terminées sur les matchs joués par le joueur (only) */
 export function teamCtx(players: AdvGame[][], only?: AdvGame[]): TeamCtx {
-  const ids = only ? new Set(only.map((x) => x.id)) : null;
-  const g = players.flat().filter((x) => !ids || ids.has(x.id));
-  return { pts: sum(g, (l) => l.pts), use: sum(g.filter((x) => x.known), used) };
+  const ids = only ? new Set(only.map((x) => x.id)) : null, all = players.flat();
+  const g = all.filter((x) => !ids || ids.has(x.id));
+  return { pts: sum(all, (l) => l.pts), eff: sum(all.filter((x) => x.known), pir), use: sum(g.filter((x) => x.known), used) };
 }
 
 /** Un match de l'équipe : total de la feuille ; opp : ligne de l'adversaire si suivie (oppFull : avec ses tirs ratés) ;
@@ -167,7 +169,7 @@ export interface Cmp { level: Lvl; v: number; ref: number; fmt: Adv['fmt']; /** 
 /** Moins, c'est mieux */
 const LOW = new Set(['tov', 'tovg', 'pf', 'opts', 'drtg', 'oefg']);
 /** Pas jugées (style de jeu, parts, doublons d'autres stats) */
-const NEUTRAL = new Set(['poss', '3par', 'usage', 'ptshare', 'stocks', 'gmsc', 'pts40', 'reb40', 'ast40', 'stl40']);
+const NEUTRAL = new Set(['poss', '3par', 'usage', 'ptshare', 'effshare', 'stocks', 'gmsc', 'pts40', 'reb40', 'ast40', 'stl40']);
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 export function compareAdv(cur: AdvGroup[], refs: AdvGroup[][], o: { minRefs?: number; rel?: [number, number] } = {}): Map<string, Cmp> {
   const out = new Map<string, Cmp>(), [g, w] = (o.rel ?? [120, 80]).map((x) => x / 100);

@@ -1,7 +1,7 @@
 // Espace Club › Équipe › Stats : les joueurs de l'équipe en cartes (chiffres clés, forme, jauges forces / à travailler)
 // ou en tableau triable (par numéro par défaut, comme un fichier Excel ; clic sur une colonne pour trier).
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import { t } from '../lib/i18n';
+import { t, locale } from '../lib/i18n';
 import { reb, trueShooting, type Line, type LiveStats } from '../lib/stats';
 import type * as A from './api';
 import { playerName } from './ctx';
@@ -76,7 +76,9 @@ function val(r: BoardRow, k: Key, per: 'moy' | 'tot'): number | null {
   }
 }
 const PCT = new Set<Key>(['p1', 'p2', 'p3', 'ts']);
-const show = (v: number | null, k: Key, r?: BoardRow, per?: 'moy' | 'tot') => (v === null ? '–' : PCT.has(k) || (k === 'eff' && per === 'tot' && r?.effShare != null) ? `${Math.round(v * 100)} %` : String(r1(v)));
+/** Chiffres à la façon de la langue (virgule en français et en néerlandais) */
+const nf = (v: number) => v.toLocaleString(locale(), { maximumFractionDigits: 1 });
+const show = (v: number | null, k: Key, r?: BoardRow, per?: 'moy' | 'tot') => (v === null ? '–' : PCT.has(k) || (k === 'eff' && per === 'tot' && r?.effShare != null) ? `${Math.round(v * 100)} %` : nf(r1(v)));
 
 /** Tri des cartes : ordre proposé et libellés */
 const SORTS: Key[] = ['ovr', 'n', 'name', 'pts', 'reb', 'pd', 'in', 'ct', 'eff', 'ts', 'min', 'gp', 'p2', 'p3', 'p1', 'bp', 'f'];
@@ -139,7 +141,7 @@ export function StatBoard({ rows: rows0, ratings, per, left, th = TH0, photos, m
 /** Jauges : chaque chiffre du joueur (par match) comparé à la moyenne des joueurs de l'équipe */
 const GAUGES: { k: Key; l: string; low?: boolean }[] = [{ k: 'pts', l: 'Points' }, { k: 'reb', l: 'Rebonds' }, { k: 'pd', l: 'Passes' }, { k: 'in', l: 'Interceptions' },
   { k: 'p2', l: 'Tirs à 2 pts' }, { k: 'p3', l: 'Tirs à 3 pts' }, { k: 'p1', l: 'Lancers francs' }, { k: 'ts', l: 'Réussite réelle' }, { k: 'bp', l: 'Balles perdues', low: true }, { k: 'f', l: 'Fautes', low: true }];
-export interface GaugeLine { k: string; l: string; v: number | null; text: string; width: number; level: Level | 'na' }
+export interface GaugeLine { k: string; l: string; v: number | null; text: string; width: number; level: Level | 'na'; /** réussis / tentés */ sub?: string }
 export function gauges(r: BoardRow, all: BoardRow[], th: Th = TH0): GaugeLine[] {
   return GAUGES.map(({ k, l, low }) => {
     const v = val(r, k, 'moy'), vals = all.map((x) => val(x, k, 'moy')).filter((x): x is number => x !== null);
@@ -151,9 +153,11 @@ export function gauges(r: BoardRow, all: BoardRow[], th: Th = TH0): GaugeLine[] 
     // Seul (sans le reste de l'équipe pour comparer) : seulement la réussite au tir
     if (v === null || !vals.length || (!pctK && all.length < 2)) return { k, l, v, text: '–', width: 0, level: 'na' as const };
     // Réussite au tir : seuils en % du coach. Le reste : comparé à la moyenne de l'équipe (en dessous pour les pertes et les fautes = mieux)
-    const level = k === 'p2' || k === 'p3' || k === 'p1' ? pctLevel(v, th[k]) : relLevel(avg ? v / avg : 1, th, low);
-    const width = k === 'p2' || k === 'p3' || k === 'p1' ? Math.max(4, Math.round(v * 100)) : max ? Math.max(4, Math.round((v / max) * 100)) : 0;
-    return { k, l, v, text: show(v, k), width, level };
+    // Réussite au tir : nombre de tirs affiché (2/3) ; moins de 10 tentatives : pas de jugement (vert / orange), trop peu pour dire
+    const att = k === 'p2' ? [r.sh.m2, r.sh.a2] : k === 'p3' ? [r.sh.m3, r.sh.a3] : k === 'p1' ? [r.sh.m1, r.sh.a1] : null;
+    const level = att ? (att[1] < 10 ? 'ok' : pctLevel(v, th[k as 'p2' | 'p3' | 'p1'])) : relLevel(avg ? v / avg : 1, th, low);
+    const width = att ? Math.max(4, Math.round(v * 100)) : max ? Math.max(4, Math.round((v / max) * 100)) : 0;
+    return { k, l, v, text: show(v, k), width, level, ...(att ? { sub: `${att[0]}/${att[1]}` } : {}) };
   });
 }
 
@@ -176,7 +180,7 @@ export function PlayerCardNba({ r, all, per = 'moy', th = TH0, href, photo, rati
       <div><b>{kv('pd')}</b><span>{t('PD')}</span></div><div title={per === 'tot' && rs.effShare != null ? t('Part de l’efficacité de l’équipe sur la saison') : undefined}><b>{kv('eff')}</b><span>{per === 'tot' && rs.effShare != null ? t('Eff % équipe') : t('Eff')}</span></div></div>
     {per === 'tot' && <small className="pc-per">{t('Totaux de la saison')}</small>}
     <div className={`pc-gauges${few ? ' few' : ''}`}>{g.filter((x) => x.level !== 'na').map((x) => (
-      <div key={x.k} className={`gauge ${x.level}`}><span className="gl">{t(x.l)}</span><span className="gb"><i style={{ width: `${x.width}%` }} /></span><span className="gv">{x.text}</span></div>))}</div>
+      <div key={x.k} className={`gauge ${x.level}`}><span className="gl">{t(x.l)}{x.sub && <small className="gsub"> {x.sub}</small>}</span><span className="gb"><i style={{ width: `${x.width}%` }} /></span><span className="gv">{x.text}</span></div>))}</div>
   </>);
   return href ? <a className="pcard" href={href}>{body}</a> : <div className="pcard">{body}</div>;
 }
