@@ -251,6 +251,10 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
     const name = new Map(players.map((p) => [p.id, playerName(p)]));
     return teamInsights(sheets, { prof, th, results: res, streak, keyOf: (p) => pidOf(p, roster), who: (k) => name.get(k) ?? k });
   }, [staff, sheets, played.length, roster, players, th, teamId, prof]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Scores officiels (nos points, les siens) ; feuilles dont les points ne collent pas au score officiel (signalées au staff)
+  const official = new Map(played.map((g) => { const home = String(g.h) === teamId; return [g.id, { us: (home ? g.hs : g.as)!, them: (home ? g.as : g.hs)! }] as const; }));
+  const offBad = sheets.filter((sh) => !sh.pm && official.has(sh.gameId) && box(sh).tot.pts !== official.get(sh.gameId)!.us)
+    .map((sh) => ({ id: sh.gameId, d: sh.date ?? '', opp: sh.opp ?? '', pts: box(sh).tot.pts, us: official.get(sh.gameId)!.us }));
   const seg = <div className="seg mini" role="tablist">
         <button className={per === 'moy' ? 'on' : ''} onClick={() => setPer('moy')}>{t('Par match')}</button>
         <button className={per === 'tot' ? 'on' : ''} onClick={() => setPer('tot')}>{t('Total')}</button></div>;
@@ -273,7 +277,10 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
       {scopeUi}
       {tr.data && <TeamRatingCard r={tr.data} cat={cat} />}
       <TeamDash sheets={sheets} record={record} th={th} />
-      {sheets.length > 0 && <AdvStats title="Stats avancées de l’équipe" groups={teamAdvanced(sheets.map((sh) => ({ tot: box(sh).tot, known: shotsKnown(sh), ...(sh.oev?.length ? { opp: oppLine(sh.oev, sh.pv), oppFull: sh.oev.some((e) => e.k.endsWith('-')) } : {}) })))} />}
+      {staff && offBad.length > 0 && <div className="card sp warn-card"><b>{t('⚠ Points de la feuille différents du score officiel')}</b>
+        {offBad.map((x) => <div key={x.id} className="muted" style={{ fontSize: 13.5 }}>{t('{d} contre {o} : {a} pts sur la feuille, {b} au score officiel ({e}).', { d: fmtDay(x.d), o: x.opp, a: x.pts, b: x.us, e: x.pts > x.us ? `+${x.pts - x.us}` : `−${x.us - x.pts}` })}</div>)}
+        <small className="muted">{t('Les stats des joueurs suivent la feuille : vérifie la ligne du fichier ou de la feuille de ce match.')}</small></div>}
+      {sheets.length > 0 && <AdvStats title="Stats avancées de l’équipe" groups={teamAdvanced(sheets.map((sh) => ({ tot: box(sh).tot, known: shotsKnown(sh), ...(official.get(sh.gameId) ? { res: official.get(sh.gameId)! } : {}), ...(sh.oev?.length ? { opp: oppLine(sh.oev, sh.pv), oppFull: sh.oev.some((e) => e.k.endsWith('-')) } : {}) })))} />}
       {staff && <InsightList items={teamIns} title="Constats de l’équipe" />}
       {rows.length > 0 && <>
         <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
