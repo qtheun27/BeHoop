@@ -27,8 +27,8 @@ import { catProfile, fedOf, mainSerie, thDefault } from './catProfile';
 import { IdentityCard } from './IdentityCard';
 import { InsightList } from './InsightList';
 import { FeatChips, recsFor } from './Feats';
-import { AdvStats, advGames } from './AdvStats';
-import { playerAdvanced, teamAdvanced, teamCtx } from '../../../shared/advanced';
+import { AdvStats, advGames, playerView, teamView } from './AdvStats';
+import { teamCtx } from '../../../shared/advanced';
 import { InsightActions } from './InsightShare';
 import { playerGames, playerInsights, teamInsights, teamThemes } from './insights';
 import { Observations } from './Observations';
@@ -280,7 +280,7 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
       {staff && offBad.length > 0 && <div className="card sp warn-card"><b>{t('⚠ Points de la feuille différents du score officiel')}</b>
         {offBad.map((x) => <div key={x.id} className="muted" style={{ fontSize: 13.5 }}>{t('{d} contre {o} : {a} pts sur la feuille, {b} au score officiel ({e}).', { d: fmtDay(x.d), o: x.opp, a: x.pts, b: x.us, e: x.pts > x.us ? `+${x.pts - x.us}` : `−${x.us - x.pts}` })}</div>)}
         <small className="muted">{t('Les stats des joueurs suivent la feuille : vérifie la ligne du fichier ou de la feuille de ce match.')}</small></div>}
-      {sheets.length > 0 && <AdvStats title="Stats avancées de l’équipe" groups={teamAdvanced(sheets.map((sh) => ({ tot: box(sh).tot, known: shotsKnown(sh), ...(official.get(sh.gameId) ? { res: official.get(sh.gameId)! } : {}), ...(sh.oev?.length ? { opp: oppLine(sh.oev, sh.pv), oppFull: sh.oev.some((e) => e.k.endsWith('-')) } : {}) })))} />}
+      {sheets.length > 0 && <TeamAdv games={sheets.map((sh) => ({ d: sh.date, tot: box(sh).tot, known: shotsKnown(sh), ...(official.get(sh.gameId) ? { res: official.get(sh.gameId)! } : {}), ...(sh.oev?.length ? { opp: oppLine(sh.oev, sh.pv), oppFull: sh.oev.some((e) => e.k.endsWith('-')) } : {}) }))} />}
       {staff && <InsightList items={teamIns} title="Constats de l’équipe" />}
       {rows.length > 0 && <>
         <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
@@ -457,7 +457,7 @@ export function PlayerCard({ pid, ctx }: { pid: string; /** équipe d'où on l'o
         })()}
         {(() => {
           const ss = seasonByPlayer(st.data!.sheets.filter((x) => inScope(x, scope)), st.data!.roster);
-          { const mine = advGames(se.games); return <AdvStats groups={playerAdvanced(mine, teamCtx([...ss.values()].map((x) => advGames(x.games)), mine))} />; }
+          { const v = playerView(se.games, { team: teamCtx([...ss.values()].map((x) => advGames(x.games)), advGames(se.games)), mates: [...ss].filter(([k]) => k !== pid).map(([, x]) => x.games), rel: th.rel }); return <AdvStats groups={v.groups} cmp={v.cmp} />; }
         })()}
         {(() => {
           const sh = st.data!.sheets.filter((x) => inScope(x, scope));
@@ -638,4 +638,10 @@ function ThSheet({ th, def, onClose, onSave }: { th: Th; /** seuils par défaut 
       </div>
     </Sheet>
   );
+}
+
+/** Stats avancées de l'équipe et sa progression (3 derniers matchs contre les précédents) */
+function TeamAdv({ games }: { games: Parameters<typeof teamView>[0] }) {
+  const v = teamView(games);
+  return <AdvStats title="Stats avancées de l’équipe" groups={v.groups} cmp={v.cmp} team />;
 }
