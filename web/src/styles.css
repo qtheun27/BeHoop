@@ -225,7 +225,12 @@ input.field::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .adv-rings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
 .adv-rings .ring b { font-size: 12px; }
 .adv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-top: 8px; }
-.adv-tile { background: var(--fill, rgba(127,127,127,.1)); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; }
+.adv-tile { background: var(--fill, rgba(127,127,127,.1)); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; align-content: start; }
+.adv-tile:active, .adv-share:active { transform: scale(.98); }
+.adv-rings button { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.adv-explain { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(51,85,255,.1); border: 1px solid rgba(51,85,255,.3); font-size: 13.5px; }
+.adv-explain p { margin: 6px 0 0; }
+.adv-calc { color: var(--text2); }
 .adv-tile b { font-size: 18px; } .adv-tile.big b { font-size: 24px; }
 .adv-tile span { font-size: 12px; color: var(--text2); }
 .adv-tile small, .adv-share small, .adv-why { font-size: 11px; color: var(--text2); opacity: .8; }
@@ -234,7 +239,7 @@ input.field::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .adv-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; }
 .adv-leg { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--text2); margin-top: 4px; }
 .adv-leg i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; }
-.adv-share { display: grid; grid-template-columns: 1fr 1.2fr auto; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+.adv-share { display: grid; grid-template-columns: 1fr 1.2fr auto; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; width: 100%; background: none; border: 0; padding: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
 .adv-share small { grid-column: 1 / -1; }
 .adv-share.na .adv-track i { width: 0 !important; }
 .adv-track { height: 8px; border-radius: 4px; background: var(--fill, rgba(127,127,127,.15)); overflow: hidden; }

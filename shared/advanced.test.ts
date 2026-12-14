@@ -63,4 +63,10 @@ describe('stats avancées', () => {
     expect(get(g, 'orbpct').v).toBeCloseTo(10 / 35); expect(get(g, 'drbpct').v).toBeCloseTo(20 / 32);
     expect(get(teamAdvanced([{ tot, known: true }]), 'drtg').why).toBe('opp');
   });
+  it('équipe : pas de possessions sans rebonds offensifs séparés (chiffre faux)', () => {
+    const g = teamAdvanced([{ tot: L({ pts: 60, m2: 30, a2: 70, r: 40, bp: 20 }), known: true, res: { us: 60, them: 50 } }]);
+    expect(get(g, 'poss')).toMatchObject({ v: null, why: 'split' }); expect(get(g, 'ppp').v).toBeNull();
+    expect(get(g, 'opts')).toMatchObject({ v: 50, n: { a: 50, b: 1 } }); expect(get(g, 'diff').v).toBe(10);
+    expect(get(g, 'fg')).toMatchObject({ n: { a: 30, b: 70 } });
+  });
 });
