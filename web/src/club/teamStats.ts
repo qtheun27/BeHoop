@@ -3,7 +3,7 @@
 // les clés restent les mêmes d'un match à l'autre (effectif réutilisé), donc un lien compte aussi pour les feuilles déjà faites.
 import * as D from '../lib/db';
 import { previewOn, blocked } from '../lib/preview';
-import { type LiveStats, type Line, type RosterPlayer, type StatLine, box, emptyLine, forPct, noAttempts, shotsKnown, minutes, efficiency } from '../lib/stats';
+import { type LiveStats, type Line, type RosterPlayer, type StatLine, box, emptyLine, forPct, noAttempts, shotsKnown, minutes, efficiency, courtStats, type Court } from '../lib/stats';
 import type { Player } from './api';
 import { api } from '../lib/api';
 import { USE_EMULATOR } from '../lib/config';
@@ -14,7 +14,7 @@ import { teamIndex } from '../lib/data';
 
 /** guests : fiches d'autres équipes du club reliées ici (joueur surclassé) → équipe principale de la fiche */
 export interface TeamRosterDoc { roster: RosterPlayer[]; links: Record<string, string>; guests?: Record<string, string> }
-export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean; /** match amical / de tournoi */ friendly?: boolean; /** minutes (si suivies) */ min?: number; /** efficacité (si les tirs ratés sont notés) */ eff?: number }
+export interface GameLine { gameId: number; date?: string; opp?: string; serie?: number; line: Line; final: boolean; /** match amical / de tournoi */ friendly?: boolean; /** minutes (si suivies) */ min?: number; /** efficacité (si les tirs ratés sont notés) */ eff?: number; /** sur le terrain : +/-, rebonds disputés */ court?: Court }
 export interface PlayerSeason { pid: string; gp: number; tot: Line; sh: Line; games: GameLine[]; /** minutes sur minGp matchs suivis ; efficacité sur effGp matchs */ min: number; minGp: number; eff: number; effGp: number }
 /** Nom vu sur les feuilles (une entrée par clé), avec la fiche reliée ou proposée */
 export interface SheetName { k: string; n: string; name: string; games: number; pid?: string }
@@ -52,7 +52,7 @@ export const inScope = (sh: { friendly?: boolean }, s: Scope) => s === 'all' || 
 export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc, keyOf: (p: RosterPlayer) => string | undefined = (p) => pidOf(p, r)): Map<string, PlayerSeason> {
   const out = new Map<string, PlayerSeason>();
   for (const sh of sheets) {
-    const { by } = box(sh), known = shotsKnown(sh), mins = minutes(sh);
+    const { by } = box(sh), known = shotsKnown(sh), mins = minutes(sh), court = courtStats(sh);
     for (const p of sh.roster) {
       // Match joué : au moins une action notée, ou du temps de jeu (feuille avec les changements)
       const raw = by.get(p.k) ?? (mins?.get(p.k) ? emptyLine() : undefined), pid = keyOf(p);
@@ -63,7 +63,7 @@ export function seasonByPlayer(sheets: LiveStats[], r: TeamRosterDoc, keyOf: (p:
       const min = mins?.get(p.k), eff = known ? efficiency(line) : undefined;
       if (min !== undefined) { cur.min += min; cur.minGp++; }
       if (eff !== undefined) { cur.eff += eff; cur.effGp++; }
-      cur.games.push({ gameId: sh.gameId, date: sh.date, opp: sh.opp, serie: sh.serie, line, final: sh.status === 'final', ...(sh.friendly ? { friendly: true } : {}), ...(min !== undefined ? { min } : {}), ...(eff !== undefined ? { eff } : {}) });
+      cur.games.push({ gameId: sh.gameId, date: sh.date, opp: sh.opp, serie: sh.serie, line, final: sh.status === 'final', ...(sh.friendly ? { friendly: true } : {}), ...(min !== undefined ? { min } : {}), ...(eff !== undefined ? { eff } : {}), ...(court ? { court: court.get(p.k) ?? { pm: 0, pts: 0, opts: 0, ro: 0, rd: 0, oro: 0, ord: 0 } } : {}) });
       out.set(pid, cur);
     }
   }
@@ -81,7 +81,7 @@ export function seasonFromLines(lines: StatLine[]): Map<string, PlayerSeason & {
     cur.gp++; add(cur.tot, line); add(cur.sh, forPct(line));
     if (l.min !== undefined) { cur.min += l.min; cur.minGp++; }
     if (eff !== undefined) { cur.eff += eff; cur.effGp++; }
-    cur.games.push({ gameId: l.gameId, date: l.date, opp: l.opp, serie: l.serie, line, final: true, ...(l.friendly ? { friendly: true } : {}), ...(l.min !== undefined ? { min: l.min } : {}), ...(eff !== undefined ? { eff } : {}) });
+    cur.games.push({ gameId: l.gameId, date: l.date, opp: l.opp, serie: l.serie, line, final: true, ...(l.friendly ? { friendly: true } : {}), ...(l.min !== undefined ? { min: l.min } : {}), ...(eff !== undefined ? { eff } : {}), ...(l.court ? { court: l.court } : {}) });
     out.set(l.k, cur);
   }
   return out;

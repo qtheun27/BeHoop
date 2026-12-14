@@ -8,7 +8,7 @@ import { useSession } from '../lib/session';
 import { t, tn, locale } from '../lib/i18n';
 import { loadClub, isPlayed, type Game } from '../lib/data';
 import { statsSource } from '../lib/statsButton';
-import { pct, reb, box, shotsKnown, type Line } from '../lib/stats';
+import { pct, reb, box, shotsKnown, oppLine, type Line } from '../lib/stats';
 import { Sheet, Skeleton, Empty, useAsync } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { addDays, today } from '../hoopcamp/engine';
@@ -273,7 +273,7 @@ function SeasonStats({ part, goPlayers, teamId, sheets, all, scopeUi, roster, pl
       {scopeUi}
       {tr.data && <TeamRatingCard r={tr.data} cat={cat} />}
       <TeamDash sheets={sheets} record={record} th={th} />
-      {sheets.length > 0 && <AdvStats title="Stats avancées de l’équipe" groups={teamAdvanced(sheets.map((sh) => ({ tot: box(sh).tot, known: shotsKnown(sh) })))} />}
+      {sheets.length > 0 && <AdvStats title="Stats avancées de l’équipe" groups={teamAdvanced(sheets.map((sh) => ({ tot: box(sh).tot, known: shotsKnown(sh), ...(sh.oev?.length ? { opp: oppLine(sh.oev, sh.pv), oppFull: sh.oev.some((e) => e.k.endsWith('-')) } : {}) })))} />}
       {staff && <InsightList items={teamIns} title="Constats de l’équipe" />}
       {rows.length > 0 && <>
         <h3 className="group-title mt">{t('Tableau des joueurs')}</h3>
