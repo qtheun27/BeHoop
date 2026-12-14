@@ -705,6 +705,8 @@ html.reels-open body::before, html.reels-open body::after, html.reels-open .cour
 .stat-table th, .stat-table td { padding: 7px 6px; text-align: center; border-bottom: 1px solid rgba(127,127,127,.18); white-space: nowrap; }
 .stat-table th:first-child, .stat-table td:first-child { text-align: left; max-width: 140px; position: sticky; left: 0; background: var(--bg); }
 .stat-table tr.tot td { font-weight: 700; }
+.stat-table tr.opp td { color: var(--muted, #888); font-style: italic; }
+.stat-opp-more { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 
 /* Barre du haut presque opaque : le grand titre qui défile dessous reste illisible même là où le flou ne s'applique pas (certaines fenêtres installées) */
 .navbar .bar { background: color-mix(in srgb, var(--bg2) 75%, var(--glass)); }

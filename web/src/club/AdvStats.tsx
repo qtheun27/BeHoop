@@ -7,7 +7,7 @@ import type { Adv, AdvGroup, AdvGame, Why } from '../../../shared/advanced';
 import type { GameLine } from './teamStats';
 
 /** Matchs d'une saison → entrée des stats avancées (tirs ratés connus = efficacité calculée) */
-export const advGames = (games: GameLine[]): AdvGame[] => games.map((g) => ({ line: g.line, known: g.eff !== undefined, id: g.gameId, ...(g.min !== undefined ? { min: g.min } : {}) }));
+export const advGames = (games: GameLine[]): AdvGame[] => games.map((g) => ({ line: g.line, known: g.eff !== undefined, id: g.gameId, ...(g.court ? { court: g.court } : {}), ...(g.min !== undefined ? { min: g.min } : {}) }));
 
 const LBL: { k: string; label: string; title: string }[] = [
   { k: 'fg', label: 'Tirs du terrain', title: 'Tirs réussis ÷ tirs tentés (2 et 3 points, sans les lancers francs).' },
@@ -30,15 +30,26 @@ const LBL: { k: string; label: string; title: string }[] = [
   { k: 'ast40', label: 'Passes', title: 'Ramené à 40 minutes.' }, { k: 'stl40', label: 'Interceptions', title: 'Ramené à 40 minutes.' },
   { k: 'poss', label: 'Possessions par match', title: 'Estimation : tirs − rebonds offensifs + balles perdues + 0,44 × lancers francs.' },
   { k: 'ppp', label: 'Points par possession', title: 'Points ÷ possessions : 1,00 = un point à chaque attaque.' },
+  { k: 'fd', label: 'Fautes provoquées', title: 'Fautes subies par match (bouton « Faute provoquée » de la feuille).' },
+  { k: 'rebpct', label: 'Rebonds pris', title: 'Part des rebonds du match pris par le joueur pendant qu’il était sur le terrain (les deux équipes comptées).' },
+  { k: 'orbpct', label: 'Rebonds offensifs pris', title: 'Rebonds offensifs ÷ (nos rebonds offensifs + rebonds défensifs de l’adversaire), sur le terrain.' },
+  { k: 'drbpct', label: 'Rebonds défensifs pris', title: 'Rebonds défensifs ÷ (nos rebonds défensifs + rebonds offensifs de l’adversaire), sur le terrain.' },
+  { k: 'pm', label: '+/- par match', title: 'Écart de points (nos points − points de l’adversaire) pendant qu’il était sur le terrain, en moyenne par match.' },
+  { k: 'ortg', label: 'Note offensive', title: 'Points marqués pour 100 possessions.' },
+  { k: 'drtg', label: 'Note défensive', title: 'Points encaissés pour 100 possessions de l’adversaire (plus bas = meilleur).' },
+  { k: 'net', label: 'Écart pour 100 possessions', title: 'Note offensive − note défensive : positif, l’équipe domine.' },
+  { k: 'oefg', label: 'eFG % adverse', title: 'Réussite effective de l’adversaire (plus bas = meilleure défense).' },
+  { k: 'otov', label: 'Pertes adverses %', title: 'Part des possessions de l’adversaire qui finissent en balle perdue.' },
   { k: 'astfg', label: 'Paniers assistés', title: 'Passes décisives ÷ paniers réussis : la part des paniers venus d’une passe.' },
 ];
 const HEAD: { k: string; label: string }[] = [{ k: 'tir', label: 'Tir' }, { k: 'creation', label: 'Création' }, { k: 'rebond', label: 'Rebonds' },
-  { k: 'defense', label: 'Défense' }, { k: 'impact', label: 'Impact' }, { k: 'per40', label: 'Sur 40 minutes' }, { k: 'attaque', label: 'Attaque' }];
+  { k: 'defense', label: 'Défense' }, { k: 'impact', label: 'Impact' }, { k: 'per40', label: 'Sur 40 minutes' }, { k: 'attaque', label: 'Attaque' }, { k: 'duel', label: 'Face à l’adversaire' }];
 const WHY: { k: string; label: string }[] = [{ k: 'miss', label: 'tirs ratés non notés (feuille officielle importée)' }, { k: 'min', label: 'temps de jeu non suivi' },
-  { k: 'split', label: 'rebonds offensifs et défensifs non séparés' }, { k: 'team', label: 'demande les stats de toute l’équipe' }, { k: 'none', label: 'aucune balle perdue' }];
+  { k: 'split', label: 'rebonds offensifs et défensifs non séparés' }, { k: 'team', label: 'demande les stats de toute l’équipe' }, { k: 'none', label: 'aucune balle perdue' },
+  { k: 'opp', label: 'actions de l’adversaire ou changements non suivis' }, { k: 'nofd', label: 'aucune notée' }];
 const lb = (k: string) => LBL.find((x) => x.k === k)!;
 const why = (w?: Why) => t(WHY.find((x) => x.k === w)?.label ?? '');
-const fmt = (a: Adv) => (a.v === null ? '–' : a.fmt === 'pct' ? `${Math.round(a.v * 100)} %` : a.fmt === 'ratio' ? a.v.toFixed(2).replace('.', ',') : String(Math.round(a.v * 10) / 10).replace('.', ','));
+const fmt = (a: Adv) => (a.v === null ? '–' : a.fmt === 'pct' ? `${Math.round(a.v * 100)} %` : a.fmt === 'ratio' ? a.v.toFixed(2).replace('.', ',') : a.fmt === 'signed' ? `${a.v > 0 ? '+' : a.v < 0 ? '−' : ''}${String(Math.round(Math.abs(a.v) * 10) / 10).replace('.', ',')}` : String(Math.round(a.v * 10) / 10).replace('.', ','));
 const it = (g: AdvGroup, k: string) => g.items.find((x) => x.k === k);
 
 function Tile({ a, big }: { a?: Adv; big?: boolean }) {
@@ -52,6 +63,11 @@ function Bar({ parts }: { parts: { v: number; c: string; label: string }[] }) {
 }
 function Legend({ parts }: { parts: { v: number; c: string; label: string }[] }) {
   return <div className="adv-leg">{parts.map((p) => <span key={p.label}><i style={{ background: p.c }} />{p.label} {Math.round(p.v * 100)} %</span>)}</div>;
+}
+
+function Share({ a }: { a: Adv }) {
+  return <div className={`adv-share${a.v === null ? ' na' : ''}`} title={t(lb(a.k).title)}><span>{t(lb(a.k).label)}</span>
+    <span className="adv-track"><i style={{ width: `${Math.min(100, Math.round((a.v ?? 0) * 100))}%` }} /></span><b>{fmt(a)}</b>{a.v === null && <small>{why(a.why)}</small>}</div>;
 }
 
 export function AdvStats({ groups, title = 'Stats avancées' }: { groups: AdvGroup[]; title?: string }) {
@@ -73,7 +89,7 @@ export function AdvStats({ groups, title = 'Stats avancées' }: { groups: AdvGro
         if (g.k === 'creation') {
           const ast = it(g, 'ast')!, r = it(g, 'astto')!;
           return <div key={g.k} className="card sp adv-g">{head}
-            <div className="adv-tiles"><Tile a={ast} big /><Tile a={r} big /><Tile a={it(g, 'tov')} /></div>
+            <div className="adv-tiles"><Tile a={ast} big /><Tile a={r} big /><Tile a={it(g, 'tov')} /><Tile a={it(g, 'fd')} /></div>
             {r.v !== null && <><div className="adv-sub">{t('Passes décisives contre balles perdues')}</div>
               <Bar parts={[{ v: r.v / (r.v + 1), c: '#1f9d55', label: t('Passes décisives') }, { v: 1 / (r.v + 1), c: '#f08c1e', label: t('Balles perdues') }]} /></>}</div>;
         }
@@ -82,14 +98,20 @@ export function AdvStats({ groups, title = 'Stats avancées' }: { groups: AdvGro
           return <div key={g.k} className="card sp adv-g">{head}
             <div className="adv-tiles"><Tile a={it(g, 'reb')} big /><Tile a={o} /><Tile a={d} /></div>
             {s > 0 && <><Bar parts={[{ v: o.v! / s, c: '#f26a1b', label: t('Offensifs') }, { v: d.v! / s, c: '#3355ff', label: t('Défensifs') }]} />
-              <Legend parts={[{ v: o.v! / s, c: '#f26a1b', label: t('Offensifs') }, { v: d.v! / s, c: '#3355ff', label: t('Défensifs') }]} /></>}</div>;
+              <Legend parts={[{ v: o.v! / s, c: '#f26a1b', label: t('Offensifs') }, { v: d.v! / s, c: '#3355ff', label: t('Défensifs') }]} /></>}
+            {['rebpct', 'orbpct', 'drbpct'].map((k) => it(g, k)).filter((a): a is Adv => !!a).map((a) => <Share key={a.k} a={a} />)}</div>;
         }
         if (g.k === 'impact') {
           const shares = g.items.filter((a) => a.fmt === 'pct' && (a.k === 'ptshare' || a.k === 'usage'));
           return <div key={g.k} className="card sp adv-g">{head}
             <div className="adv-tiles">{g.items.filter((a) => !shares.includes(a)).map((a) => <Tile key={a.k} a={a} big />)}</div>
-            {shares.map((a) => <div key={a.k} className={`adv-share${a.v === null ? ' na' : ''}`} title={t(lb(a.k).title)}><span>{t(lb(a.k).label)}</span>
-              <span className="adv-track"><i style={{ width: `${Math.min(100, Math.round((a.v ?? 0) * 100))}%` }} /></span><b>{fmt(a)}</b>{a.v === null && <small>{why(a.why)}</small>}</div>)}</div>;
+            {shares.map((a) => <Share key={a.k} a={a} />)}</div>;
+        }
+        if (g.k === 'duel') {
+          return <div key={g.k} className="card sp adv-g">{head}
+            <div className="adv-tiles">{['ortg', 'drtg', 'net'].map((k) => <Tile key={k} a={it(g, k)} big />)}</div>
+            {['orbpct', 'drbpct'].map((k) => <Share key={k} a={it(g, k)!} />)}
+            <div className="adv-tiles"><Tile a={it(g, 'oefg')} /><Tile a={it(g, 'otov')} /></div></div>;
         }
         return <div key={g.k} className="card sp adv-g">{head}
           <div className="adv-tiles">{g.items.map((a) => <Tile key={a.k} a={a} />)}</div></div>;

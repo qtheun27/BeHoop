@@ -1,6 +1,6 @@
 // Feuille de stats (tablette) : une personne tient la feuille de son équipe ; en direct, les points alimentent le score en direct.
 // Feuille complète : responsable, coach (Espace Club), super admin et la personne qui la tient. Chaque joueur / parent : ses lignes
-// (statLines), publiées à la fin. Adversaire : score seulement.
+// (statLines), publiées à la fin. Adversaire : paniers, tirs ratés, rebonds et pertes (oev), pour le +/- et les stats face à l'adversaire.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
@@ -22,13 +22,17 @@ import * as A from '../club/api';
 import { statsSource } from '../lib/statsButton';
 import { PreviewError } from '../lib/preview';
 import { loadGameVideos } from '../lib/matchVideos';
-import { type Kind, type Line, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, type PointValues, type PeriodMode, box, points, pointValues, periodMode, periodResult, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency } from '../lib/stats';
+import { type Kind, type Line, type LiveStats, type RosterPlayer, type StatEvent, type StatLine, type PointValues, type PeriodMode, box, points, pointValues, periodMode, periodResult, fouls, teamFouls, pct, shotsKnown, noAttempts, reb, minutes, onCourt, running, efficiency, courtStats, oppLine, oppReboundKind, type OppKind } from '../lib/stats';
 
 const ACTIONS: [Kind, string, string][] = [
   ['2+', '2 pts', 'ok'], ['2-', '2 pts', 'ko'], ['3+', '3 pts', 'ok'], ['3-', '3 pts', 'ko'], ['1+', 'LF', 'ok'], ['1-', 'LF', 'ko'],
-  ['ro', 'Rebond off.', ''], ['rd', 'Rebond déf.', ''], ['pd', 'Passe déc.', ''], ['in', 'Interception', ''], ['bp', 'Balle perdue', ''], ['ct', 'Contre', ''], ['f', 'Faute', ''],
+  ['ro', 'Rebond off.', ''], ['rd', 'Rebond déf.', ''], ['pd', 'Passe déc.', ''], ['in', 'Interception', ''], ['bp', 'Balle perdue', ''], ['ct', 'Contre', ''], ['f', 'Faute', ''], ['fp', 'Faute provoquée', ''],
 ];
 const label = (k: Kind) => { const a = ACTIONS.find((x) => x[0] === k) ?? (['r', 'Rebond', ''] as const); return `${t(a[1])}${a[2] === 'ok' ? ' ✓' : a[2] === 'ko' ? ' ✗' : ''}`; };
+/** Actions de l'adversaire : paniers (score) et le reste (+/-, rebonds disputés, possessions adverses) ; rebond : offensif ou défensif d'après le dernier tir raté */
+const OPP_MADE: OppKind[] = ['2+', '3+', '1+'];
+const OPP_MORE: [OppKind | 'reb', string][] = [['2-', '2 pts ✗'], ['3-', '3 pts ✗'], ['1-', 'LF ✗'], ['reb', 'Rebond'], ['bp', 'Balle perdue']];
+const oppName = (k: OppKind) => ({ '2+': '2 pts ✓', '2-': '2 pts ✗', '3+': '3 pts ✓', '3-': '3 pts ✗', '1+': 'LF ✓', '1-': 'LF ✗', ro: 'Rebond off.', rd: 'Rebond déf.', bp: 'Balle perdue' } as Record<OppKind, string>)[k].replace(/^(.*?)( [✓✗])?$/, (_m, a: string, b?: string) => t(a) + (b ?? ''));
 /** Concours AWBB (U9-U10) : points de période gagnés */
 const CONTEST = [{ c: 3, label: 'Gagné' }, { c: 2, label: 'Nul' }, { c: 1, label: 'Perdu' }];
 /** pm : U9-U10 en résultat par période (AWBB : 8 périodes P1-P8 ; Flandre : quarts-temps) */
@@ -109,11 +113,11 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   };
   // Fin de feuille : une ligne par joueur, lisible par lui / ses parents (comptes reliés dans l'effectif)
   const publish = async (doc: LiveStats) => {
-    const { by } = box(doc), mins = minutes(doc);
+    const { by } = box(doc), mins = minutes(doc), court = courtStats(doc);
     for (const p of doc.roster) {
       const raw = by.get(p.k); if (!raw) continue;
       const line = shotsKnown(doc) ? raw : noAttempts(raw);
-      const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mins?.has(p.k) ? { min: mins.get(p.k)! } : {}), ...(extra ? { friendly: true } : {}) };
+      const l: StatLine = { gameId: g.id, teamId, k: p.k, n: p.n, name: p.name, uids: (p.uids ?? []).slice(0, 6), line, date: g.d, opp: them, serie: g.s, ...(p.pid ? { pid: p.pid } : {}), ...(mins?.has(p.k) ? { min: mins.get(p.k)! } : {}), ...(extra ? { friendly: true } : {}), ...(court ? { court: court.get(p.k) ?? { pm: 0, pts: 0, opts: 0, ro: 0, rd: 0, oro: 0, ord: 0 } } : {}) };
       await D.setDoc(D.doc(D.db, 'statLines', `${g.id}_${teamId}_${p.k}`), l);
     }
     // Chaque nom de la feuille rejoint la fiche du joueur dans l'Espace Club (créée si besoin) : tout arrive chez le coach
@@ -157,7 +161,20 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   // U9-U10 : points de l'adversaire de la période en cours, et concours (AWBB)
   const oppQ = async (n: number) => { haptic(); if (!st || !pm) return; const oq = Array.from({ length: pm.n }, (_, i) => st.oq?.[i] ?? 0); oq[st.q - 1] = Math.max(0, oq[st.q - 1] + n); await write({ oq }); await sync(st.ev, st.q, undefined, 'live', { oq }); };
   const setContest = async (c: number) => { if (!st) return; haptic(); const contest = st.contest === c ? 0 : c; await write({ contest }); await sync(st.ev, st.q, undefined, 'live', { contest }); };
-  const opp = async (n: number) => { haptic(); if (!st) return; const cur = live ? (side === 'h' ? live.away : live.home) : 0; await sync(st.ev, st.q, Math.max(0, cur + n)); };
+  // Adversaire : chaque action est notée avec son heure (+/- de nos joueurs sur le terrain) ; ses paniers mettent aussi à jour le score en direct
+  const oppPts = (k: OppKind) => (k === '2+' ? 2 : k === '3+' ? pv?.three ?? 3 : k === '1+' ? pv?.ft ?? 1 : 0);
+  const oppRecord = async (k: OppKind | 'reb') => {
+    haptic(); if (!st) return;
+    const kk: OppKind = k === 'reb' ? oppReboundKind(st.ev, st.oev ?? []) : k;
+    await write({ oev: [...(st.oev ?? []), { k: kk, q: st.q, t: Date.now() }].slice(-1200) });
+    const n = oppPts(kk); if (n) { const cur = live ? (side === 'h' ? live.away : live.home) : 0; await sync(st.ev, st.q, cur + n); }
+  };
+  const oppUndo = async () => {
+    const last = st?.oev?.[st.oev.length - 1]; if (!st || !last) return;
+    if (!confirm(t('Annuler « {a} » ?', { a: `${t('Adversaire')} · ${oppName(last.k)}` }))) return;
+    await write({ oev: st.oev!.slice(0, -1) });
+    const n = oppPts(last.k); if (n) { const cur = live ? (side === 'h' ? live.away : live.home) : 0; await sync(st.ev, st.q, Math.max(0, cur - n)); }
+  };
   // Changer de quart-temps arrête le chrono du quart-temps en cours (le suivant démarre avec « Début »)
   const setQ = async (q: number) => { if (!st) return; const r = running(st.qt); await write({ q, ...(r && r !== q ? { qt: [...(st.qt ?? []), { q: r, t: Date.now(), end: true }] } : {}) }); await sync(st.ev, q); };
   // Temps de jeu : entrées / sorties et début / fin des quarts-temps (shared/minutes.ts)
@@ -269,8 +286,12 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
                 <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire ({q})', { q: qLabel(st.q, pm) })}</b>{[1, 2].map((n) => <button key={n} className="btn small" onClick={() => oppQ(n)}>+{n}</button>)}<button className="btn small ghost" onClick={() => oppQ(-1)}>−1</button></div>
                 {pm.contest && <div className="hstack mt"><span style={{ flex: 1, minWidth: 0 }}>{t('Concours')}</span>{CONTEST.map(({ c, label: l }) => <button key={c} className={`btn small${st.contest === c ? '' : ' ghost'}`} onClick={() => setContest(c)}>{t(l)}</button>)}</div>}
               </div>}
-              {!after && !pm && <div className="card sp">
-                <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire')}</b>{[1, 2, 3].map((n) => <button key={n} className="btn small" onClick={() => opp(n)}>+{n}</button>)}<button className="btn small ghost" onClick={() => opp(-1)}>−1</button></div>
+              {!pm && <div className="card sp stat-opp">
+                <div className="hstack"><b style={{ flex: 1, minWidth: 0 }}>{t('Adversaire')}</b>
+                  {OPP_MADE.filter((k) => !(pv?.three && k === '3+')).map((k) => <button key={k} className="btn small" onClick={() => oppRecord(k)}>+{oppPts(k)}{k === '1+' ? ` ${t('LF')}` : ''}</button>)}</div>
+                <div className="stat-opp-more">{OPP_MORE.filter(([k]) => !(pv?.three && k === '3-')).map(([k, l]) => <button key={k} className="btn small ghost" onClick={() => oppRecord(k)}>{t(l)}</button>)}
+                  <button className="btn small ghost" disabled={!st.oev?.length} onClick={oppUndo} aria-label={t('Annuler la dernière action de l’adversaire')}>↶</button></div>
+                <small className="muted">{st.oev?.length ? t('Dernière : {a}', { a: oppName(st.oev[st.oev.length - 1].k) }) : t('Ses tirs ratés, rebonds et pertes donnent le +/- des joueurs (avec les entrées / sorties) et les stats face à l’adversaire.')}</small>
               </div>}
               <div className="hstack mt"><button className="stat-a" style={{ flex: 1 }} disabled={!st.ev.length} onClick={undo}>↶ {t('Annuler la dernière action')}</button></div>
               {st.ev.length > 0 && <div className="card sp muted" style={{ fontSize: 14 }}>{[...st.ev].reverse().slice(0, 6).map((e, i) => <div key={i}>{qLabel(e.q, pm)} · {who(e.p)} · {label(e.k)}</div>)}
@@ -436,11 +457,15 @@ function Fiche({ st, who, staff, hl }: { st: LiveStats; who: (p: string) => stri
   const known = shotsKnown(st), sh = (m: number, a: number) => (known ? `${m}/${a}` : `${m}`);
   // Minutes (si le temps de jeu a été suivi, match entier) ; efficacité seulement si les tirs ratés sont notés
   const mins = q ? null : minutes(st);
+  // +/- (adversaire et changements suivis, match entier) ; ligne de l'adversaire si ses actions sont notées
+  const court = q ? null : courtStats(st);
+  const opp = st.oev?.length ? oppLine(q ? st.oev.filter((e) => e.q === q) : st.oev, st.pv) : null;
   const cols: [string, (l: Line, k?: string) => string | number][] = [
     ...(mins ? [['Min', (_l: Line, k?: string) => (k === undefined ? '' : mins.get(k) ?? 0)] as [string, (l: Line, k?: string) => string | number]] : []),
     ['Pts', (l) => l.pts], ['2 pts', (l) => sh(l.m2, l.a2)], ['3 pts', (l) => sh(l.m3, l.a3)], ['LF', (l) => sh(l.m1, l.a1)],
     ['Reb', (l) => reb(l)], ['PD', (l) => l.pd], ['Int', (l) => l.in], ['BP', (l) => l.bp], ['Ct', (l) => l.ct], ['F', (l) => l.f],
     ...(known ? [['Eff', (l: Line) => efficiency(l)] as [string, (l: Line, k?: string) => string | number]] : []),
+    ...(court ? [['+/-', (_l: Line, k?: string) => { if (!k) return ''; const v = court.get(k)?.pm ?? 0; return v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'; }] as [string, (l: Line, k?: string) => string | number]] : []),
   ];
   return (
     <>
@@ -450,7 +475,8 @@ function Fiche({ st, who, staff, hl }: { st: LiveStats; who: (p: string) => stri
       <div className="card sp stat-table-wrap"><table className="stat-table">
         <thead><tr><th>{t('Joueur')}</th>{cols.map(([c]) => <th key={c}>{t(c)}</th>)}</tr></thead>
         <tbody>{rows.map((k) => <tr key={k} className={isHl(k) ? 'hl' : undefined} ref={(el) => { if (el?.classList.contains('hl') && !el.dataset.seen) { el.dataset.seen = '1'; el.scrollIntoView({ block: 'center' }); } }}><td className="ellipsis">{who(k)}{!q && k && <FeatChips l={by.get(k)!} known={known} big />}</td>{cols.map(([c, f]) => <td key={c}>{k || c !== 'Min' ? f(by.get(k)!, k) : ''}</td>)}</tr>)}
-          <tr className="tot"><td>{t('Total')}</td>{cols.map(([c, f]) => <td key={c}>{f(tot)}</td>)}</tr></tbody>
+          <tr className="tot"><td>{t('Total')}</td>{cols.map(([c, f]) => <td key={c}>{f(tot)}</td>)}</tr>
+          {opp && <tr className="opp"><td>{t('Adversaire')}</td>{cols.map(([c, f]) => <td key={c}>{['Min', 'PD', 'Int', 'Ct', 'F', 'Eff', '+/-'].includes(c) ? '' : f(opp)}</td>)}</tr>}</tbody>
       </table></div>
       {known ? <p className="muted" style={{ fontSize: 13 }}>{t('Réussite : 2 pts {a} · 3 pts {b} · LF {c}', { a: pct(tot.m2, tot.a2), b: pct(tot.m3, tot.a3), c: pct(tot.m1, tot.a1) })}</p>
         : <p className="muted" style={{ fontSize: 13 }}>{t('Paniers réussis seulement : la feuille importée ne donne pas les tirs ratés.')}</p>}

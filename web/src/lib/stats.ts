@@ -2,13 +2,15 @@
 // liveStats/{gameId}_{teamId} ; effectif réutilisé d'un match à l'autre : teamRosters/{teamId}.
 
 /** Actions notées : tirs (réussi « + » / raté « - »), rebonds offensifs/défensifs (r : rebond non précisé, import d'une feuille
- *  qui ne donne que le total), passes décisives, interceptions, balles perdues, contres, fautes */
+ *  qui ne donne que le total), passes décisives, interceptions, balles perdues, contres, fautes, fautes provoquées (fp) */
 import type { QMark, Sub } from '../../../shared/minutes';
+import type { OppEvent, Court } from '../../../shared/court';
+export { courtStats, oppLine, oppReboundKind, type OppEvent, type OppKind, type Court } from '../../../shared/court';
 import { catKey } from '../../../shared/rating';
 import { rulesFor, type Fed } from '../../../shared/rules/belgium';
 export { minutes, onCourt, running, efficiency, type QMark, type Sub } from '../../../shared/minutes';
 
-export const KINDS = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'r', 'pd', 'in', 'bp', 'ct', 'f'] as const;
+export const KINDS = ['2+', '2-', '3+', '3-', '1+', '1-', 'ro', 'rd', 'r', 'pd', 'in', 'bp', 'ct', 'f', 'fp'] as const;
 export type Kind = (typeof KINDS)[number];
 export const POINTS: Partial<Record<Kind, number>> = { '2+': 2, '3+': 3, '1+': 1 };
 
@@ -33,6 +35,8 @@ export interface LiveStats {
   pm?: PeriodMode; oq?: number[]; contest?: number;
   /** Import : lignes du fichier qui se contredisaient (points ≠ paniers notés), et ce qui a été ajusté (voir fitPoints) */
   checks?: ImportCheck[];
+  /** Actions de l'adversaire (paniers, tirs ratés, rebonds, balles perdues) : +/-, rebonds disputés, stats défensives (shared/court.ts) */
+  oev?: OppEvent[];
 }
 export interface ImportCheck { name: string; pts: number; calc: number; k: 'm2' | 'ft' | 'none'; was: number; now: number }
 /** Résultat par période (3 pts victoire, 2 nul, 1 défaite) : AWBB 4c4 en 8 périodes (+ concours), Basketbal Vlaanderen U10 par quart-temps */
@@ -49,9 +53,9 @@ export function pointValues(cat: string | null | undefined, teamId: number): Poi
   return pv.ft || pv.three ? pv : null;
 }
 /** Ligne d'un joueur pour un match, lisible par lui / ses parents : statLines/{match}_{équipe}_{clé} */
-export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number; /** minutes jouées (si suivies) */ min?: number; /** amical / tournoi */ friendly?: boolean }
+export interface StatLine { gameId: number; teamId: number; k: string; n: string; name: string; uids: string[]; line: Line; date: string; opp: string; pid?: string; serie?: number; /** minutes jouées (si suivies) */ min?: number; /** amical / tournoi */ friendly?: boolean; /** sur le terrain : +/-, rebonds disputés (si l'adversaire et les changements sont suivis) */ court?: Court }
 
-export interface Line { pts: number; m2: number; a2: number; m3: number; a3: number; m1: number; a1: number; ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number }
+export interface Line { pts: number; m2: number; a2: number; m3: number; a3: number; m1: number; a1: number; ro: number; rd: number; r: number; pd: number; in: number; bp: number; ct: number; f: number; /** fautes provoquées (absent sur les anciennes feuilles) */ fp?: number }
 export const emptyLine = (): Line => ({ pts: 0, m2: 0, a2: 0, m3: 0, a3: 0, m1: 0, a1: 0, ro: 0, rd: 0, r: 0, pd: 0, in: 0, bp: 0, ct: 0, f: 0 });
 
 export function addTo(l: Line, k: Kind, pv?: PointValues) {

@@ -47,4 +47,20 @@ describe('stats avancées', () => {
     const poss = 62 - 10 + 18 + 6.6;
     expect(get(g, 'poss').v).toBeCloseTo(poss); expect(get(g, 'ppp').v).toBeCloseTo(60 / poss); expect(get(g, 'astfg').v).toBeCloseTo(12 / 24);
   });
+  it('sur le terrain : +/- et rebonds disputés', () => {
+    const l = L({ ro: 2, rd: 4 });
+    const g = playerAdvanced([{ line: l, known: true, court: { pm: 6, ro: 5, rd: 15, oro: 4, ord: 10 } }, { line: l, known: true, court: { pm: -2, ro: 5, rd: 15, oro: 4, ord: 10 } }]);
+    expect(get(g, 'pm').v).toBe(2);
+    expect(get(g, 'rebpct').v).toBeCloseTo(12 / 68); expect(get(g, 'orbpct').v).toBeCloseTo(4 / 30); expect(get(g, 'drbpct').v).toBeCloseTo(8 / 38);
+    expect(get(playerAdvanced([{ line: l, known: true }]), 'pm').why).toBe('opp');
+  });
+  it('face à l’adversaire : notes pour 100 possessions', () => {
+    const tot = L({ pts: 60, m2: 24, a2: 50, m3: 4, a3: 12, m1: 0, a1: 0, ro: 10, rd: 20, bp: 12 });
+    const opp = L({ pts: 50, m2: 20, a2: 55, m3: 2, a3: 10, m1: 4, a1: 10, ro: 12, rd: 25, bp: 15 });
+    const g = teamAdvanced([{ tot, known: true, opp, oppFull: true }]);
+    const pu = 62 - 10 + 12, po = 65 - 12 + 15 + 4.4;
+    expect(get(g, 'ortg').v).toBeCloseTo(6000 / pu); expect(get(g, 'drtg').v).toBeCloseTo(5000 / po);
+    expect(get(g, 'orbpct').v).toBeCloseTo(10 / 35); expect(get(g, 'drbpct').v).toBeCloseTo(20 / 32);
+    expect(get(teamAdvanced([{ tot, known: true }]), 'drtg').why).toBe('opp');
+  });
 });
