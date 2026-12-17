@@ -1918,7 +1918,7 @@ export const EN: Record<string, string> = {
   "Contenus": "Content",
   "Publications masquées (modération, signalement, retrait demandé par un parent).": "Hidden posts (moderation, report, removal requested by a parent).",
   "Publication sur YouTube et musique des Moments. La clé IA est dans Coûts.": "YouTube publishing and Moments music. The AI key is under Costs.",
-  "Limites gratuites, frais du mois, IA (clé, modèles, budget) et statistiques Cloudflare.": "Free limits, monthly costs, AI (key, models, budget) and Cloudflare statistics.",
+  "Limites gratuites, frais du mois, IA (clé, modèles, budget) et statistiques Cloudflare. Chiffres de BeHoop seul ; le gratuit Cloudflare est partagé avec les autres applis du même compte.": "Free limits, monthly costs, AI (key, models, budget) and Cloudflare statistics. BeHoop figures only; the Cloudflare free tier is shared with other apps on the same account.",
   "Le Hoop Camp d’un joueur n’est lisible que par lui, ses parents et son coach : l’aperçu montre les écrans, sans ses données.": "A player’s Hoop Camp is only readable by them, their parents and their coach: the preview shows the screens, without their data.",
   "Crée et prépare tes entraînements, prends les présences. Les matchs viennent du calendrier officiel.": "Create and prepare your practices, take attendance. Games come from the official schedule.",
   "Dans les 3 dernières semaines": "In the last 3 weeks",
