@@ -3097,4 +3097,12 @@ export const NL: Record<string, string> = {
   "Simulation": "Simulatie",
   "Touche les 4 coins du terrain ({n}/4).": "Tik de 4 hoeken van het veld aan ({n}/4).",
   "Pas d’accès à la caméra sur cet appareil.": "Geen toegang tot de camera op dit toestel.",
+  'Moins de deux caméras arrière détectées.': 'Minder dan twee camera’s achteraan gevonden.',
+  'une des deux images s’arrête': 'een van de twee beelden stopt',
+  'Test : plusieurs objectifs en même temps': 'Test: meerdere lenzen tegelijk',
+  'Essaie d’ouvrir deux caméras arrière ensemble et vérifie que les deux images tournent. Environ 5 secondes par paire.': 'Probeert twee camera’s achteraan samen te openen en controleert of beide beelden lopen. Ongeveer 5 seconden per paar.',
+  'Test en cours…': 'Test bezig…',
+  'Lancer le test': 'Test starten',
+  'Possible': 'Mogelijk',
+  'Impossible': 'Onmogelijk',
 };

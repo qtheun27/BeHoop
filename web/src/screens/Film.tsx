@@ -4,6 +4,7 @@
 // Étapes : 1. caméra (résolution la plus haute, objectif le plus large possible) ; 2. coins du terrain ; 3. tournage.
 // Mode « Simulation » : un match simulé (lib/autocamSim.ts) remplace la caméra, pour régler et vérifier sans salle.
 import { useEffect, useRef, useState } from 'react';
+import MultiCamTest from './MultiCamTest';
 import { Screen } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
@@ -211,6 +212,7 @@ export default function Film() {
         <button className="btn secondary" onClick={openSim}>{t('Simulation (sans caméra)')}</button>
       </div>
       {err && <div className="card sp" style={{ color: '#d64545' }}>{t('Caméra indisponible : {e}', { e: err })}</div>}
+      {!src && <MultiCamTest />}
 
       <div className="film-full" style={{ display: src ? 'block' : 'none' }}>
         <div ref={box} className="film-stage" onPointerDown={tap}>
