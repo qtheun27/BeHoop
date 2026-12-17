@@ -3067,4 +3067,5 @@ export const EN: Record<string, string> = {
   "Fichier en préparation (quelques minutes) : tu recevras une notification.": "Preparing the file (a few minutes): you'll get a notification.",
   "Préparation du fichier…": "Preparing the file…",
   "Les fichiers MP4 (téléchargement, YouTube) sont effacés après 7 jours et refaits à la demande.": "MP4 files (download, YouTube) are deleted after 7 days and recreated on demand.",
+  "Non mesurable en formule gratuite (Spark) : Google ne donne ces compteurs qu’aux projets avec facturation. À voir dans la console Firebase → Firestore → Utilisation.": "Not measurable on the free plan (Spark): Google only provides these counters to projects with billing. See the Firebase console → Firestore → Usage.",
 };

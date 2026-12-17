@@ -587,6 +587,7 @@ function Costs() {
 function unmeasured(key: string, snap: UsageSnapshot | null, cloudflare: boolean, anthropicKey: boolean) {
   if (!snap) return t('En attente du premier relevé.');
   if ((key === 'fsWrites' || key === 'fsDeletes') && snap.firestoreError) return t('Non mesuré (voir ci-dessus).');
+  if (key.startsWith('fs') && /billing/i.test(snap.firestoreError ?? '')) return t('Non mesurable en formule gratuite (Spark) : Google ne donne ces compteurs qu’aux projets avec facturation. À voir dans la console Firebase → Firestore → Utilisation.');
   if (key.startsWith('fs')) return snap.firestoreError ? t('Non mesuré : le compte de service n’a pas accès à Cloud Monitoring (Google Cloud → IAM → compte firebase-adminsdk → rôle « Lecteur Monitoring »). En attendant : console Firebase → Firestore → Utilisation.') : t('En attente du prochain relevé.');
   if (key === 'ai') return anthropicKey ? t('En attente du prochain relevé.') : t('Pas de clé IA : rien n’est consommé.');
   if (!cloudflare) return t('Non mesuré : enregistre un jeton Cloudflare ci-dessous.');
