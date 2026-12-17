@@ -123,7 +123,7 @@ export function FollowStories({ max = 8 }: { max?: number }) {
           <a key={i.key} className="story" href={i.href}>
             <div className="ring" style={{ '--ring': k.grad } as React.CSSProperties}><div>{i.logo ? <img src={i.logo} alt="" loading="lazy" /> : i.comp ? <CompLogo c={i.comp} size={58} /> : <b>{i.name.slice(0, 2)}</b>}</div>
               {i.match && <span className="tag match">MATCH {i.match.replace(':', 'H')}</span>}</div>
-            <span className="name">{i.kind === 'team' ? i.name.split(' · ').pop() : i.name}</span>
+            <span className="name">{i.kind === 'team' && i.club ? i.club.short : i.name}</span>
           </a>); })}
         <button className="story create" onClick={() => setOpen(true)} aria-label={t('Voir tous mes suivis')}>
           <div className="ring"><div>{data.length > max ? <b style={{ fontSize: 18 }}>+{data.length - max}</b> : <Ico n="more" />}</div></div>

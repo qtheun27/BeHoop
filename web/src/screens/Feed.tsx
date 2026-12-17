@@ -255,7 +255,6 @@ export function Feed() {
       <div className="seg tribune-seg" role="tablist">
         <button role="tab" className="on" aria-selected onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}><Ico n="ball" />{t('Parquet')}</button>
         <button role="tab" aria-selected={false} onClick={() => { haptic(); setReels(true); }}><Ico n="video" />{t('Highlights')}</button>
-        <a role="tab" aria-selected={false} href="#/actus"><Ico n="news" />{t('Actus')}</a>
       </div>
       <div style={{ height: pull * .6, transition: pull ? 'none' : 'height .3s', display: 'grid', placeItems: 'center', overflow: 'hidden' }} aria-hidden>{pull > 70 ? '↻ Relâche' : pull > 10 ? '↓' : ''}</div>
       {err && <ErrorBox msg={err} retry={() => load(true)} />}
