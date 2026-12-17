@@ -133,7 +133,7 @@ function NotifSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title={t('Notifications')} onClose={onClose}>
       {!granted && <div className="banner"><Ico n="bell" /><div style={{ flex: 1, fontSize: 15 }}>
-        {needsInstallForPush() ? t('Sur iPhone : touche Partager puis « Sur l’écran d’accueil », ouvre BeHoop depuis l’icône, puis active les notifications.') : t('Les notifications ne sont pas encore activées sur cet appareil.')}</div>
+        {needsInstallForPush() ? t('Sur ce téléphone : touche Partager puis « Sur l’écran d’accueil », ouvre BeHoop depuis l’icône, puis active les notifications.') : t('Les notifications ne sont pas encore activées sur cet appareil.')}</div>
         {!needsInstallForPush() && <button className="btn small" onClick={async () => { const ok = await enableNotifications(s.user!.uid).catch(() => false); s.toast(ok ? t('Notifications activées') : t('Notifications refusées ou indisponibles')); await s.refresh(); }}>{t('Activer')}</button>}</div>}
       <div className="group">{D.NOTIF_TYPES.map((n) => (
         <label key={n.key} className="row"><div className="grow">{t(n.label)}</div><input type="checkbox" className="switch" checked={prefs[n.key] !== false} onChange={() => toggle(n.key)} /></label>))}</div>

@@ -264,8 +264,8 @@ function PickMedia({ label, className, onFiles }: { label: string; className: st
         setPicking(false); if (files.length) onFiles(files);
       }} /></label>
     {picking ? <div className="banner mt"><Ico n="device" /><div style={{ flex: 1, fontSize: 14 }}>
-      <b>{t('L’iPhone prépare tes médias…')}</b><div className="muted">{t('Ça peut prendre quelques minutes pour les longues vidéos. Garde l’écran allumé et reste sur BeHoop. Si rien n’arrive, touche à nouveau « Ajouter » : les médias déjà ajoutés ne seront pas en double.')}</div></div></div>
-      : <p className="hint">{t('Astuce : pour beaucoup de vidéos, mets le verrouillage automatique de l’iPhone sur « Jamais » le temps de l’envoi (Réglages → Luminosité et affichage).')}</p>}
+      <b>{t('Le téléphone prépare tes médias…')}</b><div className="muted">{t('Ça peut prendre quelques minutes pour les longues vidéos. Garde l’écran allumé et reste sur BeHoop. Si rien n’arrive, touche à nouveau « Ajouter » : les médias déjà ajoutés ne seront pas en double.')}</div></div></div>
+      : <p className="hint">{t('Astuce : pour beaucoup de vidéos, empêche l’écran de se mettre en veille le temps de l’envoi (réglages d’affichage du téléphone : mise en veille sur « Jamais »).')}</p>}
   </>);
 }
 
