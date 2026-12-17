@@ -4,6 +4,7 @@ import { trainingsOf, type Training } from '../club/api';
 import { loadClub, teamIndex, isPlayed, teamLabel, type Game } from '../lib/data';
 import { Screen, Empty, Skeleton, ErrorBox, useAsync, MoreList } from '../ui/kit';
 import { CalendarButton } from '../ui/CalendarButton';
+import { MoreActions } from '../ui/MoreActions';
 import { mapsUrl, frDate } from '../lib/util';
 import { qs } from '../lib/router';
 import { LiveScoreSheet, useLive } from './Live';
@@ -88,13 +89,16 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
       </div>
       {live && !played && <div className="muted" style={{ fontSize: 13 }}>Q{live.quarter} · mis à jour par {live.updatedByName}</div>}
       {played && vid && <div className="mt"><ScoreVideo v={vid} /></div>}
-      {!played && <div className="muted" style={{ fontSize: 14, marginTop: 6 }}><Ico n="pin" /> {g.v}{g.adr ? ` — ${g.adr}` : ''}</div>}
+      {!played && g.v && <a className="muted venue-link" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener"><Ico n="pin" /> {g.v}{g.adr ? ` — ${g.adr}` : ''}</a>}
       <div className="hstack mt" style={{ flexWrap: 'wrap', gap: 8 }}>
-        {!played && <a className="btn small secondary" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener">{t('Itinéraire')}</a>}
+        {!played && g.d === today && !s.isChild && <button className="btn small" onClick={() => s.requireAuth(onLive) && onLive()}>{t('Score en direct')}</button>}
         {car && <button className="btn small" onClick={() => onCar(youth)}><Ico n="car" />{t('Covoiturage')}</button>}
         {car && <CarpoolBadge g={g} youthTeam={youth} />}
-        {!played && <CalendarButton teamId={mineHome ? g.h : g.a} label={t('Ajouter au calendrier')} compact />}
-        {!played && g.d === today && !s.isChild && <button className="btn small" onClick={() => s.requireAuth(onLive) && onLive()}>{t('Score en direct')}</button>}
+        {!played && g.d === today && <a className="btn small secondary" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener">{t('Itinéraire')}</a>}
+        {!played && <MoreActions>
+          {g.d !== today && <a className="btn small secondary" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener">{t('Itinéraire')}</a>}
+          <CalendarButton teamId={mineHome ? g.h : g.a} label={t('Ajouter au calendrier')} compact />
+        </MoreActions>}
         {/* Vidéo : matchs belges seulement (pas NBA, BNXT…), et pas quand une vidéo du match existe déjà */}
         {played && !vid && statsSource(g.id) && <a className="btn small secondary" href={`#/montage/new?g=${g.id}`}>{t('Créer la vidéo')}</a>}
         {statsOk && <a className="btn small secondary" href={`#/stats/${g.s}/${g.id}`}><Ico n="stats" />{t('Feuille de stats')}</a>}

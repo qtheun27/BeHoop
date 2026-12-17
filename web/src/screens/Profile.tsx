@@ -7,7 +7,7 @@ import * as D from '../lib/db';
 import { api, mediaUrl } from '../lib/api';
 import { uploadSmall } from '../lib/upload';
 import { compressImage } from '../lib/media';
-import { teamLabel, loadComps } from '../lib/data';
+import { teamLabel } from '../lib/data';
 import { Screen, Avatar, Empty, Sheet, useAsync, LangSwitch } from '../ui/kit';
 import { useClubs, MembersList } from './Explore';
 import { PostCard } from './Feed';
@@ -18,17 +18,18 @@ import { t, tn } from '../lib/i18n';
 import { YtTerms } from '../ui/YtTerms';
 import { Ico, type IconName } from '../ui/icons';
 import { useClubRoles } from '../club/roles';
+import { FollowsSheet, followCountLabel, useFollowItems } from '../ui/Follows';
 
 export function Profile() {
   const s = useSession();
   const roles = useClubRoles(); // Espace Club : coachs, admins du club, super admin (et invitation en attente) ; pas les parents ni les joueurs
   const clubs = useClubs();
-  const comps = useAsync(loadComps, []).data ?? [];
+  const follows = useFollowItems();
   // Réponses non lues de l'équipe BeHoop ; ?aide=1 (lien de la notification) ouvre directement la messagerie
   const [unread, setUnread] = useState(0);
   useEffect(() => { if (s.user) myThreads().then((l) => setUnread(l.filter((x) => x.unread_user).length)).catch(() => {}); }, [s.user]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (/[?&]aide=1/.test(location.hash)) setSheet('help'); }, []);
-  const [sheet, setSheet] = useState<'' | 'notifs' | 'posts' | 'requests' | 'delete' | 'theme' | 'phone' | 'help'>('');
+  const [sheet, setSheet] = useState<'' | 'follows' | 'notifs' | 'posts' | 'requests' | 'delete' | 'theme' | 'phone' | 'help'>('');
   if (!s.user || !s.profile) {
     return <Screen title={t('Profil')}><Empty ill="user" title={t('Connecte-toi')} text={t('Suis tes clubs, rejoins l\'Équipe de ton enfant, publie tes photos et vidéos de match.')}
       action={<button className="btn" onClick={() => s.requireAuth()}>{t('Se connecter ou créer un compte')}</button>} />
@@ -36,7 +37,6 @@ export function Profile() {
   }
   if (s.isChild) return <ChildProfile />;
   const teamName = (id: number) => { for (const c of clubs) { const tm = c.teams.find((x) => x.id === id); if (tm) return `${c.short} · ${teamLabel(tm)}`; } return `${t('Équipe')} ${id}`; };
-  const clubName = (id: number) => clubs.find((c) => c.id === id)?.name ?? `Club ${id}`;
   const p = s.profile;
   return (
     <Screen title={t('Profil')}>
@@ -46,17 +46,10 @@ export function Profile() {
           try { const key = await uploadSmall('avatar', await compressImage(f, 400, .85), {}); const url = mediaUrl(key); await D.updateProfile(s.user!.uid, { avatarUrl: url }); s.setProfile({ ...p, avatarUrl: url }); s.toast(t('Photo mise à jour')); }
           catch { s.toast(t('Impossible de changer la photo')); } }} /></label><div className="grow"><div style={{ fontWeight: 600 }}>{p.displayName}</div><div className="sub">{s.user.email}</div></div></div></div>
 
-      <div className="group-title">{t('Je suis')}</div>
+      <div className="group-title">{t('Mes suivis')}</div>
       <div className="group">
-        {s.follows.length === 0 && <a className="row" href="#/explorer">{t('Trouver des clubs à suivre')} <span className="chev">›</span></a>}
-        {s.follows.filter((f) => f.type === 'comp').map((f) => (
-          <div key={f.id} className="row"><a className="grow ellipsis" style={{ color: 'inherit' }} href={`#/competition/${f.compId}`}>
-            {comps.find((c) => c.id === f.compId)?.name ?? f.compId}<div className="sub">{t('Compétition')}</div></a>
-            <button className="btn small secondary" onClick={() => s.toggleComp(f.compId!)}>{t('Ne plus suivre')}</button></div>))}
-        {s.follows.filter((f) => f.type !== 'comp').map((f) => (
-          <div key={f.id} className="row"><a className="grow ellipsis" style={{ color: 'inherit' }} href={f.type === 'club' ? `#/club/${f.refId}` : `#/equipe/${f.refId}`}>
-            {f.type === 'club' ? clubName(f.refId) : teamName(f.refId)}<div className="sub">{f.type === 'club' ? `${t('Club')} · ${t('{n} équipes', { n: (clubs.find((c) => c.id === f.refId)?.teams.length ?? 0) - (f.mutedTeams?.length ?? 0) })}` : t('Équipe')}</div></a>
-            <button className="btn small secondary" onClick={() => s.toggleFollow(f.type as 'club' | 'team', f.refId)}>{t('Ne plus suivre')}</button></div>))}
+        {s.follows.length === 0 ? <a className="row" href="#/explorer">{t('Trouver des clubs à suivre')} <span className="chev">›</span></a>
+          : <button className="row" onClick={() => setSheet('follows')}><div className="grow">{t('Clubs, équipes et compétitions')}<div className="sub">{followCountLabel(follows.data ?? []) || '…'}</div></div><span className="chev">›</span></button>}
       </div>
 
       <div className="group-title"><Ico n="lock" />{t('Mes Équipes')}</div>
@@ -85,6 +78,7 @@ export function Profile() {
         <button className="row danger" onClick={() => setSheet('delete')}>{t('Supprimer mon compte')}</button>
       </div>
 
+      {sheet === 'follows' && <FollowsSheet onClose={() => setSheet('')} />}
       {sheet === 'notifs' && <NotifSheet onClose={() => setSheet('')} />}
       {sheet === 'phone' && <PhoneSheet onClose={() => setSheet('')} />}
       {sheet === 'help' && <HelpSheet onClose={() => { setSheet(''); setUnread(0); }} />}

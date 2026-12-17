@@ -7,6 +7,7 @@ import { mediaUrl, ensureMediaCookie } from '../lib/api';
 import { loadClub, teamIndex, teamLabel, isPlayed, type Game } from '../lib/data';
 import { Screen, Empty, Skeleton, Disc, Sheet, useAsync } from '../ui/kit';
 import { CalendarButton } from '../ui/CalendarButton';
+import { MoreActions } from '../ui/MoreActions';
 import { PostCard } from './Feed';
 import { MembersList, RELATION_FR } from './Explore';
 import { LiveScoreSheet, useLive } from './Live';
@@ -133,14 +134,16 @@ function NextGame({ g, teamId, youth, big, onCar, onLive }: { g: Game; teamId: n
       </div>
       <div style={{ fontWeight: 700, fontSize: big ? 18 : 16, marginTop: 6 }}>{home ? `vs ${g.an}` : `@ ${g.hn}`}</div>
       {live?.status === 'live' && <div className="pill live" style={{ marginTop: 6 }}><Ico n="live" />{live.home} – {live.away} · Q{live.quarter}</div>}
-      {big && g.v && <div className="muted" style={{ fontSize: 14, marginTop: 4 }}><Ico n="pin" /> {g.v}{g.adr ? ` — ${g.adr}` : ''}</div>}
+      {big && g.v && <a className="muted venue-link" style={{ marginTop: 4 }} href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener"><Ico n="pin" /> {g.v}{g.adr ? ` — ${g.adr}` : ''}</a>}
       <div className="hstack" style={{ flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        {g.d === today && !kid && <button className="btn small" onClick={onLive}>{t('Score en direct')}</button>}
         {!home && !kid && <button className="btn small" onClick={onCar}><><Ico n="car" />{t('Covoiturage')}</></button>}
         {!home && !kid && <CarpoolBadge g={g} youthTeam={youth} />}
-        {big && g.v && <a className="btn small secondary" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener">{t('Itinéraire')}</a>}
-        {big && <CalendarButton teamId={teamId} label={t('Calendrier')} compact />}
-        {g.d === today && !kid && <button className="btn small secondary" onClick={onLive}>{t('Score en direct')}</button>}
         {statsOk && <a className="btn small secondary" href={`#/stats/${g.s}/${g.id}`}><Ico n="stats" />{t('Feuille de stats')}</a>}
+        {big && <MoreActions>
+          {g.v && <a className="btn small secondary" href={mapsUrl(`${g.v} ${g.adr}`, g.lat, g.lng)} target="_blank" rel="noopener">{t('Itinéraire')}</a>}
+          <CalendarButton teamId={teamId} label={t('Calendrier')} compact />
+        </MoreActions>}
       </div>
     </div>
   );

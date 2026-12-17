@@ -11,45 +11,18 @@ import { Screen, Empty, Skeleton, ErrorBox, Avatar, Disc, Sheet, Icons, useAsync
 import { EditSheet } from '../ui/EditSheet';
 import { ago, haptic, dotted, frDate } from '../lib/util';
 import { shareScoreImage } from '../lib/shareImage';
-import { loadClub, isPlayed, teamIndex, teamLabel, loadNews, loadComps, readable, type Club, type News, type Competition } from '../lib/data';
+import { loadClub, isPlayed, teamIndex, loadNews, loadComps, readable, type News } from '../lib/data';
 import { Embed, parseEmbed } from '../ui/Embed';
 import { CompLogo } from '../ui/CompLogo';
-import { clubColors } from '../lib/theme';
 import { NewsCard, NewsCarousel, topStories } from './News';
 import { GameScoreCard } from './ClubHub';
+import { FollowStories, FollowLogo, FollowsSheet, useFollowItems } from '../ui/Follows';
 import { loadCompData, CompFollowButton } from './CompPage';
 import { t } from '../lib/i18n';
 import { Ico } from '../ui/icons';
 import { CommentButton, useYouth } from '../ui/Social';
 import { useGameVideos, type GameVideo } from '../lib/matchVideos';
 
-/** Rangée façon « stories » : Créer + clubs/équipes suivis, cerclés à leurs couleurs, badge MATCH le jour J. */
-function Stories() {
-  const s = useSession();
-  const { data } = useAsync(async () => {
-    const idx = await teamIndex();
-    const clubs = new Map<number, Club>();
-    s.followedClubs.forEach((id) => { for (const [, e] of idx) if (e.club.id === id) { clubs.set(id, e.club); break; } });
-    const items: { key: string; href: string; name: string; logo: string | null; club: Club; teams: number[] }[] = [];
-    clubs.forEach((c) => items.push({ key: `c${c.id}`, href: `#/club/${c.id}`, name: c.short, logo: c.logo, club: c, teams: c.teams.map((t) => t.id) }));
-    s.follows.filter((f) => f.type === 'team').forEach((f) => { const e = idx.get(f.refId); if (e && !clubs.has(e.club.id)) items.push({ key: `t${f.refId}`, href: `#/equipe/${f.refId}`, name: teamLabel(e.team), logo: e.club.logo, club: e.club, teams: [f.refId] }); });
-    const comps = (await loadComps().catch(() => [])).filter((c) => s.followedComps.includes(c.id));
-    const today = new Date().toISOString().slice(0, 10);
-    const games = (await Promise.all([...new Set(items.map((i) => i.club.id))].map((id) => loadClub(id).catch(() => null)))).flatMap((x) => x?.games ?? []).filter((g) => g.d === today && !isPlayed(g));
-    return [...comps.map((c) => ({ key: `k${c.id}`, href: `#/competition/${c.id}`, name: c.name, comp: c, logo: null, club: null as Club | null, teams: [] as number[], match: undefined as string | undefined })),
-      ...items.map((i) => ({ ...i, comp: null as Competition | null, match: games.find((g) => (i.teams.includes(g.h) || i.teams.includes(g.a)) && s.followedTeams.some((t) => t === g.h || t === g.a))?.t }))];
-  }, [s.follows.length, s.followedTeams.join()]);
-  return (
-    <div className="stories" aria-label={t('Mes clubs')}>
-      {data?.map((i) => { const k = i.club ? clubColors(i.club) : { grad: 'linear-gradient(135deg, var(--accent), #0a0c12)' }; return (
-        <a key={i.key} className="story" href={i.href}>
-          <div className="ring" style={{ '--ring': k.grad } as React.CSSProperties}><div>{i.logo ? <img src={i.logo} alt="" loading="lazy" /> : i.comp ? <CompLogo c={i.comp} size={58} /> : <b>{i.name.slice(0, 2)}</b>}</div>
-            {i.match && <span className="tag match">MATCH {i.match.replace(':', 'H')}</span>}</div>
-          <span className="name">{i.name}</span>
-        </a>); })}
-    </div>
-  );
-}
 /** Ce qui va dans Highlights (plein écran façon TikTok) : photos, vidéos et vidéos partagées des publications */
 const isMedia = (p: D.Post) => p.type === 'photo' || p.type === 'video' || p.type === 'moment' || !!p.payload?.embed;
 
@@ -276,7 +249,7 @@ export function Feed() {
   );
   return (
     <Screen title={t('Tribune')} home hideTitle aside={<FeedAside />}>
-      <Stories />
+      <FollowStories />
       <NewsCarousel />
       {followsNothing && <Suggestions />}
       <div className="seg tribune-seg" role="tablist">
@@ -349,7 +322,8 @@ function FeedAside() {
       .sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t)).slice(0, 5);
   }, [s.followedTeams.join()]);
   const comps = useAsync(loadComps, []);
-  const mine = (comps.data ?? []).filter((c) => s.followedComps.includes(c.id));
+  const follows = useFollowItems();
+  const [all, setAll] = useState(false);
   const sugg = (comps.data ?? []).filter((c) => c.rank < 20 && !s.followedComps.includes(c.id)).slice(0, 4);
   return (
     <>
@@ -367,10 +341,16 @@ function FeedAside() {
           <span className="ellipsis"><b className="ellipsis" style={{ display: 'block' }}>{g.hn}</b><span className="ellipsis" style={{ display: 'block' }}>{g.an}</span></span></a>)}
         <a className="aside-more" href="#/matchs">{t('Tous mes matchs ›')}</a>
       </section>}
-      {(mine.length > 0 || sugg.length > 0) && <section className="aside-card">
-        <div className="group-title"><Ico n="trophy" />{mine.length ? t('Mes compétitions') : t('Compétitions à suivre')}</div>
-        {(mine.length ? mine.slice(0, 6) : sugg).map((c) => <div key={c.id} className="aside-row">
-          <CompLogo c={c} size={32} /><a className="grow ellipsis" href={`#/competition/${c.id}`} style={{ color: 'inherit' }}>{c.name}</a>{!mine.length && <CompFollowButton id={c.id} />}</div>)}
+      {(follows.data?.length ?? 0) > 0 ? <section className="aside-card">
+        <div className="group-title"><Ico n="star" />{t('Mes suivis')}</div>
+        {follows.data!.slice(0, 6).map((i) => <a key={i.key} className="aside-row" href={i.href} style={{ color: 'inherit' }}>
+          <FollowLogo i={i} size={32} /><span className="grow ellipsis">{i.name}</span>{i.match && <span className="pill">{i.match}</span>}</a>)}
+        <button className="aside-more" onClick={() => setAll(true)}>{follows.data!.length > 6 ? t('Tous mes suivis ({n}) ›', { n: follows.data!.length }) : t('Gérer mes suivis ›')}</button>
+        {all && <FollowsSheet onClose={() => setAll(false)} />}
+      </section> : sugg.length > 0 && <section className="aside-card">
+        <div className="group-title"><Ico n="trophy" />{t('Compétitions à suivre')}</div>
+        {sugg.map((c) => <div key={c.id} className="aside-row">
+          <CompLogo c={c} size={32} /><a className="grow ellipsis" href={`#/competition/${c.id}`} style={{ color: 'inherit' }}>{c.name}</a><CompFollowButton id={c.id} /></div>)}
       </section>}
     </>
   );
