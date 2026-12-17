@@ -109,7 +109,8 @@ export function App() {
     case 'video': el = <Watch id={a} t={b} />; break;
     case 'stats': el = <StatSheet serie={+a} id={+b} />; break;
     case 'stats-saison': el = <StatsSeason teamId={+a} />; break;
-    case 'filmer': el = s.isChild ? <ChildOnly /> : <Film />; break;
+    // Filmer (beta) : réservé au super admin tant que la fonction n'est pas aboutie
+    case 'filmer': el = s.isAdmin ? <Film /> : s.isChild ? <ChildOnly /> : <Publish />; break;
     case 'post': el = <PostPage id={a} />; break;
     case 'actus': el = <NewsPage />; break;
     case 'equipes': el = <MyTeams id={a ? +a : undefined} />; break;
