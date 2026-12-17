@@ -1,6 +1,6 @@
 name: Notifications et purge
 
-# Toutes les 30 min : « Match dans 2 h », rappel covoiturage (la veille à 18 h), purge des rushes après 48 h.
+# Toutes les 30 min : « Match dans 2 h », rappel covoiturage (la veille à 18 h), purge des rushes après 48 h ; MP4 de plus de 7 jours (vers 3 h UTC).
 on:
   # Déclenché par l'horloge du Worker (worker/src/index.ts, scheduled) : plus fiable que la planification de GitHub
   workflow_dispatch:

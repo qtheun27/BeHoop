@@ -1,11 +1,14 @@
 // Diagnostic du stockage R2 des montages (diag-r2.yml) : de quoi sont faits les Go du dossier videos/.
+// Option « purge » : lance d'abord la purge quotidienne (ops/purge-storage.ts).
 // Dépôt public : le journal ne contient que des totaux (aucun nom de fichier, identifiant ou titre).
 import { AwsClient } from 'aws4fetch';
-import { admin, hasFirebase } from './lib/admin';
+import { admin, hasFirebase, R2 } from './lib/admin';
+import { purgeStorage } from './purge-storage';
 
 const env = process.env;
 if (!hasFirebase() || !env.R2_ACCESS_KEY_ID) { console.log('Secrets absents'); process.exit(0); }
 const { db } = admin();
+if (env.PURGE === 'oui') { console.log('Purge du stockage des montages…'); await purgeStorage(db, new R2()); }
 const c = new AwsClient({ accessKeyId: env.R2_ACCESS_KEY_ID!, secretAccessKey: env.R2_SECRET_ACCESS_KEY!, service: 's3', region: 'auto' });
 const base = `https://${env.R2_ACCOUNT_ID}.${env.R2_JURISDICTION ?? 'eu'}.r2.cloudflarestorage.com/${env.R2_BUCKET}`;
 

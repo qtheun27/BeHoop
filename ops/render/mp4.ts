@@ -32,7 +32,7 @@ export async function buildMp4(id: string, q: '1080p' | '720p', notify = true): 
     await r2.upload(`${dir}/film_${q}.mp4`, out, 'video/mp4');
     console.log('envoyé');
     await ref.update({ [`hls.${field}`]: `${dir}/film_${q}.mp4`, [status]: 'ready' });
-    if (notify) await notifyUsers([mv.authorUid], { title: { fr: '🎬 Fichier prêt pour YouTube', nl: '🎬 Bestand klaar voor YouTube', en: '🎬 File ready for YouTube' }, body: mv.title, url: `/app/#/video/${id}` }, 'videoReady', null).catch(() => 0);
+    if (notify) await notifyUsers([mv.authorUid], { title: { fr: '🎬 Fichier vidéo prêt', nl: '🎬 Videobestand klaar', en: '🎬 Video file ready' }, body: mv.title, url: `/app/#/video/${id}` }, 'videoReady', null).catch(() => 0);
     rmSync(work, { recursive: true, force: true });
     return `${dir}/film_${q}.mp4`;
   } catch (e) {
