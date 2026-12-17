@@ -1918,7 +1918,7 @@ export const NL: Record<string, string> = {
   "Contenus": "Inhoud",
   "Publications masquées (modération, signalement, retrait demandé par un parent).": "Verborgen berichten (moderatie, melding, verwijdering gevraagd door een ouder).",
   "Publication sur YouTube et musique des Moments. La clé IA est dans Coûts.": "Publicatie op YouTube en muziek van de Momenten. De AI-sleutel staat bij Kosten.",
-  "Limites gratuites, frais du mois, IA (clé, modèles, budget) et statistiques Cloudflare.": "Gratis limieten, kosten van de maand, AI (sleutel, modellen, budget) en Cloudflare-statistieken.",
+  "Limites gratuites, frais du mois, IA (clé, modèles, budget) et statistiques Cloudflare. Chiffres de BeHoop seul ; le gratuit Cloudflare est partagé avec les autres applis du même compte.": "Gratis limieten, kosten van de maand, AI (sleutel, modellen, budget) en Cloudflare-statistieken. Alleen cijfers van BeHoop; het gratis Cloudflare-tegoed wordt gedeeld met andere apps op hetzelfde account.",
   "Le Hoop Camp d’un joueur n’est lisible que par lui, ses parents et son coach : l’aperçu montre les écrans, sans ses données.": "Het Hoop Camp van een speler is alleen leesbaar voor hemzelf, zijn ouders en zijn coach: het voorbeeld toont de schermen, zonder zijn gegevens.",
   "Crée et prépare tes entraînements, prends les présences. Les matchs viennent du calendrier officiel.": "Maak en bereid je trainingen voor, neem de aanwezigheden op. De wedstrijden komen uit de officiële kalender.",
   "Dans les 3 dernières semaines": "In de laatste 3 weken",

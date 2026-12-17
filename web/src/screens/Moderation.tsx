@@ -54,7 +54,7 @@ const SECTIONS: { id: Section; label: string; note: string }[] = [
   { id: 'clubs', label: 'Clubs', note: 'Les clubs (admins, invitations, ouvrir l’Espace Club) et les équipes (Jeunes ou Seniors, nommer un coach).' },
   { id: 'content', label: 'Contenus', note: 'Publications masquées (modération, signalement, retrait demandé par un parent).' },
   { id: 'settings', label: 'Réglages', note: 'Publication sur YouTube et musique des Moments. La clé IA est dans Coûts.' },
-  { id: 'costs', label: 'Coûts', note: 'Limites gratuites, frais du mois, IA (clé, modèles, budget) et statistiques Cloudflare.' },
+  { id: 'costs', label: 'Coûts', note: 'Limites gratuites, frais du mois, IA (clé, modèles, budget) et statistiques Cloudflare. Chiffres de BeHoop seul ; le gratuit Cloudflare est partagé avec les autres applis du même compte.' },
 ];
 /** Nombre de choses à traiter (demandes en attente, signalements ouverts, messages non lus) pour la pastille de la rubrique */
 function useTodoCount(on: boolean) {

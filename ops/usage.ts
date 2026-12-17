@@ -36,19 +36,21 @@ async function r2Sizes(): Promise<UsageSnapshot['r2']> {
   return { bytes, objects, byPrefix };
 }
 
-/** Statistiques Cloudflare (GraphQL Analytics) : stockage R2, opérations R2 du mois, requêtes Workers par jour (UTC) */
+/** Statistiques Cloudflare (GraphQL Analytics) : stockage R2, opérations R2 du mois, requêtes Workers par jour (UTC).
+ *  BeHoop seul : le bucket R2 de BeHoop et le Worker behoop-media (le compte Cloudflare peut servir à d'autres applis). */
+const CF_WORKER = 'behoop-media';
 async function cloudflare(token: string): Promise<NonNullable<UsageSnapshot['cf']>> {
   const day = (n: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - n)).toISOString();
   const workers = Array.from({ length: 8 }, (_, i) =>
-    `w${i}: workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: "${day(i)}", datetime_leq: "${i ? day(i - 1) : now.toISOString()}" }) { sum { requests } }`).join('\n');
+    `w${i}: workersInvocationsAdaptive(limit: 10000, filter: { scriptName: "${CF_WORKER}", datetime_geq: "${day(i)}", datetime_leq: "${i ? day(i - 1) : now.toISOString()}" }) { sum { requests } }`).join('\n');
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-  const query = `query($a: string!) { viewer { accounts(filter: { accountTag: $a }) {
-    ops: r2OperationsAdaptiveGroups(limit: 10000, filter: { datetime_geq: "${monthStart}", datetime_leq: "${now.toISOString()}" }) { sum { requests } dimensions { actionType } }
-    storage: r2StorageAdaptiveGroups(limit: 100, filter: { datetime_geq: "${day(2)}", datetime_leq: "${now.toISOString()}" }, orderBy: [datetime_DESC]) { max { payloadSize metadataSize } dimensions { datetime bucketName } }
+  const query = `query($a: string!, $b: string!) { viewer { accounts(filter: { accountTag: $a }) {
+    ops: r2OperationsAdaptiveGroups(limit: 10000, filter: { bucketName: $b, datetime_geq: "${monthStart}", datetime_leq: "${now.toISOString()}" }) { sum { requests } dimensions { actionType } }
+    storage: r2StorageAdaptiveGroups(limit: 100, filter: { bucketName: $b, datetime_geq: "${day(2)}", datetime_leq: "${now.toISOString()}" }, orderBy: [datetime_DESC]) { max { payloadSize metadataSize } dimensions { datetime bucketName } }
     ${workers}
   } } }`;
   const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, variables: { a: env.R2_ACCOUNT_ID } }) });
+    body: JSON.stringify({ query, variables: { a: env.R2_ACCOUNT_ID, b: env.R2_BUCKET } }) });
   const d = (await r.json().catch(() => null)) as any;
   if (!r.ok || d?.errors?.length) throw new Error(`Cloudflare ${r.status} ${d?.errors?.map((e: any) => e.message).join(' ; ') ?? ''}`);
   const acc = d?.data?.viewer?.accounts?.[0];
