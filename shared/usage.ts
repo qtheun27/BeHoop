@@ -4,7 +4,7 @@
 //  • Cloudflare R2 : 10 Go-mois, 1 M d'opérations classe A et 10 M classe B gratuits par mois ; au-delà 0,015 $/Go-mois,
 //    4,50 $/M (A), 0,36 $/M (B) ; sortie gratuite.  • Workers gratuit : 100 000 requêtes/jour (au-delà : erreur 1027, rien facturé).
 //  • Firestore, formule Spark : 50 000 lectures, 20 000 écritures, 20 000 suppressions par jour (au-delà : refusé, rien facturé).
-//  • Claude Haiku 5.5 (lecture du score) : 0,10 $/M jetons en entrée, 0,50 $/M en sortie.
+//  • IA : coût compté à chaque appel (score, feuilles de stats, Assist) selon le modèle choisi ; ancien calcul au prix Haiku 5.5.
 
 /** Relevé enregistré dans config/usage (une valeur absente = non mesurée) */
 export interface UsageSnapshot {
@@ -77,7 +77,7 @@ export function usageItems(s: UsageSnapshot | null, aiBudgetUsd: number): UsageI
     item('fsReads', 'Lectures Firestore (pic sur 7 jours)', s?.firestore ? Math.max(s.firestore.reads, s.firestore.readsToday) : null, FIRESTORE_SPARK_DAY.reads, 'count', 'jour', false),
     item('fsWrites', 'Écritures Firestore (pic sur 7 jours)', s?.firestore ? Math.max(s.firestore.writes, s.firestore.writesToday) : null, FIRESTORE_SPARK_DAY.writes, 'count', 'jour', false),
     item('fsDeletes', 'Suppressions Firestore (pic sur 7 jours)', s?.firestore ? Math.max(s.firestore.deletes, s.firestore.deletesToday) : null, FIRESTORE_SPARK_DAY.deletes, 'count', 'jour', false),
-    item('ai', 'Lecture automatique du score (IA, budget du mois)', ai, aiBudgetUsd, 'usd', 'mois', true, ai),
+    item('ai', 'IA : score, feuilles de stats et Assist (budget du mois)', ai, aiBudgetUsd, 'usd', 'mois', true, ai),
   ];
 }
 
