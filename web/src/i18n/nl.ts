@@ -3067,4 +3067,5 @@ export const NL: Record<string, string> = {
   "Fichier en préparation (quelques minutes) : tu recevras une notification.": "Het bestand wordt voorbereid (enkele minuten): je krijgt een melding.",
   "Préparation du fichier…": "Bestand voorbereiden…",
   "Les fichiers MP4 (téléchargement, YouTube) sont effacés après 7 jours et refaits à la demande.": "MP4-bestanden (downloaden, YouTube) worden na 7 dagen gewist en op verzoek opnieuw gemaakt.",
+  "Non mesurable en formule gratuite (Spark) : Google ne donne ces compteurs qu’aux projets avec facturation. À voir dans la console Firebase → Firestore → Utilisation.": "Niet meetbaar met het gratis abonnement (Spark): Google geeft deze tellers alleen aan projecten met facturering. Te bekijken in de Firebase-console → Firestore → Gebruik.",
 };
