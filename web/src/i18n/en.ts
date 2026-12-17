@@ -3064,4 +3064,7 @@ export const EN: Record<string, string> = {
   "Attaques perdues par l’adversaire": "Opponent possessions lost",
   "Points marqués (feuille de stats) moins points encaissés (score officiel), par match.": "Points scored (stat sheet) minus points allowed (official score), per game.",
   "Les stats utilisent les points de la feuille de stats ; le score officiel sert seulement pour les points encaissés.": "Stats use the stat sheet points; the official score is only used for points allowed.",
+  "Fichier en préparation (quelques minutes) : tu recevras une notification.": "Preparing the file (a few minutes): you'll get a notification.",
+  "Préparation du fichier…": "Preparing the file…",
+  "Les fichiers MP4 (téléchargement, YouTube) sont effacés après 7 jours et refaits à la demande.": "MP4 files (download, YouTube) are deleted after 7 days and recreated on demand.",
 };

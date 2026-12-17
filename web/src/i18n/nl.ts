@@ -3064,4 +3064,7 @@ export const NL: Record<string, string> = {
   "Attaques perdues par l’adversaire": "Verloren aanvallen tegenstander",
   "Points marqués (feuille de stats) moins points encaissés (score officiel), par match.": "Gescoorde punten (statsblad) min tegenpunten (officiële uitslag), per wedstrijd.",
   "Les stats utilisent les points de la feuille de stats ; le score officiel sert seulement pour les points encaissés.": "De stats gebruiken de punten van het statsblad; de officiële uitslag dient enkel voor de tegenpunten.",
+  "Fichier en préparation (quelques minutes) : tu recevras une notification.": "Het bestand wordt voorbereid (enkele minuten): je krijgt een melding.",
+  "Préparation du fichier…": "Bestand voorbereiden…",
+  "Les fichiers MP4 (téléchargement, YouTube) sont effacés après 7 jours et refaits à la demande.": "MP4-bestanden (downloaden, YouTube) worden na 7 dagen gewist en op verzoek opnieuw gemaakt.",
 };

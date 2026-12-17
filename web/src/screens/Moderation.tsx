@@ -534,7 +534,7 @@ function Costs() {
         <div className="group" style={{ padding: 14 }}>
           <b>{t('Stockage par type ({n} fichiers)', { n: snap.r2.objects.toLocaleString() })}</b>
           {Object.entries(snap.r2.byPrefix).sort((a, b) => b[1] - a[1]).map(([k, v]) => <div key={k} className="hstack" style={{ fontSize: 14, marginTop: 4 }}><span className="grow">{R2_DIRS[k] ? t(R2_DIRS[k]) : k}</span><span className="muted">{fmtBytes(v)}</span></div>)}
-          <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('Les vidéos brutes sont effacées 48 h après un montage réussi.')}</p>
+          <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('Les vidéos brutes sont effacées 48 h après un montage réussi.')} {t('Les fichiers MP4 (téléchargement, YouTube) sont effacés après 7 jours et refaits à la demande.')}</p>
         </div>
       )}
       <div className="form mt">

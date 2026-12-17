@@ -1,9 +1,10 @@
 // Tâches planifiées (notify.yml, toutes les 30 min) :
-//  • « Match dans 2 h » aux abonnés ; • rappel covoiturage la veille (18 h) ; • messages de plus de 12 mois effacés ; • créneaux de bénévoles de plus de 3 mois effacés ; • purge des rushes 48 h après le montage.
+//  • « Match dans 2 h » aux abonnés ; • rappel covoiturage la veille (18 h) ; • messages de plus de 12 mois effacés ; • créneaux de bénévoles de plus de 3 mois effacés ; • purge des rushes 48 h après le montage ; • MP4 des montages effacés après 7 jours (refaits à la demande) et anciennes versions.
 import { admin, hasFirebase, notifyUsers, followers, R2 } from './lib/admin';
 import { isPlayed } from './appData';
 import { loadAll } from './allData';
 import { N } from '../shared/notifText';
+import { purgeStorage } from './purge-storage';
 
 if (!hasFirebase()) { console.log('ℹ️  Pas de compte de service Firebase : rien à faire.'); process.exit(0); }
 const { db } = admin();
@@ -90,4 +91,7 @@ if (process.env.R2_ACCESS_KEY_ID) {
       console.log(`envois d'un montage jamais terminé purgés : ${d.id} (${objs.length} fichiers)`);
     }
   }
+
+  // 5. Stockage des montages : MP4 de plus de 7 jours et anciennes versions (ops/purge-storage.ts), une fois par jour vers 3 h UTC
+  if (new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 30) await purgeStorage(db, r2);
 }

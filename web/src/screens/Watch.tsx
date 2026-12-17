@@ -308,6 +308,26 @@ export default function Watch({ id, t: part }: { id: string; t?: string }) {
   );
 }
 
+/** Vidéo publique, auteur : vrai lien de téléchargement (un lien de lecture ouvrirait le lecteur de l'iPhone, sans enregistrement).
+ *  Le fichier MP4 est effacé 7 jours après sa création (stockage) : il est alors refait à la demande, sans refaire le montage. */
+function PubDownload({ id, mv: mv0 }: { id: string; mv: MatchVideo }) {
+  const s = useSession();
+  const [live, setLive] = useState<MatchVideo | null>(null);
+  useEffect(() => D.watchDoc<MatchVideo>(`matchVideos/${id}`, (x) => x && setLive(x)), [id]);
+  const mv = live ?? mv0;
+  const key = mv.hls?.mp4Key1080 ?? mv.hls?.mp4Key; // 1080p s'il existe (préparé pour YouTube), sinon 720p
+  const dl = useAsync(async () => (key ? (await api<{ url: string }>('/download', { matchVideoId: id })).url : null), [id, key]);
+  const [asked, setAsked] = useState(false);
+  const busy = asked || ((mv.mp4Status === 'queued' || mv.mp4Status === 'running') && Date.now() - Number(mv.mp4StatusSince ?? 0) < 70 * 60e3);
+  if (key) return dl.data ? <a className="btn ghost" href={inSafari(dl.data)} target="_blank" rel="noopener noreferrer">{t('Télécharger la vidéo')}</a> : null;
+  const prepare = async () => {
+    setAsked(true);
+    try { await api('/mp4', { matchVideoId: id, quality: '720p' }); s.toast(t('Fichier en préparation (quelques minutes) : tu recevras une notification.')); }
+    catch { setAsked(false); s.toast(t('Impossible de préparer le fichier. Réessaie.')); }
+  };
+  return <button className="btn ghost" disabled={busy} onClick={prepare}>{busy ? t('Préparation du fichier…') : t('Télécharger la vidéo')}</button>;
+}
+
 function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number }) {
   const s = useSession();
   const ref = useRef<HTMLVideoElement>(null);
@@ -371,9 +391,7 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
   const [yt, setYt] = useState(() => !!qs().get('pub'));
   const [fix, setFix] = useState(false);
   const [ren, setRen] = useState(false);
-  // Vidéo publique : vrai lien de téléchargement (un lien de lecture ouvrirait le lecteur de l'iPhone, sans enregistrement)
   const author = !!s.user && mv.authorUid === s.user.uid;
-  const pubDl = useAsync(async () => (author && !youth && mv.hls?.mp4Key ? (await api<{ url: string }>('/download', { matchVideoId: id })).url : null), [id, s.user?.uid]);
   // YouTube et téléchargement : réservés à l'auteur du montage
   const canPublish = { data: !!s.user && mv.authorUid === s.user.uid };
   return (
@@ -424,7 +442,7 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
           const top = box.current!.getBoundingClientRect().top + scrollY - (document.querySelector('.navbar')?.getBoundingClientRect().height ?? 0) - 8;
           scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }; if (s.requireAuth(go)) go(); }}><><Ico n="bolt" />{t('Créer un Moment')}</></button>}
         <button className="btn secondary" onClick={() => shareLink(mv.title, shareUrl(id, youth ? team : undefined), s.toast)}><Ico n="external" />{t('Partager le lien')}</button>
-        {!youth && pubDl.data && <a className="btn ghost" href={inSafari(pubDl.data)} target="_blank" rel="noopener noreferrer">{t('Télécharger la vidéo')}</a>}
+        {!youth && author && <PubDownload id={id} mv={mv} />}
       </div>
       {mv.settings && (mv.authorUid === s.user?.uid || s.isAdmin) && <button className="btn ghost mt" onClick={() => setFix(true)}><Ico n="scoreboard" />{t('Corriger le score')}</button>}
       {(mv.authorUid === s.user?.uid || s.isAdmin) && <div className="hstack mt" style={{ gap: 8 }}>
