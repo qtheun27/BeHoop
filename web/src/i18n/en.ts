@@ -1718,7 +1718,7 @@ export const EN: Record<string, string> = {
   "Ct": "Blk",
   "F": "PF",
   "Pas enregistré : vérifie ta connexion et réessaie.": "Not saved: check your connection and try again.",
-  "Filmer (test)": "Film (test)",
+  "Filmer (beta)": "Film (beta)",
   "Filme le match depuis l’appli, sur un pied, et vérifie la qualité du recadrage.": "Film the game from the app, on a tripod, and check the crop quality.",
   "Test : téléphone à l’horizontale sur le pied, au milieu du terrain, vue large. Fais des essais de 2 à 3 minutes : la vidéo est gardée en mémoire jusqu’à l’enregistrement.": "Test: phone in landscape on the tripod, at mid-court, wide view. Record 2–3 minute tries: the video is kept in memory until you save it.",
   "Caméra 4K": "4K camera",

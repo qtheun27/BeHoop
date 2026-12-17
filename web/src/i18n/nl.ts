@@ -1718,7 +1718,7 @@ export const NL: Record<string, string> = {
   "Ct": "Blk",
   "F": "F",
   "Pas enregistré : vérifie ta connexion et réessaie.": "Niet opgeslagen: controleer je verbinding en probeer opnieuw.",
-  "Filmer (test)": "Filmen (test)",
+  "Filmer (beta)": "Filmen (bèta)",
   "Filme le match depuis l’appli, sur un pied, et vérifie la qualité du recadrage.": "Film de wedstrijd vanuit de app, op een statief, en controleer de kwaliteit van de uitsnede.",
   "Test : téléphone à l’horizontale sur le pied, au milieu du terrain, vue large. Fais des essais de 2 à 3 minutes : la vidéo est gardée en mémoire jusqu’à l’enregistrement.": "Test: telefoon horizontaal op het statief, midden van het veld, breed beeld. Maak proefopnames van 2 à 3 minuten: de video blijft in het geheugen tot je hem bewaart.",
   "Caméra 4K": "4K-camera",

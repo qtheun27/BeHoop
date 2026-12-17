@@ -123,7 +123,7 @@ export default function Film() {
   const vstyle = auto ? { opacity: 0, position: 'absolute' as const, width: 1, height: 1 } : crop ? { transform: 'scale(2)', transformOrigin: '50% 50%' } : undefined;
 
   return (
-    <Screen title={t('Filmer (test)')} back="publier">
+    <Screen title={t('Filmer (beta)')} back="publier">
       <div className="card sp muted" style={{ fontSize: 14 }}>{t('Test : téléphone à l’horizontale sur le pied, au milieu du terrain, vue large. Fais des essais de 2 à 3 minutes : la vidéo est gardée en mémoire jusqu’à l’enregistrement.')}</div>
       <div className="hstack"><button className="btn" onClick={() => start('4k')}><Ico n="video" />{t('Caméra 4K')}</button><button className="btn secondary" onClick={() => start('1080')}>{t('Caméra 1080p')}</button></div>
       {err && <div className="card sp" style={{ color: '#d64545' }}>{t('Caméra indisponible : {e}', { e: err })}</div>}
