@@ -55,13 +55,13 @@ async function cloudflare(token: string): Promise<NonNullable<UsageSnapshot['cf'
   if (!r.ok || d?.errors?.length) throw new Error(`Cloudflare ${r.status} ${d?.errors?.map((e: any) => e.message).join(' ; ') ?? ''}`);
   const acc = d?.data?.viewer?.accounts?.[0];
   if (!acc) throw new Error('Cloudflare : compte introuvable pour ce jeton');
-  // Bucket BeHoop seul. Un bucket en juridiction (UE) peut être nommé autrement dans les statistiques (préfixe) : on
-  // accepte le nom exact, sinon un nom qui se termine par « /nom » ou « :nom ».
+  // Bucket BeHoop seul. Un bucket en juridiction (UE) porte un préfixe dans les statistiques : on prend le nom exact,
+  // sinon le seul nom qui contient celui du bucket.
   const bk = String(env.R2_BUCKET ?? '');
   const names = [...new Set([...(acc.ops ?? []), ...(acc.storage ?? [])].map((g: any) => String(g.dimensions?.bucketName ?? '')))];
-  const mine = names.includes(bk) ? bk : names.find((n) => n.endsWith(`/${bk}`) || n.endsWith(`:${bk}`)) ?? null;
+  const near = names.filter((n) => bk && n.includes(bk));
+  const mine = names.includes(bk) ? bk : near.length === 1 ? near[0] : null;
   console.log(`Cloudflare : bucket BeHoop ${mine == null ? 'introuvable dans les statistiques' : mine === bk ? 'trouvé' : 'trouvé (nom préfixé)'} (${names.length} bucket(s) actifs)`);
-  if (mine == null) console.log(`  contient le nom : ${names.some((n) => n.includes(bk)) ? 'oui' : 'non'} ; longueurs : ${names.map((n) => n.length).join(', ')} / ${bk.length}`);
   if (mine == null) throw new Error('bucket BeHoop absent des statistiques Cloudflare');
   acc.ops = (acc.ops ?? []).filter((g: any) => g.dimensions?.bucketName === mine);
   acc.storage = (acc.storage ?? []).filter((g: any) => g.dimensions?.bucketName === mine);
