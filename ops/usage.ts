@@ -47,6 +47,7 @@ async function cloudflare(token: string): Promise<NonNullable<UsageSnapshot['cf'
   const query = `query($a: string!, $b: string!) { viewer { accounts(filter: { accountTag: $a }) {
     ops: r2OperationsAdaptiveGroups(limit: 10000, filter: { bucketName: $b, datetime_geq: "${monthStart}", datetime_leq: "${now.toISOString()}" }) { sum { requests } dimensions { actionType } }
     storage: r2StorageAdaptiveGroups(limit: 100, filter: { bucketName: $b, datetime_geq: "${day(2)}", datetime_leq: "${now.toISOString()}" }, orderBy: [datetime_DESC]) { max { payloadSize metadataSize } dimensions { datetime bucketName } }
+    all: r2OperationsAdaptiveGroups(limit: 100, filter: { datetime_geq: "${monthStart}", datetime_leq: "${now.toISOString()}" }) { sum { requests } dimensions { bucketName } }
     ${workers}
   } } }`;
   const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -55,7 +56,9 @@ async function cloudflare(token: string): Promise<NonNullable<UsageSnapshot['cf'
   if (!r.ok || d?.errors?.length) throw new Error(`Cloudflare ${r.status} ${d?.errors?.map((e: any) => e.message).join(' ; ') ?? ''}`);
   const acc = d?.data?.viewer?.accounts?.[0];
   if (!acc) throw new Error('Cloudflare : compte introuvable pour ce jeton');
-  console.log(`Cloudflare : ${(acc.ops ?? []).length} groupe(s) d'opérations R2, ${(acc.storage ?? []).length} relevé(s) de stockage`);
+  // Diagnostic (journal public : pas de nom de bucket)
+  const all = (acc.all ?? []) as any[];
+  console.log(`Cloudflare : ${(acc.ops ?? []).length} groupe(s) d'opérations R2 BeHoop, ${(acc.storage ?? []).length} relevé(s) de stockage ; compte entier : ${all.length} bucket(s) actifs, BeHoop parmi eux : ${all.some((g) => g.dimensions?.bucketName === env.R2_BUCKET) ? 'oui' : 'non'}, noms en minuscules identiques : ${all.some((g) => String(g.dimensions?.bucketName).toLowerCase() === String(env.R2_BUCKET).toLowerCase()) ? 'oui' : 'non'}`);
   let classA = 0, classB = 0;
   for (const g of acc.ops ?? []) { const c = r2OpClass(String(g.dimensions?.actionType ?? '')); if (c === 'A') classA += g.sum.requests; else if (c === 'B') classB += g.sum.requests; }
   const seen = new Set<string>(); let storageBytes: number | null = null;
@@ -84,7 +87,7 @@ async function firestoreOps(): Promise<NonNullable<UsageSnapshot['firestore']>> 
       'aggregation.alignmentPeriod': `${periodS}s`, 'aggregation.perSeriesAligner': 'ALIGN_SUM', 'aggregation.crossSeriesReducer': 'REDUCE_SUM' });
     const r = await fetch(`https://monitoring.googleapis.com/v3/projects/${project}/timeSeries?${q}`, { headers: { Authorization: `Bearer ${tk.access_token}` } });
     const d = (await r.json().catch(() => null)) as any;
-    if (!r.ok) throw new Error(`Cloud Monitoring ${r.status} ${d?.error?.status ?? ''}`);
+    if (!r.ok) throw new Error(`Cloud Monitoring ${r.status} ${d?.error?.status ?? ''} ${String(d?.error?.message ?? '').slice(0, 160)}`);
     return ((d?.timeSeries?.[0]?.points ?? []) as any[]).map((p) => Number(p.value?.int64Value ?? 0));
   };
   const peak = async (m: string) => Math.max(0, ...(await series(m, new Date(mid.getTime() - 7 * 864e5), mid, 86400)));
