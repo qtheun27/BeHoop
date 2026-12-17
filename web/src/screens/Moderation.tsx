@@ -567,7 +567,7 @@ function Costs() {
       </div>
       <div className="form mt">
         <h3 style={{ margin: '0 0 4px' }}>{t('Budget mensuel de l’IA')}</h3>
-        <p className="muted">{anthropicKey ? t('Seuil d’alerte pour l’IA (lecture du score et des feuilles de match), en dollars par mois (actuellement {b} $). Pour un plafond strict, fixe aussi une limite de dépense dans la console Anthropic (Limits).', { b: aiBudgetUsd }) : t('Aucune clé IA configurée : la lecture automatique du score et des feuilles de match est désactivée et ne coûte rien.')}</p>
+        <p className="muted">{anthropicKey ? t('Seuil d’alerte pour l’IA (lecture du score, feuilles de stats et Assist), en dollars par mois (actuellement {b} $). Pour un plafond strict, fixe aussi une limite de dépense dans la console Anthropic (Limits).', { b: aiBudgetUsd }) : t('Aucune clé IA configurée : la lecture automatique du score et des feuilles de match est désactivée et ne coûte rien.')}</p>
         <label className="label">{t('Budget ($ par mois)')}</label><input className="field" value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" placeholder={String(aiBudgetUsd)} />
         <button className="btn" disabled={busy || !budget.trim() || !Number.isFinite(Number(budget.replace(',', '.')))} onClick={async () => { await send({ aiBudget: Number(budget.replace(',', '.')) }, t('Budget enregistré.')); setBudget(''); }}>{t('Enregistrer')}</button>
       </div>
