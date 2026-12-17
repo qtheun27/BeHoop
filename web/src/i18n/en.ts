@@ -3097,4 +3097,12 @@ export const EN: Record<string, string> = {
   "Simulation": "Simulation",
   "Touche les 4 coins du terrain ({n}/4).": "Tap the 4 corners of the court ({n}/4).",
   "Pas d’accès à la caméra sur cet appareil.": "No camera access on this device.",
+  'Moins de deux caméras arrière détectées.': 'Fewer than two rear cameras found.',
+  'une des deux images s’arrête': 'one of the two images stops',
+  'Test : plusieurs objectifs en même temps': 'Test: several lenses at once',
+  'Essaie d’ouvrir deux caméras arrière ensemble et vérifie que les deux images tournent. Environ 5 secondes par paire.': 'Tries to open two rear cameras together and checks that both images run. About 5 seconds per pair.',
+  'Test en cours…': 'Test running…',
+  'Lancer le test': 'Run the test',
+  'Possible': 'Possible',
+  'Impossible': 'Impossible',
 };
