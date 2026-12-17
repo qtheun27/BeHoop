@@ -400,7 +400,8 @@ test('Cotisations : l’admin règle la saison et coche un paiement ; le parent 
   await login(p2, 'parent');
   await p2.goto('/app/#/equipes');
   const card = p2.locator('.fee-card', { hasText: 'Léo' });
-  await expect(card).toContainText('150 €');
+  // La carte attend le chargement des joueurs puis plusieurs lectures : plus de 5 s parfois sur les serveurs de test
+  await expect(card).toContainText('150 €', { timeout: 15_000 });
   await expect(card).toContainText('BE68 5390 0754 7034');
   await expect(card).toContainText(/\+\+\+\d{3}\/\d{4}\/\d{5}\+\+\+/);
 });
