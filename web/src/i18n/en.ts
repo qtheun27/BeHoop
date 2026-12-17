@@ -3105,4 +3105,7 @@ export const EN: Record<string, string> = {
   'Lancer le test': 'Run the test',
   'Possible': 'Possible',
   'Impossible': 'Impossible',
+  'Accès à la caméra…': 'Accessing the camera…',
+  'Repérage des caméras {i}/{n}…': 'Finding cameras {i}/{n}…',
+  'Paire {i}/{n} : {name}': 'Pair {i}/{n}: {name}',
 };
