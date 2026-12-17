@@ -5,7 +5,7 @@ X-WR-CALNAME:Coupe AWBB U16 Hommes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-485999-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
-DTSTAMP:20261217T061742Z
+DTSTAMP:20261217T181624Z
 DTSTART;TZID=Europe/Brussels:20261124T193000
 DTEND;TZID=Europe/Brussels:20261124T213000
 SUMMARY:BC Sprimont A – Uccle Europe A (61-111)
@@ -14,7 +14,7 @@ DESCRIPTION:CA U16H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-485996-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
-DTSTAMP:20261217T061742Z
+DTSTAMP:20261217T181624Z
 DTSTART;TZID=Europe/Brussels:20261128T110000
 DTEND;TZID=Europe/Brussels:20261128T130000
 SUMMARY:R.B.C. Belgrade A – DPK Carnières Morlanwelz A (61-57)
@@ -23,7 +23,7 @@ DESCRIPTION:CA U16H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-485997-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
-DTSTAMP:20261217T061742Z
+DTSTAMP:20261217T181624Z
 DTSTART;TZID=Europe/Brussels:20261129T130000
 DTEND;TZID=Europe/Brussels:20261129T150000
 SUMMARY:East Belgium BCA A – Condroz Modave Basketball A (75-81)
@@ -32,7 +32,7 @@ DESCRIPTION:CA U16H
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-485998-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
-DTSTAMP:20261217T061742Z
+DTSTAMP:20261217T181624Z
 DTSTART;TZID=Europe/Brussels:20261129T130000
 DTEND;TZID=Europe/Brussels:20261129T150000
 SUMMARY:BC Malonne A – Spirou Basket A (50-106)
@@ -40,21 +40,21 @@ LOCATION:Centre Sportif Malonne\, Champ Ha 20\, 5020 Malonne
 DESCRIPTION:CA U16H
 END:VEVENT
 BEGIN:VEVENT
-UID:bh-486000-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
-DTSTAMP:20261217T061742Z
-DTSTART;TZID=Europe/Brussels:20270118T180000
-DTEND;TZID=Europe/Brussels:20270118T200000
-SUMMARY:R.B.C. Belgrade A – Spirou Basket A
-LOCATION:
+UID:bh-486001-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
+DTSTAMP:20261217T181624Z
+DTSTART;TZID=Europe/Brussels:20270123T111500
+DTEND;TZID=Europe/Brussels:20270123T131500
+SUMMARY:Condroz Modave Basketball A – Uccle Europe A
+LOCATION:Salle Omnisports Gaston Reiff\, Rue Ernest Laurent\,  215\, 1420 Braine-l'Alleud
 DESCRIPTION:CA U16H
 END:VEVENT
 BEGIN:VEVENT
-UID:bh-486001-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
-DTSTAMP:20261217T061742Z
-DTSTART;TZID=Europe/Brussels:20270118T180000
-DTEND;TZID=Europe/Brussels:20270118T200000
-SUMMARY:Condroz Modave Basketball A – Uccle Europe A
-LOCATION:
+UID:bh-486000-comp-cup-coupe-awbb-u16-hommes-awbb@behoop.be
+DTSTAMP:20261217T181624Z
+DTSTART;TZID=Europe/Brussels:20270124T154500
+DTEND;TZID=Europe/Brussels:20270124T174500
+SUMMARY:R.B.C. Belgrade A – Spirou Basket A
+LOCATION:Hall Sportif Communal\, rue des Tanneries\, 6840 Neufchateau
 DESCRIPTION:CA U16H
 END:VEVENT
 END:VCALENDAR
