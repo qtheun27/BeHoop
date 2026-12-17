@@ -15,19 +15,24 @@ import { AssistCard, AssistTip } from '../assist/Assist';
 import { campContext } from '../assist/context';
 import './space.css';
 
-export default function VestiaireCamp({ players }: { players: Player[] }) {
+/** part : 'top' = messages, convocations, cotisations, événements ; 'camp' = Hoop Camp et Playbook ; absent = tout */
+export default function VestiaireCamp({ players, part }: { players: Player[]; part?: 'top' | 'camp' }) {
   const s = useSession();
   // Parent d'un de ces joueurs : adulte du club (discussions) ; sinon seulement les annonces
   const adult = !!s.user && players.some((p) => p.parent_uids?.includes(s.user!.uid));
   return (
     <>
-      <InboxLink adult={adult} />
-      <ClubLifeLink />
-      <MyConvocations players={players} />
-      <MyFees players={players} />
-      <MyClubEvents clubs={[...new Set(players.map((p) => String(p.club_id ?? '')).filter(Boolean))]} teams={[...new Set(players.map((p) => String(p.team_id ?? '')).filter(Boolean))]} />
-      {players.map((p) => <CampBlock key={p.id} p={p} parent={!!p.parent_uids.length && !p.account_uid} />)}
-      <a className="next-game" href="#/camp/playbook"><span className="grow"><b>Playbook</b><small>{t('Les systèmes et exercices de ton coach, animés')}</small></span><span className="chev">›</span></a>
+      {part !== 'camp' && <>
+        <InboxLink adult={adult} />
+        <ClubLifeLink />
+        <MyConvocations players={players} />
+        <MyFees players={players} />
+        <MyClubEvents clubs={[...new Set(players.map((p) => String(p.club_id ?? '')).filter(Boolean))]} teams={[...new Set(players.map((p) => String(p.team_id ?? '')).filter(Boolean))]} />
+      </>}
+      {part !== 'top' && <>
+        {players.map((p) => <CampBlock key={p.id} p={p} parent={!!p.parent_uids.length && !p.account_uid} />)}
+        <a className="next-game" href="#/camp/playbook"><span className="grow"><b>Playbook</b><small>{t('Les systèmes et exercices de ton coach, animés')}</small></span><span className="chev">›</span></a>
+      </>}
     </>
   );
 }

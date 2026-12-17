@@ -39,7 +39,7 @@ export function Profile() {
   const teamName = (id: number) => { for (const c of clubs) { const tm = c.teams.find((x) => x.id === id); if (tm) return `${c.short} · ${teamLabel(tm)}`; } return `${t('Équipe')} ${id}`; };
   const p = s.profile;
   return (
-    <Screen title={t('Profil')}>
+    <Screen narrow title={t('Profil')}>
       <div className="group"><div className="row"><label style={{ position: 'relative', cursor: 'pointer' }} aria-label={t('Changer ma photo de profil')}>
         <Avatar name={p.displayName} src={p.avatarUrl} /><span style={{ position: 'absolute', right: -4, bottom: -4, fontSize: 13, background: 'var(--bg2)', borderRadius: 10, padding: '2px 3px', display: 'grid' }}><Ico n="camera" size={13} /></span>
         <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return;
@@ -61,6 +61,7 @@ export function Profile() {
       </div>
       <KidsSection />
 
+      <div className="group-title">{t('Réglages')}</div>
       <div className="group">
         <button className="row" onClick={() => setSheet('posts')}><div className="grow">{t('Mes publications')}</div><span className="chev">›</span></button>
         <button className="row" onClick={() => setSheet('phone')}><div className="grow">{t('Mon téléphone')}<div className="sub">{s.profile?.phone || t('Pour le covoiturage, jamais public')}</div></div><span className="chev">›</span></button>

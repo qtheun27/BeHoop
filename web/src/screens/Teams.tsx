@@ -36,12 +36,13 @@ export function MyTeams({ id }: { id?: number }) {
       action={<a className="btn" href="#/explorer">{t('Trouver mon équipe')}</a>} /></Screen>);
   const name = (tid: number) => { const e = idx.data?.get(tid); return e ? `${e.club.short} · ${teamLabel(e.team)}` : `${t('Équipe')} ${tid}`; };
   return (
-    <Screen title={t('Vestiaire')}>
-      <VestiaireTop />
+    <Screen narrow title={t('Vestiaire')}>
+      <VestiaireTop part="top" />
       {mine.length > 1 && <div className="chips">{mine.map((m) => (
         <button key={m.teamId} className={`chip${current?.teamId === m.teamId ? ' on' : ''}`} onClick={() => setSel(m.teamId)}>{name(m.teamId)}</button>))}</div>}
       {current && (current.status === 'accepted' ? <TeamSpace key={current.teamId} m={current} /> : (
         <Empty ill="hourglass" title={t('Demande envoyée : {name}', { name: name(current.teamId) })} text={t('Un responsable de l\'équipe doit valider ta demande. Tu recevras une notification.')} />))}
+      <VestiaireTop part="camp" />
     </Screen>
   );
 }
@@ -150,13 +151,13 @@ function NextGame({ g, teamId, youth, big, onCar, onLive }: { g: Game; teamId: n
 }
 
 /** Haut du Vestiaire : Hoop Camp de mes joueurs (ma fiche, mes enfants) et, pour les coachs et admins, l'accès à l'Espace Club */
-function VestiaireTop() {
+function VestiaireTop({ part }: { part?: 'top' | 'camp' }) {
   const roles = useClubRoles();
   if (!roles) return null;
   return (
     <>
-      {roles.manage && <SpaceEntry />}
-      {roles.players.length > 0 && <Suspense fallback={null}><VestiaireCamp players={roles.players} /></Suspense>}
+      {roles.manage && part !== 'camp' && <SpaceEntry />}
+      {roles.players.length > 0 && <Suspense fallback={null}><VestiaireCamp players={roles.players} part={part} /></Suspense>}
     </>
   );
 }

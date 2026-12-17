@@ -4,6 +4,7 @@ import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { Screen, Tabs, Disc, Skeleton, ErrorBox, Empty, Sheet, useAsync, MoreList } from '../ui/kit';
 import { CalendarButton } from '../ui/CalendarButton';
+import { FollowStories } from '../ui/Follows';
 import { StandingsTable } from '../ui/Standings';
 import { CompLogo } from '../ui/CompLogo';
 import { CompFollowButton } from './CompPage';
@@ -52,6 +53,7 @@ function CompRow({ c }: { c: Competition }) {
 }
 
 export function Explore() {
+  const s = useSession();
   const { data, error, reload } = useAsync(loadIndex, []);
   const news = useAsync(loadNews, []);
   const comps = useAsync(loadComps, []);
@@ -85,6 +87,7 @@ export function Explore() {
           <MoreList items={compList} step={80} resetKey={`${cat}|${women}|${youth}|${n}`} render={(c) => <CompRow key={c.id} c={c} />} />)}
       </> : <>
       {n && compList.length > 0 && <><div className="group-title"><><Ico n="trophy" />{t('Compétitions')}</></div><div className="group">{compList.slice(0, 5).map((c) => <CompRow key={c.id} c={c} />)}</div></>}
+      {!n && s.user && <FollowStories />}
       <div className="chips">{REGIONS.map((r) => <button key={r.id} className={`chip${reg === r.id ? ' on' : ''}`} onClick={() => setReg(r.id)}>{t(r.label)}</button>)}</div>
       {error && <ErrorBox msg={error} retry={reload} />}
       {n && <div className="group-title">{t('Clubs et équipes')}</div>}
