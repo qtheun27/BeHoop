@@ -55,6 +55,7 @@ async function cloudflare(token: string): Promise<NonNullable<UsageSnapshot['cf'
   if (!r.ok || d?.errors?.length) throw new Error(`Cloudflare ${r.status} ${d?.errors?.map((e: any) => e.message).join(' ; ') ?? ''}`);
   const acc = d?.data?.viewer?.accounts?.[0];
   if (!acc) throw new Error('Cloudflare : compte introuvable pour ce jeton');
+  console.log(`Cloudflare : ${(acc.ops ?? []).length} groupe(s) d'opérations R2, ${(acc.storage ?? []).length} relevé(s) de stockage`);
   let classA = 0, classB = 0;
   for (const g of acc.ops ?? []) { const c = r2OpClass(String(g.dimensions?.actionType ?? '')); if (c === 'A') classA += g.sum.requests; else if (c === 'B') classB += g.sum.requests; }
   const seen = new Set<string>(); let storageBytes: number | null = null;
@@ -131,4 +132,5 @@ if (fresh.length) {
   const sent = uid ? await notifyUsers([uid], { title: t('BeHoop : une limite approche'), body: t(labels.join(' · ')), url: '/app/#/moderation?tab=costs' }, 'admin', null) : 0;
   console.log(`${fresh.length} nouvelle(s) alerte(s), notification ${sent ? 'envoyée' : 'non envoyée (pas d’appareil abonné)'}`);
 }
+if (snap.firestoreError) console.log(`Firestore : ${snap.firestoreError}`);
 console.log(`Relevé enregistré : R2 ${snap.r2 ? 'ok' : '—'}, Cloudflare ${snap.cf ? 'ok' : cfDoc?.token ? 'erreur' : 'pas de jeton'}, Firestore ${snap.firestore ? 'ok' : 'non mesuré'}, ${keys.length} alerte(s) en cours`);
