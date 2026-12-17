@@ -45,20 +45,21 @@ export function LangSwitch({ seg }: { seg?: boolean }) {
  *  - sous-écrans : bouton Retour + titre. Le grand titre en lettres de match suit en dessous.
  */
 /** aside : colonne de droite sur ordinateur (masquée sur téléphone) */
-export function Screen({ title, children, left, right, tabs = true, back, home, hideTitle, aside }: { title: string; children: ReactNode; left?: ReactNode; right?: ReactNode; tabs?: boolean; back?: string; home?: boolean; hideTitle?: boolean; aside?: ReactNode }) {
+export function Screen({ title, children, left, right, tabs = true, back, home, hideTitle, aside, narrow }: { title: string; children: ReactNode; left?: ReactNode; right?: ReactNode; tabs?: boolean; back?: string; home?: boolean; hideTitle?: boolean; aside?: ReactNode; narrow?: boolean }) {
   const s = useSession();
   const wide = useWide();
   if (!wide) aside = undefined;
   useEffect(() => { document.title = `${title} · BeHoop`; }, [title]);
   return (
-    <main className={`screen${tabs ? '' : ' no-tabs'}${aside ? ' has-aside' : ''}`}>
+    <main className={`screen${tabs ? '' : ' no-tabs'}${aside ? ' has-aside' : ''}${narrow ? ' narrow' : ''}`}>
       <div className="col-main">
       <div className="navbar">
         <div className="bar">
           {back ? <button className="back" onClick={() => (history.length > 1 ? history.back() : (location.hash = back))} aria-label={t('Retour')}>‹ {t('Retour')}</button> : left}
           {home || !back ? <a className="brand m-only" href="#/fil" aria-label={t('BeHoop, accueil')}><Logo /></a> : <div className="small-title ellipsis">{title}</div>}
           {right}
-          {!back && <LangSwitch />}
+          {/* Langue : dans l'en-tête pour les visiteurs ; avec un compte, dans Profil → Langue */}
+          {!back && !s.user && <LangSwitch />}
           {/* Profil (et la modération, dans Profil) : avatar en haut à droite ; le reste est dans la barre du bas. */}
           {!back && (s.user ? <a className="top-av m-only" href="#/profil" aria-label={t('Mon profil')}><Avatar name={s.profile?.displayName ?? '?'} src={s.profile?.avatarUrl} /></a>
             : <a className="btn small secondary m-only" href="#/fil" style={{ width: 'auto' }}>‹ {t('Accueil')}</a>)}
