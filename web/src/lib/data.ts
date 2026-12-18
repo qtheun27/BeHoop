@@ -16,6 +16,7 @@ export { ranked } from './standings';
 import { unofficial } from './standings';
 import { isMini } from '../../../shared/mini';
 import { auth } from './firebase';
+import { isDemoClub, demoClubData } from './demoClub';
 
 /** Visiteur sans compte : les scores du mini-basket sont retirés (calendrier seulement), voir shared/mini.ts */
 const guard = (games: Game[]) => (auth.currentUser ? games : games.map((g) => (isMini(g.sn) && g.hs !== null ? { ...g, hs: null, as: null, locked: true } : g)));
@@ -45,6 +46,7 @@ export const loadLanding = () => get<Landing>('landing.json');
 export const clubAlias = async (id: number) => (await loadIndex()).alias?.[id] ?? id;
 /** Matchs d'un club ; scores des résultats rapides inclus (lib/live.ts) */
 export const loadClub = async (id: number) => {
+  if (isDemoClub(id)) return demoClubData();
   const d = await get<{ club: Club; games: Game[] }>(`clubs/${await clubAlias(id)}.json`);
   const { withLive } = await import('./live');
   return { ...d, games: guard((await withLive(d.games)).games) };

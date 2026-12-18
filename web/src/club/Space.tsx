@@ -289,7 +289,7 @@ function Home() {
       {me.role === 'parent' && <ParentHome />}
       {(me.role === 'coach' || me.role === 'club_admin' || me.role === 'super_admin') && <WorkHome />}
       <div className="work-links">
-        {k.club && <a href={`#/club/${k.club.id}`}><Ico n="club" /><span>{t('Le club sur BeHoop')}</span></a>}
+        {k.club && k.club.id > 0 && <a href={`#/club/${k.club.id}`}><Ico n="club" /><span>{t('Le club sur BeHoop')}</span></a>}
       </div>
     </>
   );
