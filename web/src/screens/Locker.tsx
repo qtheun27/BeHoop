@@ -161,16 +161,30 @@ function MyLib() {
   const drafts = useMemo(openDrafts, []);
   const videos = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return D.myVideos(s.user!.uid).catch(() => [] as D.MyVideo[]); }, [s.user?.uid]);
   const posts = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return D.myPosts(s.user!.uid, s.privateTeams); }, [s.user?.uid, s.privateTeams.join()]);
-  const photos = (posts.data ?? []).filter((p) => p.type === 'photo' && !p.hidden).flatMap((p) => ((p.payload.photos ?? []) as { key: string }[]).map((ph) => ({ key: ph.key, post: p.id })));
-  // Passes : mes messages sans photo et mes Moments (extraits tirés d'un montage) ; les photos ont leur onglet
-  const texts = (posts.data ?? []).filter((p) => p.type !== 'photo' && p.type !== 'video' && !p.hidden);
+  // Galerie : toutes mes photos importées — celles de mes Passes et celles de mes montages (copiées dans la galerie du match au rendu)
+  const own = (p: D.Post) => !p.hidden || p.hiddenReason === 'auteur'; // masquée par moi (hors du fil) : reste dans ma bibliothèque
+  const photos: Shot[] = [
+    ...(posts.data ?? []).filter((p) => p.type === 'photo' && own(p)).flatMap((p) => ((p.payload.photos ?? []) as { key: string }[])
+      .map((ph, i) => ({ id: `${p.id}-${i}`, key: ph.key, at: p.createdAt, href: `#/post/${p.id}`, from: 'pass' as const, label: t('Passe') }))),
+    ...(videos.data ?? []).filter((v) => v.status === 'ready').flatMap((v) => {
+      const vis = v.visibility === 'team' ? `team-${v.teamIdPrivate}` : 'public';
+      const name = v.settings?.home && v.settings?.away ? `${v.settings.home.name} – ${v.settings.away.name}` : v.title;
+      return (v.media ?? []).filter((m) => m.kind === 'photo' && !m.excluded && !m.scoreboardOfQuarter)
+        .map((m) => ({ id: `${v.id}-${m.id}`, key: `photos/${vis}/${v.id}/${m.id}.jpg`, at: m.takenAt ?? v.createdAt?.toMillis?.() ?? 0, href: `#/video/${v.id}`, from: 'oop' as const, label: name }));
+    }),
+  ].sort((a, b) => b.at - a.at);
+  const [broken, setBroken] = useState<Set<string>>(() => new Set());
+  const shots = photos.filter((x) => !broken.has(x.id));
+  const [open, setOpen] = useState<number | null>(null);
+  // Passes : toutes mes Passes (avec ou sans photo) et mes Moments (extraits tirés d'un montage), même retirés du fil
+  const texts = (posts.data ?? []).filter((p) => p.type !== 'video' && own(p));
   const nVid = drafts.length + (videos.data ?? []).length;
   const loading = !videos.data || (!posts.data && !posts.error);
   const [kind, setKind] = useState<'vid' | 'photo' | 'text' | null>(() => store.get<'vid' | 'photo' | 'text' | null>('behoop.vestiaire.cree', null));
   const pick = (k: 'vid' | 'photo' | 'text') => { setKind(k); store.set('behoop.vestiaire.cree', k); };
   // Par défaut : la première sorte qui a du contenu
-  const shown = kind ?? (nVid ? 'vid' : photos.length ? 'photo' : texts.length ? 'text' : 'vid');
-  const kinds: ['vid' | 'photo' | 'text', string, number, 'video' | 'image' | 'pass'][] = [['vid', t('Vidéos'), nVid, 'video'], ['photo', t('Photos'), photos.length, 'image'], ['text', t('Passes'), texts.length, 'pass']];
+  const shown = kind ?? (nVid ? 'vid' : shots.length ? 'photo' : texts.length ? 'text' : 'vid');
+  const kinds: ['vid' | 'photo' | 'text', string, number, 'video' | 'image' | 'pass'][] = [['vid', t('Vidéos'), nVid, 'video'], ['photo', t('Photos'), shots.length, 'image'], ['text', t('Passes'), texts.length, 'pass']];
   return (
     <>
       <div className="lib-actions">
@@ -190,14 +204,48 @@ function MyLib() {
           {(videos.data ?? []).map((v) => <Reel key={v.id} href={v.status === 'ready' ? `#/video/${v.id}` : `#/montage/${v.id}`} st={v.settings} v={v} title={v.title} />)}
         </div>)
         : <Empty ill="sparkles" title={t('Pas encore de montage')} text={t('Ton premier Alley-oop (montage de match) apparaîtra ici.')} action={<a className="btn" href="#/montage/new">{t('Alley-oop')}</a>} />)
-      : shown === 'photo' ? (photos.length
-        ? <MoreList items={photos} step={24} className="grid3 lib-grid" render={(ph, i) => (
-            <a key={i} className="thumb" href={`#/post/${ph.post}`} style={{ backgroundImage: `url(${mediaUrl(ph.key)})` }} aria-label={t('Voir la photo')} />)} />
-        : <Empty ill="sparkles" title={t('Pas encore de photo')} text={t('Les photos de tes Passes apparaîtront ici.')} action={<a className="btn" href="#/publier?photo=1">{t('Passe')}</a>} />)
+      : shown === 'photo' ? (shots.length
+        ? <MoreList items={shots} step={24} className="grid3 lib-grid" render={(ph, i) => (
+            <button key={ph.id} type="button" className="thumb lib-shot" onClick={() => setOpen(i)} aria-label={t('Voir la photo')}>
+              <img src={mediaUrl(ph.key)} alt="" loading="lazy" onError={() => setBroken((b) => new Set(b).add(ph.id))} />
+              <span className={`lib-from ${ph.from}`} aria-hidden><Ico n={ph.from === 'pass' ? 'pass' : 'alleyoop'} /></span>
+            </button>)} />
+        : <Empty ill="sparkles" title={t('Pas encore de photo')} text={t('Les photos de tes Passes et de tes montages apparaîtront ici.')} action={<a className="btn" href="#/publier?photo=1">{t('Passe')}</a>} />)
       : (texts.length
-        ? <MoreList items={texts} step={10} className="" render={(p) => <PostCard key={p.id} post={p} />} />
-        : <Empty ill="sparkles" title={t('Pas encore de Passe')} text={t('Tes messages et tes Moments apparaîtront ici.')} action={<a className="btn" href="#/publier">{t('Passe')}</a>} />)}
+        ? <MoreList items={texts} step={10} className="" render={(p) => <div key={p.id}>{p.hidden && <span className="lib-off-tag"><Ico n="eyeOff" />{t('Retiré du fil : visible seulement ici')}</span>}<PostCard post={p} /></div>} />
+        : <Empty ill="sparkles" title={t('Pas encore de Passe')} text={t('Tes Passes et tes Moments apparaîtront ici.')} action={<a className="btn" href="#/publier">{t('Passe')}</a>} />)}
+      {open !== null && shots[open] && <PhotoView shots={shots} i={open} go={setOpen} />}
     </>
+  );
+}
+
+type Shot = { id: string; key: string; at: number; href: string; from: 'pass' | 'oop'; label: string };
+
+/** Visionneuse plein écran de la galerie : précédente / suivante (flèches, clavier, glisser), lien vers la Passe ou le match */
+function PhotoView({ shots, i, go }: { shots: Shot[]; i: number; go: (i: number | null) => void }) {
+  const ph = shots[i];
+  const x0 = useRef<number | null>(null);
+  const prev = () => i > 0 && go(i - 1), next = () => i < shots.length - 1 && go(i + 1);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') go(null); else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next(); };
+    addEventListener('keydown', k); document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', k); document.body.style.overflow = ''; };
+  });
+  const when = ph.at ? new Date(ph.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  return (
+    <div className="pv" role="dialog" aria-modal="true" aria-label={t('Photos')}
+      onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => { if (x0.current === null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (d > 50) prev(); else if (d < -50) next(); }}>
+      <button type="button" className="pv-close" onClick={() => go(null)} aria-label={t('Fermer')}><Ico n="close" /></button>
+      <img key={ph.id} src={mediaUrl(ph.key)} alt="" />
+      {i > 0 && <button type="button" className="pv-nav l" onClick={prev} aria-label={t('Précédente')}><Ico n="chevLeft" /></button>}
+      {i < shots.length - 1 && <button type="button" className="pv-nav r" onClick={next} aria-label={t('Suivante')}><Ico n="chevRight" /></button>}
+      <div className="pv-bar">
+        <span className={`lib-from ${ph.from}`} aria-hidden><Ico n={ph.from === 'pass' ? 'pass' : 'alleyoop'} /></span>
+        <span className="pv-txt"><b className="ellipsis">{ph.label}</b><small>{[when, `${i + 1} / ${shots.length}`].filter(Boolean).join(' · ')}</small></span>
+        <a className="btn small" href={ph.href} onClick={() => go(null)}>{ph.from === 'pass' ? t('Voir la Passe') : t('Voir le match')}</a>
+      </div>
+    </div>
   );
 }
 

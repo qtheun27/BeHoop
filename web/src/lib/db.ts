@@ -80,7 +80,8 @@ export const setMuted = (uid: string, clubId: number, muted: number[]) => update
 const membersCol = (teamId: number) => collection(db, 'teamMembers', String(teamId), 'members');
 /** Mes vidéos de match (en cours de montage ou prêtes), les plus récentes d'abord */
 /** Mes montages (Alley-oop) : de quoi les reconnaître d'un coup d'œil (affiche, équipes, score, version) */
-export interface MyVideo { id: string; title: string; status: string; createdAt?: { toMillis: () => number }; version?: number; visibility?: string;
+export interface MyVideo { id: string; title: string; status: string; createdAt?: { toMillis: () => number }; version?: number; visibility?: string; teamIdPrivate?: number | null;
+  media?: { id: string; kind: string; takenAt?: number; excluded?: boolean; scoreboardOfQuarter?: number | null }[];
   hls?: { posterKey?: string; duration?: number }; settings?: { home?: { name: string; logo?: string; color?: string }; away?: { name: string; logo?: string; color?: string }; date?: string; scores?: ([number, number] | { home: number; away: number })[]; competition?: string } }
 export async function myVideos(uid: string): Promise<MyVideo[]> {
   const s = await getDocs(query(collection(db, 'matchVideos'), where('authorUid', '==', uid)));
