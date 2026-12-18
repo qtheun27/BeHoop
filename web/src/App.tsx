@@ -60,6 +60,9 @@ export function App() {
   const [page, a, b] = useRoute();
   // « Jouer » : le ballon ouvre les actions rapides (fermées à chaque changement de page)
   const [play, setPlay] = useState(false);
+  // Après une première fermeture, le bouton joue l'animation inverse (le ballon ressort du panier) au lieu de l'arrivée
+  const [playBack, setPlayBack] = useState(false);
+  useEffect(() => { if (play) setPlayBack(true); }, [play]);
   useEffect(() => setPlay(false), [page, a]);
   useEffect(() => { if (s.ready) hideSplash(); }, [s.ready]);
   // Sans compte, une page réservée (lien direct) : retour à l'accueil, et on y reviendra après la connexion
@@ -140,7 +143,7 @@ export function App() {
           <button className="tab-login" onClick={() => s.requireAuth()}><Ico n="user" /><span>{tr('Connexion')}</span></button>
         </>}
         {s.user && TABS.filter((t) => !(s.isChild && t.id === 'jouer')).map((t) => t.id === 'jouer' ? (
-          <button key={t.id} className="tab-ball" aria-expanded={play} aria-haspopup="dialog" onClick={() => { haptic(10); setPlay(!play); }}>
+          <button key={t.id} className="tab-ball" data-back={playBack || undefined} aria-expanded={play} aria-haspopup="dialog" onClick={() => { haptic(10); if (play) dispatchEvent(new Event('behoop:play-close')); else setPlay(true); }}>
             {t.icon}<span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>{tr('Jouer')}</span>
           </button>) : (
           <a key={t.id} href={`#/${t.id}`} onClick={toTopIfHere(t.id)} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined}>
