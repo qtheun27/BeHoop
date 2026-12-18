@@ -1065,3 +1065,45 @@ a.venue-link, .card a.venue-link { display: block; font-size: 14px; margin-top: 
 .lib-count { min-width: 20px; padding: 0 6px; border-radius: 99px; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; background: color-mix(in srgb, currentColor 14%, transparent); }
 
 .lib-more { width: 100%; margin: 4px 0 20px; }
+/* Best-of : bouton dans Mes créations, choix des Moments (vignettes verticales numérotées), récapitulatif */
+.bo-cta { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 14px; border-radius: 18px; color: #fff; text-decoration: none;
+  background: linear-gradient(120deg, #0a0c12 0%, #1c2233 55%, #8a1e36 100%); box-shadow: var(--card-shadow); }
+.bo-cta .grow { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.bo-cta b { font-family: Oswald, sans-serif; text-transform: uppercase; letter-spacing: .05em; font-size: 17px; }
+.bo-cta small { opacity: .75; font-size: 13px; }
+.bo-cta-ic, .bo-hero-ic { width: 42px; height: 42px; flex: none; border-radius: 13px; display: grid; place-items: center; color: #fff; background: var(--accent-grad); }
+.bo-cta-ic .ico, .bo-hero-ic .ico { width: 22px; height: 22px; }
+.bo-hero { display: flex; gap: 12px; align-items: flex-start; padding: 14px; margin: 0 0 16px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--glass-border); box-shadow: var(--card-shadow); }
+.bo-hero b { font-family: Oswald, sans-serif; text-transform: uppercase; letter-spacing: .04em; font-size: 17px; }
+.bo-hero p { margin: 2px 0 0; color: var(--text2); font-size: 14px; }
+.bo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .bo-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.bo-pick { display: grid; gap: 4px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.bo-pick:disabled { opacity: .4; cursor: default; }
+.bo-pic { position: relative; display: block; aspect-ratio: 9/16; border-radius: 14px; overflow: hidden; background: #0a0c12 center/cover; box-shadow: 0 6px 16px rgba(10,20,40,.18); transition: transform .15s; }
+.bo-pick:active .bo-pic { transform: scale(.96); }
+.bo-pick.on .bo-pic { outline: 3px solid var(--accent); outline-offset: -3px; }
+.bo-num { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 14px Oswald, sans-serif;
+  border: 2px solid rgba(255,255,255,.9); background: rgba(0,0,0,.3); color: #fff; }
+.bo-pick.on .bo-num { background: var(--accent); border-color: var(--accent); }
+.bo-lock { position: absolute; top: 8px; left: 8px; color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.bo-lock .ico { width: 14px; height: 14px; }
+.bo-dur { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(0,0,0,.6); }
+.bo-ti { font-size: 13px; font-weight: 600; }
+.bo-row .bo-idx, .bo-idx { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 700 14px Oswald, sans-serif; color: #fff; background: var(--accent); }
+.bo-row .icon-btn:disabled { opacity: .3; }
+.bo-sum { display: grid; gap: 6px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--bg2); border: 1px solid var(--glass-border); }
+.bo-sum > div:first-child { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.bo-sum.bad > div:first-child b { color: #d64545; }
+.bo-vis { display: flex; align-items: flex-start; gap: 6px; font-size: 13.5px; color: var(--text2); }
+.bo-vis .ico { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.bo-vis.private { color: #b7791f; }
+.bo-warn { color: #d64545; font-size: 13.5px; font-weight: 600; }
+.bo-meta { margin-top: 12px; text-align: center; }
+.bo-kicker { display: inline-flex; align-items: center; gap: 6px; font: 700 13px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.bo-meta p { margin: 8px 0 0; }
+.bo-card .mv-pic { background-position: center 30%; }
+.bo-row { gap: 6px; }
+.bo-row .grow { min-width: 0; }
+.bo-row .icon-btn { width: 34px; height: 34px; min-width: 0; padding: 0; flex: none; }
+.bo-row .icon-btn .ico { width: 18px; height: 18px; }

@@ -277,7 +277,7 @@ function YtPublish({ id, mv, youth, parentsOk, desc, moment }: { id: string; mv:
   </>);
 }
 
-interface MatchVideo { inFeed?: boolean; teamIdPrivate?: number | null; youtube?: { status: 'queued' | 'preparing' | 'uploading' | 'done' | 'error'; progress?: number; url?: string; error?: string; at?: number }; settings?: StoredSettings; title: string; status: string; visibility: 'public' | 'team'; teamIds: number[]; authorUid: string; version: number; mp4Status?: 'queued' | 'running' | 'ready' | 'error'; mp4Status1080?: 'queued' | 'running' | 'ready' | 'error'; mp4StatusSince?: number; mp4Status1080Since?: number; affichesStatus?: 'queued' | 'running' | 'ready' | 'error';
+interface MatchVideo { inFeed?: boolean; /** Les autres membres peuvent créer leurs Moments (oui si absent) */ momentsOpen?: boolean; teamIdPrivate?: number | null; youtube?: { status: 'queued' | 'preparing' | 'uploading' | 'done' | 'error'; progress?: number; url?: string; error?: string; at?: number }; settings?: StoredSettings; title: string; status: string; visibility: 'public' | 'team'; teamIds: number[]; authorUid: string; version: number; mp4Status?: 'queued' | 'running' | 'ready' | 'error'; mp4Status1080?: 'queued' | 'running' | 'ready' | 'error'; mp4StatusSince?: number; mp4Status1080Since?: number; affichesStatus?: 'queued' | 'running' | 'ready' | 'error';
   hls?: { masterKey: string; chapters: Chapter[]; duration: number; posterKey: string; mp4Key?: string; mp4Key1080?: string; affiches?: string[] }; voteUntil?: { toMillis: () => number };
   highlights?: Highlight[]; highlightsAt?: number }
 interface Moment { id: string; start: number; end: number; status: string; inFeed?: boolean; r2Key?: string; authorUid?: string; youtube?: MatchVideo['youtube']; title?: string; text?: string; posterKey?: string; duration?: number; clips?: { start: number; end: number }[]; music?: { title: string; artist: string; license: string; url: string } }
@@ -392,6 +392,7 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
   const [fix, setFix] = useState(false);
   const [ren, setRen] = useState(false);
   const author = !!s.user && mv.authorUid === s.user.uid;
+  const [momentsOpen, setMomentsOpen] = useState(mv.momentsOpen !== false);
   // YouTube et téléchargement : réservés à l'auteur du montage
   const canPublish = { data: !!s.user && mv.authorUid === s.user.uid };
   return (
@@ -437,13 +438,15 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
         <button key={c.title} className="row" onClick={() => { seek(c.start); ref.current!.play(); }}>
           <div className="grow" style={{ fontWeight: time >= c.start && time < c.end ? 700 : 400 }}>{t(c.title)}</div><span className="muted">{fmt(c.start)}</span></button>))}</div>
       <div className="hstack">
-        {!s.isChild && <button className="btn secondary" onClick={() => { const go = () => { ref.current?.pause(); setClip(true);
+        {!s.isChild && (author || s.isAdmin || momentsOpen) && <button className="btn secondary" onClick={() => { const go = () => { ref.current?.pause(); setClip(true);
           // La vidéo juste sous l'en-tête : vidéo et réglages du Moment tiennent ensemble à l'écran
           const top = box.current!.getBoundingClientRect().top + scrollY - (document.querySelector('.navbar')?.getBoundingClientRect().height ?? 0) - 8;
           scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }; if (s.requireAuth(go)) go(); }}><><Ico n="bolt" />{t('Créer un Moment')}</></button>}
         <button className="btn secondary" onClick={() => shareLink(mv.title, shareUrl(id, youth ? team : undefined), s.toast)}><Ico n="external" />{t('Partager le lien')}</button>
         {!youth && author && <PubDownload id={id} mv={mv} />}
       </div>
+      {!s.isChild && !author && !s.isAdmin && !momentsOpen && <p className="muted" style={{ marginTop: 10, fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('L’auteur de cette vidéo a désactivé la création de Moments.')}</p>}
+      {author && <MomentsOpen id={id} open={momentsOpen} youth={youth} onChange={setMomentsOpen} />}
       {mv.settings && (mv.authorUid === s.user?.uid || s.isAdmin) && <button className="btn ghost mt" onClick={() => setFix(true)}><Ico n="scoreboard" />{t('Corriger le score')}</button>}
       {(mv.authorUid === s.user?.uid || s.isAdmin) && <div className="hstack mt" style={{ gap: 8 }}>
         <button className="btn ghost small" onClick={() => setRen(true)}>{t('Renommer')}</button>
@@ -877,10 +880,10 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
   );
 }
 
-interface Track { id: string; title: string; artist: string; duration: number; audio: string; image: string | null; license: string; url: string }
+export interface Track { id: string; title: string; artist: string; duration: number; audio: string; image: string | null; license: string; url: string }
 const MOODS: [string, string][] = [['energie', 'Énergique'], ['hiphop', 'Hip-hop'], ['electro', 'Électro'], ['rock', 'Rock'], ['epique', 'Épique'], ['chill', 'Chill']];
 /** Onglet « Son » : catalogue de musique libre (mis à jour tout seul chaque semaine), écoute, point de départ dans le morceau */
-function MusicTab({ music, setMusic, audio, total, stopPreview }: { music: { tr: Track; start: number } | null; setMusic: (m: { tr: Track; start: number } | null) => void;
+export function MusicTab({ music, setMusic, audio, total, stopPreview }: { music: { tr: Track; start: number } | null; setMusic: (m: { tr: Track; start: number } | null) => void;
   audio: () => HTMLAudioElement; total: number; stopPreview: () => void }) {
   const s = useSession();
   const [mood, setMood] = useState('energie');
@@ -970,6 +973,21 @@ function MomentProgress({ vid, mid, onGone }: { vid: string; mid: string; onGone
   return <div className="banner mt"><Ico n="bolt" /><div style={{ flex: 1 }}><b>{t('Moment en préparation : {n} %', { n: pc })}</b>
     <div className="muted" style={{ fontSize: 13 }}>{m.status === 'queued' ? t('En attente du serveur…') : t(m.step ?? 'Préparation')} · {t('tu peux fermer l’appli')}</div>
     <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${pc}%` }} /></div></div></div>;
+}
+
+/** Interrupteur de l'auteur : les autres membres peuvent-ils créer leurs propres Moments à partir de ce montage ? */
+function MomentsOpen({ id, open, youth, onChange }: { id: string; open: boolean; youth: boolean; onChange: (v: boolean) => void }) {
+  const s = useSession(); const [busy, setBusy] = useState(false);
+  const set = async (v: boolean) => { setBusy(true); onChange(v);
+    try { await api('/video/moments-open', { matchVideoId: id, open: v }); s.toast(v ? t('Les autres peuvent créer leurs Moments') : t('Toi seul peux créer des Moments')); }
+    catch { onChange(!v); s.toast(t('Action impossible. Réessaie.')); } finally { setBusy(false); } };
+  return (
+    <div className="group mt"><label className="row">
+      <div className="grow"><b>{youth ? t('Les membres de l’équipe peuvent créer leurs Moments') : t('Les autres peuvent créer leurs Moments')}</b>
+        <div className="sub">{t('Chacun crée ses propres extraits à partir de ton montage. Les Moments déjà créés restent en ligne.')}</div></div>
+      <input type="checkbox" className="switch" checked={open} disabled={busy} onChange={(e) => set(e.target.checked)} />
+    </label></div>
+  );
 }
 
 /** Dans le fil BeHoop ou pas (modifiable à tout moment par l'auteur) */

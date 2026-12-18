@@ -1065,6 +1065,14 @@ service cloud.firestore {
         allow create: if active() && uid() == userId;
       }
     }
+    // Best-of (2 à 10 Moments de l'auteur enchaînés) : écrit par le serveur seulement. Lisible par l'auteur, par tous
+    // s'il ne contient que des Moments publics, par les membres de l'équipe s'il vient d'une seule Équipe 🔒 ; jamais
+    // par d'autres s'il mélange plusieurs Équipes 🔒 (visibilité « private »).
+    match /bestofs/{id} {
+      allow read: if signedIn() && (resource.data.authorUid == uid() || isAdmin() || resource.data.visibility == 'public'
+                    || (resource.data.visibility == 'team' && isMember(resource.data.teamIdPrivate)));
+      allow write: if false;
+    }
     match /momentVotes/{matchVideoId}/votes/{userId} {
       allow read: if signedIn();
       // un vote par compte et par match, pendant 48 h après la publication des Moments

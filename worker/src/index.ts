@@ -14,6 +14,7 @@ import { AI_MODELS, AI_USES, aiModel, aiCallCost, type AiUse } from '../../share
 import { N } from '../../shared/notifText';
 import { LIB_V, libEntry, thumbKey, type LibEntry } from '../../shared/library';
 import { libraryPatch } from './library';
+import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility } from '../../shared/bestof';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
@@ -409,12 +410,20 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     { const p = await fs.get<any>(`posts/moment-${mid}`).catch(() => null); if (p) await dropPost(`moment-${mid}`, p); }
     await fs.delete(`moments/${mid}`);
   };
+  /** Best-of supprimé : sa vidéo, son affiche, sa publication */
+  const dropBestof = async (bid: string, b: any) => {
+    await env.BUCKET.delete([b.r2Key, b.posterKey].filter((k) => typeof k === 'string' && k)).catch(() => {});
+    { const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null); if (p) await dropPost(`bestof-${bid}`, p); }
+    await fs.delete(`bestofs/${bid}`);
+  };
   /** Vidéo de match supprimée : fiche marquée supprimée, publication, Moments, fichiers et carte de partage effacés */
   const dropVideo = async (id: string, v: any) => {
     // Le document reste (statut « supprimé », pour que l'appli l'ignore) mais sans la liste des fichiers envoyés
     await fs.set(`matchVideos/${id}`, { status: 'deleted', hls: null, highlights: null, media: [] });
     { const p = await fs.get<any>(`posts/video-${id}`).catch(() => null); if (p) await dropPost(`video-${id}`, p); }
     for (const m of await fs.query('moments', [['matchVideoId', 'EQUAL', id]]).catch(() => [] as any[])) await dropMoment(String(m._path).split('/').pop()!, m);
+    // Best-of qui reprennent des Moments de ce match : effacés aussi (les images du match ne doivent plus circuler)
+    for (const b of await fs.query('bestofs', [['matchVideoIds', 'ARRAY_CONTAINS', id]]).catch(() => [] as any[])) await dropBestof(String(b._path).split('/').pop()!, b);
     // Tous ses fichiers : vidéo, affiches, photos de la galerie du match, fichiers envoyés (rushes)
     const vis = v.visibility === 'team' ? `team-${v.teamIdPrivate}` : 'public';
     for (const prefix of [`videos/${vis}/${id}/`, `photos/${vis}/${id}/`, `rushes/${id}/`])
@@ -769,6 +778,87 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (!busy) { await fs.set(`matchVideos/${id}`, { [st]: 'queued', [`${st}Since`]: Date.now() }); await dispatch(env, 'mp4.yml', { matchVideoId: id, quality: q }); }
     return json({ ok: true, ready: false });
   }
+  // ----- Interrupteur de l'auteur d'une vidéo : les autres membres peuvent-ils créer leurs Moments ? (oui par défaut)
+  if (path === '/video/moments-open') {
+    const vid = String(body.matchVideoId ?? '');
+    const v = /^[a-z0-9]{8,32}$/.test(vid) ? await fs.get<any>(`matchVideos/${vid}`) : null;
+    if (!v) return fail('Vidéo introuvable', 404);
+    if (v.authorUid !== user.uid && !isAdmin) throw new Error('FORBIDDEN');
+    await fs.set(`matchVideos/${vid}`, { momentsOpen: body.open !== false } as any);
+    return json({ ok: true, open: body.open !== false });
+  }
+
+  // ----- Best-of : 2 à 10 de ses Moments enchaînés en une vidéo (3 min au plus), rendu par ops/render/bestof.ts
+  if (path === '/bestof') {
+    const ids: string[] = [...new Set<string>((Array.isArray(body.momentIds) ? body.momentIds : []).map(String))].filter((x) => /^[a-f0-9]{16}$/.test(x));
+    if (ids.length < BESTOF_MIN || ids.length > BESTOF_MAX) return fail(`Choisis entre ${BESTOF_MIN} et ${BESTOF_MAX} Moments`);
+    if ((await fs.query('bestofs', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])).some((b) => ['queued', 'running'].includes(b.status)))
+      return fail('Un best-of est déjà en préparation, patiente un instant');
+    const src: any[] = [];
+    for (const mid of ids) {
+      const m = await fs.get<any>(`moments/${mid}`);
+      if (!m || m.authorUid !== user.uid) throw new Error('FORBIDDEN'); // seulement ses propres Moments
+      if (m.status !== 'ready' || !m.r2Key) return fail('Un des Moments n’est pas encore prêt');
+      const v = await fs.get<any>(`matchVideos/${m.matchVideoId}`);
+      if (!v || v.status !== 'ready') return fail('Un des Moments vient d’une vidéo supprimée');
+      src.push({ id: mid, m, v });
+    }
+    // Durée : chaque Moment sans sa carte de fin, puis une seule carte de fin pour le best-of
+    const total = src.reduce((a, x) => a + Math.max(1, Number(x.m.duration ?? 0) - (x.m.endCard !== false ? 2.5 : 0)), 0) + 2.5;
+    if (total > BESTOF_SECONDS + 0.5) return fail('3 minutes au maximum au total');
+    const vis = bestofVisibility(src.map((x) => ({ visibility: x.m.visibility, teamIdPrivate: x.m.teamIdPrivate ?? null })));
+    let music: any = null;
+    if (body.music?.id) {
+      const c = await fs.get<any>('config/jamendo');
+      const r = c?.clientId ? await jamendo(c.clientId, { id: String(body.music.id).replace(/\D/g, '').slice(0, 12) }) : null;
+      const tr = r?.ok ? r.tracks[0] : null;
+      if (!tr) return fail('Morceau indisponible, choisis-en un autre');
+      music = { ...tr, start: Math.round(Math.min(Math.max(0, tr.duration - total), Math.max(0, Number(body.music.start) || 0)) * 10) / 10 };
+    }
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    const teamIds = vis.visibility === 'team' ? [vis.teamIdPrivate] : [...new Set(src.flatMap((x) => (x.v.teamIds ?? []).map(Number)).filter(Boolean))];
+    await fs.set(`bestofs/${id}`, { authorUid: user.uid, authorName: profile?.displayName ?? '', momentIds: ids,
+      items: src.map((x) => ({ momentId: x.id, matchVideoId: String(x.m.matchVideoId), title: String(x.m.title || x.v.title || 'Moment').slice(0, 80) })), matchVideoIds: [...new Set(src.map((x) => String(x.m.matchVideoId)))],
+      teamIds, ...vis, music, inFeed: body.inFeed !== false, duration: Math.round(total * 10) / 10,
+      title: String(body.title ?? '').trim().slice(0, 80), text: String(body.text ?? '').trim().slice(0, 500), status: 'queued', progress: 0, step: 'En attente', createdAt: new Date() } as any, false);
+    await dispatch(env, 'bestof.yml', { bestofId: id });
+    return json({ id, visibility: vis.visibility });
+  }
+  // Ses Moments prêts (choix des Moments d'un best-of) : durée sans la carte de fin, visibilité, titre
+  if (path === '/bestof/sources') {
+    const titles = new Map<string, string>();
+    const out: any[] = [];
+    for (const m of await fs.query('moments', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])) {
+      if (m.status !== 'ready' || !m.r2Key) continue;
+      const vid = String(m.matchVideoId);
+      // Vidéo du match supprimée ou pas prête : Moment non proposé (le serveur le refuserait)
+      if (!titles.has(vid)) { const v = await fs.get<any>(`matchVideos/${vid}`).catch(() => null); titles.set(vid, v?.status === 'ready' ? String(v.title || 'Match') : null as any); }
+      const v = titles.get(vid); if (v == null) continue;
+      out.push({ id: String(m._path).split('/').pop(), matchVideoId: vid, title: m.title || v || 'Moment', posterKey: m.posterKey ?? null,
+        net: Math.max(1, Number(m.duration ?? 0) - (m.endCard !== false ? 2.5 : 0)), visibility: m.visibility, teamIdPrivate: m.teamIdPrivate ?? null,
+        at: Number(m.readyAt ?? m.createdAt ?? 0) || 0 });
+    }
+    return json(out.sort((a, b) => b.at - a.at));
+  }
+  if (path === '/bestof/update' || path === '/bestof/delete') {
+    const bid = String(body.bestofId ?? '');
+    const b = /^[a-f0-9]{16}$/.test(bid) ? await fs.get<any>(`bestofs/${bid}`) : null;
+    if (!b) return fail('Best-of introuvable', 404);
+    if (b.authorUid !== user.uid && !isAdmin) throw new Error('FORBIDDEN');
+    if (path === '/bestof/delete') { await dropBestof(bid, b); return json({ ok: true }); }
+    const ch: Record<string, unknown> = {};
+    if (typeof body.title === 'string') ch.title = body.title.trim().slice(0, 80);
+    if (typeof body.text === 'string') ch.text = body.text.trim().slice(0, 500);
+    await fs.set(`bestofs/${bid}`, ch as any);
+    if ('title' in ch || 'text' in ch) await patchPost(`bestof-${bid}`, { ...('title' in ch ? { title: ch.title || 'Best-of' } : {}), ...('text' in ch ? { text: ch.text || null } : {}) });
+    if (typeof body.inFeed === 'boolean') {
+      const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null);
+      await fs.set(`bestofs/${bid}`, { inFeed: body.inFeed } as any);
+      if (p && (!p.hidden || p.hiddenReason === 'auteur')) await fs.set(`posts/bestof-${bid}`, body.inFeed ? { hidden: false, hiddenReason: null } : { hidden: true, hiddenReason: 'auteur', hiddenBy: user.uid } as any);
+    }
+    return json({ ok: true });
+  }
+
   if (path === '/moments') {
     const v = await fs.get<any>(`matchVideos/${body.matchVideoId}`);
     if (!v || v.status !== 'ready') return fail('Vidéo indisponible', 404);
@@ -809,6 +899,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     // Modification d'un Moment existant (auteur) : même identifiant, nouvelle version de la vidéo (rev → nouveau fichier, pas d'ancien en cache)
     const edit = typeof body.momentId === 'string' && /^[a-f0-9]{16}$/.test(body.momentId) ? await ownMoment(body.momentId) : null;
     if (edit && edit.matchVideoId !== body.matchVideoId) return fail('Moment d’une autre vidéo');
+    // L'auteur de la vidéo a fermé la création de Moments aux autres membres (ses propres Moments restent modifiables)
+    if (!edit && v.momentsOpen === false && v.authorUid !== user.uid && !isAdmin) return fail('L’auteur de la vidéo a désactivé la création de Moments', 403);
     if (edit && ['queued', 'running'].includes(edit.status)) return fail('Ce Moment est déjà en préparation, patiente un instant');
     const id = edit ? String(body.momentId) : crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     const scoreMode = ['final', 'live', 'none'].includes(body.scoreMode) ? body.scoreMode : 'final';
@@ -1154,6 +1246,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       await dropVideo(vid, v); await fs.delete(v._path); await fs.delete(`renderJobs/${vid}`).catch(() => {});
     }
     for (const m of await fs.query('moments', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])) await dropMoment(String(m._path).split('/').pop()!, m);
+    for (const b of await fs.query('bestofs', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])) await dropBestof(String(b._path).split('/').pop()!, b);
     // Espace Club : sa fiche joueur et son Hoop Camp ; ses enfants sans autre parent ni compte (fiche + Hoop Camp) ;
     // sinon il est seulement retiré des parents de la fiche. Son rôle dans le club est effacé.
     const dropCamp = async (pid: string) => {
