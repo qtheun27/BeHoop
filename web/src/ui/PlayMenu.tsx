@@ -71,15 +71,24 @@ export function PlayMenu({ onClose, side }: { onClose: () => void; side?: boolea
 
 /** Le bouton « Jouer » : un ballon dans son anneau (dégradé de l'appli). Les coutures, d'épaisseur égale, sont courbées en
  *  perspective (ballon légèrement de biais et incliné) : le mouvement vient du dessin, sans rien ajouter autour. Ouvert : l'anneau s'aplatit et devient le cercle du panier,
- *  le ballon passe dedans, le filet apparaît ; les actions sortent ensuite du cercle. Fermé : l'inverse.
+ *  le panneau se dessine derrière, le ballon passe dedans, le filet apparaît ; les actions sortent ensuite du cercle.
+ *  Fermé : l'inverse. Tout est tracé au dégradé de l'appli, le filet dans sa couleur.
  *  Couleurs : celles de l'appli (clair : dégradé et coutures blanches ; sombre : ballon nuit et coutures de la couleur). */
 const SEAMS = 'M1 18.4 Q20 24.4 39 18.4 M20.8 1 Q18.2 20 20.8 39 M6.6 5 C13.8 11.6 13.8 28.4 6.6 35 M33.4 5 C25.6 11.6 25.6 28.4 33.4 35';
-const NET = 'M1.0 0.0 L11.8 20.5 M4.9 3.7 L9.0 18.0 M4.9 3.7 L19.5 22.3 M15.5 6.5 L11.8 20.5 M15.5 6.5 L30.0 23.0 M30.0 7.5 L19.5 22.3 M30.0 7.5 L40.5 22.3 M44.5 6.5 L30.0 23.0 M44.5 6.5 L48.2 20.5 M55.1 3.7 L40.5 22.3 M55.1 3.7 L51.0 18.0 M59.0 0.0 L48.2 20.5 M9.0 18.0 L17.0 30.8 M11.8 20.5 L15.0 29.0 M11.8 20.5 L22.5 32.0 M19.5 22.3 L17.0 30.8 M19.5 22.3 L30.0 32.5 M30.0 23.0 L22.5 32.0 M30.0 23.0 L37.5 32.0 M40.5 22.3 L30.0 32.5 M40.5 22.3 L43.0 30.8 M48.2 20.5 L37.5 32.0 M48.2 20.5 L45.0 29.0 M51.0 18.0 L43.0 30.8 M1.0 0.0 L9.0 18.0 L15.0 29.0 M59.0 0.0 L51.0 18.0 L45.0 29.0';
+const NET = 'M16.0 80.0 L31.4 103.8 M21.9 83.7 L27.0 101.0 M21.9 83.7 L43.5 105.8 M38.0 86.3 L31.4 103.8 M38.0 86.3 L60.0 106.5 M60.0 87.3 L43.5 105.8 M60.0 87.3 L76.5 105.8 M82.0 86.3 L60.0 106.5 M82.0 86.3 L88.6 103.8 M98.1 83.7 L76.5 105.8 M98.1 83.7 L93.0 101.0 M104.0 80.0 L88.6 103.8 M27.0 101.0 L40.1 122.9 M31.4 103.8 L37.0 121.0 M31.4 103.8 L48.5 124.3 M43.5 105.8 L40.1 122.9 M43.5 105.8 L60.0 124.8 M60.0 106.5 L48.5 124.3 M60.0 106.5 L71.5 124.3 M76.5 105.8 L60.0 124.8 M76.5 105.8 L79.9 122.9 M88.6 103.8 L71.5 124.3 M88.6 103.8 L83.0 121.0 M93.0 101.0 L79.9 122.9 M16.0 80.0 L27.0 101.0 L37.0 121.0 M104.0 80.0 L93.0 101.0 L83.0 121.0';
 export function HoopBall({ on }: { on?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
     <span className={`hb${on ? ' on' : ''}`} aria-hidden>
-      <span className="hb-rim back" />
+      {/* Arrière : le panneau (apparaît à l'ouverture) et la moitié arrière de l'anneau, derrière le ballon */}
+      <svg className="hb-back" viewBox="0 0 120 130">
+        <defs><linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--accent)' }} /><stop offset="1" style={{ stopColor: 'var(--accent-2, var(--accent))' }} /></linearGradient><clipPath id={`t${id}`}><rect width="120" height="80" /></clipPath></defs>
+        <g className="hb-board" stroke={`url(#g${id})`} strokeWidth="3" strokeLinejoin="round">
+          <rect className="hb-board-bg" x="13" y="9" width="94" height="64" rx="9" />
+          <rect x="42" y="45" width="36" height="24" rx="3" fill="none" />
+        </g>
+        <g clipPath={`url(#t${id})`}><circle className="hb-ring" cx="60" cy="80" r="30.5" stroke={`url(#g${id})`} /></g>
+      </svg>
       <span className="hb-ball">
         <svg viewBox="0 0 40 40">
           <defs>
@@ -101,8 +110,12 @@ export function HoopBall({ on }: { on?: boolean }) {
           </g>
         </svg>
       </span>
-      <svg className="hb-net" viewBox="0 0 60 34"><path d={NET} pathLength={100} /></svg>
-      <span className="hb-rim front" />
+      {/* Avant : le filet et la moitié avant de l'anneau, devant le ballon */}
+      <svg className="hb-front" viewBox="0 0 120 130">
+        <defs><linearGradient id={`f${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--accent)' }} /><stop offset="1" style={{ stopColor: 'var(--accent-2, var(--accent))' }} /></linearGradient><clipPath id={`b${id}`}><rect y="80" width="120" height="50" /></clipPath></defs>
+        <path className="hb-net" d={NET} pathLength={100} />
+        <g clipPath={`url(#b${id})`}><circle className="hb-ring" cx="60" cy="80" r="30.5" stroke={`url(#f${id})`} /></g>
+      </svg>
     </span>
   );
 }
