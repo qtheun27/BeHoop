@@ -95,7 +95,8 @@ test('Espace Club : le joueur coche, le coach valide', async ({ page }) => {
   // Joueurs et parents : le Hoop Camp est dans le Vestiaire ; l'Espace Club est réservé aux coachs et admins
   await page.goto('/app/#/espace');
   await expect(page.getByText('L’Espace Club est réservé aux coachs et aux admins')).toBeVisible();
-  await page.goto('/app/#/equipes');
+  await page.goto('/app/#/matchs');
+  await page.locator('.tiles').getByRole('link', { name: /Hoop Camp/ }).click();
   await expect(page.getByText('Hoop Camp du jour')).toBeVisible();
   await page.getByText('Camp Vacances 1 semaine').first().click();
   const first = page.getByRole('button', { name: 'Cocher' }).first();
@@ -367,7 +368,7 @@ test('Événement du club : l’admin publie pour tout le club, le parent le voi
 
   const p2 = await (await browser.newContext()).newPage();
   await login(p2, 'parent');
-  await p2.goto('/app/#/equipes');
+  await p2.goto('/app/#/matchs');
   await expect(p2.getByText('Événements du club')).toBeVisible();
   await p2.locator('.ev-card', { hasText: 'Souper du club' }).click();
   await expect(p2.getByText('Boulettes sauce lapin')).toBeVisible();
@@ -398,7 +399,7 @@ test('Cotisations : l’admin règle la saison et coche un paiement ; le parent 
 
   const p2 = await (await browser.newContext()).newPage();
   await login(p2, 'parent');
-  await p2.goto('/app/#/equipes');
+  await p2.goto('/app/#/matchs');
   const card = p2.locator('.fee-card', { hasText: 'Léo' });
   // La carte attend le chargement des joueurs puis plusieurs lectures : plus de 5 s parfois sur les serveurs de test
   await expect(card).toContainText('150 €', { timeout: 15_000 });
@@ -421,8 +422,8 @@ test('Messages : le coach publie une annonce aux parents de son équipe, le pare
 
   const p2 = await (await browser.newContext()).newPage();
   await login(p2, 'parent');
-  await p2.goto('/app/#/equipes');
-  await p2.getByRole('link', { name: /Messages et annonces/ }).click();
+  await p2.goto('/app/#/matchs');
+  await p2.locator('.tiles').getByRole('link', { name: /Messages/ }).click();
   await p2.locator('.ann-card', { hasText: 'Entraînement déplacé' }).click();
   await expect(p2.getByText('Jeudi à 18 h 30')).toBeVisible();
   await p2.getByRole('button', { name: 'Bien reçu' }).click();
@@ -464,8 +465,8 @@ test('Vie du club : le coach demande des bénévoles, le parent s’inscrit ; l�
 
   const p2 = await (await browser.newContext()).newPage();
   await login(p2, 'parent');
-  await p2.goto('/app/#/equipes');
-  await p2.getByRole('link', { name: /Vie du club/ }).click();
+  await p2.goto('/app/#/matchs');
+  await p2.locator('.tiles').getByRole('link', { name: /Vie du club/ }).click();
   await p2.locator('.slot-card', { hasText: 'Table de marque' }).getByRole('button', { name: /Je m’inscris/ }).click();
   await expect(p2.locator('.slot-card', { hasText: 'Table de marque' })).toContainText('Marie D.');
 
@@ -581,4 +582,31 @@ test('Surclassé : fiche dans une autre équipe du club, toujours dans les stats
   await p2.locator('.pcard', { hasText: 'Sami' }).click();
   await expect(p2.getByRole('link', { name: 'Fiche principale : PU12HM A' })).toBeVisible();
   await expect(p2.getByText('Match par match')).toBeVisible();
+});
+
+test('Jouer : le ballon ouvre Passe, Alley-oop et le Vestiaire ; le Vestiaire range les créations', async ({ page }) => {
+  await login(page, 'parent');
+  await page.goto('/app/#/fil');
+  await page.getByRole('button', { name: 'Jouer' }).click();
+  const menu = page.getByRole('dialog', { name: 'Jouer' });
+  await expect(menu.getByRole('link', { name: /Passe/ })).toBeVisible();
+  await expect(menu.getByRole('link', { name: /Alley-oop/ })).toBeVisible();
+  await menu.getByRole('link', { name: /Vestiaire/ }).click();
+  await expect(page).toHaveURL(/#\/vestiaire/);
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Mes créations' }).click();
+  await expect(page.locator('.lib-actions').getByRole('link', { name: /Alley-oop/ })).toHaveAttribute('href', '#/montage/new');
+  // Une Passe (message) publiée se retrouve dans « Mes créations »
+  await page.locator('.lib-actions').getByRole('link', { name: /Passe/ }).click();
+  await page.locator('#tg').selectOption({ index: 1 });
+  await page.locator('#tx').fill('Bravo à toute l’équipe');
+  await page.getByRole('button', { name: 'Publier', exact: true }).click();
+  await expect(page.getByText('Publié !')).toBeVisible();
+  await page.goto('/app/#/vestiaire');
+  await page.getByRole('tab', { name: 'Mes créations' }).click();
+  await expect(page.getByText('Bravo à toute l’équipe')).toBeVisible();
+  // Ancien lien de notification : l'onglet équipe mène au tableau de bord Saison
+  await page.goto('/app/#/equipes');
+  await expect(page).toHaveURL(/#\/matchs$/);
+  await expect(page.locator('.tiles').getByRole('link', { name: /Matchs/ })).toBeVisible();
 });

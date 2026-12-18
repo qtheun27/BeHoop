@@ -1,4 +1,4 @@
-import { lazy, Suspense, Component, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, Component, useEffect, useState, type ReactNode } from 'react';
 import { LegalUpdate } from './ui/LegalUpdate';
 import { NewsReader } from './ui/NewsReader';
 import { hideSplash } from './lib/splash';
@@ -8,17 +8,18 @@ import { useSession } from './lib/session';
 import { Icons, Logo, LangSwitch, Avatar, useWide, Loader, Screen } from './ui/kit';
 import { Ico } from './ui/icons';
 import { t } from './lib/i18n';
-import { setReturnTo, takeReturnTo } from './lib/util';
+import { setReturnTo, takeReturnTo, haptic, store } from './lib/util';
 import { AuthSheet, Onboarding } from './screens/Auth';
 import { Welcome } from './screens/Welcome';
 import { Explore, ClubPage, TeamPage } from './screens/Explore';
 import { Profile } from './screens/Profile';
 import { Legal } from './screens/Legal';
 import { Feed, PostPage } from './screens/Feed';
-import { Matches } from './screens/Matches';
+import { Season } from './screens/Season';
+import { Locker } from './screens/Locker';
+import { PlayMenu } from './ui/PlayMenu';
 import { Publish } from './screens/Publish';
 import { NewsPage } from './screens/News';
-import { MyTeams } from './screens/Teams';
 import { ClubHub } from './screens/ClubHub';
 import { CompPage } from './screens/CompPage';
 import { MatchPage } from './screens/MatchPage';
@@ -39,9 +40,9 @@ const ClubLife = lazy(() => import('./club/ClubLife'));
 const tr = t;
 /** Sans compte : les onglets utiles (le reste se débloque en se connectant) */
 const ANON_TABS: [string, React.ReactNode, string][] = [['fil', Icons.home, 'Accueil'], ['explorer', Icons.search, 'Arena'], ['actus', <Ico n="news" />, 'Actus']];
-const LOCKED = ['Tribune', 'Saison', 'Vestiaire', 'Shoot'];
+const LOCKED = ['Tribune', 'Saison', 'Vestiaire', 'Jouer'];
 /** Pages réservées aux comptes (onglets verrouillés et leurs sous-pages) */
-const MEMBERS_ONLY = new Set(['stats', 'stats-saison', 'filmer', 'matchs', 'equipes', 'publier', 'montage', 'camp', 'espace', 'moderation', 'messages', 'club-vie']);
+const MEMBERS_ONLY = new Set(['stats', 'stats-saison', 'filmer', 'matchs', 'equipes', 'vestiaire', 'publier', 'montage', 'camp', 'espace', 'moderation', 'messages', 'club-vie']);
 /** Toucher l'onglet où l'on est déjà (à sa racine) : remonte en haut en douceur, comme dans les applis du téléphone */
 const toTopIfHere = (id: string) => (e: React.MouseEvent) => {
   const here = (location.hash.replace(/^#\/?/, '') || 'fil').split(/[/?]/)[0];
@@ -49,14 +50,17 @@ const toTopIfHere = (id: string) => (e: React.MouseEvent) => {
 };
 const TABS = [
   { id: 'fil', label: 'Tribune', icon: Icons.home }, { id: 'explorer', label: 'Arena', icon: Icons.search },
-  { id: 'publier', label: 'Publier', icon: <span className="plus">{Icons.plus}</span> },
-  { id: 'matchs', label: 'Saison', icon: Icons.cal }, { id: 'equipes', label: 'Vestiaire', icon: Icons.users },
+  { id: 'jouer', label: 'Jouer', icon: <span className="plus">{Icons.plus}</span> },
+  { id: 'matchs', label: 'Saison', icon: Icons.cal }, { id: 'vestiaire', label: 'Vestiaire', icon: <Ico n="locker" /> },
 ];
 
 export function App() {
   const s = useSession();
   const wide = useWide();
   const [page, a, b] = useRoute();
+  // « Jouer » : le ballon ouvre les actions rapides (fermées à chaque changement de page)
+  const [play, setPlay] = useState(false);
+  useEffect(() => setPlay(false), [page, a]);
   useEffect(() => { if (s.ready) hideSplash(); }, [s.ready]);
   // Sans compte, une page réservée (lien direct) : retour à l'accueil, et on y reviendra après la connexion
   useEffect(() => {
@@ -101,7 +105,8 @@ export function App() {
     case 'match': el = <MatchPage serie={+a} id={+b} />; break;
     case 'publier': el = s.isChild ? <ChildOnly /> : <Publish />; break;
     case 'montage': el = s.isChild ? <ChildOnly /> : <Montage id={a} />; break;
-    case 'matchs': el = <Matches />; break;
+    case 'matchs': el = <Season sub={a} arg={b} />; break;
+    case 'vestiaire': el = <Locker />; break;
     case 'profil': el = <Profile />; break;
     case 'legal': el = <Legal doc={a} />; break;
     case 'moderation': el = <Moderation />; break;
@@ -113,28 +118,33 @@ export function App() {
     case 'filmer': el = s.isAdmin ? <Film /> : s.isChild ? <ChildOnly /> : <Publish />; break;
     case 'post': el = <PostPage id={a} />; break;
     case 'actus': el = <NewsPage />; break;
-    case 'equipes': el = <MyTeams id={a ? +a : undefined} />; break;
+    // Ancien onglet équipe (liens des notifications) : tout est maintenant dans Saison, l'équipe choisie est gardée
+    case 'equipes': el = <ToSeason team={a ? +a : undefined} />; break;
     case 'messages': el = s.isChild ? <ChildOnly /> : <Inbox key={a ?? ''} id={a} />; break;
     case 'club-vie': el = s.isChild ? <ChildOnly /> : <ClubLife tab={a} />; break;
     default: el = <Feed />;
   }
-  const tab = page === 'camp' || page === 'messages' || page === 'club-vie' ? 'equipes' : page === 'club' || page === 'equipe' || page === 'actus' || page === 'competition' || page === 'match' ? 'explorer' : page === 'montage' ? 'publier' : page;
+  const tab = page === 'camp' || page === 'messages' || page === 'club-vie' || page === 'stats-saison' || page === 'equipes' ? 'matchs' : page === 'club' || page === 'equipe' || page === 'actus' || page === 'competition' || page === 'match' ? 'explorer' : page === 'montage' ? 'publier' : page;
   return (
     <>
       <CourtBg />
       <NewsReader />
       <Guard key={location.hash}><Suspense fallback={<main className="screen"><Loader /></main>}>{el}</Suspense></Guard>
       <LegalUpdate />
-      {wide && <SideNav tab={page === 'actus' ? 'actus' : tab} />}
+      {wide && <SideNav tab={page === 'actus' ? 'actus' : tab} onPlay={() => setPlay(true)} />}
+      {play && s.user && !s.isChild && <PlayMenu side={wide} onClose={() => setPlay(false)} />}
       <nav className={`tabbar${s.user ? '' : ' anon'}`} aria-label={tr('Navigation principale')}>
         {/* Sans compte : seulement ce qui sert (accueil, Arena, actus) et la connexion mise en avant */}
         {!s.user && <>
           {ANON_TABS.map(([id, ic, l]) => <a key={id} href={`#/${id}`} onClick={toTopIfHere(id)} className={(page === 'actus' ? 'actus' : tab) === id ? 'on' : ''}>{ic}<span>{tr(l)}</span></a>)}
           <button className="tab-login" onClick={() => s.requireAuth()}><Ico n="user" /><span>{tr('Connexion')}</span></button>
         </>}
-        {s.user && TABS.filter((t) => !(s.isChild && t.id === 'publier')).map((t) => (
+        {s.user && TABS.filter((t) => !(s.isChild && t.id === 'jouer')).map((t) => t.id === 'jouer' ? (
+          <button key={t.id} className="tab-ball" aria-expanded={play} aria-haspopup="dialog" onClick={() => { haptic(10); setPlay(!play); }}>
+            {t.icon}<span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>{tr('Jouer')}</span>
+          </button>) : (
           <a key={t.id} href={`#/${t.id}`} onClick={toTopIfHere(t.id)} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined}>
-            {t.icon}{t.id !== 'publier' && <span>{tr(t.label)}</span>}{t.id === 'publier' && <span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>{tr('Shoot')}</span>}
+            {t.icon}<span>{tr(t.label)}</span>
           </a>
         ))}
       </nav>
@@ -145,13 +155,13 @@ export function App() {
 }
 
 /** Ordinateur : navigation à gauche (la barre du bas est masquée), même destinations que sur téléphone, plus les actus */
-function SideNav({ tab }: { tab: string }) {
+function SideNav({ tab, onPlay }: { tab: string; onPlay: () => void }) {
   const s = useSession();
   // Espace Club : seulement pour les coachs et les admins (joueurs et parents ont tout dans le Vestiaire)
   const roles = useClubRoles();
   const items: [string, React.ReactNode, string][] = [
     ['fil', Icons.home, 'Tribune'], ['explorer', Icons.search, 'Arena'], ['actus', <Ico n="news" />, 'Actus'],
-    ['matchs', Icons.cal, 'Saison'], ['equipes', Icons.users, 'Vestiaire'],
+    ['matchs', Icons.cal, 'Saison'], ['vestiaire', <Ico n="locker" />, 'Vestiaire'],
   ];
   if (!s.user) return (
     <nav className="sidenav" aria-label={tr('Navigation principale')}>
@@ -176,7 +186,7 @@ function SideNav({ tab }: { tab: string }) {
         {items.map(([id, ic, l]) => <a key={id} href={`#/${id}`} onClick={toTopIfHere(id)} className={tab === id ? 'on' : ''}>{ic}<span>{tr(l)}</span></a>)}
       </div>
       {/* Actions de la barre latérale : toutes en .side-cta (même taille, même forme) ; seule la couleur change */}
-      {!s.isChild && <a className="btn side-cta" href="#/publier"><Ico n="plus" />{tr('Shoot')}</a>}
+      {!s.isChild && <button className="btn side-cta" onClick={onPlay}><Ico n="ball" />{tr('Jouer')}</button>}
       {(roles?.manage || roles?.invited) && <a className="btn side-cta side-club" href="#/espace" title={tr('Hoop Camp, entraînements, tactique')}><Ico n="bolt" />{tr('Espace Club')}</a>}
       <div className="side-foot">
         {s.user ? <a className={`side-me${tab === 'profil' ? ' on' : ''}`} href="#/profil"><Avatar name={s.profile?.displayName ?? '?'} src={s.profile?.avatarUrl} /><span className="ellipsis">{s.profile?.displayName ?? tr('Mon profil')}</span></a>
@@ -185,6 +195,12 @@ function SideNav({ tab }: { tab: string }) {
       </div>
     </nav>
   );
+}
+
+/** Ancien lien #/equipes/{id} : ouvre Saison sur cette équipe */
+function ToSeason({ team }: { team?: number }) {
+  useEffect(() => { if (team) store.set('behoop.equipe', team); location.replace('#/matchs'); }, [team]);
+  return null;
 }
 
 /** Accès enfant : publier et monter des vidéos sont réservés aux adultes */

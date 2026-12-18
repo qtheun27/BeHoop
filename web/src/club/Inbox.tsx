@@ -17,7 +17,7 @@ export default function Inbox({ id, work }: { id?: string; work?: boolean }) {
   const s = useSession();
   const clubs = useMyClubs();
   const [tab, setTab] = useState<'ann' | 'disc'>(() => { try { return (sessionStorage.getItem('bh-inbox') as 'ann' | 'disc') || 'ann'; } catch { return 'ann'; } });
-  const F = (c: React.ReactNode) => <Frame work={work} title={t('Messages')} head={t('Annonces et discussions')} icon="comment" back="equipes">{c}</Frame>;
+  const F = (c: React.ReactNode) => <Frame work={work} title={t('Messages')} head={t('Annonces et discussions')} icon="comment" back="matchs">{c}</Frame>;
   if (!s.user) return F(<><Empty ill="lock" title={t('Connecte-toi pour voir tes messages')} action={<button className="btn go" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} /></>);
   if (clubs.loading) return F(<><Skeleton n={4} /></>);
   const my = clubs.data ?? [];

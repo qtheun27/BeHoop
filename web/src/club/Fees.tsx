@@ -210,7 +210,7 @@ export function MyFees({ players }: { players: A.Player[] }) {
       const left = Math.max(0, amount - paid), late = !!st.due && st.due < today() && status !== 'paid';
       return (
         <section key={p.id} className={`fee-card${status === 'paid' ? ' ok' : late ? ' late' : ''}`}>
-          <div className="fee-card-h"><span aria-hidden>💶</span><b>{t('Cotisation {s}', { s: st.season.replace('-', '–') })} · {p.prenom}</b>
+          <div className="fee-card-h"><Ico n="euro" /><b>{t('Cotisation {s}', { s: st.season.replace('-', '–') })} · {p.prenom}</b>
             <span className={`fee-st s-${late ? 'late' : status}`}>{t(ST_LABEL[late ? 'late' : status])}</span></div>
           {status === 'paid' ? <p className="hint" style={{ margin: 0 }}>{t('Merci ! Le club a bien reçu {a}.', { a: eur(amount) })}</p> : <>
             <div className="fee-amount">{eur(left)}{paid > 0 && <small>{t('déjà reçu : {a}', { a: eur(paid) })}</small>}{st.due && <small>{t('avant le {d}', { d: fmtDay(st.due) })}</small>}</div>

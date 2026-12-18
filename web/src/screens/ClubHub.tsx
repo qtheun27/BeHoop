@@ -178,7 +178,7 @@ function TeamSection({ club, team, games, idx }: { club: Club; team: Team; games
           {!member && !s.isChild && <button className="btn small" onClick={() => setJoin(true)}>{t('Rejoindre')}</button>}
         </div>)}
       {accepted && <a className="row group" href={`#/equipes/${team.id}`} style={{ color: 'inherit', marginBottom: 16 }}>
-        <Ico n={team.ag === 'jeunes' ? 'lock' : 'users'} size={24} style={{ color: 'var(--accent)' }} /><div className="grow"><b>{t('Espace de l\'équipe')}</b><div className="sub">{t('Covoiturage, galerie, membres')}</div></div><span className="chev">›</span></a>}
+        <Ico n={team.ag === 'jeunes' ? 'lock' : 'users'} size={24} style={{ color: 'var(--accent)' }} /><div className="grow"><b>{t('Espace de l\'équipe')}</b><div className="sub">{t('Dans Saison : prochain match, covoiturage, membres')}</div></div><span className="chev">›</span></a>}
       {accepted && member!.relation === 'parent' && <ImageConsentRow teamId={team.id} member={member!} />}
       {accepted && member!.role === 'responsable' && <TeamAdmin teamId={team.id} />}
       <Tabs value={tab} onChange={setTab} items={[['fil', 'news', 'Fil'], ['matchs', 'calendar', 'Matchs'], ['classement', 'standings', 'Classement'], ['infos', 'stats', 'Infos']] as const} />

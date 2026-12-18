@@ -11,7 +11,7 @@ import './space.css';
 export default function Camp({ sub, arg }: { sub?: string; arg?: string }) {
   return (
     <ClubProvider>
-      <Screen title={sub === 'valider' ? t('Validation du soir') : sub === 'playbook' ? 'Playbook' : 'Hoop Camp'} back="equipes">
+      <Screen title={sub === 'valider' ? t('Validation du soir') : sub === 'playbook' ? 'Playbook' : 'Hoop Camp'} back="matchs">
         {sub === 'valider' ? <Validate pid={arg!} /> : sub === 'playbook' ? <Tactique /> : <HoopCampPage key={arg} pid={arg!} />}
       </Screen>
     </ClubProvider>

@@ -288,7 +288,7 @@ function AccountSheet({ a, all, onClose }: { a: Account; all: Account[]; onClose
       <div style={{ padding: '0 16px 24px' }}>
         <p className="muted" style={{ fontSize: 13 }}>{a.email ?? ''}{a.superAdmin ? ` · ${t('Super admin')}` : ''}{a.profile ? '' : ` · ${t('pas de profil BeHoop')}`}</p>
         <h3 className="group-title">{t('Rôles dans les clubs')}</h3>
-        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>{t('C’est la référence : les accès aux équipes (Vestiaire) en découlent automatiquement.')}</p>
+        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>{t('C’est la référence : les accès aux équipes (Saison) en découlent automatiquement.')}</p>
         {!a.clubs?.length && <p className="muted">{t('Aucun rôle dans un club')}</p>}
         {a.clubs?.map((c) => <RoleRow key={`${c.club_id}~${c.role}`} c={c} a={a} all={all} teams={club(c.club_id)?.teams ?? []} clubName={club(c.club_id)?.name ?? c.club_name ?? c.club_id} busy={busy}
           onSave={(role, team_ids, team_id) => run('/admin/set-role', { uid: a.uid, club_id: c.club_id, club_name: club(c.club_id)?.name ?? c.club_name, role, old_role: c.role, team_ids, team_id, name: a.name, email: a.email }, t('Enregistré.'))}
@@ -320,7 +320,7 @@ function AccountTeams({ uid }: { uid: string }) {
   const label = (id: number) => { const e = idx.data?.get(id); return e ? `${e.club.short || e.club.name} · ${teamLabel(e.team)}` : t('Équipe {n}', { n: id }); };
   return (
     <>
-      <h3 className="group-title mt">{t('Équipes dans BeHoop (Vestiaire)')}</h3>
+      <h3 className="group-title mt">{t('Équipes dans BeHoop (Saison)')}</h3>
       {ms.loading ? <Skeleton n={1} h={40} /> : !ms.data?.length ? <p className="muted">{t('Aucune équipe')}</p> : (
         <div className="group">{ms.data.map((m) => (
           <div key={m.teamId} className="row" style={{ display: 'block' }}>

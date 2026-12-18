@@ -15,38 +15,53 @@ import { ScoreVideo } from './Feed';
 import { useGameVideo } from '../lib/matchVideos';
 import { useStatsButton, statsSource } from '../lib/statsButton';
 
-export function Matches() {
+/** Calendrier et résultats. teamId : une seule équipe (tuile « Matchs » de Saison) ; embed : dans le tableau de bord Saison (fan) */
+export function Matches({ teamId, embed }: { teamId?: number; embed?: boolean } = {}) {
   const s = useSession();
+  const teams = teamId ? [teamId] : s.followedTeams;
+  const [club, setClub] = useState<number | null>(null);
   const [tab, setTab] = useState<'next' | 'past'>('next');
   const [sheet, setSheet] = useState<null | { kind: 'live' | 'car'; g: Game; youth?: number | null }>(null);
   const focus = Number(qs().get('g')) || null;
   const { data, error, reload } = useAsync(async () => {
     const idx = await teamIndex();
-    const clubs = new Set(s.followedTeams.map((t) => idx.get(t)?.club.id).filter(Boolean) as number[]);
+    const clubs = new Set(teams.map((t) => idx.get(t)?.club.id).filter(Boolean) as number[]);
     const all = (await Promise.all([...clubs].map((c) => loadClub(c)))).flatMap((x) => x.games);
-    const mine = new Set(s.followedTeams);
+    const mine = new Set(teams);
     const seen = new Set<number>();
     const games = all.filter((g) => (mine.has(g.h) || mine.has(g.a) || g.id === focus) && !seen.has(g.id) && seen.add(g.id)).sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
     return { games, idx };
-  }, [s.followedTeams.join()]);
+  }, [teams.join()]);
   const today = new Date().toISOString().slice(0, 10);
   const weekEnd = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   // Saison : les entraînements de mes équipes (membre accepté) s'ajoutent aux matchs suivis
-  const trains = useAsync(() => (s.privateTeams.length ? trainingsOf(s.privateTeams.map(String), today).catch(() => []) : Promise.resolve([] as Training[])), [s.privateTeams.join()]);
+  const trainTeams = teamId ? s.privateTeams.filter((x) => x === teamId) : s.privateTeams;
+  const trains = useAsync(() => (trainTeams.length ? trainingsOf(trainTeams.map(String), today).catch(() => []) : Promise.resolve([] as Training[])), [trainTeams.join()]);
+  // Plusieurs clubs suivis : un filtre par club
+  const clubList = useMemo(() => {
+    if (!data || teamId) return [];
+    const m = new Map<number, string>();
+    teams.forEach((x) => { const e = data.idx.get(x); if (e) m.set(e.club.id, e.club.short); });
+    return [...m].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  }, [data, teamId, teams.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inClub = (tid: number) => club === null || data?.idx.get(tid)?.club.id === club;
   type Item = { d: string; k: string; g?: Game; tr?: Training };
   const groups = useMemo(() => {
     if (!data) return [] as { t: string; l: Item[] }[];
-    if (tab === 'past') return [{ t: t('Matchs passés'), l: data.games.filter((g) => g.d <= today && isPlayed(g)).reverse().map((g): Item => ({ d: g.d, k: `g${g.id}`, g })) }];
-    const up: Item[] = [...data.games.filter((g) => g.d >= today && !isPlayed(g)).map((g) => ({ d: `${g.d} ${g.t}`, k: `g${g.id}`, g })),
-      ...(trains.data ?? []).map((tr) => ({ d: `${tr.date} ${tr.start_time ?? ''}`, k: `t${tr.id}`, tr }))].sort((a, b) => a.d.localeCompare(b.d));
+    const games = data.games.filter((g) => inClub(g.h) || inClub(g.a));
+    if (tab === 'past') return [{ t: t('Matchs passés'), l: games.filter((g) => g.d <= today && isPlayed(g)).reverse().map((g): Item => ({ d: g.d, k: `g${g.id}`, g })) }];
+    const up: Item[] = [...games.filter((g) => g.d >= today && !isPlayed(g)).map((g) => ({ d: `${g.d} ${g.t}`, k: `g${g.id}`, g })),
+      ...(trains.data ?? []).filter((tr) => inClub(Number(tr.team_id))).map((tr) => ({ d: `${tr.date} ${tr.start_time ?? ''}`, k: `t${tr.id}`, tr }))].sort((a, b) => a.d.localeCompare(b.d));
     const day = (x: Item) => x.d.slice(0, 10);
     return [{ t: t('Aujourd’hui'), l: up.filter((x) => day(x) === today) }, { t: t('Cette semaine'), l: up.filter((x) => day(x) > today && day(x) <= weekEnd) }, { t: t('Plus tard'), l: up.filter((x) => day(x) > weekEnd) }].filter((x) => x.l.length);
-  }, [data, tab, today, weekEnd, trains.data]);
+  }, [data, tab, today, weekEnd, trains.data, club]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!s.user) return <Screen title={t('Saison')}><Empty ill="calendar" title={t('Tes prochains matchs')} text={t('Connecte-toi et suis tes équipes pour voir leurs prochains matchs ici.')} action={<button className="btn" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} /></Screen>;
-  return (
-    <Screen narrow title={t('Saison')}>
-      <div className="seg"><button className={tab === 'next' ? 'on' : ''} onClick={() => setTab('next')}>{t('À venir')}</button><button className={tab === 'past' ? 'on' : ''} onClick={() => setTab('past')}>{t('Passés')}</button></div>
+  const body = (
+    <>
+      <div className="seg"><button className={tab === 'next' ? 'on' : ''} onClick={() => setTab('next')}>{t('À venir')}</button><button className={tab === 'past' ? 'on' : ''} onClick={() => setTab('past')}>{t('Résultats')}</button></div>
+      {clubList.length > 1 && <div className="chips"><button className={`chip${club === null ? ' on' : ''}`} onClick={() => setClub(null)}>{t('Tous')}</button>
+        {clubList.map(([id, n]) => <button key={id} className={`chip${club === id ? ' on' : ''}`} onClick={() => setClub(id)}>{n}</button>)}</div>}
       {error && <ErrorBox msg={error} retry={reload} />}
       {!data && !error ? <Skeleton h={110} /> : groups.length === 0 ? <Empty ill="calendar" title={t('Aucun match')} text={s.followedTeams.length ? t('Rien de prévu pour tes équipes.') : t('Suis des équipes pour voir leurs matchs.')} action={!s.followedTeams.length && <a className="btn" href="#/explorer">{t('Explorer')}</a>} /> :
         groups.map((gr) => (
@@ -55,8 +70,11 @@ export function Matches() {
               : <TrainingCard key={x.k} tr={x.tr!} team={data!.idx.get(Number(x.tr!.team_id))} />} /></section>))}
       {sheet?.kind === 'car' && <CarpoolSheet g={sheet.g} youthTeam={sheet.youth ?? null} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'live' && <LiveScoreSheet g={sheet.g} home={sheet.g.hn} away={sheet.g.an} onClose={() => setSheet(null)} />}
-    </Screen>
+    </>
   );
+  if (embed) return body;
+  const tn = teamId && data ? data.idx.get(teamId) : null;
+  return <Screen narrow title={tn ? `${tn.club.short} · ${teamLabel(tn.team)}` : t('Matchs')} back="matchs">{body}</Screen>;
 }
 
 

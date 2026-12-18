@@ -58,7 +58,7 @@ export default function StatsSeason({ teamId, club = false }: { teamId: number; 
   }, [acc.staff, teamId]);
 
   const title = t('Stats de la saison');
-  const wrap = (children: React.ReactNode) => (club ? <><h1 className="large-title">{title}</h1>{children}</> : <Screen title={title} back="equipes">{children}</Screen>);
+  const wrap = (children: React.ReactNode) => (club ? <><h1 className="large-title">{title}</h1>{children}</> : <Screen title={title} back="matchs">{children}</Screen>);
   if (!d.data && !d.error) return wrap(<><div className="muted center">{t('Chargement…')}</div></>);
   if (d.error || !d.data) return wrap(<><Empty ill="lock" title={t('Réservé à l’équipe')} /></>);
   const x = d.data, th = x.set.th;

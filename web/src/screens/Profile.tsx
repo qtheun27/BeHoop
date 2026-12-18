@@ -8,7 +8,7 @@ import { api, mediaUrl } from '../lib/api';
 import { uploadSmall } from '../lib/upload';
 import { compressImage } from '../lib/media';
 import { teamLabel } from '../lib/data';
-import { Screen, Avatar, Empty, Sheet, useAsync, LangSwitch } from '../ui/kit';
+import { Screen, Avatar, Empty, Sheet, useAsync, LangSwitch, ErrorBox, Skeleton } from '../ui/kit';
 import { useClubs, MembersList } from './Explore';
 import { PostCard } from './Feed';
 import { enableNotifications, needsInstallForPush, pushSupported } from '../lib/push';
@@ -98,8 +98,10 @@ function TeamMembers({ teamId }: { teamId: number }) {
 }
 function MyPosts() {
   const s = useSession();
-  const { data } = useAsync(() => D.myPosts(s.user!.uid), []);
-  return data?.length ? <>{data.map((p) => <PostCard key={p.id} post={p} />)}</> : <Empty ill="edit" title={t('Aucune publication')} />;
+  const { data, error } = useAsync(() => D.myPosts(s.user!.uid, s.privateTeams), []);
+  if (error) return <ErrorBox msg={error} />;
+  if (!data) return <Skeleton h={80} n={2} />;
+  return data.length ? <>{data.map((p) => <PostCard key={p.id} post={p} />)}</> : <Empty ill="edit" title={t('Aucune publication')} />;
 }
 
 /** Téléphone : privé (profil lisible par soi seul), utilisé pour le covoiturage et montré seulement aux personnes acceptées */
