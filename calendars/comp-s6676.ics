@@ -5,19 +5,19 @@ X-WR-CALNAME:Régional U19 Dames Gold
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-497612-comp-s6676@behoop.be
-DTSTAMP:20261218T061809Z
+DTSTAMP:20261218T181857Z
 DTSTART;TZID=Europe/Brussels:20261214T090000
 DTEND;TZID=Europe/Brussels:20261214T110000
-SUMMARY:Basket Namur Capitale A – Royal CS Natoye A
-LOCATION:Hall Octave Henry\, Rue de Gembloux\, 224\, 5002 Saint-Servais
+SUMMARY:RBC Ciney A – Royal CS Natoye A
+LOCATION:Hall Sportif de la Ville de Ciney\, Place Roi Baudouin 7\, 5590 Ciney
 DESCRIPTION:FFU19D
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-497613-comp-s6676@behoop.be
-DTSTAMP:20261218T061809Z
+DTSTAMP:20261218T181857Z
 DTSTART;TZID=Europe/Brussels:20261214T090000
 DTEND;TZID=Europe/Brussels:20261214T110000
-SUMMARY:Liège Panthers A – RBC Ciney A
+SUMMARY:Liège Panthers A – Basket Namur Capitale A
 LOCATION:Salle du Bois Saint-Jean\, Allée du Bol d'Air 13\, 4031 Liège
 DESCRIPTION:FFU19D
 END:VEVENT
