@@ -18,11 +18,13 @@ export function PlayMenu({ onClose, side }: { onClose: () => void; side?: boolea
   const [out, setOut] = useState(false);
   const shut = useRef(onClose); shut.current = onClose;
   // Fermeture animée : les actions retombent vers le ballon, puis le menu disparaît
-  const close = () => { if (out) return; setOut(true); setTimeout(() => shut.current(), 230); };
+  const close = () => { if (out) return; setOut(true); setTimeout(() => shut.current(), 430); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    addEventListener('keydown', k);
-    return () => removeEventListener('keydown', k);
+    // Toucher le panier (le bouton de la barre) ferme avec la même animation
+    const c = () => close();
+    addEventListener('keydown', k); addEventListener('behoop:play-close', c);
+    return () => { removeEventListener('keydown', k); removeEventListener('behoop:play-close', c); };
   }); // eslint-disable-line react-hooks/exhaustive-deps
   const items: Item[] = [
     { href: '#/publier?photo=1', ic: 'pass', title: t('Passe'), sub: t('Photo ou message'), tone: 'pass' },
