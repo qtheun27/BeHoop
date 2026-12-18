@@ -790,6 +790,11 @@ service cloud.firestore {
       allow update: if (signedIn() && uid() == userId && unchanged(['banned']) && (!isChild() || unchanged(['displayName', 'child', 'parentUid']))) || isAdmin();
       allow delete: if signedIn() && uid() == userId;
     }
+    // « Mes créations » : liste de ses Passes et photos, tenue par le serveur ; lisible par son propriétaire seulement
+    match /libraries/{userId} {
+      allow read: if signedIn() && uid() == userId;
+      allow write: if false;
+    }
     match /legalAcceptances/{userId} {
       allow read, write: if signedIn() && uid() == userId;
     }

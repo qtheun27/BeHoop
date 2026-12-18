@@ -133,7 +133,7 @@ function PostMenu({ post, onClose, onChange }: { post: D.Post; onClose: () => vo
   const isAuthor = post.authorUid && post.authorUid === s.user?.uid;
   const isResp = post.teamIds.some((t) => s.responsibleTeams.includes(t));
   const youthMedia = post.visibility === 'team';
-  const act = async (f: () => Promise<unknown>, m: string) => { try { await f(); s.toast(m); onClose(); } catch { s.toast(t('Action impossible. Réessaie.')); } };
+  const act = async (f: () => Promise<unknown>, m: string) => { try { await f(); s.toast(m); onClose(); dispatchEvent(new Event('behoop:lib-changed')); } catch { s.toast(t('Action impossible. Réessaie.')); } };
   // Gérer ses contenus : modifier le texte / le titre, supprimer (vidéo de match et Moment : fichiers compris)
   const [edit, setEdit] = useState(false);
   const pl = post.payload ?? {};

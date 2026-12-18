@@ -5,7 +5,8 @@ import * as D from '../lib/db';
 import { teamIndex, teamLabel } from '../lib/data';
 import { Screen, Sheet, Empty, useAsync } from '../ui/kit';
 import { compressImage, ACCEPT } from '../lib/media';
-import { uploadSmall } from '../lib/upload';
+import { uploadSmall, uploadThumb } from '../lib/upload';
+import { libraryAdded } from '../lib/library';
 import { USE_EMULATOR } from '../lib/config';
 import { haptic } from '../lib/util';
 import { useClubs, NoImageNotice } from './Explore';
@@ -71,6 +72,8 @@ function Composer({ onClose }: { onClose: () => void }) {
         try { key = await uploadSmall('photo', blob, { postId: id, n: i, teamId: sel.kind === 'team' ? sel.id : null, clubId: sel.kind === 'club' ? sel.id : null }); }
         catch (e) { if (!USE_EMULATOR) throw e; key = await new Promise<string>(async (r) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.readAsDataURL(await compressImage(f, 480, .6)); }); }
         photos.push({ key });
+        // Vignette pour la galerie : facultative (la galerie retombe sur la photo entière si elle manque)
+        if (key.startsWith('photos/')) await uploadThumb(await compressImage(f, 480, .72), { postId: id, n: i, teamId: sel.kind === 'team' ? sel.id : null }).catch(() => {});
       }
       const e = sel.kind === 'team' ? idx.data!.get(sel.id)! : null;
       await D.createPost(id, {
@@ -79,6 +82,7 @@ function Composer({ onClose }: { onClose: () => void }) {
         visibility: youth ? 'team' : 'public', teamIdPrivate: youth ? sel.id : null,
         payload: { text: text.trim(), photos, teamLabel: sel.label, ...(emb ? { embed: link.trim() } : {}) },
       });
+      libraryAdded(s.user.uid, id);
       haptic(20); s.toast(t('Publié !')); onClose(); location.hash = '/fil';
     } catch { setErr(t('La publication a échoué. Vérifie ta connexion et réessaie.')); } finally { setBusy(t('')); }
   };
