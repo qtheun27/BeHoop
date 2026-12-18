@@ -1,7 +1,7 @@
 // Onglet « Saison » : le tableau de bord de ma saison, adapté à chacun (fan, joueur, parent, coach).
 // En haut : pour qui (équipe de mon enfant, mon équipe, ou « Mes clubs »), le prochain rendez-vous et ce qui attend une action.
 // Ensuite des tuiles, chacune ouvre sa page (avec retour) : plus besoin de descendre tout en bas pour trouver Hoop Camp ou le Playbook.
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { loadClub, teamIndex, teamLabel, isPlayed, type Game } from '../lib/data';
@@ -27,17 +27,19 @@ export function Season({ sub, arg }: { sub?: string; arg?: string }) {
   if (!s.user) return <Screen title={t('Saison')}><Empty ill="calendar" title={t('Ta saison')} text={t('Connecte-toi pour retrouver tes matchs, ton équipe et ton club au même endroit.')} action={<button className="btn" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} /></Screen>;
   // Lien d'une notification (#/matchs?g=…&car=1) : directement le match dans le calendrier
   if (sub === 'calendrier' || qs().get('g')) return <Matches teamId={arg ? +arg : undefined} />;
-  if (sub === 'camp' || sub === 'assist') return <ClubPage part={sub} />;
+  if (sub === 'camp' || sub === 'assist') return <ClubPage part={sub} team={arg ? +arg : undefined} />;
   return <SeasonHome />;
 }
 
 /** Hoop Camp et Assist de mes joueurs (ma fiche, mes enfants) */
-function ClubPage({ part }: { part: 'camp' | 'assist' }) {
+function ClubPage({ part, team }: { part: 'camp' | 'assist'; team?: number }) {
+  const s = useSession();
   const roles = useClubRoles();
+  const scope = team ? { id: team, mine: s.memberships.map((m) => m.teamId), pending: 0, onMembers: () => {} } : undefined;
   return (
     <Screen narrow title={part === 'camp' ? 'Hoop Camp' : 'Assist'} back="matchs">
       {!roles ? <Skeleton h={120} n={2} /> : !roles.players.length ? <Empty ill={part === "camp" ? "stopwatch" : "sparkles"} title={t('Rien ici pour l’instant')} text={t('Hoop Camp et Assist arrivent quand ton club t’ajoute (ou ajoute ton enfant) dans son équipe.')} />
-        : <Suspense fallback={<Skeleton h={120} n={2} />}><SeasonClub part={part} roles={roles} /></Suspense>}
+        : <Suspense fallback={<Skeleton h={120} n={2} />}><SeasonClub part={part} roles={roles} team={scope} /></Suspense>}
     </Screen>
   );
 }
@@ -58,6 +60,8 @@ function SeasonHome() {
     return m.child ? `${m.child} · ${team}` : e ? `${e.club.short} · ${team}` : team;
   };
   const choices = mine.length + (hasClubs ? 1 : 0);
+  // La puce choisie reste visible (plusieurs équipes : la rangée défile)
+  useEffect(() => { document.querySelector('.season-pick .chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [current?.teamId, choices]);
   return (
     <Screen narrow title={t('Saison')}>
       {choices > 1 && <div className="chips season-pick" role="tablist" aria-label={t('Pour qui ?')}>
@@ -108,6 +112,7 @@ function TeamHome({ m, roles, chips }: { m: D.Membership; roles: ClubRoles | nul
   const acc = (members.data ?? []).filter((x) => x.status === 'accepted');
   const pending = resp ? (members.data ?? []).filter((x) => x.status === 'pending').length : 0;
   const youth = team.ag === 'jeunes' ? team.id : null;
+  const scope = { id: team.id, club: club.id, mine: s.memberships.map((x) => x.teamId), pending, onMembers: () => setSheet({ kind: 'members' }) };
   return (
     <>
       {!chips && <a className="hstack team-head" href={`#/equipe/${team.id}`}>
@@ -121,11 +126,11 @@ function TeamHome({ m, roles, chips }: { m: D.Membership; roles: ClubRoles | nul
         : <div className="group"><div className="row muted">{t('Aucun match programmé.')}</div></div>}
 
       <Suspense fallback={<Skeleton h={96} />}>
-        <SeasonClub part="todo" roles={roles} team={{ id: team.id, pending, onMembers: () => setSheet({ kind: 'members' }) }} />
-        <SeasonClub part="tiles" roles={roles} team={{ id: team.id, pending, members: acc.length, onMembers: () => setSheet({ kind: 'members' }) }} />
+        <SeasonClub part="todo" roles={roles} team={scope} />
+        <SeasonClub part="tiles" roles={roles} team={{ ...scope, members: acc.length }} />
       </Suspense>
 
-      {last && <a className="row group last-result" href={`#/matchs/calendrier/${team.id}`}>
+      {last && <a className="row group last-result" href={`#/matchs/calendrier/${team.id}?r=1`}>
         <div className="grow"><div className="sub">{t('Dernier résultat')} · {frDate(last.d, { day: 'numeric', month: 'short' })}</div>
           <div style={{ fontWeight: 600 }}>{last.hn} {last.hs} – {last.as} {last.an}</div></div><span className="chev">›</span></a>}
 

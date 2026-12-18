@@ -3169,4 +3169,13 @@ export const EN: Record<string, string> = {
   "Ton montage de match, monté par BeHoop": "Your game edit, put together by BeHoop",
   "Le téléphone filme le match tout seul (bêta)": "The phone films the game on its own (beta)",
   "Dans Saison : prochain match, covoiturage, membres": "In Season: next game, carpool, members",
+  "Fil de mes clubs": "My clubs' feed",
+  "Chargement impossible. Vérifie ta connexion et réessaie.": "Couldn't load. Check your connection and try again.",
+  "Pas encore de vidéo. Un Alley-oop (montage du match) apparaîtra ici pour toute l’équipe.": "No videos yet. An Alley-oop (game edit) will show up here for the whole team.",
+  "Les résultats, photos et messages apparaîtront ici.": "Results, photos and messages will show up here.",
+  "Public": "Public",
+  "{n} vidéo de match": "{n} game video",
+  "{n} vidéos de match": "{n} game videos",
+  "{n} média": "{n} media item",
+  "{n} médias": "{n} media items",
 };

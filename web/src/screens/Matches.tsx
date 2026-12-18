@@ -20,7 +20,8 @@ export function Matches({ teamId, embed }: { teamId?: number; embed?: boolean } 
   const s = useSession();
   const teams = teamId ? [teamId] : s.followedTeams;
   const [club, setClub] = useState<number | null>(null);
-  const [tab, setTab] = useState<'next' | 'past'>('next');
+  // « Dernier résultat » (…?r=1) : directement l'onglet Résultats
+  const [tab, setTab] = useState<'next' | 'past'>(() => (qs().get('r') ? 'past' : 'next'));
   const [sheet, setSheet] = useState<null | { kind: 'live' | 'car'; g: Game; youth?: number | null }>(null);
   const focus = Number(qs().get('g')) || null;
   const { data, error, reload } = useAsync(async () => {

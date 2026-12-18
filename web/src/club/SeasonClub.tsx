@@ -17,14 +17,22 @@ import { campContext } from '../assist/context';
 import type { ClubRoles } from './roles';
 import './space.css';
 
-type Team = { id: number; pending: number; members?: number; onMembers: () => void };
+/** id : équipe choisie dans Saison ; club : son club ; mine : toutes mes équipes BeHoop (pour ne perdre aucun joueur) */
+type Team = { id: number; club?: number; mine?: number[]; pending: number; members?: number; onMembers: () => void };
+
+/** Joueurs de l'équipe choisie (ma fiche, mes enfants). Ceux d'une équipe que je n'ai pas dans BeHoop restent visibles partout. */
+export function scopePlayers(players: Player[], team?: Team) {
+  if (!team) return players;
+  const mine = new Set((team.mine ?? []).map(String));
+  return players.filter((p) => String(p.team_id ?? '') === String(team.id) || !mine.has(String(p.team_id ?? '')));
+}
 
 export default function SeasonClub({ part, roles, team }: { part: 'todo' | 'tiles' | 'camp' | 'assist'; roles: ClubRoles | null; team?: Team }) {
-  const players = roles?.players ?? [];
+  const players = scopePlayers(roles?.players ?? [], team);
   if (part === 'camp') return <>{players.map((p) => <CampBlock key={p.id} p={p} />)}</>;
   if (part === 'assist') return <AssistList players={players} />;
   if (part === 'todo') return <Todo players={players} team={team} />;
-  return <Tiles roles={roles} team={team} />;
+  return <Tiles roles={roles} players={players} team={team} />;
 }
 
 /** Parent d'un de ces joueurs (adulte du club) */
@@ -65,9 +73,11 @@ function PendingCamp({ p }: { p: Player }) {
 
 type Tile = { k: string; ic: IconName; label: string; sub: string; href?: string; onClick?: () => void; badge?: number; tone?: string };
 /** Tuiles du tableau de bord : chacune ouvre sa page */
-function Tiles({ roles, team }: { roles: ClubRoles | null; team?: Team }) {
+function Tiles({ roles, players, team }: { roles: ClubRoles | null; players: Player[]; team?: Team }) {
   const s = useSession();
-  const players = roles?.players ?? [];
+  // Espace Club : sur l'équipe choisie, seulement si j'y suis coach (ou admin de son club) ; ailleurs, dès que je gère quelque part
+  const coachHere = !team || s.isAdmin || !!roles?.spaces.some((x) => (x.role === 'coach' && (x.team_ids ?? []).map(String).includes(String(team.id)))
+    || ((x.role === 'club_admin' || x.role === 'super_admin') && String(x.club_id) === String(team.club ?? '')));
   const adult = useAdult(players);
   const [msgs, setMsgs] = useState(0);
   useEffect(() => (s.user && adult ? watchDiscs(s.user.uid, (l) => setMsgs(l.filter((d) => unread(d, s.user!.uid)).length)) : undefined), [s.user?.uid, adult]);
@@ -76,13 +86,13 @@ function Tiles({ roles, team }: { roles: ClubRoles | null; team?: Team }) {
   const tiles: Tile[] = [
     { k: 'matchs', ic: 'calendar', label: t('Matchs'), sub: t('Calendrier et résultats'), href: team ? `#/matchs/calendrier/${team.id}` : '#/matchs/calendrier' },
     ...(has ? [{ k: 'msg', ic: 'comment' as IconName, label: t('Messages'), sub: adult ? t('Annonces et discussions') : t('Annonces du club'), href: '#/messages', badge: msgs }] : []),
-    ...(has ? [{ k: 'camp', ic: 'stopwatch' as IconName, label: 'Hoop Camp', sub: t('Exercices et progrès'), href: '#/matchs/camp', badge: camp }] : []),
+    ...(has ? [{ k: 'camp', ic: 'stopwatch' as IconName, label: 'Hoop Camp', sub: t('Exercices et progrès'), href: team ? `#/matchs/camp/${team.id}` : '#/matchs/camp', badge: camp }] : []),
     ...(has ? [{ k: 'pb', ic: 'playbook' as IconName, label: 'Playbook', sub: t('Systèmes du coach'), href: '#/camp/playbook' }] : []),
-    ...(has ? [{ k: 'assist', ic: 'sparkles' as IconName, label: 'Assist', sub: t('Conseils pour progresser'), href: '#/matchs/assist' }] : []),
+    ...(has ? [{ k: 'assist', ic: 'sparkles' as IconName, label: 'Assist', sub: t('Conseils pour progresser'), href: team ? `#/matchs/assist/${team.id}` : '#/matchs/assist' }] : []),
     ...(team ? [{ k: 'stats', ic: 'stats' as IconName, label: t('Stats'), sub: t('Stats de la saison'), href: `#/stats-saison/${team.id}` }] : []),
     ...(team ? [{ k: 'members', ic: 'users' as IconName, label: t('Membres'), sub: team.members ? tn(team.members, '{n} membre', '{n} membres') : t('L’équipe'), onClick: team.onMembers, badge: team.pending }] : []),
     ...(has ? [{ k: 'life', ic: 'folder' as IconName, label: t('Vie du club'), sub: t('Bénévoles et documents'), href: '#/club-vie' }] : []),
-    ...(roles?.manage || roles?.invited ? [{ k: 'space', ic: 'bolt' as IconName, label: t('Espace Club'), sub: t('Ton espace coach'), href: '#/espace', tone: 'club' }] : []),
+    ...((roles?.manage && coachHere) || roles?.invited ? [{ k: 'space', ic: 'bolt' as IconName, label: t('Espace Club'), sub: t('Ton espace coach'), href: '#/espace', tone: 'club' }] : []),
   ];
   // Fan sans équipe ni joueur : la liste des matchs suit juste en dessous, pas besoin de tuiles
   if (!team && tiles.length < 2) return null;

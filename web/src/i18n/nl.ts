@@ -3169,4 +3169,13 @@ export const NL: Record<string, string> = {
   "Ton montage de match, monté par BeHoop": "Je wedstrijdmontage, gemonteerd door BeHoop",
   "Le téléphone filme le match tout seul (bêta)": "De telefoon filmt de wedstrijd helemaal zelf (bèta)",
   "Dans Saison : prochain match, covoiturage, membres": "In Seizoen: volgende wedstrijd, carpoolen, leden",
+  "Fil de mes clubs": "Feed van mijn clubs",
+  "Chargement impossible. Vérifie ta connexion et réessaie.": "Laden mislukt. Controleer je verbinding en probeer opnieuw.",
+  "Pas encore de vidéo. Un Alley-oop (montage du match) apparaîtra ici pour toute l’équipe.": "Nog geen video. Een Alley-oop (wedstrijdmontage) verschijnt hier voor de hele ploeg.",
+  "Les résultats, photos et messages apparaîtront ici.": "Uitslagen, foto's en berichten verschijnen hier.",
+  "Public": "Openbaar",
+  "{n} vidéo de match": "{n} wedstrijdvideo",
+  "{n} vidéos de match": "{n} wedstrijdvideo's",
+  "{n} média": "{n} media",
+  "{n} médias": "{n} media",
 };
