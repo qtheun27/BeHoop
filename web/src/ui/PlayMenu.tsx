@@ -49,7 +49,7 @@ export function PlayMenu({ onClose, side }: { onClose: () => void; side?: boolea
         <svg className="play-arc" viewBox={`0 0 ${2 * rx} ${ry}`} aria-hidden>
           <path d={arc} pathLength={100} />
         </svg>
-        {side && <span className="play-origin" aria-hidden><BallHoop /></span>}
+        {side && <span className="play-origin"><HoopBall on /></span>}
         <div className="play-head">{t('Jouer')}</div>
         {items.map((it, i) => {
           const a = (ang[i] * Math.PI) / 180;
@@ -57,7 +57,7 @@ export function PlayMenu({ onClose, side }: { onClose: () => void; side?: boolea
           const y = Math.round(Math.sin(a) * ry + lift);
           return (
             <a key={it.href} className={`play-item ${it.tone}`} href={it.href}
-              style={{ '--x': `${x}px`, '--y': `${-y}px`, '--d': `${90 + i * 70}ms` } as React.CSSProperties}
+              style={{ '--x': `${x}px`, '--y': `${-y}px`, '--d': `${440 + i * 70}ms` } as React.CSSProperties}
               onClick={() => { haptic(12); close(); }}>
               <span className="play-ic" aria-hidden><Ico n={it.ic} draw /></span>
               <b>{it.title}</b><small>{it.sub}</small>
@@ -69,37 +69,40 @@ export function PlayMenu({ onClose, side }: { onClose: () => void; side?: boolea
   );
 }
 
-/** Le bouton « Jouer » : un vrai ballon (grain, coutures en relief) qui devient un panier (planche, cercle, filet) quand le menu
- *  est ouvert, avec un petit ballon qui tombe dans le filet. Identifiants uniques : le dessin peut être deux fois sur la page. */
-export function BallHoop() {
+/** Le bouton « Jouer » : un ballon dans son anneau. Les coutures, tracées au pinceau (épaisses au centre, plus fortes du côté
+ *  où il tourne), donnent le mouvement sans rien ajouter autour. Ouvert : l'anneau s'aplatit et devient le cercle du panier,
+ *  le ballon passe dedans, le filet apparaît ; les actions sortent ensuite du cercle. Fermé : l'inverse.
+ *  Couleurs : celles de l'appli (clair : dégradé et coutures blanches ; sombre : ballon nuit et coutures de la couleur). */
+const SEAMS = 'M1.5 18.4 Q20 24.2 38.5 18.4 Q20 27.4 1.5 18.4Z M20 1 Q22 20 20 39 Q18.7 20 20 1Z M6.8 4.4 C14.6 11 14.6 29 6.8 35.6 C12.6 29 12.6 11 6.8 4.4Z M33.2 4.4 C24.2 11 24.2 29 33.2 35.6 C27.8 29 27.8 11 33.2 4.4Z';
+const NET = 'M1.0 0.0 L11.8 20.5 M4.9 3.7 L9.0 18.0 M4.9 3.7 L19.5 22.3 M15.5 6.5 L11.8 20.5 M15.5 6.5 L30.0 23.0 M30.0 7.5 L19.5 22.3 M30.0 7.5 L40.5 22.3 M44.5 6.5 L30.0 23.0 M44.5 6.5 L48.2 20.5 M55.1 3.7 L40.5 22.3 M55.1 3.7 L51.0 18.0 M59.0 0.0 L48.2 20.5 M9.0 18.0 L17.0 30.8 M11.8 20.5 L15.0 29.0 M11.8 20.5 L22.5 32.0 M19.5 22.3 L17.0 30.8 M19.5 22.3 L30.0 32.5 M30.0 23.0 L22.5 32.0 M30.0 23.0 L37.5 32.0 M40.5 22.3 L30.0 32.5 M40.5 22.3 L43.0 30.8 M48.2 20.5 L37.5 32.0 M48.2 20.5 L45.0 29.0 M51.0 18.0 L43.0 30.8 M1.0 0.0 L9.0 18.0 L15.0 29.0 M59.0 0.0 L51.0 18.0 L45.0 29.0';
+export function HoopBall({ on }: { on?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const seams = <><path d="M-1 20.5C9 16.5 31 16.5 41 20.5" /><path d="M20 -1C15.6 9 15.6 31 20 41" /><path d="M7.2 3.2C13.6 10 13.6 30 7.2 36.8" /><path d="M32.8 3.2C26.4 10 26.4 30 32.8 36.8" /></>;
   return (
-    <svg className="ballhoop" viewBox="0 0 40 40" aria-hidden fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <defs>
-        <pattern id={`pb${id}`} width="1.6" height="1.6" patternUnits="userSpaceOnUse"><circle cx=".8" cy=".8" r=".32" fill="rgba(70,20,0,.16)" /></pattern>
-        <linearGradient id={`gb${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset="1" stopColor="#fff" stopOpacity=".05" /></linearGradient>
-        <linearGradient id={`rim${id}`} x1="0" x2="1"><stop offset="0" stopColor="#c94a10" /><stop offset=".5" stopColor="#ff8a3d" /><stop offset="1" stopColor="#c94a10" /></linearGradient>
-      </defs>
-      <g className="bh-ball">
-        <circle cx="20" cy="20" r="20" fill={`url(#pb${id})`} />
-        <g transform="rotate(-24 20 20)">
-          <g stroke="rgba(255,220,190,.35)" strokeWidth="1.5" transform="translate(.45 .45)">{seams}</g>
-          <g stroke="#3a1606" strokeOpacity=".78" strokeWidth="1.5">{seams}</g>
-        </g>
-      </g>
-      <g className="bh-hoop">
-        <rect x="8" y="5.5" width="24" height="15" rx="2.6" fill={`url(#gb${id})`} stroke="#fff" strokeWidth="1.5" />
-        <rect x="15" y="11" width="10" height="6.5" rx="1" stroke="#f2c14e" strokeWidth="1.4" />
-        <path d="M11.4 21.6C11.4 20.3 28.6 20.3 28.6 21.6" stroke="#9a3a0c" strokeWidth="1.6" />
-        <circle className="bh-drop" cx="20" cy="14" r="3.4" fill="#f26a1b" stroke="#3a1606" strokeWidth=".6" />
-        <g className="bh-net" stroke="#fff" strokeOpacity=".88" strokeWidth=".9">
-          <path d="M12 22 L14.6 33.5 M16 22.3 L17.3 33.8 M20 22.4 V34 M24 22.3 L22.7 33.8 M28 22 L25.4 33.5" />
-          <path d="M12 22 L17.3 33.8 M16 22.3 L20 34 M20 22.4 L22.7 33.8 M24 22.3 L25.4 33.5 M28 22 L22.7 33.8 M24 22.3 L20 34 M20 22.4 L17.3 33.8 M16 22.3 L14.6 33.5" strokeOpacity=".45" />
-          <path d="M14.6 33.5C17 34.6 23 34.6 25.4 33.5" />
-        </g>
-        <ellipse cx="20" cy="21.9" rx="8.8" ry="2.3" stroke={`url(#rim${id})`} strokeWidth="2.4" />
-      </g>
-    </svg>
+    <span className={`hb${on ? ' on' : ''}`} aria-hidden>
+      <span className="hb-rim back" />
+      <span className="hb-ball">
+        <svg viewBox="0 0 40 40">
+          <defs>
+            <linearGradient id={`l${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--accent)' }} /><stop offset="1" style={{ stopColor: 'var(--accent-2, var(--accent))' }} /></linearGradient>
+            <radialGradient id={`d${id}`} cx=".32" cy=".26" r=".9"><stop offset="0" stopColor="#3a4664" /><stop offset=".6" stopColor="#141a2b" /><stop offset="1" stopColor="#080b14" /></radialGradient>
+            <radialGradient id={`s${id}`} cx=".3" cy=".24" r=".95"><stop offset="0" stopColor="#fff" stopOpacity=".42" /><stop offset=".34" stopColor="#fff" stopOpacity="0" /><stop offset=".78" stopColor="#000" stopOpacity=".08" /><stop offset="1" stopColor="#000" stopOpacity=".3" /></radialGradient>
+            <clipPath id={`c${id}`}><circle cx="20" cy="20" r="20" /></clipPath>
+          </defs>
+          <g className="hb-l">
+            <circle cx="20" cy="20" r="20" fill={`url(#l${id})`} />
+            <circle cx="20" cy="20" r="20" fill={`url(#s${id})`} />
+            <g clipPath={`url(#c${id})`}><path d={SEAMS} transform="rotate(-28 20 20) translate(.5 .6)" fill="rgba(90,30,0,.25)" /><path d={SEAMS} transform="rotate(-28 20 20)" fill="#fff" /></g>
+          </g>
+          <g className="hb-d">
+            <circle cx="20" cy="20" r="20" fill={`url(#d${id})`} />
+            <g clipPath={`url(#c${id})`} transform="rotate(-28 20 20)"><path d={SEAMS} fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeOpacity=".35" strokeLinejoin="round" /><path d={SEAMS} style={{ fill: 'var(--accent)' }} /></g>
+            {/* Lumière de bord, du côté où il tourne */}
+            <path d="M31 6.5 A19 19 0 0 1 33.5 33.5" fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="1.6" strokeLinecap="round" />
+          </g>
+        </svg>
+      </span>
+      <svg className="hb-net" viewBox="0 0 60 34"><path d={NET} pathLength={100} /></svg>
+      <span className="hb-rim front" />
+    </span>
   );
 }
