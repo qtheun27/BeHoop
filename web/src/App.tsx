@@ -17,7 +17,7 @@ import { Legal } from './screens/Legal';
 import { Feed, PostPage } from './screens/Feed';
 import { Season } from './screens/Season';
 import { Locker } from './screens/Locker';
-import { PlayMenu } from './ui/PlayMenu';
+import { PlayMenu, BallHoop } from './ui/PlayMenu';
 import { Publish } from './screens/Publish';
 import { NewsPage } from './screens/News';
 import { ClubHub } from './screens/ClubHub';
@@ -50,7 +50,7 @@ const toTopIfHere = (id: string) => (e: React.MouseEvent) => {
 };
 const TABS = [
   { id: 'fil', label: 'Tribune', icon: Icons.home }, { id: 'explorer', label: 'Arena', icon: Icons.search },
-  { id: 'jouer', label: 'Jouer', icon: <span className="plus">{Icons.plus}</span> },
+  { id: 'jouer', label: 'Jouer', icon: <span className="plus"><BallHoop /></span> },
   { id: 'matchs', label: 'Saison', icon: Icons.cal }, { id: 'vestiaire', label: 'Vestiaire', icon: <Ico n="locker" /> },
 ];
 
