@@ -65,7 +65,9 @@ export function ConvokeSheet({ ev, onClose, onSaved }: { ev: ConvEvent; onClose:
 export function MyConvocations({ players }: { players: A.Player[] }) {
   const s = useSession();
   const d = useAsync(() => (s.user ? myConvocations(s.user.uid, today()) : Promise.resolve([])), [s.user?.uid]);
-  const list = d.data ?? [];
+  // Seulement les convocations de ces joueurs (Saison : ceux de l'équipe choisie)
+  const ids = new Set(players.map((p) => p.id));
+  const list = (d.data ?? []).filter((c) => c.pids.some((x) => ids.has(x)));
   if (!list.length) return null;
   return (<>
     <div className="group-title">{t('Convocations')}</div>

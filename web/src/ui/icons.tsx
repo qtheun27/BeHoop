@@ -74,14 +74,15 @@ const P = {
 export type IconName = keyof typeof P | 'live';
 
 /** Icône en ligne (taille du texte par défaut) */
-export function Ico({ n, size, style, className = '' }: { n: IconName; size?: number; style?: CSSProperties; className?: string }) {
+/** draw : le trait se dessine (animation CSS sur stroke-dashoffset, longueur ramenée à 100) */
+export function Ico({ n, size, style, className = '', draw }: { n: IconName; size?: number; style?: CSSProperties; className?: string; draw?: boolean }) {
   const st = size ? { width: size, height: size, ...style } : style;
   if (n === 'live') return <svg className={`ico ${className}`} style={st} viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="6" fill="#e5322d" /></svg>;
   const solid = n === 'play';
   const dots = n === 'europe';
   return (
     <svg className={`ico ${className}`} style={st} viewBox="0 0 24 24" fill={solid ? 'currentColor' : 'none'} stroke="currentColor"
-      strokeWidth={dots ? 2.6 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={P[n]} /></svg>
+      strokeWidth={dots ? 2.6 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={P[n]} pathLength={draw ? 100 : undefined} /></svg>
   );
 }
 
