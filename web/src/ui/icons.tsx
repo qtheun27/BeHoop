@@ -60,6 +60,14 @@ const P = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  // Navigation « Jouer » : gestes de basket et vestiaire (dessinées pour BeHoop, même trait)
+  pass: 'M7.5 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3.5 12h8M7.5 8v8M14.5 12h7M18.5 9l3 3-3 3',
+  alleyoop: 'M5 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 15.5C8 9.5 11.5 6 16 6.5M14 7h8M15.2 7l1.3 4.5h3l1.3-4.5',
+  shoot: 'M3 5h12v9H3zM15 8l5-2.5v8L15 11M9 14v3M5 21l4-4 4 4M9 9.5h.01',
+  locker: 'M4 3h7v18H4zM13 3h7v18h-7zM6.5 6.5h2M15.5 6.5h2M6.5 9h2M15.5 9h2M9 13v2.5M15.5 13v2.5',
+  euro: 'M17.5 6.8a7 7 0 1 0 0 10.4M4 10.2h9.5M4 13.8h9.5',
+  stopwatch: 'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v3.5l2.5 1.5M9.5 2.5h5M12 2.5V6M18.3 6.2l1.4-1.4',
+  playbook: 'M5 4h14v17H5zM9 2.5h6V5H9zM8 9l3 3M11 9l-3 3M15 16.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM10.5 15.5c1.5-2 2.5-3.5 4-5M13 10.5h1.5V12',
   chevLeft: 'M15 5l-7 7 7 7',
   chevRight: 'M9 5l7 7-7 7',
 } as const;

@@ -165,9 +165,14 @@ export async function postsForTeam(teamId: number, member: boolean): Promise<Pos
   }
   return out.sort((a, b) => b.createdAt - a.createdAt);
 }
-export async function myPosts(uid: string): Promise<Post[]> {
-  const s = await getDocs(query(collection(db, 'posts'), where('authorUid', '==', uid), orderBy('createdAt', 'desc'), limit(30)));
-  return s.docs.map(toPost);
+/** Mes publications. Les règles ne laissent lire que le public et les équipes dont on est membre : une requête par visibilité
+ *  (une seule requête sur l'auteur serait refusée). Égalités seules : pas besoin d'index composé ; tri côté appli. */
+export async function myPosts(uid: string, privTeams: number[] = []): Promise<Post[]> {
+  const qs = [query(collection(db, 'posts'), where('visibility', '==', 'public'), where('authorUid', '==', uid), limit(60)),
+    ...privTeams.slice(0, 30).map((tid) => query(collection(db, 'posts'), where('visibility', '==', 'team'), where('teamIdPrivate', '==', tid), where('authorUid', '==', uid), limit(60)))];
+  const res = await Promise.all(qs.map((q) => getDocs(q)));
+  const seen = new Set<string>();
+  return res.flatMap((r) => r.docs.map(toPost)).filter((p) => !seen.has(p.id) && seen.add(p.id)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 60);
 }
 export async function getPost(id: string) { const s = await getDoc(doc(db, 'posts', id)); return s.exists() ? toPost(s as any) : null; }
 export const newPostId = () => rid(20);

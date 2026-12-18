@@ -207,7 +207,7 @@ function FamilyPreview() {
   const pv = k.preview!;
   return (
     <>
-      <p className="muted" style={{ fontSize: 14 }}>{pv.role === 'player' ? t('Un joueur ne va pas dans l’Espace Club : dans son Vestiaire (BeHoop), il voit son Hoop Camp, comme ci-dessous.') : t('Un parent ne va pas dans l’Espace Club : dans son Vestiaire (BeHoop), il voit le Hoop Camp de son enfant et ce qu’il doit valider, comme ci-dessous.')}</p>
+      <p className="muted" style={{ fontSize: 14 }}>{pv.role === 'player' ? t('Un joueur ne va pas dans l’Espace Club : dans Saison (BeHoop), il voit son Hoop Camp, comme ci-dessous.') : t('Un parent ne va pas dans l’Espace Club : dans Saison (BeHoop), il voit le Hoop Camp de son enfant et ce qu’il doit valider, comme ci-dessous.')}</p>
       {!k.players.length ? <Empty ill="user" title={t('Fiche joueur introuvable')} />
         : pv.role === 'player' ? <HoopCampCard p={k.players[0]} viewer="player" /> : k.players.map((p) => <ChildBlock key={p.id} p={p} />)}
     </>
@@ -225,7 +225,7 @@ function ViewAs({ onClose }: { onClose: () => void }) {
   const ROLES: { r: Preview['role']; label: string; note: string }[] = [
     { r: 'club_admin', label: 'Admin du club', note: 'Onglet Club (membres, invitations), toutes les équipes' },
     { r: 'coach', label: 'Coach', note: 'Ses équipes (joueurs, matchs, stats), agenda et présences, Hoop Camp, Playbook' },
-    { r: 'player', label: 'Joueur', note: 'Son Hoop Camp (dans son Vestiaire)' },
+    { r: 'player', label: 'Joueur', note: 'Son Hoop Camp (dans Saison)' },
     { r: 'parent', label: 'Parent', note: 'Le Hoop Camp de son enfant, la validation du soir' }];
   return (
     <Sheet title={t('Voir comme')} onClose={onClose}>
@@ -266,7 +266,7 @@ function NotManager() {
       <div className="group">{mine.map(([key, x]) => <button key={key} className="row" onClick={() => go(key)}><span className="grow"><span className="nm">{k.clubName(x.club_id)}</span><span className="sub">{rolesOf(k.me, x.club_id)}</span></span><span className="chev">›</span></button>)}</div>
     </>
   );
-  return <Empty ill="users" title={t('L’Espace Club est réservé aux coachs et aux admins')} text={t('Ton Hoop Camp, tes entraînements et ton équipe sont dans le Vestiaire.')} action={<a className="btn volt" href="#/equipes">{t('Aller au Vestiaire')}</a>} />;
+  return <Empty ill="users" title={t('L’Espace Club est réservé aux coachs et aux admins')} text={t('Ton Hoop Camp, tes entraînements et ton équipe sont dans Saison.')} action={<a className="btn volt" href="#/matchs">{t('Aller à Saison')}</a>} />;
 }
 
 // ---------- Accueil selon le rôle ----------
@@ -515,7 +515,7 @@ function Join() {
   const role = inv.role === 'player' && asParent ? 'parent' : inv.role;
   const accept = async () => {
     setBusy(true);
-    try { await A.claimInvitation(s.user!, inv, name.trim() || s.user!.email!.split('@')[0], role === 'parent' && child.prenom.trim() ? { prenom: child.prenom.trim(), nom: child.nom.trim() } : undefined); await k.reload(); if (role === 'player' || role === 'parent') location.hash = '/equipes'; }
+    try { await A.claimInvitation(s.user!, inv, name.trim() || s.user!.email!.split('@')[0], role === 'parent' && child.prenom.trim() ? { prenom: child.prenom.trim(), nom: child.nom.trim() } : undefined); await k.reload(); if (role === 'player' || role === 'parent') location.hash = '/matchs'; }
     catch { s.toast(t('Impossible d’accepter l’invitation. Réessaie.')); } finally { setBusy(false); }
   };
   return (
@@ -624,7 +624,7 @@ function JoinCode({ code }: { code: string }) {
   if (mine.some((x) => x.role === 'player') && mine.some((x) => x.role === 'parent')) return <Empty ill="checkCircle" title={t('Tu fais déjà partie du club')} action={<a className="btn volt" href="#/espace">{t('Espace Club')}</a>} />;
   const go = async () => {
     setBusy(true);
-    try { await api('/club/join', { code, asParent, child, name: name.trim() }); try { sessionStorage.removeItem(`club-sync-${s.user!.uid}`); } catch { /* */ } await k.reload(); await s.refresh(); location.hash = '/equipes'; }
+    try { await api('/club/join', { code, asParent, child, name: name.trim() }); try { sessionStorage.removeItem(`club-sync-${s.user!.uid}`); } catch { /* */ } await k.reload(); await s.refresh(); location.hash = '/matchs'; }
     catch { s.toast(t('Impossible de rejoindre. Réessaie.')); } finally { setBusy(false); }
   };
   return (

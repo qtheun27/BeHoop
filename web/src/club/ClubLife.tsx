@@ -23,7 +23,7 @@ export default function ClubLife({ tab: t0, work }: { tab?: string; work?: boole
   const s = useSession();
   const clubs = useMyClubs();
   const [tab, setTab] = useState<Tab>(t0 === 'docs' ? 'docs' : 'benevoles');
-  const F = (c: React.ReactNode) => <Frame work={work} title={t('Vie du club')} head={t('Bénévoles et documents')} icon="folder" back="equipes">{c}</Frame>;
+  const F = (c: React.ReactNode) => <Frame work={work} title={t('Vie du club')} head={t('Bénévoles et documents')} icon="folder" back="matchs">{c}</Frame>;
   if (!s.user) return F(<Empty ill="lock" title={t('Connecte-toi pour voir la vie du club')} action={<button className="btn go" onClick={() => s.requireAuth()}>{t('Se connecter')}</button>} />);
   if (clubs.loading) return F(<Skeleton n={4} />);
   const my = clubs.data ?? [];

@@ -339,7 +339,7 @@ function FeedAside() {
         {next.data.map((g) => <a key={g.id} className="aside-row" href={`#/match/${g.s}/${g.id}`}>
           <span className="when">{frDate(g.d, { weekday: 'short', day: 'numeric' })}<br />{g.t}</span>
           <span className="ellipsis"><b className="ellipsis" style={{ display: 'block' }}>{g.hn}</b><span className="ellipsis" style={{ display: 'block' }}>{g.an}</span></span></a>)}
-        <a className="aside-more" href="#/matchs">{t('Tous mes matchs ›')}</a>
+        <a className="aside-more" href="#/matchs/calendrier">{t('Tous mes matchs ›')}</a>
       </section>}
       {(follows.data?.length ?? 0) > 0 ? <section className="aside-card">
         <div className="group-title"><Ico n="star" />{t('Mes suivis')}</div>
