@@ -69,11 +69,11 @@ export function PlayMenu({ onClose, side }: { onClose: () => void; side?: boolea
   );
 }
 
-/** Le bouton « Jouer » : un ballon dans son anneau. Les coutures, tracées au pinceau (épaisses au centre, plus fortes du côté
- *  où il tourne), donnent le mouvement sans rien ajouter autour. Ouvert : l'anneau s'aplatit et devient le cercle du panier,
+/** Le bouton « Jouer » : un ballon dans son anneau (dégradé de l'appli). Les coutures, d'épaisseur égale, sont courbées en
+ *  perspective (ballon légèrement de biais et incliné) : le mouvement vient du dessin, sans rien ajouter autour. Ouvert : l'anneau s'aplatit et devient le cercle du panier,
  *  le ballon passe dedans, le filet apparaît ; les actions sortent ensuite du cercle. Fermé : l'inverse.
  *  Couleurs : celles de l'appli (clair : dégradé et coutures blanches ; sombre : ballon nuit et coutures de la couleur). */
-const SEAMS = 'M1.5 18.4 Q20 24.2 38.5 18.4 Q20 27.4 1.5 18.4Z M20 1 Q22 20 20 39 Q18.7 20 20 1Z M6.8 4.4 C14.6 11 14.6 29 6.8 35.6 C12.6 29 12.6 11 6.8 4.4Z M33.2 4.4 C24.2 11 24.2 29 33.2 35.6 C27.8 29 27.8 11 33.2 4.4Z';
+const SEAMS = 'M1 18.4 Q20 24.4 39 18.4 M20.8 1 Q18.2 20 20.8 39 M6.6 5 C13.8 11.6 13.8 28.4 6.6 35 M33.4 5 C25.6 11.6 25.6 28.4 33.4 35';
 const NET = 'M1.0 0.0 L11.8 20.5 M4.9 3.7 L9.0 18.0 M4.9 3.7 L19.5 22.3 M15.5 6.5 L11.8 20.5 M15.5 6.5 L30.0 23.0 M30.0 7.5 L19.5 22.3 M30.0 7.5 L40.5 22.3 M44.5 6.5 L30.0 23.0 M44.5 6.5 L48.2 20.5 M55.1 3.7 L40.5 22.3 M55.1 3.7 L51.0 18.0 M59.0 0.0 L48.2 20.5 M9.0 18.0 L17.0 30.8 M11.8 20.5 L15.0 29.0 M11.8 20.5 L22.5 32.0 M19.5 22.3 L17.0 30.8 M19.5 22.3 L30.0 32.5 M30.0 23.0 L22.5 32.0 M30.0 23.0 L37.5 32.0 M40.5 22.3 L30.0 32.5 M40.5 22.3 L43.0 30.8 M48.2 20.5 L37.5 32.0 M48.2 20.5 L45.0 29.0 M51.0 18.0 L43.0 30.8 M1.0 0.0 L9.0 18.0 L15.0 29.0 M59.0 0.0 L51.0 18.0 L45.0 29.0';
 export function HoopBall({ on }: { on?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -91,11 +91,11 @@ export function HoopBall({ on }: { on?: boolean }) {
           <g className="hb-l">
             <circle cx="20" cy="20" r="20" fill={`url(#l${id})`} />
             <circle cx="20" cy="20" r="20" fill={`url(#s${id})`} />
-            <g clipPath={`url(#c${id})`}><path d={SEAMS} transform="rotate(-28 20 20) translate(.5 .6)" fill="rgba(90,30,0,.25)" /><path d={SEAMS} transform="rotate(-28 20 20)" fill="#fff" /></g>
+            <g clipPath={`url(#c${id})`} fill="none" strokeLinecap="round"><g transform="rotate(-22 20 20)"><path d={SEAMS} stroke="rgba(90,30,0,.22)" strokeWidth="2.1" transform="translate(.45 .55)" /><path d={SEAMS} stroke="#fff" strokeWidth="2.1" /></g></g>
           </g>
           <g className="hb-d">
             <circle cx="20" cy="20" r="20" fill={`url(#d${id})`} />
-            <g clipPath={`url(#c${id})`} transform="rotate(-28 20 20)"><path d={SEAMS} fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeOpacity=".35" strokeLinejoin="round" /><path d={SEAMS} style={{ fill: 'var(--accent)' }} /></g>
+            <g clipPath={`url(#c${id})`} fill="none" strokeLinecap="round"><g transform="rotate(-22 20 20)"><path d={SEAMS} style={{ stroke: 'var(--accent)' }} strokeWidth="4.2" opacity=".3" /><path d={SEAMS} style={{ stroke: 'color-mix(in srgb, var(--accent) 80%, #fff)' }} strokeWidth="2.1" /></g></g>
             {/* Lumière de bord, du côté où il tourne */}
             <path d="M31 6.5 A19 19 0 0 1 33.5 33.5" fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="1.6" strokeLinecap="round" />
           </g>
