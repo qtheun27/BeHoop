@@ -135,3 +135,15 @@ export async function followers(teamIds: number[], teamClub: Map<number, number>
   }
   return [...out];
 }
+
+/** « Mes créations » : ajoute (ou remplace) une publication dans la fiche libraries/{uid} ; fiche absente : rien (reconstruite à la prochaine ouverture) */
+export async function libraryAdd(db: FirebaseFirestore.Firestore, uid: string, e: import('../../shared/library').LibEntry | null) {
+  if (!e || !uid) return;
+  const { LIB_V } = await import('../../shared/library');
+  const ref = db.doc(`libraries/${uid}`);
+  await db.runTransaction(async (tx) => {
+    const d = (await tx.get(ref)).data();
+    if (!d || d.v !== LIB_V) return;
+    tx.update(ref, { posts: [e, ...((d.posts ?? []) as { id: string }[]).filter((x) => x.id !== e.id)], updatedAt: new Date() });
+  });
+}

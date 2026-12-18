@@ -398,3 +398,14 @@ describe('Accès enfant (créé par un parent)', () => {
     await assertSucceeds(setDoc(doc(as('alice'), 'posts', 'a1'), photoPost('alice', U12, 'team')));
   });
 });
+
+describe('Mes créations (libraries)', () => {
+  it('fiche lisible par son propriétaire seulement, jamais écrite depuis l’appli', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'libraries', 'alice'), { v: 1, posts: [] }));
+    await assertSucceeds(getDoc(doc(as('alice'), 'libraries', 'alice')));
+    await assertFails(getDoc(doc(as('bob'), 'libraries', 'alice')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'libraries', 'alice')));
+    await assertFails(setDoc(doc(as('alice'), 'libraries', 'alice'), { v: 1, posts: [] }));
+    await assertFails(deleteDoc(doc(as('alice'), 'libraries', 'alice')));
+  });
+});

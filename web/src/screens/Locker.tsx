@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { mediaUrl, ensureMediaCookie } from '../lib/api';
+import { loadLibrary, loadVideos, libraryPost } from '../lib/library';
+import { thumbKey } from '../../../shared/library';
 import { teamIndex, teamLabel } from '../lib/data';
 import { Screen, Empty, Skeleton, ErrorBox, useAsync, MoreList, Disc } from '../ui/kit';
 import { PostCard, useScoreVideos } from './Feed';
@@ -159,13 +161,16 @@ function openDrafts(): DraftLite[] {
 function MyLib() {
   const s = useSession();
   const drafts = useMemo(openDrafts, []);
-  const videos = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return D.myVideos(s.user!.uid).catch(() => [] as D.MyVideo[]); }, [s.user?.uid]);
-  const posts = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return D.myPosts(s.user!.uid, s.privateTeams); }, [s.user?.uid, s.privateTeams.join()]);
+  const uid = s.user!.uid;
+  // Données gardées en mémoire pendant la session ; rechargées après une publication ou une suppression
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const f = () => setTick((x) => x + 1); addEventListener('behoop:lib-changed', f); return () => removeEventListener('behoop:lib-changed', f); }, []);
+  const videos = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return loadVideos(uid).catch(() => [] as D.MyVideo[]); }, [uid, tick]);
+  const lib = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return loadLibrary(uid, s.privateTeams); }, [uid, s.privateTeams.join(), tick]);
   // Galerie : toutes mes photos importées — celles de mes Passes et celles de mes montages (copiées dans la galerie du match au rendu)
-  const own = (p: D.Post) => !p.hidden || p.hiddenReason === 'auteur'; // masquée par moi (hors du fil) : reste dans ma bibliothèque
+  const entries = (lib.data?.posts ?? []).filter((e) => !e.off); // masquées par la modération : hors de ma bibliothèque
   const photos: Shot[] = [
-    ...(posts.data ?? []).filter((p) => p.type === 'photo' && own(p)).flatMap((p) => ((p.payload.photos ?? []) as { key: string }[])
-      .map((ph, i) => ({ id: `${p.id}-${i}`, key: ph.key, at: p.createdAt, href: `#/post/${p.id}`, from: 'pass' as const, label: t('Passe') }))),
+    ...entries.flatMap((e) => e.photos.map((key, i) => ({ id: `${e.id}-${i}`, key, at: e.at, href: `#/post/${e.id}`, from: 'pass' as const, label: t('Passe') }))),
     ...(videos.data ?? []).filter((v) => v.status === 'ready').flatMap((v) => {
       const vis = v.visibility === 'team' ? `team-${v.teamIdPrivate}` : 'public';
       const name = v.settings?.home && v.settings?.away ? `${v.settings.home.name} – ${v.settings.away.name}` : v.title;
@@ -177,9 +182,9 @@ function MyLib() {
   const shots = photos.filter((x) => !broken.has(x.id));
   const [open, setOpen] = useState<number | null>(null);
   // Passes : toutes mes Passes (avec ou sans photo) et mes Moments (extraits tirés d'un montage), même retirés du fil
-  const texts = (posts.data ?? []).filter((p) => p.type !== 'video' && own(p));
+  const texts = [...entries].sort((a, b) => b.at - a.at);
   const nVid = drafts.length + (videos.data ?? []).length;
-  const loading = !videos.data || (!posts.data && !posts.error);
+  const loading = !videos.data || (!lib.data && !lib.error);
   const [kind, setKind] = useState<'vid' | 'photo' | 'text' | null>(() => store.get<'vid' | 'photo' | 'text' | null>('behoop.vestiaire.cree', null));
   const pick = (k: 'vid' | 'photo' | 'text') => { setKind(k); store.set('behoop.vestiaire.cree', k); };
   // Par défaut : la première sorte qui a du contenu
@@ -191,7 +196,7 @@ function MyLib() {
         <a className="lib-action" href="#/publier?photo=1"><span className="play-ic" aria-hidden><Ico n="pass" /></span><b>{t('Passe')}</b><small>{t('Photo / message')}</small></a>
         <a className="lib-action oop" href="#/montage/new"><span className="play-ic" aria-hidden><Ico n="alleyoop" /></span><b>{t('Alley-oop')}</b><small>{t('Montage de match')}</small></a>
       </div>
-      {posts.error && <ErrorBox msg={posts.error} retry={posts.reload} />}
+      {lib.error && <ErrorBox msg={lib.error} retry={lib.reload} />}
       <div className="chips lib-kinds" role="tablist">
         {kinds.map(([k, label, n, ic]) => (
           <button key={k} role="tab" aria-selected={shown === k} className={`chip${shown === k ? ' on' : ''}`} onClick={() => pick(k)}>
@@ -206,13 +211,10 @@ function MyLib() {
         : <Empty ill="sparkles" title={t('Pas encore de montage')} text={t('Ton premier Alley-oop (montage de match) apparaîtra ici.')} action={<a className="btn" href="#/montage/new">{t('Alley-oop')}</a>} />)
       : shown === 'photo' ? (shots.length
         ? <MoreList items={shots} step={24} className="grid3 lib-grid" render={(ph, i) => (
-            <button key={ph.id} type="button" className="thumb lib-shot" onClick={() => setOpen(i)} aria-label={t('Voir la photo')}>
-              <img src={mediaUrl(ph.key)} alt="" loading="lazy" onError={() => setBroken((b) => new Set(b).add(ph.id))} />
-              <span className={`lib-from ${ph.from}`} aria-hidden><Ico n={ph.from === 'pass' ? 'pass' : 'alleyoop'} /></span>
-            </button>)} />
+            <ShotTile key={ph.id} ph={ph} open={() => setOpen(i)} broken={() => setBroken((b) => new Set(b).add(ph.id))} />)} />
         : <Empty ill="sparkles" title={t('Pas encore de photo')} text={t('Les photos de tes Passes et de tes montages apparaîtront ici.')} action={<a className="btn" href="#/publier?photo=1">{t('Passe')}</a>} />)
       : (texts.length
-        ? <MoreList items={texts} step={10} className="" render={(p) => <div key={p.id}>{p.hidden && <span className="lib-off-tag"><Ico n="eyeOff" />{t('Retiré du fil : visible seulement ici')}</span>}<PostCard post={p} /></div>} />
+        ? <PassFeed ids={texts.map((e) => e.id)} />
         : <Empty ill="sparkles" title={t('Pas encore de Passe')} text={t('Tes Passes et tes Moments apparaîtront ici.')} action={<a className="btn" href="#/publier">{t('Passe')}</a>} />)}
       {open !== null && shots[open] && <PhotoView shots={shots} i={open} go={setOpen} />}
     </>
@@ -220,6 +222,41 @@ function MyLib() {
 }
 
 type Shot = { id: string; key: string; at: number; href: string; from: 'pass' | 'oop'; label: string };
+
+/** Vignette de la galerie : petite image (480 px) si elle existe, sinon la photo entière ; rien si aucune ne se charge */
+function ShotTile({ ph, open, broken }: { ph: Shot; open: () => void; broken: () => void }) {
+  const small = thumbKey(ph.key);
+  const [full, setFull] = useState(small === ph.key);
+  return (
+    <button type="button" className="thumb lib-shot" onClick={open} aria-label={t('Voir la photo')}>
+      <img src={mediaUrl(full ? ph.key : small)} alt="" loading="lazy" decoding="async" onError={() => (full ? broken() : setFull(true))} />
+      <span className={`lib-from ${ph.from}`} aria-hidden><Ico n={ph.from === 'pass' ? 'pass' : 'alleyoop'} /></span>
+    </button>
+  );
+}
+
+/** Mes Passes : lues 10 par 10, seulement quand on arrive en bas de la liste */
+function PassFeed({ ids }: { ids: string[] }) {
+  const [n, setN] = useState(10);
+  const [items, setItems] = useState<(D.Post | null)[] | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const key = ids.join();
+  useEffect(() => { let on = true; Promise.all(ids.slice(0, n).map(libraryPost)).then((r) => on && setItems(r)); return () => { on = false; }; }, [key, n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = items !== null && items.length >= Math.min(n, ids.length);
+  useEffect(() => {
+    const el = end.current; if (!el || !done || n >= ids.length) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setN((x) => x + 10); }, { rootMargin: '600px' });
+    io.observe(el); return () => io.disconnect();
+  }, [done, n, ids.length]);
+  const shown = (items ?? []).filter((p): p is D.Post => !!p && (!p.hidden || p.hiddenReason === 'auteur'));
+  return (
+    <>
+      {shown.map((p) => <div key={p.id}>{p.hidden && <span className="lib-off-tag"><Ico n="eyeOff" />{t('Retiré du fil : visible seulement ici')}</span>}<PostCard post={p} /></div>)}
+      {!done && <Skeleton h={64} n={2} />}
+      <div ref={end} aria-hidden />
+    </>
+  );
+}
 
 /** Visionneuse plein écran de la galerie : précédente / suivante (flèches, clavier, glisser), lien vers la Passe ou le match */
 function PhotoView({ shots, i, go }: { shots: Shot[]; i: number; go: (i: number | null) => void }) {

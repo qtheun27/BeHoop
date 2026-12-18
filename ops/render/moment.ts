@@ -9,7 +9,8 @@ import { bugTrack } from './bug';
 import { shareCard, endCard } from './shareCard';
 import { momentClipArgs, momentJoinArgs, joinPairArgs, endCardArgs, END_LEN, type MomentLayout, type CropKey } from '../../shared/ffmpeg';
 import { textFrames, TEXT_Y, type TextKind } from './textFx';
-import { admin, R2, notifyUsers } from '../lib/admin';
+import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
+import { libEntry } from '../../shared/library';
 import { settingsFromStore } from '../../shared/types';
 import { N } from '../../shared/notifText';
 
@@ -167,6 +168,8 @@ try {
     visibility: mv.visibility, teamIdPrivate: mv.teamIdPrivate ?? null, hidden: m.inFeed === false, ...(m.inFeed === false ? { hiddenReason: 'auteur', hiddenBy: m.authorUid } : {}), reactions: {}, createdAt: FieldValue.serverTimestamp(),
     payload,
   });
+  // « Mes créations » de l'auteur : le Moment rejoint sa fiche (sinon elle sera reconstruite à sa prochaine ouverture)
+  await libraryAdd(db, m.authorUid, libEntry(`moment-${id}`, { ...(old ?? {}), type: 'moment', createdAt: old?.createdAt ?? Date.now(), hidden: m.inFeed === false, hiddenReason: m.inFeed === false ? 'auteur' : null })).catch(() => {});
   await notifyUsers([m.authorUid], { title: N.momentReady, body: m.title || st.title, url: `/app/#/video/${m.matchVideoId}/m-${id}` }, 'videoReady', null).catch(() => 0);
 } catch (e) {
   console.error(e);

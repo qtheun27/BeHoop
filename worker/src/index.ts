@@ -12,6 +12,8 @@ import { settingsToStore } from '../../shared/types';
 import { validateScores } from '../../shared/scores';
 import { AI_MODELS, AI_USES, aiModel, aiCallCost, type AiUse } from '../../shared/aiModels';
 import { N } from '../../shared/notifText';
+import { LIB_V, libEntry, thumbKey, type LibEntry } from '../../shared/library';
+import { libraryPatch } from './library';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
@@ -421,8 +423,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     for (const x of await fs.query('votes', [], { parent: `momentVotes/${id}` }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
   };
   /** Publication effacée avec ses photos, ses commentaires et ses réactions */
-  const dropPost = async (pid: string, p: any) => {
-    for (const ph of p.payload?.photos ?? []) if (typeof ph?.key === 'string') await env.BUCKET.delete(ph.key).catch(() => {});
+  const dropPost = async (pid: string, p: any, lib = true) => {
+    for (const ph of p.payload?.photos ?? []) if (typeof ph?.key === 'string') await env.BUCKET.delete([ph.key, thumbKey(ph.key)]).catch(() => {});
+    if (lib && p.authorUid) await libraryPatch(fs, p.authorUid, (l) => l.filter((e) => e.id !== pid)).catch(() => {});
     for (const sub of ['comments', 'reactions']) for (const x of await fs.query(sub, [], { parent: `threads/post-${pid}` }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
     await fs.delete(`threads/post-${pid}`).catch(() => {});
     for (const x of await fs.query('reactions', [], { parent: `posts/${pid}` }).catch(() => [] as any[])) await fs.delete(x._path).catch(() => {});
@@ -521,6 +524,28 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (!key.startsWith(`clips/${user.uid}/`) || key.includes('..')) return fail('Accès refusé', 403);
     await env.BUCKET.delete(key);
     return json({ ok: true });
+  }
+  // Vignette (480 px) d'une photo de Passe : même dossier, suffixe _t (la galerie la charge à la place de la photo entière)
+  if (path === '/upload/thumb') {
+    if (body.size > 2_000_000) return fail('fichier trop gros');
+    const team = Number(body.teamId) || null;
+    const youth = team ? await isYouth(team) : false;
+    if (youth && !(await memberTeams(user.uid)).includes(team!)) return fail('Réservé aux membres', 403);
+    const key = `photos/${youth ? `team-${team}` : 'public'}/${safeName(String(body.postId))}/${Number(body.n) || 0}_t.jpg`;
+    return json({ key, url: await presign(key, '', 'image/jpeg') });
+  }
+  // ----- Ma bibliothèque (« Mes créations ») : une seule fiche par personne, lue en 1 lecture au lieu d'une par Passe
+  if (path === '/library/add') {
+    const pid = String(body.postId ?? ''); const p = pid ? await fs.get<any>(`posts/${pid}`) : null;
+    if (!p || p.authorUid !== user.uid) return fail('Accès refusé', 403);
+    const e = libEntry(pid, p); if (e) await libraryPatch(fs, user.uid, (l) => [e, ...l.filter((x) => x.id !== pid)]);
+    return json({ ok: true });
+  }
+  if (path === '/library/rebuild') {
+    const list = (await fs.query('posts', [['authorUid', 'EQUAL', user.uid]], { limit: 5000 }))
+      .map((p) => libEntry(String(p._path).split('/').pop()!, p)).filter((e): e is LibEntry => !!e).sort((a, b) => b.at - a.at);
+    await fs.set(`libraries/${user.uid}`, { v: LIB_V, posts: list as any, updatedAt: new Date() }, false);
+    return json({ ok: true, v: LIB_V, posts: list });
   }
   if (path === '/upload/single') {
     if (body.size > (body.kind === 'clip' ? 200_000_000 : 25_000_000)) return fail('fichier trop gros');
@@ -1121,7 +1146,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     await kidRoutes('/child/revoke-all', {}, { fs, env, user, profile, customToken, deleteAuthUser, json, fail }).catch(() => {});
     for (const f of await fs.query('items', [], { parent: `follows/${user.uid}` }).catch(() => [])) await fs.delete(f._path);
     for (const m of await fs.query('members', [['uid', 'EQUAL', user.uid]], { allDescendants: true })) await fs.delete(m._path);
-    for (const p of await fs.query('posts', [['authorUid', 'EQUAL', user.uid]])) await dropPost(String(p._path).split('/').pop()!, p);
+    for (const p of await fs.query('posts', [['authorUid', 'EQUAL', user.uid]])) await dropPost(String(p._path).split('/').pop()!, p, false);
+    await fs.delete(`libraries/${user.uid}`).catch(() => {});
     // Vidéos de match et Moments publiés : fichiers effacés
     for (const v of await fs.query('matchVideos', [['authorUid', 'EQUAL', user.uid]])) {
       const vid = String(v._path).split('/').pop()!;

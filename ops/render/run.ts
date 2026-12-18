@@ -284,6 +284,12 @@ async function remote(id: string) {
     const vis = job.visibility === 'team' ? `team-${job.teamIdPrivate}` : 'public';
     // Les photos du marquoir servent au score et aux bornes des quarts : jamais dans la galerie
     for (const m of job.media.filter((x) => x.kind === 'photo' && !x.excluded && !x.scoreboardOfQuarter)) await r2.copy(m.r2Key, `photos/${vis}/${id}/${m.id}.jpg`).catch(() => {});
+    // Vignettes 480 px pour la galerie « Mes créations » (facultatives : la galerie retombe sur la photo entière)
+    { const { makeThumb } = await import('../lib/thumbs'); const { mkdtempSync } = await import('node:fs'); const { tmpdir } = await import('node:os');
+      const dir = mkdtempSync(join(tmpdir(), 'thumbs-'));
+      const list = job.media.filter((x) => x.kind === 'photo' && !x.excluded && !x.scoreboardOfQuarter);
+      for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map((m, k) => makeThumb(r2, `photos/${vis}/${id}/${m.id}.jpg`, dir, i + k)));
+      rmSync(dir, { recursive: true, force: true }); }
     const [fh, fa] = job.settings.scores[3];
     if (res.card) await r2.upload(`share/v/${id}.jpg`, res.card, 'image/jpeg').catch(() => {});
     const hls = { masterKey: `${prefix}/master.m3u8`, logo: true /* logo BeHoop incrusté (Moments : pas de second logo) */, chapters: res.chapters, duration: Math.round(res.duration), posterKey: `${prefix}/poster.jpg`, affiches: ['pre', 'q1', 'q2', 'q3', 'fin'].filter((x) => existsSync(join(res.hls, 'affiches', `${x}.jpg`))).map((x) => `${prefix}/affiches/${x}.jpg`), ...(res.mp4 ? { mp4Key: `${prefix}/film_720p.mp4` } : {}) };
