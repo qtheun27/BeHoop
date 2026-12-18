@@ -3188,4 +3188,6 @@ export const NL: Record<string, string> = {
   "Pas encore de photo": "Nog geen foto",
   "Les photos de tes Passes apparaîtront ici.": "De foto’s van je Passes verschijnen hier.",
   "Tes Passes sans photo apparaîtront ici.": "Je Passes zonder foto verschijnen hier.",
+  "Pas encore de Passe": "Nog geen Pass",
+  "Tes messages et tes Moments apparaîtront ici.": "Je berichten en Moments verschijnen hier.",
 };

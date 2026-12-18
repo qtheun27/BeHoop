@@ -2,7 +2,7 @@
 // « Équipe » : le fil d'actualité de l'équipe, comme la Tribune mais seulement l'équipe (et son club) : bandeau de l'équipe,
 // ses vidéos de match en raccourci, puis toutes ses publications par date (privées comprises).
 // Sans équipe : « Mes clubs », la même chose pour les clubs et équipes suivis.
-// « Mes créations » rangées par sorte : Vidéos (montages Alley-oop, finis ou à terminer), Photos, Messages (Passe sans photo).
+// « Mes créations » rangées par sorte : Vidéos (montages Alley-oop, finis ou à terminer), Photos, Passes (messages et Moments).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
@@ -16,8 +16,8 @@ import { t, tn } from '../lib/i18n';
 import { Ico } from '../ui/icons';
 
 type Post = D.Post;
-const isVideoType = (k: string) => k === 'video' || k === 'moment';
-const isVideo = (p: Post) => isVideoType(p.type) && !p.hidden && !!p.payload.matchVideoId;
+// Vidéos de match (montages complets) ; les Moments tirés d'un montage comptent comme des Passes : ils vont dans le fil
+const isVideo = (p: Post) => p.type === 'video' && !p.hidden && !!p.payload.matchVideoId;
 const videoHref = (p: Post) => (p.type === 'video' ? `#/video/${p.payload.matchVideoId}` : `#/video/${p.payload.matchVideoId}/m-${p.payload.momentId}`);
 
 export function Locker() {
@@ -116,9 +116,9 @@ function Library({ targets, priv, title }: { targets: string[]; priv: number[]; 
   if (err && !posts) return <ErrorBox msg={err} retry={() => { setErr(''); more(); }} />;
   if (!posts) return <Skeleton h={120} n={3} />;
   const videos = posts.filter(isVideo);
-  // Fil : tout sauf les Moments (dans les raccourcis vidéo) ; une vidéo de match déjà montrée dans la carte de son résultat n'est pas répétée
+  // Fil : tout, Moments compris ; une vidéo de match déjà montrée dans la carte de son résultat n'est pas répétée
   const merged = new Set([...vids.values()].map((v) => v.id));
-  const feed = posts.filter((p) => !p.hidden && p.type !== 'moment' && !(p.type === 'video' && merged.has(p.payload.matchVideoId)));
+  const feed = posts.filter((p) => !p.hidden && !(p.type === 'video' && merged.has(p.payload.matchVideoId)));
   return (
     <>
       {videos.length > 0 && <>
@@ -126,7 +126,7 @@ function Library({ targets, priv, title }: { targets: string[]; priv: number[]; 
         <div className="lib-strip">{videos.map((p) => (
           <a key={p.id} className="lib-video" href={videoHref(p)}>
             <span className="thumb" style={{ backgroundImage: p.payload.posterKey ? `url(${mediaUrl(p.payload.posterKey)})` : undefined }}>
-              <span className="lib-play" aria-hidden><Ico n="play" /></span>{p.type === 'moment' && <span className="lib-tag"><Ico n="bolt" />{t('Moment')}</span>}</span>
+              <span className="lib-play" aria-hidden><Ico n="play" /></span></span>
             <b className="ellipsis">{p.payload.title}</b>{p.payload.score && <small>{p.payload.score}</small>}
           </a>))}</div>
       </>}
@@ -162,15 +162,15 @@ function MyLib() {
   const videos = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return D.myVideos(s.user!.uid).catch(() => [] as D.MyVideo[]); }, [s.user?.uid]);
   const posts = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return D.myPosts(s.user!.uid, s.privateTeams); }, [s.user?.uid, s.privateTeams.join()]);
   const photos = (posts.data ?? []).filter((p) => p.type === 'photo' && !p.hidden).flatMap((p) => ((p.payload.photos ?? []) as { key: string }[]).map((ph) => ({ key: ph.key, post: p.id })));
-  // Messages : mes Passes sans photo (les vidéos sont dans « Vidéos », les photos dans « Photos »)
-  const texts = (posts.data ?? []).filter((p) => p.type !== 'photo' && !isVideoType(p.type));
+  // Passes : mes messages sans photo et mes Moments (extraits tirés d'un montage) ; les photos ont leur onglet
+  const texts = (posts.data ?? []).filter((p) => p.type !== 'photo' && p.type !== 'video' && !p.hidden);
   const nVid = drafts.length + (videos.data ?? []).length;
   const loading = !videos.data || (!posts.data && !posts.error);
   const [kind, setKind] = useState<'vid' | 'photo' | 'text' | null>(() => store.get<'vid' | 'photo' | 'text' | null>('behoop.vestiaire.cree', null));
   const pick = (k: 'vid' | 'photo' | 'text') => { setKind(k); store.set('behoop.vestiaire.cree', k); };
   // Par défaut : la première sorte qui a du contenu
   const shown = kind ?? (nVid ? 'vid' : photos.length ? 'photo' : texts.length ? 'text' : 'vid');
-  const kinds: ['vid' | 'photo' | 'text', string, number, 'video' | 'image' | 'comment'][] = [['vid', t('Vidéos'), nVid, 'video'], ['photo', t('Photos'), photos.length, 'image'], ['text', t('Messages'), texts.length, 'comment']];
+  const kinds: ['vid' | 'photo' | 'text', string, number, 'video' | 'image' | 'pass'][] = [['vid', t('Vidéos'), nVid, 'video'], ['photo', t('Photos'), photos.length, 'image'], ['text', t('Passes'), texts.length, 'pass']];
   return (
     <>
       <div className="lib-actions">
@@ -196,7 +196,7 @@ function MyLib() {
         : <Empty ill="sparkles" title={t('Pas encore de photo')} text={t('Les photos de tes Passes apparaîtront ici.')} action={<a className="btn" href="#/publier?photo=1">{t('Passe')}</a>} />)
       : (texts.length
         ? <MoreList items={texts} step={10} className="" render={(p) => <PostCard key={p.id} post={p} />} />
-        : <Empty ill="sparkles" title={t('Pas encore de message')} text={t('Tes Passes sans photo apparaîtront ici.')} action={<a className="btn" href="#/publier">{t('Passe')}</a>} />)}
+        : <Empty ill="sparkles" title={t('Pas encore de Passe')} text={t('Tes messages et tes Moments apparaîtront ici.')} action={<a className="btn" href="#/publier">{t('Passe')}</a>} />)}
     </>
   );
 }

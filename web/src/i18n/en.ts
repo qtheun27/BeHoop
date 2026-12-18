@@ -3188,4 +3188,6 @@ export const EN: Record<string, string> = {
   "Pas encore de photo": "No photo yet",
   "Les photos de tes Passes apparaîtront ici.": "Photos from your Passes will appear here.",
   "Tes Passes sans photo apparaîtront ici.": "Your Passes without a photo will appear here.",
+  "Pas encore de Passe": "No Pass yet",
+  "Tes messages et tes Moments apparaîtront ici.": "Your messages and Moments will appear here.",
 };
