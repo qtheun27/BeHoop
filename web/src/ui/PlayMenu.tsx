@@ -59,7 +59,13 @@ export function PlayMenu({ onClose, side }: { onClose: () => void; side?: boolea
             <a key={it.href} className={`play-item ${it.tone}`} href={it.href}
               style={{ '--x': `${x}px`, '--y': `${-y}px`, '--d': `${440 + i * 70}ms` } as React.CSSProperties}
               onClick={() => { haptic(12); close(); }}>
-              <span className="play-ic" aria-hidden><Ico n={it.ic} draw /></span>
+              {/* Un ballon de la couleur de l'action sort du panier, puis se retourne et montre son icône */}
+              <span className="play-ic flip" aria-hidden>
+                <span className="pi-flip">
+                  <span className="pi-ball"><svg viewBox="0 0 40 40"><g transform="rotate(-22 20 20)"><path d={SEAMS} /></g></svg></span>
+                  <span className="pi-face"><Ico n={it.ic} draw /></span>
+                </span>
+              </span>
               <b>{it.title}</b><small>{it.sub}</small>
             </a>
           );
@@ -84,8 +90,8 @@ export function HoopBall({ on }: { on?: boolean }) {
       <svg className="hb-back" viewBox="0 0 120 130">
         <defs><linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--accent)' }} /><stop offset="1" style={{ stopColor: 'var(--accent-2, var(--accent))' }} /></linearGradient><clipPath id={`t${id}`}><rect width="120" height="80" /></clipPath></defs>
         <g className="hb-board" stroke={`url(#g${id})`} strokeWidth="3" strokeLinejoin="round">
-          <rect className="hb-board-bg" x="13" y="9" width="94" height="64" rx="9" />
-          <rect x="42" y="45" width="36" height="24" rx="3" fill="none" />
+          <rect className="hb-board-bg" x="-4" y="4" width="128" height="72" rx="9" />
+          <rect x="37" y="36" width="46" height="34" rx="3" fill="none" />
         </g>
         <g clipPath={`url(#t${id})`}><circle className="hb-ring" cx="60" cy="80" r="30.5" stroke={`url(#g${id})`} /></g>
       </svg>
