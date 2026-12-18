@@ -3190,4 +3190,11 @@ export const NL: Record<string, string> = {
   "Tes Passes sans photo apparaîtront ici.": "Je Passes zonder foto verschijnen hier.",
   "Pas encore de Passe": "Nog geen Pass",
   "Tes messages et tes Moments apparaîtront ici.": "Je berichten en Moments verschijnen hier.",
+  "Les photos de tes Passes et de tes montages apparaîtront ici.": "De foto's van je Passes en je montages verschijnen hier.",
+  "Tes Passes et tes Moments apparaîtront ici.": "Je Passes en Moments verschijnen hier.",
+  "Retiré du fil : visible seulement ici": "Uit de feed gehaald: alleen hier zichtbaar",
+  "Précédente": "Vorige",
+  "Suivante": "Volgende",
+  "Voir la Passe": "Pass bekijken",
+  "Voir le match": "Wedstrijd bekijken",
 };

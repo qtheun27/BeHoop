@@ -3190,4 +3190,11 @@ export const EN: Record<string, string> = {
   "Tes Passes sans photo apparaîtront ici.": "Your Passes without a photo will appear here.",
   "Pas encore de Passe": "No Pass yet",
   "Tes messages et tes Moments apparaîtront ici.": "Your messages and Moments will appear here.",
+  "Les photos de tes Passes et de tes montages apparaîtront ici.": "Photos from your Passes and your montages will appear here.",
+  "Tes Passes et tes Moments apparaîtront ici.": "Your Passes and Moments will appear here.",
+  "Retiré du fil : visible seulement ici": "Removed from the feed: only visible here",
+  "Précédente": "Previous",
+  "Suivante": "Next",
+  "Voir la Passe": "View Pass",
+  "Voir le match": "View game",
 };

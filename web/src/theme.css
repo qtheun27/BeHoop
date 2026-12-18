@@ -984,6 +984,26 @@ a.venue-link, .card a.venue-link { display: block; font-size: 14px; margin-top: 
 .lib-tag { position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; font-weight: 700; }
 .lib-tag .ico { width: 12px; height: 12px; }
 .lib-grid { margin-bottom: 20px; }
+.lib-shot { display: block; width: 100%; padding: 0; border: 0; cursor: pointer; }
+.lib-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lib-from { position: absolute; left: 5px; bottom: 5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: var(--accent-grad, var(--accent)); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.lib-from.oop { background: linear-gradient(135deg, #8a1e36, #3d8fdb); }
+.lib-from svg { width: 13px; height: 13px; }
+.lib-off-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px 2px; font-size: 12px; color: var(--muted, #888); }
+.lib-off-tag svg { width: 14px; height: 14px; }
+.pv { position: fixed; inset: 0; z-index: 200; background: rgba(6,8,12,.98); display: grid; place-items: center; animation: play-fade .2s ease-out; }
+.pv > img { max-width: 100%; max-height: calc(100% - 150px); object-fit: contain; border-radius: 6px; }
+.pv-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; }
+.pv-close, .pv-nav { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; background: rgba(255,255,255,.14); cursor: pointer; }
+.pv-close svg, .pv-nav svg { width: 20px; height: 20px; }
+.pv-nav { position: absolute; top: 50%; transform: translateY(-50%); }
+.pv-nav.l { left: 10px; } .pv-nav.r { right: 10px; }
+.pv-bar { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); display: flex; align-items: center; gap: 10px; color: #fff; }
+.pv-bar .lib-from { position: static; flex: none; width: 30px; height: 30px; }
+.pv-bar .lib-from svg { width: 16px; height: 16px; }
+.pv-txt { flex: 1; min-width: 0; display: grid; }
+.pv-txt small { opacity: .7; }
 .lib-head { justify-content: space-between; margin: 6px 4px 10px; }
 .lib-head .btn .ico { width: 18px; height: 18px; }
 .lib-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 18px; }
