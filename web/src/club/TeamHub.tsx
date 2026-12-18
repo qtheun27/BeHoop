@@ -113,7 +113,7 @@ export function TeamSpace({ teamId }: { teamId: string }) {
             </> : teams.map((id) => <option key={id} value={id}>{teamName(k.team(id)) || id}</option>)}
           </select>
         ) : <h2>{teamName(tm) || teamId}</h2>}
-        <p><a href={`#/equipe/${teamId}`}>{t('Fiche publique de l’équipe (classement, calendrier)')} ›</a></p>
+        {Number(teamId) > 0 && <p><a href={`#/equipe/${teamId}`}>{t('Fiche publique de l’équipe (classement, calendrier)')} ›</a></p>}
       </section>
       <NextGame teamId={teamId} />
       {canEdit && !k.preview && <AssistCard key={teamId} mode="coach" teamId={teamId} sub={t('Entraînements, stats et matchs de cette équipe.')} context={() => coachContext(k, teamId)} club={k} />}

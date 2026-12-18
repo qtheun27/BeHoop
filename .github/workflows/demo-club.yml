@@ -1,0 +1,28 @@
+name: Club de démo (examen Google Play)
+
+# Remplit le club fictif « BC Démo BeHoop » pour le compte de test Google Play (seul membre). Relancer remet les dates à jour.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: demo-club
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data.json
+            !/calendars/
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Club de démo
+        run: npx tsx ops/demo-club.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

@@ -7,6 +7,7 @@ import * as A from './api';
 import { api } from '../lib/api';
 import { setPreviewFlag } from '../lib/preview';
 import { t } from '../lib/i18n';
+import { isDemoClub, demoClub } from '../lib/demoClub';
 
 interface ClubCtx {
   loading: boolean;
@@ -71,7 +72,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     const idx = await loadIndex().catch(() => null);
     const clubId = me?.club_id ?? inv?.club_id;
     const clubs = idx?.clubs ?? [];
-    const club = clubId ? idx?.clubs.find((c) => String(c.id) === String(clubId)) ?? null : null;
+    const club = isDemoClub(clubId) ? demoClub : clubId ? idx?.clubs.find((c) => String(c.id) === String(clubId)) ?? null : null;
     let players: A.Player[] = [];
     if (pv && (pv.role === 'player' || pv.role === 'parent')) { const p = pv.player ? await A.getPlayer(pv.player).catch(() => null) : null; players = p ? [p] : []; }
     else if (me?.role === 'player') players = (await A.myPlayerCards(u.uid).catch(() => [])).filter((p) => p.club_id === me.club_id);
