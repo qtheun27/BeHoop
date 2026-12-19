@@ -10,17 +10,27 @@ export const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m
 let chain: Promise<unknown> = Promise.resolve();
 function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
   const p = chain.then(fn, fn);
-  chain = Promise.race([p, new Promise((r) => setTimeout(r, 20000))]).catch(() => undefined);
+  chain = Promise.race([p, new Promise((r) => setTimeout(r, 25000))]).catch(() => undefined);
   return p;
 }
-async function decode(file: File | Blob): Promise<ImageBitmap> {
-  return await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('délai')), ms))]);
+interface Decoded { src: CanvasImageSource; width: number; height: number; close: () => void }
+/** Décodage d'une photo : createImageBitmap, sinon (échec ou attente anormale sur certains téléphones) l'élément <img>. */
+async function decode(file: File | Blob): Promise<Decoded> {
+  try {
+    const pending = createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+    const bmp = await within(pending, 8000).catch((e) => { pending.then((b) => b.close(), () => undefined); throw e; });
+    return { src: bmp, width: bmp.width, height: bmp.height, close: () => bmp.close() };
+  } catch {
+    const url = URL.createObjectURL(file); const img = new Image(); img.src = url;
+    try { await within(img.decode(), 10000); } catch (e) { URL.revokeObjectURL(url); throw e; }
+    return { src: img, width: img.naturalWidth, height: img.naturalHeight, close: () => { img.src = ''; URL.revokeObjectURL(url); } };
+  }
 }
-function draw(bmp: ImageBitmap, max: number): HTMLCanvasElement {
-  const r = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
+function draw(d: Decoded, max: number): HTMLCanvasElement {
+  const r = Math.min(1, max / Math.max(d.width, d.height));
+  const c = document.createElement('canvas'); c.width = Math.round(d.width * r); c.height = Math.round(d.height * r);
+  try { c.getContext('2d')!.drawImage(d.src, 0, 0, c.width, c.height); } finally { d.close(); }
   return c;
 }
 
@@ -41,8 +51,8 @@ export async function compressImage(file: File | Blob, max = 2048, quality = 0.8
 async function photoInfo(file: File | Blob): Promise<{ thumb: string; width?: number; height?: number }> {
   try {
     return await oneAtATime(async () => {
-      const bmp = await decode(file); const width = bmp.width, height = bmp.height;
-      const c = draw(bmp, 240); const thumb = c.toDataURL('image/jpeg', .6); c.width = c.height = 0;
+      const d = await decode(file); const width = d.width, height = d.height;
+      const c = draw(d, 240); const thumb = c.toDataURL('image/jpeg', .6); c.width = c.height = 0;
       return { thumb, width, height };
     });
   } catch { return { thumb: '' }; }
@@ -113,8 +123,8 @@ export async function prepare(file: File): Promise<Prepared> {
     const takenAt = (await appleCreationDate(file).catch(() => null)) ?? (await quicktimeDate(file).catch(() => null)) ?? file.lastModified;
     return { file, kind: 'video', takenAt, duration: Number.isFinite(v.duration) ? v.duration : undefined, width: v.videoWidth, height: v.videoHeight, thumb };
   }
-  const exif = await exifr.parse(file, ['DateTimeOriginal', 'CreateDate']).catch(() => null);
+  const exif = await within(exifr.parse(file, ['DateTimeOriginal', 'CreateDate']), 8000).catch(() => null);
   const takenAt = (exif?.DateTimeOriginal ?? exif?.CreateDate)?.getTime?.() ?? file.lastModified;
-  const { thumb, width, height } = await Promise.race([photoInfo(file), new Promise<{ thumb: string; width?: number; height?: number }>((r) => setTimeout(() => r({ thumb: '' }), 20000))]);
+  const { thumb, width, height } = await Promise.race([photoInfo(file), new Promise<{ thumb: string; width?: number; height?: number }>((r) => setTimeout(() => r({ thumb: '' }), 30000))]);
   return { file, kind: 'photo', takenAt, width, height, thumb };
 }
