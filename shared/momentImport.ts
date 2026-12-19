@@ -40,3 +40,39 @@ export function parseMomentImport(text: string, duration: number): { rows: Impor
   });
   return { rows, ignored };
 }
+
+/** Un match trouvé dans un tableau importé : ses lignes (prénom ou libellé) et leurs plages, recopiées telles quelles */
+export interface ImportMatch { name: string; rows: { name: string; clips: string[] }[] }
+const ONE = new RegExp(RANGE.source);
+
+/**
+ * Tableur (.xlsx, .ods, .csv… converti en texte tabulé, une feuille par bloc « ## Feuille ») → matchs, lus sur l'appareil, sans IA.
+ * L'en-tête est la dernière ligne avant la première ligne de temps ; un nom de match couvre les colonnes vides à sa droite (cellules fusionnées).
+ * Sans en-tête, tout va dans un seul match sans nom.
+ */
+export function matchesFromTable(text: string): ImportMatch[] {
+  const out: ImportMatch[] = [];
+  for (const block of String(text ?? '').split(/^## Feuille.*$/m)) {
+    const lines = block.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split(/\t|;(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.replace(/^"|"$/g, '').trim()));
+    const first = lines.findIndex((cells) => cells.slice(1).some((c) => ONE.test(c)));
+    if (first < 0) continue;
+    const head = lines.slice(0, first).reverse().find((cells) => cells.slice(1).some((c) => c && !ONE.test(c)));
+    const width = Math.max(...lines.map((c) => c.length));
+    const colMatch: string[] = []; let cur = '';
+    for (let k = 1; k < width; k++) { if (head?.[k]) cur = head[k]; colMatch[k] = cur; }
+    const byName = new Map<string, ImportMatch>();
+    for (const cells of lines.slice(first)) {
+      const name = cells[0] ?? '';
+      for (let k = 1; k < cells.length; k++) {
+        const r = cells[k]?.match(ONE)?.[0]; if (!r) continue;
+        const mName = colMatch[k] ?? '';
+        if (!byName.has(mName)) byName.set(mName, { name: mName, rows: [] });
+        const m = byName.get(mName)!; let row = m.rows.find((x) => x.name === name);
+        if (!row) { row = { name, clips: [] }; m.rows.push(row); }
+        row.clips.push(r.trim());
+      }
+    }
+    out.push(...byName.values());
+  }
+  return out.filter((m) => m.rows.length);
+}

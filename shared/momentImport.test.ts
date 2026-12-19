@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMomentImport } from './momentImport';
+import { parseMomentImport, matchesFromTable } from './momentImport';
 
 describe('parseMomentImport', () => {
   it('lit les lignes copiées d’un tableur (tabulations) et ignore l’en-tête', () => {
@@ -25,4 +25,18 @@ describe('parseMomentImport', () => {
     expect(rows[3].errors.map((e) => e.k)).toContain('{n} s au total : 60 s au maximum');
     expect(rows[3].errors.length).toBe(1);
   });
+});
+
+describe('matchesFromTable', () => {
+  it('tableur à plusieurs matchs, en-têtes fusionnés : chaque colonne va au match de gauche', () => {
+    const txt = "## Feuille 1 « Matchs »\nDate\tAdversaire\n12/10\tDottignies\n\n## Feuille 5 « Highlight »\nHighlight\tFraternité\tDottignies\t\t\tCuesmes\nThéo\t\t\t\t\t15'46-15'57\t16'34-16'48\nMarco\t44'12-44'25\t38'41-38'58\nKais\t35'08-35'18\t39'20-39'28\t49'15-49'21\t49'43-49'50\nRaphael\t31'51-32'05";
+    const m = matchesFromTable(txt);
+    expect(m.map((x) => x.name)).toEqual(['Cuesmes', 'Fraternité', 'Dottignies']);
+    expect(m.find((x) => x.name === 'Dottignies')!.rows).toEqual([{ name: 'Marco', clips: ["38'41-38'58"] }, { name: 'Kais', clips: ["39'20-39'28", "49'15-49'21", "49'43-49'50"] }]);
+    expect(m.find((x) => x.name === 'Cuesmes')!.rows).toEqual([{ name: 'Théo', clips: ["15'46-15'57", "16'34-16'48"] }]);
+  });
+  it('CSV sans en-tête de match : un seul match sans nom', () => {
+    expect(matchesFromTable("Marco;0'06-0'15;0'20-0'31\nAndrea;0'33-0'45")).toEqual([{ name: '', rows: [{ name: 'Marco', clips: ["0'06-0'15", "0'20-0'31"] }, { name: 'Andrea', clips: ["0'33-0'45"] }] }]);
+  });
+  it('aucun temps : rien', () => { expect(matchesFromTable('Nom\tPoints\nMarco\t12')).toEqual([]); });
 });
