@@ -992,19 +992,18 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
   // Photo d'un tableau de temps : lue par l'IA ; si elle contient plusieurs matchs, on choisit celui de cette vidéo
   const [reading, setReading] = useState(false), [matches, setMatches] = useState<ImportMatch[] | null>(null);
   const useMatch = (m: { rows: { name: string; clips: string[] }[] }) => { haptic(); setTxt(m.rows.map((r) => [r.name, ...r.clips].join('\t')).join('\n')); setOff(new Set()); setMatches(null); };
-  // Import : un tableur est lu sur l'appareil (sans IA) ; une photo est lue par l'IA puis effacée
+  // Import : un tableur est lu sur l'appareil (sans IA) ; une photo ou un PDF est lu par l'IA puis effacé
   const readFile = async (f: File | undefined) => {
     if (!f) return; setReading(true); setMatches(null);
     try {
       const pl = await toPayload(f);
       let found: ImportMatch[];
       if (pl.kind === 'text') found = matchesFromTable(pl.data);
-      else if (pl.kind === 'image') found = (await api<{ matches: ImportMatch[] }>('/moments/ocr', { matchVideoId: id, type: pl.type, data: pl.data })).matches;
-      else { s.toast(t('Format non pris en charge : choisis une photo ou un fichier Excel.')); return; }
+      else found = (await api<{ matches: ImportMatch[] }>('/moments/ocr', { matchVideoId: id, kind: pl.kind, type: pl.type, data: pl.data })).matches;
       if (!found.length) s.toast(t('Aucun temps trouvé dans ce fichier.'));
       else if (found.length === 1) useMatch(found[0]); else setMatches(found);
     } catch (e) {
-      s.toast(e instanceof FileError ? t('Format non pris en charge : choisis une photo ou un fichier Excel.') : /Limite du jour/.test(String(e)) ? t('Limite du jour atteinte : réessaie demain.') : t('Photo illisible : réessaie avec une photo plus nette, bien de face.'));
+      s.toast(e instanceof FileError && e.message === 'size' ? t('Fichier trop lourd : 10 Mo au maximum.') : e instanceof FileError ? t('Format non pris en charge : choisis une photo, un PDF ou un fichier Excel.') : /Limite du jour/.test(String(e)) ? t('Limite du jour atteinte : réessaie demain.') : t('Lecture impossible : réessaie avec une photo plus nette, bien de face, ou un autre fichier.'));
     } finally { setReading(false); }
   };
   const { rows, ignored } = parseMomentImport(txt, dur);
@@ -1040,7 +1039,7 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
       <p className="muted" style={{ marginTop: 0 }}>{t('Une ligne par Moment : un titre, puis les passages (début-fin). Les temps sont ceux de cette vidéo.')}</p>
       <label className={`btn secondary${reading || done != null ? ' disabled' : ''}`} style={{ marginBottom: 10 }}>
         <Ico n="folder" />{reading ? t('Lecture…') : t('Importer')}
-        <input type="file" accept="image/*,.xlsx,.xlsm,.ods,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" hidden
+        <input type="file" accept="image/*,.pdf,application/pdf,.xlsx,.xlsm,.ods,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" hidden
           disabled={reading || done != null} onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
       {matches && <div className="group mt" style={{ marginBottom: 10 }}>
         <div className="row"><div className="grow"><b>{t('Quel match correspond à cette vidéo ?')}</b><div className="sub">{tn(matches.length, '{n} match trouvé', '{n} matchs trouvés')}</div></div></div>
@@ -1049,7 +1048,7 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
       </div>}
       <textarea className="field" rows={6} value={txt} onChange={(e) => { setTxt(e.target.value); setOff(new Set()); }} disabled={done != null}
         placeholder={"Marco   44'12-44'25   38'41-38'58\nÉquipe   29'30-29'38"} aria-label={t('Temps des passages')} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
-      <p className="muted" style={{ fontSize: 13 }}>{t('Importe une photo ou un fichier Excel, ou colle tes temps ici. Un fichier Excel est lu sur ton appareil ; une photo est lue par l’IA puis effacée. Vérifie toujours les temps.')}</p>
+      <p className="muted" style={{ fontSize: 13 }}>{t('Importe une photo, un PDF ou un fichier Excel, ou colle tes temps ici. Un fichier Excel est lu sur ton appareil ; une photo ou un PDF est lu par l’IA puis effacé. Vérifie toujours les temps.')}</p>
       {rows.length > 0 && <>
         <div className="group-title mt">{tn(pick.length, '{n} Moment', '{n} Moments')}{ignored ? ` · ${tn(ignored, '{n} ligne ignorée', '{n} lignes ignorées')}` : ''}</div>
         <div className="group">{rows.map((r) => {
