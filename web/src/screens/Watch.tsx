@@ -10,7 +10,7 @@ import { Screen, Empty, Skeleton, ErrorBox, Sheet, useAsync } from '../ui/kit';
 import { store, haptic, setReturnTo } from '../lib/util';
 import { quarterAt, scoreAtQuarterStart, type Chapter } from '../../../shared/chapters';
 import { proposeMoment, type Highlight } from '../../../shared/highlights';
-import { t } from '../lib/i18n';
+import { t, tn } from '../lib/i18n';
 import { YtTerms } from '../ui/YtTerms';
 import { Ico } from '../ui/icons';
 import { qs } from '../lib/router';
@@ -19,6 +19,7 @@ import { JoinSheet, NoImageNotice } from './Explore';
 import { keepAwake } from '../lib/upload';
 import { settingsFromStore, type StoredSettings, type MatchSettings } from '../../../shared/types';
 import { validateScores } from '../../../shared/scores';
+import { parseMomentImport, IMPORT_MAX } from '../../../shared/momentImport';
 
 /** Corriger le score d'une vidéo déjà montée : les planches sont refaites avec les mêmes médias (nouvelle version) */
 function ScoreSheet({ id, mv, onClose }: { id: string; mv: MatchVideo; onClose: () => void }) {
@@ -393,6 +394,7 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
   const [ren, setRen] = useState(false);
   const author = !!s.user && mv.authorUid === s.user.uid;
   const [momentsOpen, setMomentsOpen] = useState(mv.momentsOpen !== false);
+  const [bulk, setBulk] = useState(false);
   // YouTube et téléchargement : réservés à l'auteur du montage
   const canPublish = { data: !!s.user && mv.authorUid === s.user.uid };
   return (
@@ -445,6 +447,8 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
         <button className="btn secondary" onClick={() => shareLink(mv.title, shareUrl(id, youth ? team : undefined), s.toast)}><Ico n="external" />{t('Partager le lien')}</button>
         {!youth && author && <PubDownload id={id} mv={mv} />}
       </div>
+      {!s.isChild && (author || s.isAdmin || momentsOpen) && <button className="btn ghost mt" onClick={() => { const go = () => { ref.current?.pause(); setBulk(true); }; if (s.requireAuth(go)) go(); }}><Ico n="stopwatch" />{t('Créer plusieurs Moments')}</button>}
+      {bulk && <BulkMoments id={id} dur={dur} onClose={() => setBulk(false)} />}
       {!s.isChild && !author && !s.isAdmin && !momentsOpen && <p className="muted" style={{ marginTop: 10, fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('L’auteur de cette vidéo a désactivé la création de Moments.')}</p>}
       {author && <MomentsOpen id={id} open={momentsOpen} youth={youth} onChange={setMomentsOpen} />}
       {mv.settings && (mv.authorUid === s.user?.uid || s.isAdmin) && <button className="btn ghost mt" onClick={() => setFix(true)}><Ico n="scoreboard" />{t('Corriger le score')}</button>}
@@ -973,6 +977,58 @@ function MomentProgress({ vid, mid, onGone }: { vid: string; mid: string; onGone
   return <div className="banner mt"><Ico n="bolt" /><div style={{ flex: 1 }}><b>{t('Moment en préparation : {n} %', { n: pc })}</b>
     <div className="muted" style={{ fontSize: 13 }}>{m.status === 'queued' ? t('En attente du serveur…') : t(m.step ?? 'Préparation')} · {t('tu peux fermer l’appli')}</div>
     <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${pc}%` }} /></div></div></div>;
+}
+
+/** « Créer plusieurs Moments » : une ligne de temps collée (tableur) ou tapée = un Moment, en image entière (recadrable ensuite avec Modifier) */
+function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: () => void }) {
+  const s = useSession();
+  const [txt, setTxt] = useState(''), [off, setOff] = useState<Set<number>>(new Set()), [feed, setFeed] = useState(true), [endCard, setEndCard] = useState(true);
+  const [done, setDone] = useState<number | null>(null);
+  const { rows, ignored } = parseMomentImport(txt, dur);
+  const pick = rows.filter((r) => !r.errors.length && !off.has(r.line)).slice(0, IMPORT_MAX);
+  const over = rows.filter((r) => !r.errors.length && !off.has(r.line)).length > IMPORT_MAX;
+  const mmss = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+  const create = async () => {
+    setDone(0); let ok = 0; const ids: string[] = [];
+    for (const [i, r] of pick.entries()) {
+      try { const x = await api<{ id: string }>('/moments', { matchVideoId: id, clips: r.clips, layout: 'fit', pos: 0.5, scoreMode: 'final', endCard, inFeed: feed,
+        title: r.title || t('Moment {n}', { n: i + 1 }), text: '' }); if (x?.id) ids.push(x.id); ok++; } catch { /* on continue avec les suivants */ }
+      setDone(i + 1);
+    }
+    if (ids.length) { store.set(`mpend-${id}`, [...store.get<string[]>(`mpend-${id}`, []), ...ids]); dispatchEvent(new Event('bh-moment')); }
+    s.toast(ok === pick.length ? tn(ok, '{n} Moment en préparation…', '{n} Moments en préparation…') : t('Moments en préparation : {n} sur {m}. Les autres n’ont pas pu être créés.', { n: ok, m: pick.length }));
+    onClose();
+  };
+  return (
+    <Sheet title={t('Créer plusieurs Moments')} onClose={() => done == null && onClose()}>
+      <p className="muted" style={{ marginTop: 0 }}>{t('Une ligne par Moment : un titre, puis les passages (début-fin). Les temps sont ceux de cette vidéo.')}</p>
+      <textarea className="field" rows={6} value={txt} onChange={(e) => { setTxt(e.target.value); setOff(new Set()); }} disabled={done != null}
+        placeholder={"Marco\t44'12-44'25\t38'41-38'58\nÉquipe\t29'30-29'38".replace(/\t/g, '   ')} aria-label={t('Temps des passages')} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
+      <p className="muted" style={{ fontSize: 13 }}>{t('Depuis un tableur : copie la colonne des noms et les colonnes de ce match uniquement, puis colle ici.')}</p>
+      {rows.length > 0 && <>
+        <div className="group-title mt">{tn(pick.length, '{n} Moment à créer', '{n} Moments à créer')}{ignored ? ` · ${tn(ignored, '{n} ligne ignorée', '{n} lignes ignorées')}` : ''}</div>
+        <div className="group">{rows.map((r) => {
+          const bad = r.errors.length > 0, on = !bad && !off.has(r.line);
+          return <label key={r.line} className="row" style={{ alignItems: 'flex-start', opacity: bad ? 0.85 : 1 }}>
+            <div className="grow"><b>{r.title || t('Sans titre')}</b>
+              <div className="sub">{r.clips.map((c) => `${mmss(c.start)}–${mmss(c.end)}`).join(' · ')}{!bad && ` · ${r.clips.reduce((a, c) => a + c.end - c.start, 0)} s`}</div>
+              {r.errors.map((e, k) => <div key={k} className="sub" style={{ color: 'var(--red)' }}><Ico n="alert" size={14} style={{ marginRight: 4 }} />{t(e.k, e.p)}</div>)}</div>
+            <input type="checkbox" checked={on} disabled={bad || done != null} aria-label={r.title || t('Sans titre')}
+              onChange={(e) => setOff((o) => { const n = new Set(o); if (e.target.checked) n.delete(r.line); else n.add(r.line); return n; })} />
+          </label>; })}</div>
+        {over && <p className="muted" style={{ color: 'var(--orange)' }}>{t('{n} Moments au maximum par import : les suivants sont laissés de côté.', { n: IMPORT_MAX })}</p>}
+      </>}
+      <div className="group mt">
+        <label className="row"><div className="grow"><b>{t('Dans Highlights')}</b><div className="sub">{t('Les Moments apparaissent dans Highlights pour ceux qui ont accès à la vidéo')}</div></div>
+          <input type="checkbox" className="switch" checked={feed} disabled={done != null} onChange={(e) => setFeed(e.target.checked)} /></label>
+        <label className="row"><div className="grow"><b>{t('Carte de fin')}</b><div className="sub">{t('Score final et logo BeHoop à la fin de chaque Moment')}</div></div>
+          <input type="checkbox" className="switch" checked={endCard} disabled={done != null} onChange={(e) => setEndCard(e.target.checked)} /></label>
+      </div>
+      <p className="muted" style={{ fontSize: 13 }}><Ico n="edit" size={14} style={{ marginRight: 4 }} />{t('Les Moments sont créés en image entière, avec le son du match. Ensuite, chacun peut être recadré, mis en musique ou enrichi avec Modifier.')}</p>
+      <button className="btn mt" disabled={!pick.length || done != null} onClick={create}>
+        {done != null ? t('Création {i}/{n}…', { i: done, n: pick.length }) : pick.length > 1 ? t('Créer {n} Moments', { n: pick.length }) : t('Créer le Moment')}</button>
+    </Sheet>
+  );
 }
 
 /** Interrupteur de l'auteur : les autres membres peuvent-ils créer leurs propres Moments à partir de ce montage ? */
