@@ -14,7 +14,7 @@ import type { MatchSettings, MediaItem, PlancheType } from '../../../shared/type
 import { NoImageNotice } from './Explore';
 import { qs } from '../lib/router';
 import { store, haptic, dotted, uid as rid } from '../lib/util';
-import { t } from '../lib/i18n';
+import { t, tn } from '../lib/i18n';
 import { Ico } from '../ui/icons';
 
 type Item = MediaItem;
@@ -125,6 +125,20 @@ const kick = (d: Draft) => d.media.filter((m) => !m.excluded).forEach((m) => {
 const MOVED = new Map<string, number>();
 function useUploads() { const [, set] = useState(0); useEffect(() => { const f = () => set((x) => x + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []); }
 /** Avancement de l'envoi en arrière-plan (étapes Médias et Vérifier) */
+/** Débit mesuré sur les 2 dernières minutes (octets envoyés), par montage : sert au temps restant estimé */
+const RATE = new Map<string, [number, number][]>();
+function remaining(id: string, sent: number, total: number): number | null {
+  const now = Date.now(), l = RATE.get(id) ?? [];
+  if (!l.length || now - l[l.length - 1][0] > 2000) l.push([now, sent]);
+  while (l.length > 2 && now - l[0][0] > 120_000) l.shift();
+  RATE.set(id, l);
+  const [t0, s0] = l[0], span = (now - t0) / 1000, rate = (sent - s0) / span;
+  return span >= 20 && rate > 0 ? (total - sent) / rate : null;
+}
+const fmtLeft = (sec: number) => sec < 60 ? t('moins d’une minute') : sec < 3600 ? t('environ {m} min', { m: Math.ceil(sec / 60) })
+  : t('environ {h} h {m}', { h: Math.floor(sec / 3600), m: String(Math.round((sec % 3600) / 60)).padStart(2, '0') });
+const bytes = (b: number) => (b >= 1e9 ? t('{n} Go', { n: (b / 1e9).toFixed(1).replace('.', ',') }) : t('{n} Mo', { n: Math.max(1, Math.round(b / 1e6)) }));
+
 function BgProgress({ draft }: { draft: Draft }) {
   useUploads();
   // Rafraîchit l'affichage même sans événement (pour signaler une attente du réseau)
@@ -142,13 +156,19 @@ function BgProgress({ draft }: { draft: Draft }) {
   const left = media.filter((m) => sentOf(m) < size(m)).length;
   const waitingNet = left > need.length && Date.now() - lastMove > 20_000;
   const pc = Math.floor((sent / total) * 100);
+  const eta = pc < 100 && !waitingNet ? remaining(draft.id, sent, total) : null;
+  // Vidéos 4K : bien plus lourdes, sans gain (le montage sort en 1080p)
+  const uhd = media.filter((m) => m.kind === 'video' && Math.max(m.width ?? 0, m.height ?? 0) >= 3000).length;
   return (
     <div className="banner mt"><Ico n={pc >= 100 ? 'checkCircle' : 'device'} /><div style={{ flex: 1 }}>
       <b>{pc >= 100 ? t('Médias envoyés ✓') : t('Envoi en arrière-plan : {n} %', { n: pc })}</b>
-      {media.filter((m) => NOTE.get(m.id) && !isDone(m)).map((m) => <div key={m.id} className="muted" style={{ fontSize: 13 }}>⚠️ {NOTE.get(m.id)}</div>)}
+      {media.filter((m) => NOTE.get(m.id) && !isDone(m)).map((m) => <div key={m.id} className="muted" style={{ fontSize: 13 }}><Ico n="alert" /> {NOTE.get(m.id)}</div>)}
       {need.length > 0 && <div style={{ fontSize: 14, margin: '4px 0' }}>{t('Pour finir, touche « Ajouter » et resélectionne seulement : {v} vidéo(s) et {p} photo(s) (marquées « à resélectionner »). Le reste est déjà envoyé.', { v: need.filter((m) => m.kind === 'video').length, p: need.filter((m) => m.kind === 'photo').length })}</div>}
       {pc < 100 && need.length < left && <div className="muted" style={{ fontSize: 13 }}>{waitingNet ? t('Connexion lente ou coupée : l’envoi reprend tout seul dès qu’elle revient.') : t('Continue tranquillement : garde juste BeHoop ouvert (l’écran reste allumé).')} · {t('{n} fichier(s) restant(s)', { n: left })}</div>}
-      <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${pc}%` }} /></div></div></div>
+      <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${pc}%` }} /></div>
+      {pc < 100 && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{t('{a} sur {b}', { a: bytes(sent), b: bytes(total) })}{eta != null ? ` · ${t('Temps restant : {d}', { d: fmtLeft(eta) })}` : ''}</div>}
+      {pc < 100 && uhd > 0 && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{tn(uhd, '{n} vidéo en 4K : environ 3 à 4 fois plus lourde à envoyer, sans gain d’image (le montage sort en 1080p). Pour les prochains matchs, filme en 1080p.', '{n} vidéos en 4K : environ 3 à 4 fois plus lourdes à envoyer, sans gain d’image (le montage sort en 1080p). Pour les prochains matchs, filme en 1080p.')}</div>}
+    </div></div>
   );
 }
 
@@ -283,7 +303,8 @@ function Wizard({ draft, setDraft }: { draft: Draft; setDraft: React.Dispatch<Re
           if (known.kind === 'photo' && !known.thumb?.startsWith('data:')) { const th = await thumbData(f).catch(() => ''); if (th) setDraft((d) => (d ? { ...d, media: d.media.map((x) => (x.id === known.id ? { ...x, thumb: th } : x)) } : d)); }
         }
         else {
-          const p: Prepared = await prepare(f);
+          // Une photo illisible ne doit pas bloquer toute la sélection : on la garde sans vignette
+          const p: Prepared = await prepare(f).catch(() => ({ file: f!, kind: isVideo(f!) ? 'video' as const : 'photo' as const, takenAt: f!.lastModified, thumb: '' }));
           const id = rid(10); FILES.set(id, f);
           out.push({ id, r2Key: fileId(draft.id, f), kind: p.kind, name: f.name, takenAt: p.takenAt, duration: p.duration, width: p.width, height: p.height, thumb: p.thumb });
         }

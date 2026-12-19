@@ -4,16 +4,48 @@ import exifr from 'exifr';
 export const ACCEPT = '.mov,.mp4,.m4v,.heic,.heif,.jpg,.jpeg,.png,.webp,video/*,image/*';
 export const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(f.name);
 
+/* Une photo d'iPhone récent (48 Mpx) décodée occupe environ 200 Mo : plusieurs décodages en même temps, ou des images
+   jamais libérées, font fermer la page par le téléphone (la sélection semble « ne rien faire »). On décode donc une photo
+   à la fois, on libère l'image tout de suite, et on n'attend jamais plus de 20 s. */
+let chain: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const p = chain.then(fn, fn);
+  chain = Promise.race([p, new Promise((r) => setTimeout(r, 20000))]).catch(() => undefined);
+  return p;
+}
+async function decode(file: File | Blob): Promise<ImageBitmap> {
+  return await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+}
+function draw(bmp: ImageBitmap, max: number): HTMLCanvasElement {
+  const r = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return c;
+}
+
 export async function compressImage(file: File | Blob, max = 2048, quality = 0.86): Promise<Blob> {
   try {
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
-    const r = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
-    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('compression'))), 'image/jpeg', quality));
+    return await oneAtATime(async () => {
+      const c = draw(await decode(file), max);
+      const b = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('compression'))), 'image/jpeg', quality));
+      c.width = c.height = 0;
+      return b;
+    });
   } catch {
     return file; // HEIC non décodable par ce navigateur : converti dans le pipeline
   }
+}
+
+/** Vignette ≈10 Ko et dimensions d'une photo, en un seul décodage ; vignette vide si la photo ne se décode pas. */
+async function photoInfo(file: File | Blob): Promise<{ thumb: string; width?: number; height?: number }> {
+  try {
+    return await oneAtATime(async () => {
+      const bmp = await decode(file); const width = bmp.width, height = bmp.height;
+      const c = draw(bmp, 240); const thumb = c.toDataURL('image/jpeg', .6); c.width = c.height = 0;
+      return { thumb, width, height };
+    });
+  } catch { return { thumb: '' }; }
 }
 
 /** Lit la date « QuickTime creationdate » (atome mvhd) d'une vidéo MOV/MP4 sans tout charger. */
@@ -36,8 +68,7 @@ async function quicktimeDate(file: File): Promise<number | null> {
 
 /** Petite vignette intégrée (≈10 Ko), conservée avec le brouillon du montage */
 export async function thumbData(file: File | Blob): Promise<string> {
-  const small = await compressImage(file, 240, .6);
-  return await new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.onerror = () => r(''); fr.readAsDataURL(small); });
+  return (await photoInfo(file)).thumb;
 }
 
 /** « com.apple.quicktime.creationdate » (ex. 2026-10-31T14:05:12+0100) : vraie date d'enregistrement d'une vidéo d'iPhone.
@@ -84,10 +115,6 @@ export async function prepare(file: File): Promise<Prepared> {
   }
   const exif = await exifr.parse(file, ['DateTimeOriginal', 'CreateDate']).catch(() => null);
   const takenAt = (exif?.DateTimeOriginal ?? exif?.CreateDate)?.getTime?.() ?? file.lastModified;
-  let thumb = '', width, height;
-  try {
-    thumb = await thumbData(file);
-    const bmp = await createImageBitmap(file); width = bmp.width; height = bmp.height;
-  } catch { /* HEIC */ }
+  const { thumb, width, height } = await Promise.race([photoInfo(file), new Promise<{ thumb: string; width?: number; height?: number }>((r) => setTimeout(() => r({ thumb: '' }), 20000))]);
   return { file, kind: 'photo', takenAt, width, height, thumb };
 }

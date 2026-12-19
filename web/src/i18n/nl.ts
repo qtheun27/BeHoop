@@ -3297,4 +3297,13 @@ export const NL: Record<string, string> = {
   "Envoyer l’e-mail": "E-mail versturen",
   "Obtenir le lien": "Link ophalen",
   "Lien": "Link",
+  "moins d’une minute": "minder dan een minuut",
+  "environ {m} min": "ongeveer {m} min",
+  "environ {h} h {m}": "ongeveer {h} u {m}",
+  "{n} Go": "{n} GB",
+  "{n} Mo": "{n} MB",
+  "{a} sur {b}": "{a} van {b}",
+  "Temps restant : {d}": "Resterende tijd: {d}",
+  "{n} vidéo en 4K : environ 3 à 4 fois plus lourde à envoyer, sans gain d’image (le montage sort en 1080p). Pour les prochains matchs, filme en 1080p.": "{n} video in 4K: ongeveer 3 à 4 keer zwaarder om te versturen, zonder beeldwinst (de montage is in 1080p). Film bij de volgende wedstrijden in 1080p.",
+  "{n} vidéos en 4K : environ 3 à 4 fois plus lourdes à envoyer, sans gain d’image (le montage sort en 1080p). Pour les prochains matchs, filme en 1080p.": "{n} video's in 4K: ongeveer 3 à 4 keer zwaarder om te versturen, zonder beeldwinst (de montage is in 1080p). Film bij de volgende wedstrijden in 1080p.",
 };
