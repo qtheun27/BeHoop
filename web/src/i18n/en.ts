@@ -3297,4 +3297,13 @@ export const EN: Record<string, string> = {
   "Envoyer l’e-mail": "Send the email",
   "Obtenir le lien": "Get the link",
   "Lien": "Link",
+  "moins d’une minute": "less than a minute",
+  "environ {m} min": "about {m} min",
+  "environ {h} h {m}": "about {h} h {m}",
+  "{n} Go": "{n} GB",
+  "{n} Mo": "{n} MB",
+  "{a} sur {b}": "{a} of {b}",
+  "Temps restant : {d}": "Time left: {d}",
+  "{n} vidéo en 4K : environ 3 à 4 fois plus lourde à envoyer, sans gain d’image (le montage sort en 1080p). Pour les prochains matchs, filme en 1080p.": "{n} video in 4K: about 3 to 4 times heavier to upload, with no image gain (the edit comes out in 1080p). For the next games, film in 1080p.",
+  "{n} vidéos en 4K : environ 3 à 4 fois plus lourdes à envoyer, sans gain d’image (le montage sort en 1080p). Pour les prochains matchs, filme en 1080p.": "{n} videos in 4K: about 3 to 4 times heavier to upload, with no image gain (the edit comes out in 1080p). For the next games, film in 1080p.",
 };
