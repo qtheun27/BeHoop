@@ -129,6 +129,9 @@ function useUploads() { const [, set] = useState(0); useEffect(() => { const f =
 const RATE = new Map<string, [number, number][]>();
 function remaining(id: string, sent: number, total: number): number | null {
   const now = Date.now(), l = RATE.get(id) ?? [];
+  // Saut irréaliste (> 60 Mo/s : envoi déjà fait relu au démarrage) : on repart de zéro pour ne pas fausser l'estimation
+  const last = l[l.length - 1];
+  if (last && (sent < last[1] || (sent - last[1]) / Math.max(1, now - last[0]) > 60_000)) l.length = 0;
   if (!l.length || now - l[l.length - 1][0] > 2000) l.push([now, sent]);
   while (l.length > 2 && now - l[0][0] > 120_000) l.shift();
   RATE.set(id, l);
@@ -156,7 +159,7 @@ function BgProgress({ draft }: { draft: Draft }) {
   const left = media.filter((m) => sentOf(m) < size(m)).length;
   const waitingNet = left > need.length && Date.now() - lastMove > 20_000;
   const pc = Math.floor((sent / total) * 100);
-  const eta = pc < 100 && !waitingNet ? remaining(draft.id, sent, total) : null;
+  const eta = pc < 100 && !waitingNet && need.length < left ? remaining(draft.id, sent, total) : null;
   // Vidéos 4K : bien plus lourdes, sans gain (le montage sort en 1080p)
   const uhd = media.filter((m) => m.kind === 'video' && Math.max(m.width ?? 0, m.height ?? 0) >= 3000).length;
   return (
