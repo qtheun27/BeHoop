@@ -20,6 +20,7 @@ import { keepAwake } from '../lib/upload';
 import { settingsFromStore, type StoredSettings, type MatchSettings } from '../../../shared/types';
 import { validateScores } from '../../../shared/scores';
 import { parseMomentImport, IMPORT_MAX } from '../../../shared/momentImport';
+import { toPayload } from '../lib/fileText';
 
 /** Corriger le score d'une vidéo déjà montée : les planches sont refaites avec les mêmes médias (nouvelle version) */
 function ScoreSheet({ id, mv, onClose }: { id: string; mv: MatchVideo; onClose: () => void }) {
@@ -988,6 +989,19 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
   const s = useSession();
   const [txt, setTxt] = useState(''), [off, setOff] = useState<Set<number>>(new Set());
   const [done, setDone] = useState<number | null>(null);
+  // Photo d'un tableau de temps : lue par l'IA ; si elle contient plusieurs matchs, on choisit celui de cette vidéo
+  const [reading, setReading] = useState(false), [matches, setMatches] = useState<{ name: string; rows: { name: string; clips: string[] }[] }[] | null>(null);
+  const useMatch = (m: { rows: { name: string; clips: string[] }[] }) => { haptic(); setTxt(m.rows.map((r) => [r.name, ...r.clips].join('\t')).join('\n')); setOff(new Set()); setMatches(null); };
+  const readPhoto = async (f: File | undefined) => {
+    if (!f) return; setReading(true); setMatches(null);
+    try {
+      const pl = await toPayload(f);
+      if (pl.kind !== 'image') { s.toast(t('Choisis une photo du tableau.')); return; }
+      const r = await api<{ matches: { name: string; rows: { name: string; clips: string[] }[] }[] }>('/moments/ocr', { matchVideoId: id, type: pl.type, data: pl.data });
+      if (r.matches.length === 1) useMatch(r.matches[0]); else setMatches(r.matches);
+    } catch (e) { s.toast(/Limite du jour/.test(String(e)) ? t('Limite du jour atteinte : réessaie demain.') : t('Photo illisible : réessaie avec une photo plus nette, bien de face.')); }
+    finally { setReading(false); }
+  };
   const { rows, ignored } = parseMomentImport(txt, dur);
   const valid = rows.filter((r) => !r.errors.length && !off.has(r.line));
   const pick = valid.slice(0, IMPORT_MAX), over = valid.length > IMPORT_MAX;
@@ -1019,9 +1033,17 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
   return (
     <Sheet title={t('Créer plusieurs Moments')} onClose={() => done == null && onClose()}>
       <p className="muted" style={{ marginTop: 0 }}>{t('Une ligne par Moment : un titre, puis les passages (début-fin). Les temps sont ceux de cette vidéo.')}</p>
+      <label className={`btn secondary${reading || done != null ? ' disabled' : ''}`} style={{ marginBottom: 10 }}>
+        <Ico n="camera" />{reading ? t('Lecture de la photo…') : t('Importer une photo du tableau')}
+        <input type="file" accept="image/*" hidden disabled={reading || done != null} onChange={(e) => { readPhoto(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {matches && <div className="group mt" style={{ marginBottom: 10 }}>
+        <div className="row"><div className="grow"><b>{t('Quel match correspond à cette vidéo ?')}</b><div className="sub">{tn(matches.length, '{n} match trouvé sur la photo', '{n} matchs trouvés sur la photo')}</div></div></div>
+        {matches.map((m, i) => <button key={i} className="row" onClick={() => useMatch(m)}><span className="grow"><b>{m.name || t('Match {n}', { n: i + 1 })}</b>
+          <span className="sub" style={{ display: 'block' }}>{tn(m.rows.length, '{n} ligne', '{n} lignes')} · {tn(m.rows.reduce((x, r) => x + r.clips.length, 0), '{n} passage', '{n} passages')}</span></span><span className="chev">›</span></button>)}
+      </div>}
       <textarea className="field" rows={6} value={txt} onChange={(e) => { setTxt(e.target.value); setOff(new Set()); }} disabled={done != null}
         placeholder={"Marco   44'12-44'25   38'41-38'58\nÉquipe   29'30-29'38"} aria-label={t('Temps des passages')} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
-      <p className="muted" style={{ fontSize: 13 }}>{t('Depuis un tableur : copie la colonne des noms et les colonnes de ce match uniquement, puis colle ici.')}</p>
+      <p className="muted" style={{ fontSize: 13 }}>{t('Depuis un tableur : copie la colonne des noms et les colonnes de ce match uniquement, puis colle ici. Une photo est lue par l’IA puis effacée : vérifie toujours les temps.')}</p>
       {rows.length > 0 && <>
         <div className="group-title mt">{tn(pick.length, '{n} Moment', '{n} Moments')}{ignored ? ` · ${tn(ignored, '{n} ligne ignorée', '{n} lignes ignorées')}` : ''}</div>
         <div className="group">{rows.map((r) => {
@@ -1036,7 +1058,7 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
         {over && <p className="muted" style={{ color: 'var(--orange)' }}>{t('{n} Moments au maximum par import : les suivants sont laissés de côté.', { n: IMPORT_MAX })}</p>}
       </>}
       <button className="btn mt" disabled={!pick.length || done != null} onClick={prepare}>
-        {done != null ? t('{i}/{n}…', { i: done, n: pick.length }) : tn(pick.length, 'Préparer {n} Moment', 'Préparer {n} Moments')}</button>
+        {done != null ? t('{i}/{n}…', { i: done, n: pick.length }) : !pick.length ? t('Préparer') : tn(pick.length, 'Préparer {n} Moment', 'Préparer {n} Moments')}</button>
       <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t('Chaque Moment s’ouvre avec ses passages déjà placés : tu recadres, ajoutes texte ou musique, puis tu crées.')}</p>
       {pick.length > 0 && done == null && <button className="btn ghost small" style={{ display: 'block', margin: '0 auto' }} onClick={createAll}>{t('Tout créer directement (image entière, son du match)')}</button>}
     </Sheet>
