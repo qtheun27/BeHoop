@@ -207,7 +207,7 @@ function Sheet({ g, teamId, staff, clubSpace, hl }: { g: Game; teamId: number; s
   // Scores par quart-temps (match joué) : feuille importée, sinon la vidéo du match (scores saisis pour le montage)
   const vq = useAsync(async () => {
     if (!after || !uid) return null;
-    const v = (await loadGameVideos([g.id], { uid, isAdmin: s.isAdmin, teams: s.privateTeams })).get(g.id);
+    const v = (await loadGameVideos([g.id], { uid, isAdmin: s.isAdmin, teams: s.seeTeams })).get(g.id);
     if (!v) return null;
     const doc = (await D.getDoc(D.doc(D.db, 'matchVideos', v.id)).catch(() => null))?.data();
     const set = doc?.settings as { home?: { awbbTeamId?: number }; scores?: { home: number; away: number }[] } | undefined;

@@ -150,7 +150,8 @@ export function TeamPage({ id }: { id: number }) {
   }, [id]);
   const member = s.memberships.find((m) => m.teamId === id);
   const accepted = member?.status === 'accepted';
-  const posts = useAsync(() => (s.user ? D.postsForTeam(id, accepted) : Promise.resolve([])), [id, s.user?.uid, accepted]);
+  const sees = accepted || s.seeTeams.includes(id);
+  const posts = useAsync(() => (s.user ? D.postsForTeam(id, sees) : Promise.resolve([])), [id, s.user?.uid, sees]);
   const [join, setJoin] = useState(false);
   if (error) return <Screen title={t('Équipe')} back="explorer"><ErrorBox msg={error} retry={reload} /></Screen>;
   if (!data) return <Screen title={t('Équipe')} back="explorer"><Skeleton /></Screen>;
@@ -193,7 +194,7 @@ export function JoinSheet({ teamId, name, video, onClose }: { teamId: number; na
         <input id="jc" className="field" maxLength={40} value={child} onChange={(e) => setChild(e.target.value)} />
         {/* Accord d'image (droit à l'image de l'enfant) : réponse obligatoire, modifiable ensuite sur la page de l'équipe */}
         <div className="label">{t('Photos et vidéos de l’équipe')}</div>
-        <label className="check"><input type="radio" name="img" checked={img === true} onChange={() => setImg(true)} />{t('J’accepte que mon enfant apparaisse sur les photos et vidéos de l’équipe, visibles uniquement par ses membres.')}</label>
+        <label className="check"><input type="radio" name="img" checked={img === true} onChange={() => setImg(true)} />{t('J’accepte que mon enfant apparaisse sur les photos et vidéos de l’équipe, visibles uniquement par les membres du club (jamais publiques).')}</label>
         <label className="check"><input type="radio" name="img" checked={img === false} onChange={() => setImg(false)} />{t('Je refuse : mon enfant ne doit pas apparaître sur les photos et vidéos.')}</label>
         <p className="muted" style={{ fontSize: 12, margin: '2px 0 0' }}>{t('Tu peux changer d’avis à tout moment sur la page de l’équipe.')}</p></>}
       <label className="label" htmlFor="jm">{t('Message (optionnel)')}</label>

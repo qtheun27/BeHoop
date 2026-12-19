@@ -83,7 +83,7 @@ function MatchCard({ g, data, focus, onLive, onCar }: { g: Game; data: { idx: Aw
   const s = useSession();
   const played = isPlayed(g);
   // Vidéo du match (montage prêt, que je peux voir) : miniature dans la carte
-  const vid = useGameVideo(played ? g.id : null, { uid: s.user?.uid, isAdmin: s.isAdmin, teams: s.privateTeams });
+  const vid = useGameVideo(played ? g.id : null, { uid: s.user?.uid, isAdmin: s.isAdmin, teams: s.seeTeams });
   const today = new Date().toISOString().slice(0, 10);
   const live = useLive(g.d === today && !played ? g.id : null);
   const mineHome = s.followedTeams.includes(g.h);

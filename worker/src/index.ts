@@ -382,6 +382,13 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   const presign = async (key: string, query = '', type?: string) =>
     (await s3.sign(new Request(`${r2url(key)}?${query}${query ? '&' : ''}X-Amz-Expires=3600`, { method: 'PUT', headers: type ? { 'Content-Type': type } : {} }), { aws: { signQuery: true } })).url;
   const memberTeams = async (uid: string) => (await fs.query('members', [['uid', 'EQUAL', uid], ['status', 'EQUAL', 'accepted']], { allDescendants: true })).map((m) => Number(m.teamId));
+  /** Toutes les équipes des clubs de ces équipes (teamInfo.clubId, tenu par la synchro AWBB/VBL) */
+  const clubTeams = async (teamIds: number[]) => {
+    const clubs = [...new Set((await Promise.all(teamIds.map((t) => fs.get<{ clubId?: number | string }>(`teamInfo/${t}`).catch(() => null))))
+      .map((x) => x?.clubId).filter((c): c is number | string => c != null && c !== ''))];
+    const res = await Promise.all(clubs.slice(0, 10).map((c) => fs.query('teamInfo', [['clubId', 'EQUAL', c]], { limit: 200 }).catch(() => [])));
+    return res.flat().map((d: any) => Number(d.awbbId ?? String(d._path).split('/').pop())).filter((n) => Number.isInteger(n) && n > 0);
+  };
   const isYouth = async (teamId: number) => { const t = await fs.get<{ ageGroup: string; ageGroupOverride?: string }>(`teamInfo/${teamId}`); return (t?.ageGroupOverride ?? t?.ageGroup) !== 'seniors'; };
   /** Publication YouTube : vidéo du match (auteur) ou Moment (son auteur ou celui du match) → envoyé en Short */
   const ytTarget = async (b: any) => {
@@ -405,9 +412,13 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     // + les Équipes 🔒 de ses propres vidéos de match et Moments (l'auteur voit toujours ce qu'il a créé)
     const own = user.child ? [] : (await Promise.all(['matchVideos', 'moments'].map((c) => fs.query(c, [['authorUid', 'EQUAL', user.uid]]).catch(() => []))))
       .flat().filter((d: any) => d.visibility === 'team').map((d: any) => Number(d.teamIdPrivate)).filter((n) => Number.isInteger(n) && n > 0);
-    const teams = [...new Set([...(await memberTeams(user.uid)), ...own])];
+    // Visibilité club : un membre accepté d'une équipe voit le fil (publications, vidéos, Moments) de toutes les équipes de
+    // son club. Liste écrite dans access/{uid} (lue par les règles Firestore), valable 24 h, renouvelée à chaque ouverture.
+    const mine = await memberTeams(user.uid);
+    const teams = [...new Set([...mine, ...(await clubTeams(mine)), ...own])].filter((n) => Number.isInteger(n) && n > 0);
+    await fs.set(`access/${user.uid}`, { teams, until: new Date(Date.now() + 24 * 3600 * 1000) }, false).catch((e) => console.error('access', String(e).slice(0, 200)));
     const v = await signCookie({ uid: user.uid, teams, exp }, env.MEDIA_COOKIE_SECRET);
-    return json({ exp }, 200, { 'Set-Cookie': `bh_media=${v}; Path=/; Max-Age=${COOKIE_TTL}; HttpOnly; Secure; SameSite=None` });
+    return json({ exp, teams }, 200, { 'Set-Cookie': `bh_media=${v}; Path=/; Max-Age=${COOKIE_TTL}; HttpOnly; Secure; SameSite=None` });
   }
 
   // ----- Montage : création du document matchVideos (visibilité déduite de l'équipe, jamais choisie)

@@ -65,7 +65,7 @@ function TeamLib() {
         {teams.map((tid) => <button key={tid} className={`chip${sel === tid ? ' on' : ''}`} onClick={() => pick(tid)}>{name(tid)}</button>)}
       </div>}
       {scope.length === 1 && <TeamBanner tid={scope[0]} />}
-      <Library key={targets.join()} targets={targets} priv={scope} title={scope.length === 1 ? t('Fil de l\'équipe') : t('Fil de mes clubs')} />
+      <Library key={targets.join()} targets={targets} priv={scope.length === 1 ? scope : s.seeTeams} title={scope.length === 1 ? t('Fil de l\'équipe') : t('Fil de mes clubs')} />
     </>
   );
 }

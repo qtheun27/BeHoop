@@ -90,9 +90,9 @@ function AskAccess({ teamId }: { teamId: number }) {
   }, [teamId, open]);
   return (
     <Screen title={t('Vidéo')} back="fil">
-      <Empty ill="lock" title={t('Vidéo réservée à l’équipe')} text={info.data?.pending
+      <Empty ill="lock" title={t('Vidéo réservée au club')} text={info.data?.pending
         ? t('Ta demande pour {e} est envoyée. Dès que le coach l’accepte, tu reçois une notification et tu peux revenir sur ce lien.', { e: info.data.name })
-        : t('Pour protéger les jeunes, cette vidéo est visible par les membres de {e}. Demande l’accès : le coach accepte en un geste.', { e: info.data?.name ?? t('l’équipe') })}
+        : t('Pour protéger les jeunes, cette vidéo est visible par les membres du club de {e}. Demande l’accès à l’équipe : le coach accepte en un geste.', { e: info.data?.name ?? t('l’équipe') })}
         action={!info.data?.pending && <button className="btn" onClick={() => setOpen(true)}>{t('Demander l’accès à l’équipe')}</button>} />
       {open && <JoinSheet teamId={teamId} name={info.data?.name ?? ''} video={location.hash.replace(/^#\/video\//, '').split('?')[0]} onClose={() => { setOpen(false); info.reload(); }} />}
     </Screen>
@@ -295,7 +295,7 @@ export default function Watch({ id, t: part }: { id: string; t?: string }) {
   const team = Number(qs().get('e')) || undefined;
   if (!s.user) { setReturnTo(location.hash); return <Screen title={t('Vidéo')} back="fil"><Empty ill="video" title={t('Une vidéo de match t’attend')} text={t('Crée ton compte BeHoop gratuit en 30 secondes pour la regarder : tu reviens ici juste après.')} action={<button className="btn" onClick={() => s.requireAuth()}>{t('Créer mon compte / me connecter')}</button>} /></Screen>; }
   if (v.error && team) return <AskAccess teamId={team} />;
-  if (v.error) return <Screen title={t('Vidéo')} back="fil"><ErrorBox msg={v.error === t('Accès refusé.') ? t('Cette vidéo est réservée aux membres de l’Équipe.') : v.error} retry={v.reload} /></Screen>;
+  if (v.error) return <Screen title={t('Vidéo')} back="fil"><ErrorBox msg={v.error === t('Accès refusé.') ? t('Cette vidéo est réservée aux membres du club.') : v.error} retry={v.reload} /></Screen>;
   if (v.loading) return <Screen title={t('Vidéo')} back="fil"><Skeleton h={220} n={2} /></Screen>;
   const mv = v.data;
   if (mv?.status === 'deleted') return <Screen title={t('Vidéo')} back="fil"><Empty ill="video" title={t('Cette vidéo a été supprimée')} text={t('Son auteur l’a supprimée, avec ses fichiers.')} /></Screen>;
@@ -395,6 +395,8 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
   const [ren, setRen] = useState(false);
   const author = !!s.user && mv.authorUid === s.user.uid;
   const [momentsOpen, setMomentsOpen] = useState(mv.momentsOpen !== false);
+  // Visibilité club : le club regarde, seuls les membres de l'équipe (et l'auteur) créent des Moments
+  const teamOk = mv.visibility !== 'team' || !mv.teamIdPrivate || s.privateTeams.includes(mv.teamIdPrivate);
   const [bulk, setBulk] = useState(false);
   // YouTube et téléchargement : réservés à l'auteur du montage
   const canPublish = { data: !!s.user && mv.authorUid === s.user.uid };
@@ -441,20 +443,20 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
         <button key={c.title} className="row" onClick={() => { seek(c.start); ref.current!.play(); }}>
           <div className="grow" style={{ fontWeight: time >= c.start && time < c.end ? 700 : 400 }}>{t(c.title)}</div><span className="muted">{fmt(c.start)}</span></button>))}</div>
       <div className="hstack">
-        {!s.isChild && (author || s.isAdmin || momentsOpen) && <button className="btn secondary" onClick={() => { const go = () => { ref.current?.pause(); setClip(true);
+        {!s.isChild && (author || s.isAdmin || (momentsOpen && teamOk)) && <button className="btn secondary" onClick={() => { const go = () => { ref.current?.pause(); setClip(true);
           // La vidéo juste sous l'en-tête : vidéo et réglages du Moment tiennent ensemble à l'écran
           const top = box.current!.getBoundingClientRect().top + scrollY - (document.querySelector('.navbar')?.getBoundingClientRect().height ?? 0) - 8;
           scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }; if (s.requireAuth(go)) go(); }}><><Ico n="bolt" />{t('Créer un Moment')}</></button>}
         <button className="btn secondary" onClick={() => shareLink(mv.title, shareUrl(id, youth ? team : undefined), s.toast)}><Ico n="external" />{t('Partager le lien')}</button>
         {!youth && author && <PubDownload id={id} mv={mv} />}
       </div>
-      {!s.isChild && (author || s.isAdmin || momentsOpen) && <button className="btn ghost mt" onClick={() => { const go = () => { ref.current?.pause(); setBulk(true); }; if (s.requireAuth(go)) go(); }}><Ico n="stopwatch" />{t('Créer plusieurs Moments')}</button>}
+      {!s.isChild && (author || s.isAdmin || (momentsOpen && teamOk)) && <button className="btn ghost mt" onClick={() => { const go = () => { ref.current?.pause(); setBulk(true); }; if (s.requireAuth(go)) go(); }}><Ico n="stopwatch" />{t('Créer plusieurs Moments')}</button>}
       {bulk && <BulkMoments id={id} dur={dur} onClose={() => setBulk(false)} />}
-      {!s.isChild && (author || s.isAdmin || momentsOpen) && <MomentDrafts id={id} onOpen={(d) => { ref.current?.pause(); setInit({ draftId: d.id, title: d.title, clips: d.clips });
+      {!s.isChild && (author || s.isAdmin || (momentsOpen && teamOk)) && <MomentDrafts id={id} onOpen={(d) => { ref.current?.pause(); setInit({ draftId: d.id, title: d.title, clips: d.clips });
         const c = d.clips[d.clips.length - 1]; setSel([c.start, c.end]); setClip(true);
         const top = box.current!.getBoundingClientRect().top + scrollY - (document.querySelector('.navbar')?.getBoundingClientRect().height ?? 0) - 8;
         scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }} />}
-      {!s.isChild && !author && !s.isAdmin && !momentsOpen && <p className="muted" style={{ marginTop: 10, fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('L’auteur de cette vidéo a désactivé la création de Moments.')}</p>}
+      {!s.isChild && !author && !s.isAdmin && !momentsOpen && teamOk && <p className="muted" style={{ marginTop: 10, fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('L’auteur de cette vidéo a désactivé la création de Moments.')}</p>}
       {author && <MomentsOpen id={id} open={momentsOpen} youth={youth} onChange={setMomentsOpen} />}
       {mv.settings && (mv.authorUid === s.user?.uid || s.isAdmin) && <button className="btn ghost mt" onClick={() => setFix(true)}><Ico n="scoreboard" />{t('Corriger le score')}</button>}
       {(mv.authorUid === s.user?.uid || s.isAdmin) && <div className="hstack mt" style={{ gap: 8 }}>

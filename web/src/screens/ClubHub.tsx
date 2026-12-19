@@ -119,7 +119,7 @@ function ClubSection({ club, games, idx, news, onPick }: { club: Club; games: Ga
   const s = useSession();
   const [tab, setTab] = useState<'fil' | 'matchs' | 'equipes'>('fil');
   const tids = club.teams.map((t) => t.id);
-  const priv = s.privateTeams.filter((t) => tids.includes(t));
+  const priv = s.seeTeams.filter((t) => tids.includes(t));
   const posts = useAsync(async () => (await D.feedPage([`c:${club.id}`, ...tids.map((t) => `t:${t}`)], priv)).posts, [club.id, priv.join()]);
   const today = new Date().toISOString().slice(0, 10);
   return (
@@ -151,7 +151,8 @@ function TeamSection({ club, team, games, idx }: { club: Club; team: Team; games
   const [join, setJoin] = useState(false);
   const member = s.memberships.find((m) => m.teamId === team.id);
   const accepted = member?.status === 'accepted';
-  const posts = useAsync(() => D.postsForTeam(team.id, accepted), [team.id, accepted]);
+  const sees = accepted || s.seeTeams.includes(team.id);
+  const posts = useAsync(() => D.postsForTeam(team.id, sees), [team.id, sees]);
   const mine = games.filter((g) => g.h === team.id || g.a === team.id);
   const today = new Date().toISOString().slice(0, 10);
   const next = mine.find((g) => g.d >= today && !isPlayed(g));

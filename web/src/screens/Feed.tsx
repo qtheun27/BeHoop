@@ -61,7 +61,7 @@ export function ScoreVideo({ v }: { v: GameVideo }) {
 /** Vidéos à fusionner dans les cartes de résultat d'une liste de publications / matchs */
 export function useScoreVideos(gameIds: number[]) {
   const s = useSession();
-  return useGameVideos(gameIds, { uid: s.user?.uid, isAdmin: s.isAdmin, teams: s.privateTeams });
+  return useGameVideos(gameIds, { uid: s.user?.uid, isAdmin: s.isAdmin, teams: s.seeTeams });
 }
 
 export function PostCard({ post, video }: { post: D.Post; video?: GameVideo }) {
@@ -190,7 +190,7 @@ export function Feed() {
   const [reels, setReels] = useState(false);
   useEffect(() => { if (reels) ensureMediaCookie(); }, [reels]);
   const news = useAsync(loadNews, []);
-  const key = s.targets.join() + '|' + s.privateTeams.join();
+  const key = s.targets.join() + '|' + s.seeTeams.join();
   // Ce que je suis : clubs (directement ou via une équipe) et compétitions — sert à filtrer les actus et à ajouter
   // les résultats des compétitions suivies (calendrier officiel, 10 derniers jours)
   const mine = useAsync(async () => {
@@ -217,13 +217,13 @@ export function Feed() {
   };
 
   const load = useCallback(async (reset: boolean) => {
-    if (!s.user || (!s.targets.length && !s.privateTeams.length)) { setPosts([]); return; }
+    if (!s.user || (!s.targets.length && !s.seeTeams.length)) { setPosts([]); return; }
     setErr(t(''));
     try {
       if (reset) cur.current = undefined;
       else if (cur.current?.done) return;
       setMore(true);
-      const r = await D.feedPage(s.targets, s.privateTeams, cur.current);
+      const r = await D.feedPage(s.targets, s.seeTeams, cur.current);
       cur.current = r.cursor;
       setPosts((p) => (reset ? r.posts : [...(p ?? []), ...r.posts.filter((x) => !p?.some((y) => y.id === x.id))]));
     } catch { setErr(t('Impossible de charger ton fil.')); } finally { setMore(false); }
