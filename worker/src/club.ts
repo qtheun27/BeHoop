@@ -386,7 +386,7 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
   }
 
   // ---------- Super admin ----------
-  if (!path.startsWith('/admin/') || !['/admin/accounts', '/admin/invite-admin', '/admin/move-club', '/admin/remove-club-user', '/admin/set-role', '/admin/delete-account', '/admin/players', '/admin/link', '/admin/invitations', '/admin/support', '/admin/clean-responsables'].includes(path)) return null;
+  if (!path.startsWith('/admin/') || !['/admin/accounts', '/admin/invite-admin', '/admin/move-club', '/admin/remove-club-user', '/admin/set-role', '/admin/delete-account', '/admin/players', '/admin/link', '/admin/invitations', '/admin/support', '/admin/clean-responsables', '/admin/password-link'].includes(path)) return null;
   if (!isAdmin) throw new Error('FORBIDDEN');
 
   if (path === '/admin/accounts') {
@@ -513,6 +513,24 @@ export async function clubApi(path: string, c: Ctx): Promise<Response | null> {
     await fs.delete(`users/${uid}`);
     await sync(uid);
     return json({ ok: true });
+  }
+
+  if (path === '/admin/password-link') {
+    // Mot de passe à (re)créer pour un compte : e-mail envoyé par Firebase, ou lien à transmettre soi-même (WhatsApp,
+    // SMS) quand la messagerie de la personne bloque les e-mails. Le lien n'est ni enregistré ni journalisé.
+    const uid = String(body.uid ?? '').replace(/[^\w-]/g, '');
+    if (!uid) return json({ ok: false }, 400);
+    const base = `https://identitytoolkit.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts`;
+    const headers = { Authorization: `Bearer ${await accessToken(env.FIREBASE_SERVICE_ACCOUNT)}`, 'Content-Type': 'application/json' };
+    const look: any = await fetch(`${base}:lookup`, { method: 'POST', headers, body: JSON.stringify({ localId: [uid] }) }).then((r) => r.json()).catch(() => null);
+    const email = look?.users?.[0]?.email;
+    if (!email) return json({ ok: false, error: 'no-email' }, 404);
+    const send = body.mode === 'email';
+    const r = await fetch(`${base}:sendOobCode`, { method: 'POST', headers,
+      body: JSON.stringify({ requestType: 'PASSWORD_RESET', email, returnOobLink: !send, continueUrl: `${env.SITE_URL || 'https://behoop.be'}/app/` }) });
+    const d: any = await r.json().catch(() => ({}));
+    if (!r.ok) return json({ ok: false, error: String(d?.error?.message ?? 'failed').slice(0, 60) }, 502);
+    return json(send ? { ok: true } : { ok: true, link: d.oobLink ?? null });
   }
 
   if (path === '/admin/delete-account') {
