@@ -34,6 +34,8 @@ export class MatchSim {
   private crowd: { x: number; y: number; ph: number; sp: number; lum: number }[] = [];
   private walker = { x: -0.1, sp: 0.03 };
   light = 0;
+  /** Conditions difficiles (tests) : arbitre ou coach debout sur le terrain, loin du jeu */
+  referee = false;
 
   constructor(seed = 1) {
     this.r = rng(seed);
@@ -104,6 +106,7 @@ export class MatchSim {
     for (let i = 0; i < 6; i++) out.push({ x: 0.35 + i * 0.05 + Math.sin(this.t * 0.7 + i) * 0.004, y: 0.94, w: 0.03, h: 0.05, lum: 90, color: '#3b3f4a' });
     out.push({ x: this.walker.x, y: 0.93, w: 0.02, h: 0.07, lum: 60, color: '#25303d' });
     // Joueurs (deux équipes, maillots clair et foncé) et ballon
+    if (this.referee) { const q = project(14 + Math.sin(this.t * 0.4) * 1.5, 13 + Math.sin(this.t * 0.9) * 0.5); const h = 0.085 * q.s; out.push({ x: q.x - h * 0.15, y: q.y - h, w: h * 0.3, h, lum: 30, color: '#111' }); }
     this.playerBoxes().forEach((b, i) => out.push({ ...b, lum: this.players[i].team ? 225 : 35, color: this.players[i].team ? '#f2f2f2' : '#c8102e' }));
     const bq = project(this.ball.u, this.ball.v); const bs = 0.012 * bq.s;
     out.push({ x: bq.x - bs / 2, y: bq.y - 0.045 * bq.s, w: bs, h: bs * 1.7, lum: 160, color: '#e87722' });
@@ -121,6 +124,28 @@ export class MatchSim {
     for (const s of this.shapes()) box(s, s.lum);
     if (noise) for (let i = 0; i < g.length; i++) g[i] += (r() - 0.5) * 2 * noise;
     return g;
+  }
+
+  /** Petite image vue par un téléphone mal tenu dans une salle réelle : décor contrasté (poutres, fenêtres, lignes,
+   *  taches de soleil), image qui tremble et « respire » (mise au point, stabilisation), exposition qui varie. */
+  lumShaky(W: number, H: number): Float32Array {
+    const k = 2, big = this.lum(W * k, H * k, 0), BW = W * k, BH = H * k;
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      const fx = x / BW, fy = y / BH, i = y * BW + x;
+      if (fy < 0.3 && (Math.floor(fx * 24 + fy * 10) % 3 === 0)) big[i] += 70; // poutres du plafond
+      if (fy > 0.22 && fy < 0.3 && Math.floor(fx * 8) % 2 === 0) big[i] = 245; // fenêtres
+      if (fy > 0.5 && fy < 0.95 && fx > 0.6 && fx < 0.85 && Math.floor((fx + fy * 0.3) * 12) % 2 === 0 && big[i] < 150) big[i] = Math.min(255, big[i] + 90); // soleil
+      if (Math.abs(fy - 0.7) < 0.004 || Math.abs(fx - 0.5 - (fy - 0.65) * 0.3) < 0.003) big[i] = 230; // lignes
+    }
+    const t = this.t, sx = Math.sin(t * 7.3) * 1.2 + Math.sin(t * 1.7) * 2, sy = Math.sin(t * 5.1) * 1.5 + Math.sin(t * 0.9) * 3, sc = 1 + Math.sin(t * 2.3) * 0.008;
+    const gain = 1 + Math.sin(t * 0.8) * 0.06, out = new Float32Array(W * H), r = this.r;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const u = Math.max(0, Math.min(BW - 2, (((x + 0.5) / W - 0.5) / sc + 0.5) * BW + sx)), v = Math.max(0, Math.min(BH - 2, (((y + 0.5) / H - 0.5) / sc + 0.5) * BH + sy));
+      const x0 = Math.floor(u), y0 = Math.floor(v), a = u - x0, b = v - y0, j = y0 * BW + x0;
+      const val = big[j] * (1 - a) * (1 - b) + big[j + 1] * a * (1 - b) + big[j + BW] * (1 - a) * b + big[j + BW + 1] * a * b;
+      out[y * W + x] = Math.min(255, val * gain) + (r() - 0.5) * 8;
+    }
+    return out;
   }
 
   /** Dessin en couleur pour l'écran (taille quelconque) */

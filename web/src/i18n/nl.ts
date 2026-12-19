@@ -64,7 +64,6 @@ export const NL: Record<string, string> = {
   "Se connecter": "Aanmelden",
   "J’ai déjà un compte": "Ik heb al een account",
   "Créer un compte": "Account aanmaken",
-  "E-mail de réinitialisation envoyé.": "Herstel-e-mail verstuurd.",
   "Mot de passe oublié": "Wachtwoord vergeten",
   "Étape {n} sur 3": "Stap {n} van 3",
   "Tes clubs": "Je clubs",
@@ -3284,4 +3283,6 @@ export const NL: Record<string, string> = {
   "Lecture impossible : réessaie avec une photo plus nette, bien de face, ou un autre fichier.": "Lezen mislukt: probeer opnieuw met een scherpere foto, recht van voren, of een ander bestand.",
   "Importe une photo, un PDF ou un fichier Excel, ou colle tes temps ici. Un fichier Excel est lu sur ton appareil ; une photo ou un PDF est lu par l’IA puis effacé. Vérifie toujours les temps.": "Importeer een foto, een pdf of een Excel-bestand, of plak je tijden hier. Een Excel-bestand wordt op je toestel gelezen; een foto of pdf wordt door de AI gelezen en daarna gewist. Controleer altijd de tijden.",
   "Fichier trop lourd : 10 Mo au maximum.": "Bestand te groot: maximaal 10 MB.",
+  "Si un compte avec mot de passe existe pour cette adresse, un e-mail arrive dans quelques minutes. Regarde aussi dans les courriers indésirables. Compte créé avec Google ou par lien : utilise ce mode de connexion.": "Als er een account met wachtwoord bestaat voor dit adres, komt er binnen enkele minuten een e-mail. Kijk ook bij je ongewenste e-mail. Account aangemaakt met Google of via een link: gebruik die manier om in te loggen.",
+  "Écris d’abord ton adresse e-mail.": "Vul eerst je e-mailadres in.",
 };

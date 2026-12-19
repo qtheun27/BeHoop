@@ -70,12 +70,12 @@ export function AuthForm({ onDone, intro = true }: { onDone?: () => void; intro?
     await s.refresh();
   });
   const link = () => run(async () => {
-    store.set('behoop.email', email);
-    await sendSignInLinkToEmail(auth, email, { url: `${location.origin}/app/#/fil`, handleCodeInApp: true });
+    store.set('behoop.email', email.trim());
+    await sendSignInLinkToEmail(auth, email.trim(), { url: `${location.origin}/app/#/fil`, handleCodeInApp: true });
     setSent(true);
   });
   const password = () => run(async () => {
-    if (creating) await createUserWithEmailAndPassword(auth, email, pwd); else await signInWithEmailAndPassword(auth, email, pwd);
+    if (creating) await createUserWithEmailAndPassword(auth, email.trim(), pwd); else await signInWithEmailAndPassword(auth, email.trim(), pwd);
     await s.refresh();
   });
   const finish = () => run(async () => {
@@ -125,13 +125,13 @@ export function AuthForm({ onDone, intro = true }: { onDone?: () => void; intro?
           <input className="field" type="email" inputMode="email" autoComplete="email" placeholder="ton@email.be" value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t('E-mail')} />
           {mode === 'mdp' && <input className="field" style={{ marginTop: 10 }} type="password" autoComplete={creating ? 'new-password' : 'current-password'} placeholder={t('Mot de passe')} value={pwd} onChange={(e) => setPwd(e.target.value)} aria-label={t('Mot de passe')} />}
           {err && <div className="err mt">{err}</div>}
-          <button className="btn mt" disabled={busy || !/.+@.+\..+/.test(email) || (mode === 'mdp' && pwd.length < 6)} onClick={mode === 'lien' ? link : password}>
+          <button className="btn mt" disabled={busy || !/.+@.+\..+/.test(email.trim()) || (mode === 'mdp' && pwd.length < 6)} onClick={mode === 'lien' ? link : password}>
             {mode === 'lien' ? t('Recevoir le lien') : creating ? t('Créer mon compte') : t('Se connecter')}
           </button>
           {mode === 'mdp' && (
             <div className="hstack mt" style={{ justifyContent: 'space-between' }}>
               <button className="btn ghost small" onClick={() => setCreating(!creating)}>{creating ? t('J’ai déjà un compte') : t('Créer un compte')}</button>
-              <button className="btn ghost small" onClick={() => run(async () => { await sendPasswordResetEmail(auth, email); setErr(t('E-mail de réinitialisation envoyé.')); })}>{t('Mot de passe oublié')}</button>
+              <button className="btn ghost small" onClick={() => run(async () => { if (!/.+@.+\..+/.test(email.trim())) { setErr(t('Écris d’abord ton adresse e-mail.')); return; } await sendPasswordResetEmail(auth, email.trim()); setErr(t('Si un compte avec mot de passe existe pour cette adresse, un e-mail arrive dans quelques minutes. Regarde aussi dans les courriers indésirables. Compte créé avec Google ou par lien : utilise ce mode de connexion.')); })}>{t('Mot de passe oublié')}</button>
             </div>
           )}
         </>

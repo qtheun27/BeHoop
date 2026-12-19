@@ -64,7 +64,6 @@ export const EN: Record<string, string> = {
   "Se connecter": "Sign in",
   "J’ai déjà un compte": "I already have an account",
   "Créer un compte": "Create an account",
-  "E-mail de réinitialisation envoyé.": "Reset email sent.",
   "Mot de passe oublié": "Forgot password",
   "Étape {n} sur 3": "Step {n} of 3",
   "Tes clubs": "Your clubs",
@@ -3284,4 +3283,6 @@ export const EN: Record<string, string> = {
   "Lecture impossible : réessaie avec une photo plus nette, bien de face, ou un autre fichier.": "Could not read it: try again with a sharper photo, taken straight on, or another file.",
   "Importe une photo, un PDF ou un fichier Excel, ou colle tes temps ici. Un fichier Excel est lu sur ton appareil ; une photo ou un PDF est lu par l’IA puis effacé. Vérifie toujours les temps.": "Import a photo, a PDF or an Excel file, or paste your times here. An Excel file is read on your device; a photo or PDF is read by the AI then deleted. Always check the times.",
   "Fichier trop lourd : 10 Mo au maximum.": "File too large: 10 MB at most.",
+  "Si un compte avec mot de passe existe pour cette adresse, un e-mail arrive dans quelques minutes. Regarde aussi dans les courriers indésirables. Compte créé avec Google ou par lien : utilise ce mode de connexion.": "If an account with a password exists for this address, an email will arrive within a few minutes. Also check your spam folder. Account created with Google or with a link: sign in that way.",
+  "Écris d’abord ton adresse e-mail.": "Enter your email address first.",
 };
