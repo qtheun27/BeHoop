@@ -804,6 +804,16 @@ service cloud.firestore {
       allow read, write: if signedIn() && uid() == userId;
     }
 
+    // ---------- Moments à préparer (temps importés, visibles par leur auteur seul, sur tous ses appareils) ----------
+    match /momentDrafts/{userId}/items/{itemId} {
+      allow read, delete: if signedIn() && uid() == userId;
+      allow create, update: if signedIn() && uid() == userId
+                    && request.resource.data.keys().hasOnly(['matchVideoId', 'title', 'clips', 'order', 'createdAt'])
+                    && request.resource.data.matchVideoId is string && request.resource.data.matchVideoId.size() <= 40
+                    && request.resource.data.title is string && request.resource.data.title.size() <= 80
+                    && request.resource.data.clips is list && request.resource.data.clips.size() >= 1 && request.resource.data.clips.size() <= 6;
+    }
+
     // ---------- Infos équipe (Jeunes/Seniors) ----------
     match /teamInfo/{teamId} {
       allow read: if true;

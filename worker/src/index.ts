@@ -1237,6 +1237,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     // Les accès de ses enfants disparaissent avec le compte du parent
     await kidRoutes('/child/revoke-all', {}, { fs, env, user, profile, customToken, deleteAuthUser, json, fail }).catch(() => {});
     for (const f of await fs.query('items', [], { parent: `follows/${user.uid}` }).catch(() => [])) await fs.delete(f._path);
+    for (const f of await fs.query('items', [], { parent: `momentDrafts/${user.uid}` }).catch(() => [])) await fs.delete(f._path);
     for (const m of await fs.query('members', [['uid', 'EQUAL', user.uid]], { allDescendants: true })) await fs.delete(m._path);
     for (const p of await fs.query('posts', [['authorUid', 'EQUAL', user.uid]])) await dropPost(String(p._path).split('/').pop()!, p, false);
     await fs.delete(`libraries/${user.uid}`).catch(() => {});
