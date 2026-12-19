@@ -1092,6 +1092,12 @@ service cloud.firestore {
                     || (resource.data.visibility == 'team' && canSeeTeam(resource.data.teamIdPrivate)));
       allow write: if false;
     }
+    // Playlists de la chaîne YouTube BeHoop (une par équipe et par saison), écrites par le serveur : Seniors lisibles par
+    // tout compte, Jeunes par le club (comme leurs vidéos)
+    match /ytPlaylists/{id} {
+      allow read: if signedIn() && (isSeniors(resource.data.teamId) || canSeeTeam(resource.data.teamId));
+      allow write: if false;
+    }
     match /momentVotes/{matchVideoId}/votes/{userId} {
       allow read: if signedIn();
       // un vote par compte et par match, pendant 48 h après la publication des Moments

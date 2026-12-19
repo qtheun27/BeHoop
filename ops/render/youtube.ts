@@ -6,6 +6,7 @@ import { open } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { admin, R2, notifyUsers } from '../lib/admin';
 import { buildMp4 } from './mp4';
+import { playlistDocId, ytPrivacy } from '../../shared/ytBehoop';
 
 const id = process.argv[2];
 if (!id || !/^[a-z0-9]{8,32}$/.test(id)) throw new Error('identifiant de vidéo invalide');
@@ -22,7 +23,7 @@ const set = (p: Record<string, unknown>) => ref.update(Object.fromEntries(Object
 /** Message clair pour l'appli selon l'erreur Google */
 function explain(e: unknown): string {
   const m = String((e as Error)?.message ?? e);
-  if (m.includes('YT_RECONNECT')) return 'Connexion à YouTube expirée : reconnecte ta chaîne dans ton profil.';
+  if (m.includes('YT_RECONNECT')) return process.env.YT_BEHOOP === '1' ? 'Chaîne YouTube BeHoop à reconnecter (console admin).' : 'Connexion à YouTube expirée : reconnecte ta chaîne dans ton profil.';
   if (/quota/i.test(m)) return 'Limite quotidienne de YouTube atteinte pour BeHoop : réessaie demain.';
   if (/uploadLimitExceeded/i.test(m)) return 'Ta chaîne a atteint sa limite d’envois du jour : réessaie demain.';
   if (/youtubeSignupRequired|channelNotFound/i.test(m)) return 'Ce compte Google n’a pas encore de chaîne YouTube.';
@@ -36,9 +37,12 @@ try {
   const yt = (moment ?? mv).youtube; if (!yt) throw new Error('aucune publication demandée');
   // Bande son libre de droits : l'auteur est cité dans la description (exigé par les licences CC BY / BY-SA)
   const mu = moment?.music;
-  const description = [yt.description ?? '', mu ? `♪ Musique : ${mu.title} — ${mu.artist} (${mu.license}) ${mu.url}` : ''].filter(Boolean).join('\n\n').slice(0, 5000);
+  const description = [yt.description ?? '', mu ? `♪ Musique : ${mu.title} — ${mu.artist} (${mu.license}) ${mu.url}` : '',
+    yt.channel === 'behoop' ? 'Résultats, classements et vidéos de ton club sur BeHoop : https://behoop.be' : ''].filter(Boolean).join('\n\n').slice(0, 5000);
   const cfg = (await db.doc('config/google').get()).data();
-  const tk = (await db.doc(`ytTokens/${yt.uid}`).get()).data();
+  // Chaîne BeHoop (une seule pour tous, validée par un responsable) ou chaîne personnelle de l'auteur (ancien mode)
+  const behoop = yt.channel === 'behoop';
+  const tk = (await db.doc(behoop ? 'config/ytChannel' : `ytTokens/${yt.uid}`).get()).data();
   if (!cfg?.clientId || !cfg?.clientSecret) throw new Error('identifiants Google absents');
   if (!tk?.refreshToken) throw new Error('YT_RECONNECT');
   let token = '', tokenAt = 0;
@@ -56,6 +60,7 @@ try {
     if (!r.ok) throw new Error(`${j.error?.errors?.[0]?.reason ?? ''} ${j.error?.message ?? r.status}`.trim());
     return j;
   };
+  if (behoop) process.env.YT_BEHOOP = '1';
   await access(); // connexion valide avant de préparer quoi que ce soit
 
   // Diagnostic (YT_CHECK=1) : état de la vidéo déjà envoyée, vu par YouTube
@@ -79,6 +84,20 @@ try {
 
   // 2. Playlist à créer (nom choisi dans l'appli)
   let playlistId: string | null = yt.playlistId ?? null;
+  // Chaîne BeHoop : playlist de l'équipe pour la saison (créée une fois, gardée dans ytPlaylists)
+  if (behoop && yt.teamId && yt.season) {
+    const reg = db.doc(`ytPlaylists/${playlistDocId(Number(yt.teamId), String(yt.season))}`);
+    const have = (await reg.get()).data();
+    if (have?.playlistId) playlistId = have.playlistId;
+    else {
+      const privacy = ytPrivacy(!!yt.youth);
+      const p = await gapi('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', { method: 'POST',
+        body: JSON.stringify({ snippet: { title: yt.playlistTitle ?? `BeHoop — ${yt.season}`, description: 'Vidéos de match publiées depuis BeHoop : https://behoop.be' }, status: { privacyStatus: privacy } }) });
+      playlistId = p.id;
+      await reg.set({ teamId: Number(yt.teamId), season: String(yt.season), playlistId, title: yt.playlistTitle ?? '', privacy, url: `https://www.youtube.com/playlist?list=${p.id}`, createdAt: new Date() });
+      console.log('playlist de la saison créée');
+    }
+  }
   if (!playlistId && yt.newPlaylist) {
     const p = await gapi('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', { method: 'POST',
       body: JSON.stringify({ snippet: { title: yt.newPlaylist }, status: { privacyStatus: yt.privacy === 'public' ? 'public' : 'unlisted' } }) });
@@ -133,8 +152,8 @@ try {
       if (!r.ok) console.warn('vignette :', r.status, (await r.text()).slice(0, 200)); // chaîne non vérifiée : vignette refusée par YouTube
     }).catch(() => {});
   }
-  await set({ status: 'done', progress: 100, videoId: video.id, url: momentId ? `https://youtube.com/shorts/${video.id}` : `https://youtu.be/${video.id}`, playlistId, doneAt: Date.now(), error: null });
-  await notifyUsers([yt.uid], { title: { fr: '▶️ Vidéo publiée sur YouTube', nl: '▶️ Video gepubliceerd op YouTube', en: '▶️ Video published on YouTube' }, body: yt.title, url: momentId ? `/app/#/video/${id}/m-${momentId}` : `/app/#/video/${id}` }, 'videoReady', null).catch(() => 0);
+  await set({ status: 'done', progress: 100, videoId: video.id, url: momentId ? `https://youtube.com/shorts/${video.id}` : `https://youtu.be/${video.id}`, playlistId, playlistUrl: playlistId ? `https://www.youtube.com/playlist?list=${playlistId}` : null, doneAt: Date.now(), error: null });
+  await notifyUsers([behoop ? yt.by : yt.uid], { title: { fr: '▶️ Vidéo publiée sur YouTube', nl: '▶️ Video gepubliceerd op YouTube', en: '▶️ Video published on YouTube' }, body: yt.title, url: momentId ? `/app/#/video/${id}/m-${momentId}` : `/app/#/video/${id}` }, 'videoReady', null).catch(() => 0);
 } catch (e) {
   console.error(e);
   await set({ status: 'error', error: explain(e) }).catch(() => {});

@@ -104,10 +104,10 @@ function Composer({ onClose }: { onClose: () => void }) {
       {files.length > 0 && <div className="grid3 mt">{files.map((f, i) => <button key={i} className="thumb" style={{ backgroundImage: `url(${URL.createObjectURL(f)})` }} onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={t('Retirer la photo')}><span className="badge"><Ico n="close" /></span></button>)}</div>}
       {sel?.kind === 'club' && files.length > 0 && <div className="err mt">{t('Les photos doivent être liées à une équipe (pas à un club entier).')}</div>}
       {youth && <>
-        <div className="banner mt"><Ico n="lock" /><div style={{ fontSize: 14 }}>{t('Équipe Jeunes : ces photos ne seront visibles que par les membres de l\'Équipe.')}</div></div>
+        <div className="banner mt"><Ico n="lock" /><div style={{ fontSize: 14 }}>{t('Équipe Jeunes : ces photos ne seront visibles que par les membres du club.')}</div></div>
         {sel?.kind === 'team' && <NoImageNotice teamId={sel.id} />}
         {blocked ? <div className="err">{t('Tu dois être membre de l\'Équipe pour publier des photos de jeunes. Demande à la rejoindre depuis sa page.')}</div>
-          : <label className="check"><input type="checkbox" checked={pledge} onChange={(e) => setPledge(e.target.checked)} />{t('Je publie pour les membres de l’équipe et je retirerai ce contenu si un parent le demande.')}</label>}
+          : <label className="check"><input type="checkbox" checked={pledge} onChange={(e) => setPledge(e.target.checked)} />{t('Je publie pour les membres du club et je retirerai ce contenu si un parent le demande.')}</label>}
       </>}
       {busy && <p className="muted center">{busy}</p>}
       {err && <div className="err mt">{err}</div>}

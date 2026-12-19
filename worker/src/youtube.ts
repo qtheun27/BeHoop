@@ -25,7 +25,7 @@ export async function ytAccess(cfg: GoogleConfig, refreshToken: string): Promise
 /** Retour de Google après « Connecter ma chaîne » : échange du code, chaîne, retour vers l'appli */
 export async function ytCallback(url: URL, fs: Firestore, site: string): Promise<Response> {
   const code = url.searchParams.get('code'), state = url.searchParams.get('state') ?? '';
-  const st = /^[a-z0-9]{20,64}$/.test(state) ? await fs.get<{ uid: string; exp: number; back?: string }>(`ytStates/${state}`) : null;
+  const st = /^[a-z0-9]{20,64}$/.test(state) ? await fs.get<{ uid: string; exp: number; back?: string; behoop?: boolean }>(`ytStates/${state}`) : null;
   const to = st?.back ?? '#/profil';
   const back = (r: string) => Response.redirect(`${site}/app/${to}${to.includes('?') ? '&' : '?'}yt=${r}`, 302);
   if (!code || !st) return back('annule');
@@ -40,9 +40,33 @@ export async function ytCallback(url: URL, fs: Firestore, site: string): Promise
   const ch: any = await (await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { Authorization: `Bearer ${tok.access_token}` } })).json().catch(() => ({}));
   const c = ch.items?.[0];
   if (!c) return back('sanschaine');
+  // Chaîne BeHoop (connectée par le super admin) : rangée à part, jamais dans ytTokens (effacés avec les comptes)
+  if (st.behoop) {
+    const prev = await fs.get<{ refreshToken?: string }>(BEHOOP_CHANNEL);
+    const rt = tok.refresh_token ?? prev?.refreshToken;
+    if (!rt) return back('erreur');
+    await fs.set(BEHOOP_CHANNEL, { refreshToken: rt, channelId: c.id, channelTitle: c.snippet?.title ?? '', channelThumb: c.snippet?.thumbnails?.default?.url ?? '', at: Date.now(), by: st.uid }, false);
+    return back('ok');
+  }
   const old = await fs.get<{ refreshToken?: string }>(`ytTokens/${st.uid}`);
   const refreshToken = tok.refresh_token ?? old?.refreshToken;
   if (!refreshToken) return back('erreur');
   await fs.set(`ytTokens/${st.uid}`, { refreshToken, channelId: c.id, channelTitle: c.snippet?.title ?? '', channelThumb: c.snippet?.thumbnails?.default?.url ?? '', at: Date.now() }, false);
   return back('ok');
+}
+
+/** Chaîne YouTube BeHoop (une seule pour tous) : jeton gardé côté serveur uniquement */
+export const BEHOOP_CHANNEL = 'config/ytChannel';
+export interface BehoopChannel { refreshToken: string; channelId: string; channelTitle: string; channelThumb?: string; at: number }
+export async function behoopChannel(fs: Firestore): Promise<BehoopChannel | null> {
+  const c = await fs.get<BehoopChannel>(BEHOOP_CHANNEL).catch(() => null);
+  return c?.refreshToken ? c : null;
+}
+/** Retire une vidéo de la chaîne BeHoop (supprimée de YouTube). Vidéo déjà absente : considéré comme fait. */
+export async function behoopDelete(fs: Firestore, videoId: string): Promise<boolean> {
+  const cfg = await googleConfig(fs), ch = await behoopChannel(fs);
+  if (!cfg || !ch || !/^[\w-]{6,20}$/.test(videoId)) return false;
+  const at = await ytAccess(cfg, ch.refreshToken);
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?id=${videoId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${at}` } });
+  return r.ok || r.status === 404;
 }
