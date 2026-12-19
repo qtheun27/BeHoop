@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GoogleAuthProvider, signInWithPopup, signInWithRedirect, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, updatePassword,
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { useSession } from '../lib/session';
@@ -23,6 +23,7 @@ const msg = (e: any): string => {
   if (c.includes('weak-password')) return t('Mot de passe trop court (6 caractères minimum).');
   if (c.includes('invalid-email')) return t('Adresse e-mail invalide.');
   if (c.includes('network')) return t('Pas de connexion internet.');
+  if (c.includes('requires-recent-login')) return t('Reconnecte-toi puis réessaie.');
   return t('Une erreur est survenue. Réessaie.');
 };
 
@@ -48,6 +49,7 @@ export function AuthForm({ onDone, intro = true }: { onDone?: () => void; intro?
   const [creating, setCreating] = useState(false);
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   // Étape 2 : profil (prénom, nom, âge, CGU)
   const [first, setFirst] = useState(''); const [last, setLast] = useState('');
@@ -63,7 +65,7 @@ export function AuthForm({ onDone, intro = true }: { onDone?: () => void; intro?
     if (s.user) { const n = s.user.displayName?.split(' ') ?? []; setFirst((f) => f || n[0] || ''); setLast((l) => l || n.slice(1).join(' ')); }
   }, [s.user]);
 
-  const run = async (f: () => Promise<unknown>) => { setErr(t('')); setBusy(true); try { await f(); } catch (e) { setErr(msg(e)); } finally { setBusy(false); } };
+  const run = async (f: () => Promise<unknown>) => { setErr(t('')); setInfo(''); setBusy(true); try { await f(); } catch (e) { setErr(msg(e)); } finally { setBusy(false); } };
   const google = () => run(async () => {
     const p = new GoogleAuthProvider();
     try { await signInWithPopup(auth, p); } catch (e: any) { if (String(e?.code).includes('popup-blocked')) await signInWithRedirect(auth, p); else throw e; }
@@ -125,13 +127,14 @@ export function AuthForm({ onDone, intro = true }: { onDone?: () => void; intro?
           <input className="field" type="email" inputMode="email" autoComplete="email" placeholder="ton@email.be" value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t('E-mail')} />
           {mode === 'mdp' && <input className="field" style={{ marginTop: 10 }} type="password" autoComplete={creating ? 'new-password' : 'current-password'} placeholder={t('Mot de passe')} value={pwd} onChange={(e) => setPwd(e.target.value)} aria-label={t('Mot de passe')} />}
           {err && <div className="err mt">{err}</div>}
+          {info && <p className="muted mt" style={{ fontSize: 14 }}>{info}</p>}
           <button className="btn mt" disabled={busy || !/.+@.+\..+/.test(email.trim()) || (mode === 'mdp' && pwd.length < 6)} onClick={mode === 'lien' ? link : password}>
             {mode === 'lien' ? t('Recevoir le lien') : creating ? t('Créer mon compte') : t('Se connecter')}
           </button>
           {mode === 'mdp' && (
             <div className="hstack mt" style={{ justifyContent: 'space-between' }}>
               <button className="btn ghost small" onClick={() => setCreating(!creating)}>{creating ? t('J’ai déjà un compte') : t('Créer un compte')}</button>
-              <button className="btn ghost small" onClick={() => run(async () => { if (!/.+@.+\..+/.test(email.trim())) { setErr(t('Écris d’abord ton adresse e-mail.')); return; } await sendPasswordResetEmail(auth, email.trim()); setErr(t('Si un compte avec mot de passe existe pour cette adresse, un e-mail arrive dans quelques minutes. Regarde aussi dans les courriers indésirables. Compte créé avec Google ou par lien : utilise ce mode de connexion.')); })}>{t('Mot de passe oublié')}</button>
+              <button className="btn ghost small" onClick={() => run(async () => { if (!/.+@.+\..+/.test(email.trim())) { setErr(t('Écris d’abord ton adresse e-mail.')); return; } await sendPasswordResetEmail(auth, email.trim()); setInfo(t('Si un compte avec mot de passe existe pour cette adresse, un e-mail arrive dans quelques minutes. Regarde aussi dans les courriers indésirables. Compte créé avec Google ou par lien : utilise ce mode de connexion.')); })}>{t('Mot de passe oublié')}</button>
             </div>
           )}
         </>
@@ -153,10 +156,48 @@ export async function completeEmailLink() {
   if (!isSignInWithEmailLink(auth, location.href)) return;
   let email = store.get('behoop.email', '');
   if (!email) email = prompt(t('Confirme ton adresse e-mail')) ?? '';
-  if (email) await signInWithEmailLink(auth, email, location.href).catch(() => {});
+  if (email) {
+    try { await signInWithEmailLink(auth, email.trim(), location.href); store.set('behoop.setpwd', '1'); }
+    catch (e: any) { store.set('behoop.linkerr', String(e?.code ?? 'x')); }
+  }
   history.replaceState(null, '', `/app/${peekReturnTo() ?? '#/fil'}`);
 }
 completeEmailLink();
+
+/** Après la connexion par lien : proposer un mot de passe (facultatif) pour ne plus dépendre des e-mails ;
+ *  si le lien n'a pas marché, le dire clairement. */
+export function LinkFollowUp() {
+  const s = useSession();
+  const [ask, setAsk] = useState(() => store.get<string>('behoop.setpwd', '') === '1');
+  const [pwd, setPwd] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const e = store.get('behoop.linkerr', '');
+    if (!e) return;
+    store.set('behoop.linkerr', '');
+    s.toast(/expired|invalid-action-code/.test(e) ? t('Ce lien de connexion a expiré ou a déjà servi : demandes-en un nouveau.')
+      : t('Connexion par lien impossible : ouvre le lien dans le navigateur où tu l’as demandé, ou demandes-en un nouveau.'));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ask || !s.user || !s.profile?.onboarded) return null;
+  const close = () => { store.set('behoop.setpwd', ''); setAsk(false); };
+  const save = async () => {
+    setBusy(true); setErr('');
+    try { await updatePassword(s.user!, pwd); close(); s.toast(t('Mot de passe enregistré.')); }
+    catch (e) { setErr(msg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet title={t('Mot de passe')} onClose={close}>
+      <div style={{ padding: '0 16px 24px' }}>
+        <p className="muted">{t('Facultatif : crée un mot de passe pour te connecter la prochaine fois avec ton e-mail, sans attendre de lien.')}</p>
+        <input className="field" type="password" autoComplete="new-password" placeholder={t('Mot de passe')} value={pwd} onChange={(e) => setPwd(e.target.value)} aria-label={t('Mot de passe')} />
+        {err && <div className="err mt">{err}</div>}
+        <button className="btn mt" style={{ width: '100%' }} disabled={busy || pwd.length < 6} onClick={save}>{t('Enregistrer')}</button>
+        <button className="btn ghost mt" style={{ width: '100%' }} onClick={close}>{t('Plus tard')}</button>
+      </div>
+    </Sheet>
+  );
+}
 
 /** Onboarding (3 écrans) : clubs → équipes → notifications. */
 const tr = t;

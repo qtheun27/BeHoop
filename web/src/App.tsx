@@ -9,7 +9,7 @@ import { Icons, Logo, LangSwitch, Avatar, useWide, Loader, Screen } from './ui/k
 import { Ico } from './ui/icons';
 import { t } from './lib/i18n';
 import { setReturnTo, takeReturnTo, haptic, store } from './lib/util';
-import { AuthSheet, Onboarding } from './screens/Auth';
+import { AuthSheet, Onboarding, LinkFollowUp } from './screens/Auth';
 import { Welcome } from './screens/Welcome';
 import { Explore, ClubPage, TeamPage } from './screens/Explore';
 import { Profile } from './screens/Profile';
@@ -85,6 +85,7 @@ export function App() {
       <NewsReader />
       <Welcome />
       {s.authSheet !== undefined && <AuthSheet onClose={s.closeAuth} />}
+      <LinkFollowUp />
       {s.toastMsg && <div className="toast" role="status">{s.toastMsg}</div>}
     </>
   );
@@ -95,6 +96,7 @@ export function App() {
       <NewsReader />
       <Guard key="espace"><Suspense fallback={<main className="screen"><Loader /></main>}><Space sub={a} arg={b} /></Suspense></Guard>
       {s.authSheet !== undefined && <AuthSheet onClose={s.closeAuth} />}
+      <LinkFollowUp />
       {s.toastMsg && <div className="toast" role="status">{s.toastMsg}</div>}
     </>
   );
@@ -154,6 +156,7 @@ export function App() {
         ))}
       </nav>
       {s.authSheet !== undefined && <AuthSheet onClose={s.closeAuth} />}
+      <LinkFollowUp />
       {s.toastMsg && <div className="toast" role="status">{s.toastMsg}</div>}
     </>
   );

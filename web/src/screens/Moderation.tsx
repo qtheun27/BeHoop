@@ -4,6 +4,7 @@ import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { teamIndex, teamLabel, loadIndex } from '../lib/data';
 import { api } from '../lib/api';
+import { Ico } from '../ui/icons';
 import { Conversation, type SupportThread } from '../ui/Help';
 import { Screen, Empty, Skeleton, useAsync, Avatar, Sheet, MoreList } from '../ui/kit';
 import { PostCard } from './Feed';
@@ -305,10 +306,43 @@ function AccountSheet({ a, all, onClose }: { a: Account; all: Account[]; onClose
           <button className="btn small" disabled={busy} onClick={() => run('/admin/set-role', { uid: a.uid, club_id: add.club!.id, club_name: add.club!.name, role: add.role, email: a.email, name: a.name,
             ...(add.role === 'player' ? { team_id: add.team || null } : add.role === 'coach' && add.team ? { team_ids: [add.team] } : {}) }, t('Club ajouté.'))}>{t('Ajouter')}</button>
         </div>}
+        {a.email && <PasswordHelp uid={a.uid} />}
         {a.uid !== s.user?.uid && <button className="btn danger mt" style={{ width: '100%' }} disabled={busy}
           onClick={() => confirm(t('Supprimer définitivement le compte de {n} ? Il ne pourra plus se connecter.', { n: a.name })) && run('/admin/delete-account', { uid: a.uid }, t('Compte supprimé.'))}>{t('Supprimer le compte')}</button>}
       </div>
     </Sheet>
+  );
+}
+/** Mot de passe oublié ou jamais créé (compte par lien) : e-mail de Firebase, ou lien à transmettre soi-même quand
+ *  la messagerie de la personne (souvent Outlook) ne reçoit pas les e-mails de connexion */
+function PasswordHelp({ uid }: { uid: string }) {
+  const s = useSession();
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState('');
+  const go = async (mode: 'email' | 'link') => {
+    setBusy(true);
+    try {
+      const r: any = await api('/admin/password-link', { uid, mode });
+      if (mode === 'email') s.toast(t('E-mail envoyé. Demande-lui de regarder aussi dans les courriers indésirables.'));
+      else if (r?.link) setLink(r.link);
+      else s.toast(t('Lien indisponible.'));
+    } catch { s.toast(t('Impossible pour ce compte.')); } finally { setBusy(false); }
+  };
+  const share = async () => {
+    try { if (navigator.share) { await navigator.share({ text: link }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(link); s.toast(t('Lien copié.')); } catch { /* sélection manuelle */ }
+  };
+  return (
+    <>
+      <h3 className="group-title mt">{t('Mot de passe')}</h3>
+      <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>{t('Pour un mot de passe oublié ou jamais créé (compte ouvert par lien). Si ses e-mails n’arrivent pas, envoie-lui le lien toi-même (WhatsApp, SMS) : il est personnel, valable peu de temps et ne sert qu’une fois.')}</p>
+      <button className="btn" style={{ width: '100%' }} disabled={busy} onClick={() => go('email')}><Ico n="mail" />{t('Envoyer l’e-mail')}</button>
+      <button className="btn secondary mt" style={{ width: '100%' }} disabled={busy} onClick={() => go('link')}><Ico n="external" />{t('Obtenir le lien')}</button>
+      {link && <div className="mt">
+        <input className="field" readOnly value={link} onFocus={(e) => e.target.select()} aria-label={t('Lien')} />
+        <button className="btn small mt" style={{ width: '100%' }} onClick={share}>{t('Partager le lien')}</button>
+      </div>}
+    </>
   );
 }
 /** Équipes du compte dans BeHoop (Vestiaire) : celles qui viennent d'un rôle de club, et les autres (membre accepté sur demande) */
