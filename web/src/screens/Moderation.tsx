@@ -8,6 +8,7 @@ import { Ico } from '../ui/icons';
 import { Conversation, type SupportThread } from '../ui/Help';
 import { Screen, Empty, Skeleton, useAsync, Avatar, Sheet, MoreList } from '../ui/kit';
 import { PostCard } from './Feed';
+import { YtPending } from '../ui/YtBehoop';
 import { RELATION_FR } from './Explore';
 import { t, tn } from '../lib/i18n';
 import { usageItems, type UsageSnapshot, type UsageItem } from '../../../shared/usage';
@@ -43,7 +44,7 @@ export default function Moderation() {
         <h3 className="group-title mt">{t('Invitations en attente')}</h3><AllInvitations />
       </>}
       {tab === 'content' && <Hidden />}
-      {tab === 'settings' && <><GoogleSetup /><MusicSetup /></>}
+      {tab === 'settings' && <><GoogleSetup /><BehoopChannel /><MusicSetup /></>}
       {tab === 'costs' && <Costs />}
     </Screen>
   );
@@ -499,6 +500,29 @@ function MusicSetup() {
       {st.data && <p><b>{st.data.configured ? t('✓ Configuré') : t('Pas encore configuré')}</b></p>}
       <label className="label">{t('Client ID Jamendo')}</label><input className="field" value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" />
       <button className="btn" disabled={busy || !id.trim()} onClick={save}>{t('Enregistrer')}</button>
+    </div>
+  );
+}
+
+/** Chaîne YouTube BeHoop : la chaîne unique où sont publiées les vidéos validées par les responsables d'équipe */
+function BehoopChannel() {
+  const s = useSession();
+  const st = useAsync(() => api<{ available: boolean; behoop: { channelId: string; channelTitle: string } | null }>('/youtube/status', {}), []);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { const r = new URLSearchParams(location.hash.split('?')[1] ?? '').get('yt'); if (r) s.toast(r === 'ok' ? t('Chaîne YouTube BeHoop connectée.') : t('Connexion à YouTube non terminée ({r}).', { r })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const connect = async () => { setBusy(true); try { location.href = (await api<{ url: string }>('/youtube/behoop/start', {})).url; } catch { s.toast(t('Connexion à YouTube indisponible pour le moment.')); setBusy(false); } };
+  const disconnect = async () => { if (!confirm(t('Déconnecter la chaîne YouTube BeHoop ? Les vidéos déjà publiées restent sur YouTube, plus rien n’est envoyé.'))) return;
+    setBusy(true); try { await api('/youtube/behoop/disconnect', {}); st.reload(); } catch { s.toast(t('Action impossible. Réessaie.')); } finally { setBusy(false); } };
+  if (!st.data?.available) return null;
+  const ch = st.data.behoop;
+  return (
+    <div className="form mt">
+      <h3 style={{ margin: '0 0 4px' }}>{t('Chaîne YouTube BeHoop')}</h3>
+      <p className="muted">{t('Toutes les vidéos publiées sur YouTube depuis BeHoop vont sur cette chaîne, rangées en playlists par équipe et par saison. Un responsable de l’équipe valide chaque vidéo. Équipes Jeunes : non répertoriées.')}</p>
+      <p><b>{ch ? t('Connectée : {c}', { c: ch.channelTitle }) : t('Pas encore connectée')}</b></p>
+      {ch ? <button className="btn ghost" disabled={busy} onClick={disconnect}>{t('Déconnecter')}</button>
+        : <button className="btn" disabled={busy} onClick={connect}><Ico n="video" />{t('Connecter la chaîne BeHoop')}</button>}
+      <YtPending />
     </div>
   );
 }

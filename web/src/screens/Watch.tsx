@@ -279,7 +279,80 @@ function YtPublish({ id, mv, youth, parentsOk, desc, moment }: { id: string; mv:
   </>);
 }
 
-interface MatchVideo { inFeed?: boolean; /** Les autres membres peuvent créer leurs Moments (oui si absent) */ momentsOpen?: boolean; teamIdPrivate?: number | null; youtube?: { status: 'queued' | 'preparing' | 'uploading' | 'done' | 'error'; progress?: number; url?: string; error?: string; at?: number }; settings?: StoredSettings; title: string; status: string; visibility: 'public' | 'team'; teamIds: number[]; authorUid: string; version: number; mp4Status?: 'queued' | 'running' | 'ready' | 'error'; mp4Status1080?: 'queued' | 'running' | 'ready' | 'error'; mp4StatusSince?: number; mp4Status1080Since?: number; affichesStatus?: 'queued' | 'running' | 'ready' | 'error';
+/** État de la chaîne YouTube BeHoop (gardé pour la session : une seule requête) */
+type YtStatus = { available: boolean; connected: boolean; channelTitle: string | null; behoop: { channelId: string; channelTitle: string } | null };
+let ytStatusP: Promise<YtStatus> | null = null;
+export const ytStatus = () => (ytStatusP ??= api<YtStatus>('/youtube/status', {}).catch((e) => { ytStatusP = null; throw e; }));
+
+interface BehoopYoutube { channel: 'behoop'; status: 'pending' | 'queued' | 'preparing' | 'uploading' | 'done' | 'error' | 'refused' | 'removed'; by?: string; byName?: string; teamId?: number; youth?: boolean;
+  title?: string; progress?: number; at?: number; url?: string; videoId?: string; playlistUrl?: string; playlistTitle?: string; error?: string }
+
+/** Chaîne YouTube BeHoop : l'auteur propose, un responsable de l'équipe valide, BeHoop publie et range dans la playlist de l'équipe et de la saison */
+function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth: boolean; moment?: Moment }) {
+  const s = useSession();
+  const [y, setY] = useState<BehoopYoutube | null>(null);
+  useEffect(() => D.watchDoc<{ youtube?: BehoopYoutube | null }>(moment ? `moments/${moment.id}` : `matchVideos/${id}`, (x) => setY(x?.youtube?.channel === 'behoop' ? x.youtube : null)), [id, moment?.id]);
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState(moment ? moment.title || `${mv.title} — Moment` : mv.title);
+  const [text, setText] = useState(moment?.text ?? '');
+  const [parents, setParents] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const target = moment ? { matchVideoId: id, momentId: moment.id } : { matchVideoId: id };
+  const mine = !!s.user && (mv.authorUid === s.user.uid || moment?.authorUid === s.user.uid);
+  const reviewer = !!y && (s.isAdmin || (!!y.teamId && s.responsibleTeams.includes(y.teamId)));
+  const running = !!y && ['queued', 'preparing', 'uploading'].includes(y.status) && Date.now() - Number(y.at ?? 0) < 3 * 3600e3;
+  const call = async (path: string, body: Record<string, unknown>, done: (r: { published?: boolean; pending?: boolean }) => void) => {
+    setBusy(true);
+    try { done(await api<{ published?: boolean; pending?: boolean }>(path, { ...target, ...body })); } catch { s.toast(t('Action impossible. Réessaie.')); } finally { setBusy(false); }
+  };
+  // Lien YouTube d'une vidéo Jeunes : non répertoriée, toute personne qui a le lien peut la regarder
+  const share = (name: string, url: string) => { if (youth && !confirm(t('Toute personne qui reçoit ce lien peut regarder la vidéo. Partager ?'))) return; shareLink(name, url, s.toast); };
+  const parentsBox = youth && <label className="check"><input type="checkbox" checked={parents} onChange={(e) => setParents(e.target.checked)} />{t('J’ai l’accord des parents des joueurs filmés pour publier cette vidéo sur YouTube.')}</label>;
+  const label = moment ? t('YouTube BeHoop (Short)') : t('YouTube BeHoop');
+  if (y?.status === 'done' && y.url) return (
+    <div className="group mt" style={{ textAlign: 'left' }}>
+      <div className="row"><Ico n="video" /><div className="grow"><b>{t('Sur la chaîne YouTube BeHoop')}</b>{y.playlistTitle && <div className="sub ellipsis">{y.playlistTitle}</div>}</div></div>
+      <a className="row" href={y.url} target="_blank" rel="noopener noreferrer"><div className="grow">{moment ? t('Voir le Short') : t('Ouvrir sur YouTube')}</div><Ico n="external" /></a>
+      <button className="row" onClick={() => share(y.title || mv.title, y.url!)}><div className="grow">{t('Partager le lien YouTube')}</div><Ico n="external" /></button>
+      {y.playlistUrl && <button className="row" onClick={() => share(y.playlistTitle || t('Playlist'), y.playlistUrl!)}><div className="grow">{t('Partager la playlist de la saison')}</div><Ico n="external" /></button>}
+    </div>
+  );
+  if (running) return (
+    <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="video" /><div style={{ flex: 1 }}><b>{y!.status === 'uploading' ? t('Envoi vers YouTube : {n} %', { n: y!.progress ?? 0 }) : t('Envoi vers YouTube en attente…')}</b>
+      <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${y!.progress ?? 0}%` }} /></div></div></div>
+  );
+  if (y?.status === 'pending') return (
+    <div className="group mt" style={{ textAlign: 'left' }}>
+      <div className="row"><Ico n="hourglass" /><div className="grow"><b>{t('En attente de validation pour YouTube')}</b><div className="sub">{t('Proposé par {n}. Un responsable de l’équipe doit valider.', { n: y.byName || t('un membre') })}</div></div></div>
+      {reviewer && <div className="form" style={{ padding: 12 }}>
+        {youth && <p className="hint" style={{ margin: 0 }}>{t('Équipe Jeunes : la vidéo sera non répertoriée (visible seulement avec le lien).')}</p>}
+        {parentsBox}
+        <button className="btn" disabled={busy || (youth && !parents)} onClick={() => call('/youtube/review', { ok: true, parentsOk: parents }, () => s.toast(t('Publication lancée.')))}><Ico n="checkCircle" />{t('Publier sur YouTube BeHoop')}</button>
+        <button className="btn ghost" disabled={busy} onClick={() => { if (confirm(t('Refuser la publication sur YouTube ?'))) call('/youtube/review', { ok: false }, () => s.toast(t('Refusé.'))); }}>{t('Refuser')}</button>
+      </div>}
+    </div>
+  );
+  if (!mine && !s.isAdmin) return null;
+  return (<>
+    {y?.status === 'refused' && <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="ban" /><div style={{ flex: 1, fontSize: 14 }}>{t('Publication sur YouTube refusée par un responsable de l’équipe.')}</div></div>}
+    {y?.status === 'error' && <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="alert" /><div style={{ flex: 1, fontSize: 14 }}>{y.error ?? t('Envoi impossible.')}</div></div>}
+    {y?.status === 'removed' && <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="eyeOff" /><div style={{ flex: 1, fontSize: 14 }}>{t('Retirée de la chaîne YouTube BeHoop.')}</div></div>}
+    <button className="btn secondary mt" onClick={() => setOpen(true)}><Ico n="video" />{t('Proposer sur {c}', { c: label })}</button>
+    {open && <Sheet title={label} onClose={() => setOpen(false)}>
+      <div className="form">
+        <p className="hint" style={{ margin: 0 }}>{t('La vidéo est publiée sur la chaîne YouTube BeHoop, dans la playlist de l’équipe et de la saison. Un responsable de l’équipe valide avant l’envoi.')}</p>
+        {youth && <p className="hint" style={{ margin: 0 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('Équipe Jeunes : la vidéo sera non répertoriée (visible seulement avec le lien).')}</p>}
+        <label className="label">{t('Titre')}</label><input className="field" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} />
+        <label className="label">{t('Description')}</label><textarea className="field" rows={3} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} />
+        {parentsBox}
+        <button className="btn" disabled={busy || !title.trim() || (youth && !parents)} onClick={() => call('/youtube/propose', { title, description: `${text ? `${text}\n\n` : ''}${mv.title}`, parentsOk: parents }, (r) => {
+          s.toast(r.published ? t('Publication lancée.') : t('Proposé : un responsable de l’équipe va valider.')); setOpen(false); })}><Ico n="video" />{t('Proposer')}</button>
+      </div>
+    </Sheet>}
+  </>);
+}
+
+interface MatchVideo { inFeed?: boolean; teamId?: number | null; /** Les autres membres peuvent créer leurs Moments (oui si absent) */ momentsOpen?: boolean; teamIdPrivate?: number | null; youtube?: { status: 'queued' | 'preparing' | 'uploading' | 'done' | 'error'; progress?: number; url?: string; error?: string; at?: number }; settings?: StoredSettings; title: string; status: string; visibility: 'public' | 'team'; teamIds: number[]; authorUid: string; version: number; mp4Status?: 'queued' | 'running' | 'ready' | 'error'; mp4Status1080?: 'queued' | 'running' | 'ready' | 'error'; mp4StatusSince?: number; mp4Status1080Since?: number; affichesStatus?: 'queued' | 'running' | 'ready' | 'error';
   hls?: { masterKey: string; chapters: Chapter[]; duration: number; posterKey: string; mp4Key?: string; mp4Key1080?: string; affiches?: string[] }; voteUntil?: { toMillis: () => number };
   highlights?: Highlight[]; highlightsAt?: number }
 interface Moment { id: string; start: number; end: number; status: string; inFeed?: boolean; r2Key?: string; authorUid?: string; youtube?: MatchVideo['youtube']; title?: string; text?: string; posterKey?: string; duration?: number; clips?: { start: number; end: number }[]; music?: { title: string; artist: string; license: string; url: string } }
@@ -400,6 +473,8 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
   const [bulk, setBulk] = useState(false);
   // YouTube et téléchargement : réservés à l'auteur du montage
   const canPublish = { data: !!s.user && mv.authorUid === s.user.uid };
+  // Chaîne YouTube BeHoop connectée : publication par elle (validation d'un responsable), plus par les chaînes perso
+  const ytOn = useAsync(() => ytStatus().catch(() => null), []);
   return (
     <>
       <div ref={box} className={`player${idle ? ' idle' : ''}`} onClick={onTap}>
@@ -468,8 +543,9 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
         onSave={async (x) => { try { await api('/video/rename', { matchVideoId: id, title: x.title }); s.toast(t('Modifié')); location.reload(); } catch { s.toast(t('Action impossible. Réessaie.')); } }} />}
       {fix && <ScoreSheet id={id} mv={mv} onClose={() => setFix(false)} />}
       {author && <AffichesBlock id={id} mv={mv} />}
-      {canPublish.data && <button className="btn ghost mt" onClick={() => setYt(true)}><Ico n="video" />{t('Publier sur YouTube')}</button>}
-      {yt && <YoutubeSheet id={id} mv={mv} team={team} onClose={() => setYt(false)} />}
+      {ytOn.data?.behoop && <BehoopYt id={id} mv={mv} youth={youth} />}
+      {canPublish.data && !ytOn.loading && !ytOn.data?.behoop && <button className="btn ghost mt" onClick={() => setYt(true)}><Ico n="video" />{t('Publier sur YouTube')}</button>}
+      {yt && !ytOn.data?.behoop && <YoutubeSheet id={id} mv={mv} team={team} onClose={() => setYt(false)} />}
       </>}
     </>
   );
@@ -938,6 +1014,7 @@ function MomentPlayer({ id, vid, mv, youth }: { id: string; vid: string; mv: Mat
   useEffect(() => D.watchDoc<Omit<Moment, 'id'>>(`moments/${id}`, (x) => x && setLive({ id, ...x } as Moment)), [id]);
   const [yt, setYt] = useState(qs().get('pub') === '1');
   const [ed, setEd] = useState(false);
+  const ytOn = useAsync(() => ytStatus().catch(() => null), []);
   if (!m.data) return <Skeleton h={400} n={1} />;
   const mo = live ?? m.data;
   const canPublish = mo.authorUid === s.user?.uid || mv.authorUid === s.user?.uid || s.isAdmin;
@@ -951,8 +1028,9 @@ function MomentPlayer({ id, vid, mv, youth }: { id: string; vid: string; mv: Mat
         <button className="btn secondary" onClick={() => shareLink(mo.title || mv.title, momentShareUrl(id), s.toast)}><Ico n="external" />{t('Partager le lien')}</button>
       </div>
       {canPublish && mo.r2Key && <div className="mt" style={{ maxWidth: 360, margin: '12px auto 0' }}><SaveToPhotos url={url} name={`${(mo.title || mv.title).replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'moment'}.mp4`} /></div>}
-      {youth && <p className="muted" style={{ fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('Moment d\'une équipe Jeunes : seuls les membres de l\'Équipe peuvent l\'ouvrir.')}</p>}
-      {canPublish && <button className="btn secondary mt" onClick={() => setYt(true)}><Ico n="video" />{mo.youtube?.status === 'done' ? t('Publié sur YouTube (Short)') : t('Publier sur YouTube (Short)')}</button>}
+      {youth && <p className="muted" style={{ fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('Moment d\'une équipe Jeunes : seuls les membres du club peuvent l\'ouvrir.')}</p>}
+      {ytOn.data?.behoop ? <div style={{ maxWidth: 420, margin: '0 auto' }}><BehoopYt id={vid} mv={mv} youth={youth} moment={mo} /></div>
+        : canPublish && !ytOn.loading && <button className="btn secondary mt" onClick={() => setYt(true)}><Ico n="video" />{mo.youtube?.status === 'done' ? t('Publié sur YouTube (Short)') : t('Publier sur YouTube (Short)')}</button>}
       {canPublish && <div className="hstack mt" style={{ gap: 8, justifyContent: 'center' }}>
         <button className="btn ghost small" onClick={() => { location.hash = `/video/${vid}?edit=${id}`; }}>{t('Modifier la vidéo')}</button>
         <button className="btn ghost small" onClick={() => setEd(true)}>{t('Renommer')}</button>

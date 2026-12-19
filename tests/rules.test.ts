@@ -97,6 +97,21 @@ describe('Visibilité club (access/{uid} écrit par le serveur)', () => {
   });
 });
 
+describe('Playlists YouTube BeHoop', () => {
+  it('Seniors : tout compte ; Jeunes : le club ; écriture serveur seulement', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'ytPlaylists', `${SEN}_2026-2027`), { teamId: SEN, season: '2026-2027', playlistId: 'PL1', url: 'u' });
+      await setDoc(doc(c.firestore(), 'ytPlaylists', `${U12}_2026-2027`), { teamId: U12, season: '2026-2027', playlistId: 'PL2', url: 'u' });
+    });
+    await assertSucceeds(getDoc(doc(as('bob'), 'ytPlaylists', `${SEN}_2026-2027`)));
+    await assertFails(getDoc(doc(as('bob'), 'ytPlaylists', `${U12}_2026-2027`)));
+    await assertSucceeds(getDoc(doc(as('alice'), 'ytPlaylists', `${U12}_2026-2027`)));
+    await assertSucceeds(getDocs(query(collection(as('alice'), 'ytPlaylists'), where('teamId', '==', U12))));
+    await assertSucceeds(getDocs(query(collection(as('bob'), 'ytPlaylists'), where('teamId', '==', SEN))));
+    await assertFails(setDoc(doc(as('alice'), 'ytPlaylists', 'x'), { teamId: U12 }));
+  });
+});
+
 describe('Masquage', () => {
   it('retrait parent immédiat par un membre ; pas par un non-membre', async () => {
     const hide = (u: string) => updateDoc(doc(as(u), 'posts', 'private1'), { hidden: true, hiddenReason: 'parent', hiddenBy: u, hiddenAt: new Date() });
