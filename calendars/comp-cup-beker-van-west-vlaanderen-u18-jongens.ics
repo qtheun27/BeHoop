@@ -5,70 +5,70 @@ X-WR-CALNAME:Beker van West-Vlaanderen U18 Jongens
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-14232384628-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261219T090000
 DTEND;TZID=Europe/Brussels:20261219T110000
-SUMMARY:KBBC Vk Iebac Ieper J18 A – Koninklijke Basket Avelgem J18 A
+SUMMARY:KBBC Vk Iebac Ieper J18 A – Koninklijke Basket Avelgem J18 A (96-31)
 LOCATION:Zaal VK Iebac\, Crescendostraat 11\, 8900 Ieper
 DESCRIPTION:Beker van West-Vlaanderen U18 Jongens 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14198829390-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261219T100000
 DTEND;TZID=Europe/Brussels:20261219T120000
-SUMMARY:House Of Talents Kortrijk Spurs J18 B – Wibac BBC Sint-Eloois-Winkel J18 A
+SUMMARY:House Of Talents Kortrijk Spurs J18 B – Wibac BBC Sint-Eloois-Winkel J18 A (78-46)
 LOCATION:Sporthal Lange Munte\, Bad Godesberglaan 22\, 8500 Kortrijk
 DESCRIPTION:Beker van West-Vlaanderen U18 Jongens 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14265939866-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261219T110000
 DTEND;TZID=Europe/Brussels:20261219T130000
-SUMMARY:Basket Poperinge J18 A – Olympos Marke J18 A
+SUMMARY:Basket Poperinge J18 A – Olympos Marke J18 A (57-103)
 LOCATION:Stedelijke Sporthal Poperinge\, Ouderdomseweg\, 8970 Poperinge
 DESCRIPTION:Beker van West-Vlaanderen U18 Jongens 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14165274152-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261219T140000
 DTEND;TZID=Europe/Brussels:20261219T160000
-SUMMARY:KBGOB Finexa Basket@Sea J18 B – Zedelgem Lions J18 A
+SUMMARY:KBGOB Finexa Basket@Sea J18 B – Zedelgem Lions J18 A (70-49)
 LOCATION:De Koninklijke stallingen Stedelijk Sportcentrum\, Koninginnelaan\, 8400 Oostende
 DESCRIPTION:Beker van West-Vlaanderen U18 Jongens 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14182051771-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261219T143000
 DTEND;TZID=Europe/Brussels:20261219T163000
-SUMMARY:Bobcat Wielsbeke J18 A – Holstra WINGS Wevelgem-Moorsele J18 B
+SUMMARY:Bobcat Wielsbeke J18 A – Holstra WINGS Wevelgem-Moorsele J18 B (61-66)
 LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
 DESCRIPTION:Beker van West-Vlaanderen U18 Jongens 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14081386057-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261219T160000
 DTEND;TZID=Europe/Brussels:20261219T180000
-SUMMARY:Basket Desselgem J18 A – G&V Breakpoint Basket Waregem J18 B
+SUMMARY:Basket Desselgem J18 A – G&V Breakpoint Basket Waregem J18 B (47-67)
 LOCATION:Leiestadion\, Pompoenstraat\, 8792 Desselgem
 DESCRIPTION:Beker van West-Vlaanderen U18 Jongens 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14249162247-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261219T170000
 DTEND;TZID=Europe/Brussels:20261219T190000
-SUMMARY:Basket Midwest BP Tielt J18 A – Koninklijke BBC Oostkamp J18 B
+SUMMARY:Basket Midwest BP Tielt J18 A – Koninklijke BBC Oostkamp J18 B (52-77)
 LOCATION:Stedelijke Sporthal Tielt\, Sportlaan 1\, 8700 Tielt
 DESCRIPTION:Beker van West-Vlaanderen U18 Jongens 1/8 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-14282717485-comp-cup-beker-van-west-vlaanderen-u18-jongens@behoop.be
-DTSTAMP:20261219T061838Z
+DTSTAMP:20261219T181810Z
 DTSTART;TZID=Europe/Brussels:20261220T110000
 DTEND;TZID=Europe/Brussels:20261220T130000
 SUMMARY:Rapid Raptors Langemark J18 A – KBBC Racing Brugge J18 A
