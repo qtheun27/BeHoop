@@ -120,7 +120,8 @@ test('Espace Club : le coach voit l’assiduité et valide', async ({ page }) =>
 test('Espace Club : le coach prend les présences et ouvre la fiche d’un joueur', async ({ page }) => {
   await login(page, 'responsable');
   await page.goto('/app/#/espace');
-  await expect(page.getByText('À faire')).toBeVisible();
+  // « À faire » attend plusieurs lectures (Hoop Camp, feuilles de stats, présences, demandes) : ~3 s en local, plus de 5 s sur un runner lent
+  await expect(page.getByText('À faire')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('1 entraînement sans présences')).toBeVisible();
   await page.goto('/app/#/espace/agenda');
   await page.getByRole('button', { name: 'Voir les 3 dernières semaines' }).click();

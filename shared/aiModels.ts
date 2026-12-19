@@ -12,6 +12,7 @@ export const AI_USES = {
   score: { label: 'Lecture du score (photo du tableau d’affichage)', def: 'claude-haiku-5-5' },
   stats: { label: 'Lecture des feuilles de match et de stats (photo, PDF, tableur…)', def: 'claude-sonnet-5-5' },
   assist: { label: 'Assist : assistant club, coach et Hoop Camp', def: 'claude-haiku-5-5' },
+  moments: { label: 'Lecture des tableaux de temps (Créer plusieurs Moments)', def: 'claude-sonnet-5-5' },
 } as const;
 export type AiUse = keyof typeof AI_USES;
 
