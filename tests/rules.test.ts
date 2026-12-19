@@ -429,3 +429,17 @@ describe('Best-of (bestofs)', () => {
     await assertFails(deleteDoc(doc(as('alice'), 'bestofs', 'pub')));
   });
 });
+
+describe('Moments à préparer (momentDrafts)', () => {
+  it('lus et écrits par leur auteur seul, forme contrôlée', async () => {
+    const ok = { matchVideoId: 'v1', title: 'Marco', clips: [{ start: 6, end: 15 }], order: 0, createdAt: 1 };
+    await assertSucceeds(setDoc(doc(as('alice'), 'momentDrafts', 'alice', 'items', 'd1'), ok));
+    await assertSucceeds(getDoc(doc(as('alice'), 'momentDrafts', 'alice', 'items', 'd1')));
+    await assertFails(getDoc(doc(as('bob'), 'momentDrafts', 'alice', 'items', 'd1')));
+    await assertFails(setDoc(doc(as('bob'), 'momentDrafts', 'alice', 'items', 'd2'), ok));
+    await assertFails(setDoc(doc(as('alice'), 'momentDrafts', 'alice', 'items', 'd3'), { ...ok, extra: 1 }));
+    await assertFails(setDoc(doc(as('alice'), 'momentDrafts', 'alice', 'items', 'd4'), { ...ok, clips: Array(7).fill({ start: 0, end: 5 }) }));
+    await assertFails(deleteDoc(doc(as('bob'), 'momentDrafts', 'alice', 'items', 'd1')));
+    await assertSucceeds(deleteDoc(doc(as('alice'), 'momentDrafts', 'alice', 'items', 'd1')));
+  });
+});

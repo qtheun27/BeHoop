@@ -10,7 +10,7 @@ import { Screen, Empty, Skeleton, ErrorBox, Sheet, useAsync } from '../ui/kit';
 import { store, haptic, setReturnTo } from '../lib/util';
 import { quarterAt, scoreAtQuarterStart, type Chapter } from '../../../shared/chapters';
 import { proposeMoment, type Highlight } from '../../../shared/highlights';
-import { t } from '../lib/i18n';
+import { t, tn } from '../lib/i18n';
 import { YtTerms } from '../ui/YtTerms';
 import { Ico } from '../ui/icons';
 import { qs } from '../lib/router';
@@ -19,6 +19,7 @@ import { JoinSheet, NoImageNotice } from './Explore';
 import { keepAwake } from '../lib/upload';
 import { settingsFromStore, type StoredSettings, type MatchSettings } from '../../../shared/types';
 import { validateScores } from '../../../shared/scores';
+import { parseMomentImport, IMPORT_MAX } from '../../../shared/momentImport';
 
 /** Corriger le score d'une vidéo déjà montée : les planches sont refaites avec les mêmes médias (nouvelle version) */
 function ScoreSheet({ id, mv, onClose }: { id: string; mv: MatchVideo; onClose: () => void }) {
@@ -393,6 +394,7 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
   const [ren, setRen] = useState(false);
   const author = !!s.user && mv.authorUid === s.user.uid;
   const [momentsOpen, setMomentsOpen] = useState(mv.momentsOpen !== false);
+  const [bulk, setBulk] = useState(false);
   // YouTube et téléchargement : réservés à l'auteur du montage
   const canPublish = { data: !!s.user && mv.authorUid === s.user.uid };
   return (
@@ -430,8 +432,8 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
           </div>
         </div>
       </div>
-      {clip && (!init || dur > 0) && <ClipEditor key={init?.id ?? 'new'} id={id} mv={mv} init={init} video={ref} dur={dur} time={time} sel={sel} setSel={setSel} preview={preview} onClose={() => { preview.current = null; setSel(null); setClip(false);
-        if (init) { setInit(null); location.hash = `/video/${id}`; } }} />}
+      {clip && (!init || dur > 0) && <ClipEditor key={init?.id ?? init?.draftId ?? 'new'} id={id} mv={mv} init={init} video={ref} dur={dur} time={time} sel={sel} setSel={setSel} preview={preview} onClose={() => { preview.current = null; setSel(null); setClip(false);
+        if (init) { setInit(null); if (init.id) location.hash = `/video/${id}`; } }} />}
       {!clip && <>
       <div className="group-title mt">{t('Chapitres')}</div>
       <div className="group">{chapters.map((c) => (
@@ -445,6 +447,12 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
         <button className="btn secondary" onClick={() => shareLink(mv.title, shareUrl(id, youth ? team : undefined), s.toast)}><Ico n="external" />{t('Partager le lien')}</button>
         {!youth && author && <PubDownload id={id} mv={mv} />}
       </div>
+      {!s.isChild && (author || s.isAdmin || momentsOpen) && <button className="btn ghost mt" onClick={() => { const go = () => { ref.current?.pause(); setBulk(true); }; if (s.requireAuth(go)) go(); }}><Ico n="stopwatch" />{t('Créer plusieurs Moments')}</button>}
+      {bulk && <BulkMoments id={id} dur={dur} onClose={() => setBulk(false)} />}
+      {!s.isChild && (author || s.isAdmin || momentsOpen) && <MomentDrafts id={id} onOpen={(d) => { ref.current?.pause(); setInit({ draftId: d.id, title: d.title, clips: d.clips });
+        const c = d.clips[d.clips.length - 1]; setSel([c.start, c.end]); setClip(true);
+        const top = box.current!.getBoundingClientRect().top + scrollY - (document.querySelector('.navbar')?.getBoundingClientRect().height ?? 0) - 8;
+        scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }} />}
       {!s.isChild && !author && !s.isAdmin && !momentsOpen && <p className="muted" style={{ marginTop: 10, fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('L’auteur de cette vidéo a désactivé la création de Moments.')}</p>}
       {author && <MomentsOpen id={id} open={momentsOpen} youth={youth} onChange={setMomentsOpen} />}
       {mv.settings && (mv.authorUid === s.user?.uid || s.isAdmin) && <button className="btn ghost mt" onClick={() => setFix(true)}><Ico n="scoreboard" />{t('Corriger le score')}</button>}
@@ -491,7 +499,7 @@ const zoomAt = (at: number, t: number) => { const s = (x: number) => x * x * (3 
   if (t < a) return 1; if (t < at) return 1 + 0.3 * s((t - a) / Math.max(0.01, at - a)); if (t < at + 1) return 1.3; if (t < at + 1.6) return 1 + 0.3 * (1 - s((t - at - 1) / 0.6)); return 1; };
 const TEXT_LEN = { hit: 1.6, free: 2.6 } as const;
 const WORDS = ['SWISH !', 'AND ONE', '3 POINTS', 'DUNK !', 'CONTRE !', 'BUZZER BEATER', 'CROSSOVER', 'ALLEY-OOP', 'CLUTCH', 'ON FIRE', 'STEAL !', 'GAME WINNER', 'QUELLE PASSE !', 'BOOM !', 'MVP'];
-interface MomentInit { id: string; scoreMode?: 'final' | 'live' | 'none'; endCard?: boolean; clips: { start: number; end: number; keys?: Key[]; texts?: FxText[]; replay?: number; zoom?: number | null; score?: [number, number] }[]; layout?: 'full' | 'fit'; pos?: number; music?: Track & { start: number }; title?: string; text?: string; inFeed?: boolean }
+interface MomentInit { id?: string; /** Moment à préparer (temps importés) : supprimé une fois le Moment créé */ draftId?: string; scoreMode?: 'final' | 'live' | 'none'; endCard?: boolean; clips: { start: number; end: number; keys?: Key[]; texts?: FxText[]; replay?: number; zoom?: number | null; score?: [number, number] }[]; layout?: 'full' | 'fit'; pos?: number; music?: Track & { start: number }; title?: string; text?: string; inFeed?: boolean }
 function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onClose }: { id: string; mv: MatchVideo; init?: MomentInit | null; video: React.RefObject<HTMLVideoElement>; dur: number; time: number;
   sel: [number, number] | null; setSel: (x: [number, number]) => void; preview: React.MutableRefObject<PreviewSeq | null>; onClose: () => void }) {
   const s = useSession();
@@ -743,7 +751,7 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
         texts: p.texts?.length ? p.texts : undefined, replay: p.replay || undefined, zoom: p.zoom ?? undefined,
         ...(scoreMode === 'live' ? { score: scoreOf(p), q: qOf(p) } : {}) })), scoreMode, endCard, layout, pos, title: mTitle, text: mText, inFeed: mFeed,
       music: music ? { id: music.tr.id, start: music.start } : undefined, momentId: init?.id });
-      s.toast(init ? t('Moment modifié : nouvelle version en préparation…') : t('Moment en préparation…')); if (r?.id) { store.set(`mpend-${id}`, [...store.get<string[]>(`mpend-${id}`, []), r.id]); dispatchEvent(new Event('bh-moment')); } onClose(); }
+      s.toast(init?.id ? t('Moment modifié : nouvelle version en préparation…') : t('Moment en préparation…')); if (init?.draftId && s.user) D.deleteDoc(D.doc(D.db, 'momentDrafts', s.user.uid, 'items', init.draftId)).catch(() => {}); if (r?.id) { store.set(`mpend-${id}`, [...store.get<string[]>(`mpend-${id}`, []), r.id]); dispatchEvent(new Event('bh-moment')); } onClose(); }
     catch { s.toast(t('Impossible de créer le Moment')); } finally { setBusy(false); } };
   return (
     <div className="clip-ed">
@@ -761,7 +769,7 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
         </div>, video.current!.parentElement!);
       })()}
       {video.current?.parentElement && cropping && createPortal(<div className="crop-touch" onPointerDown={frameDown} onPointerMove={frameMove} onPointerUp={frameUp} onPointerCancel={frameUp} onClick={(e) => e.stopPropagation()} />, video.current.parentElement)}
-      <div className="clip-head"><b><Ico n="bolt" /> {init ? t('Modifier le Moment') : t('Nouveau Moment')} · <span style={{ color: total <= MOMENT_TOTAL ? 'var(--accent)' : 'var(--red)' }}>{total.toFixed(1)}/{MOMENT_TOTAL} s</span></b>
+      <div className="clip-head"><b><Ico n="bolt" /> {init?.id ? t('Modifier le Moment') : t('Nouveau Moment')} · <span style={{ color: total <= MOMENT_TOTAL ? 'var(--accent)' : 'var(--red)' }}>{total.toFixed(1)}/{MOMENT_TOTAL} s</span></b>
         <button className="btn ghost small" onClick={() => { stop(); onClose(); }}>{t('Annuler')}</button></div>
       {/* Frise du montage : un bloc par passage (largeur = durée, sur 60 s) ; on touche un bloc pour le modifier */}
       <div className="clip-strip" role="tablist" aria-label={t('Passages du Moment')}>
@@ -874,7 +882,7 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
           if (music) { const el = audio(); v.muted = true; muted.current = true; if (el.src !== music.tr.audio) el.src = music.tr.audio; el.currentTime = music.start + before(start, list); el.play().catch(() => {}); }
           v.play().catch(() => setPlaying(false)); }}>
           <Ico n={playing ? 'pause' : 'play'} />{playing ? t('Pause') : t('Aperçu')}</button>
-        <button className="btn" disabled={!ok || busy} onClick={create}>{init ? t('Enregistrer') : t('Créer')}{all.length > 1 ? ` (${all.length})` : ''}</button>
+        <button className="btn" disabled={!ok || busy} onClick={create}>{init?.id ? t('Enregistrer') : t('Créer')}{all.length > 1 ? ` (${all.length})` : ''}</button>
       </div>
     </div>
   );
@@ -973,6 +981,87 @@ function MomentProgress({ vid, mid, onGone }: { vid: string; mid: string; onGone
   return <div className="banner mt"><Ico n="bolt" /><div style={{ flex: 1 }}><b>{t('Moment en préparation : {n} %', { n: pc })}</b>
     <div className="muted" style={{ fontSize: 13 }}>{m.status === 'queued' ? t('En attente du serveur…') : t(m.step ?? 'Préparation')} · {t('tu peux fermer l’appli')}</div>
     <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${pc}%` }} /></div></div></div>;
+}
+
+/** « Créer plusieurs Moments » : une ligne de temps collée (tableur) ou tapée = un Moment, en image entière (recadrable ensuite avec Modifier) */
+function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: () => void }) {
+  const s = useSession();
+  const [txt, setTxt] = useState(''), [off, setOff] = useState<Set<number>>(new Set());
+  const [done, setDone] = useState<number | null>(null);
+  const { rows, ignored } = parseMomentImport(txt, dur);
+  const valid = rows.filter((r) => !r.errors.length && !off.has(r.line));
+  const pick = valid.slice(0, IMPORT_MAX), over = valid.length > IMPORT_MAX;
+  const title = (r: (typeof rows)[number], i: number) => r.title || t('Moment {n}', { n: i + 1 });
+  // Par défaut : les Moments vont dans « Moments à préparer » (dans le compte, sur tous les appareils), à retoucher puis créer un par un
+  const prepare = async () => {
+    if (!s.user) return; setDone(0);
+    try {
+      for (const [i, r] of pick.entries()) {
+        await D.setDoc(D.doc(D.collection(D.db, 'momentDrafts', s.user.uid, 'items')), { matchVideoId: id, title: title(r, i), clips: r.clips, order: Date.now() + i, createdAt: Date.now() });
+        setDone(i + 1);
+      }
+      s.toast(tn(pick.length, '{n} Moment à préparer', '{n} Moments à préparer')); onClose();
+    } catch { s.toast(t('Action impossible. Réessaie.')); setDone(null); }
+  };
+  // Option rapide : tout créer tout de suite, en image entière avec le son du match
+  const createAll = async () => {
+    setDone(0); let ok = 0; const ids: string[] = [];
+    for (const [i, r] of pick.entries()) {
+      try { const x = await api<{ id: string }>('/moments', { matchVideoId: id, clips: r.clips, layout: 'fit', pos: 0.5, scoreMode: 'final', endCard: true, inFeed: true, title: title(r, i), text: '' });
+        if (x?.id) ids.push(x.id); ok++; } catch { /* on continue avec les suivants */ }
+      setDone(i + 1);
+    }
+    if (ids.length) { store.set(`mpend-${id}`, [...store.get<string[]>(`mpend-${id}`, []), ...ids]); dispatchEvent(new Event('bh-moment')); }
+    s.toast(ok === pick.length ? tn(ok, '{n} Moment en préparation…', '{n} Moments en préparation…') : t('Moments en préparation : {n} sur {m}. Les autres n’ont pas pu être créés.', { n: ok, m: pick.length }));
+    onClose();
+  };
+  const mmss = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+  return (
+    <Sheet title={t('Créer plusieurs Moments')} onClose={() => done == null && onClose()}>
+      <p className="muted" style={{ marginTop: 0 }}>{t('Une ligne par Moment : un titre, puis les passages (début-fin). Les temps sont ceux de cette vidéo.')}</p>
+      <textarea className="field" rows={6} value={txt} onChange={(e) => { setTxt(e.target.value); setOff(new Set()); }} disabled={done != null}
+        placeholder={"Marco   44'12-44'25   38'41-38'58\nÉquipe   29'30-29'38"} aria-label={t('Temps des passages')} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
+      <p className="muted" style={{ fontSize: 13 }}>{t('Depuis un tableur : copie la colonne des noms et les colonnes de ce match uniquement, puis colle ici.')}</p>
+      {rows.length > 0 && <>
+        <div className="group-title mt">{tn(pick.length, '{n} Moment', '{n} Moments')}{ignored ? ` · ${tn(ignored, '{n} ligne ignorée', '{n} lignes ignorées')}` : ''}</div>
+        <div className="group">{rows.map((r) => {
+          const bad = r.errors.length > 0, on = !bad && !off.has(r.line);
+          return <label key={r.line} className="row" style={{ alignItems: 'flex-start' }}>
+            <div className="grow"><b>{r.title || t('Sans titre')}</b>
+              <div className="sub">{r.clips.map((c) => `${mmss(c.start)}–${mmss(c.end)}`).join(' · ')}{!bad && ` · ${r.clips.reduce((x, c) => x + c.end - c.start, 0)} s`}</div>
+              {r.errors.map((e, k) => <div key={k} className="sub" style={{ color: 'var(--red)' }}><Ico n="alert" size={14} style={{ marginRight: 4 }} />{t(e.k, e.p)}</div>)}</div>
+            <input type="checkbox" checked={on} disabled={bad || done != null} aria-label={r.title || t('Sans titre')}
+              onChange={(e) => setOff((o) => { const n = new Set(o); if (e.target.checked) n.delete(r.line); else n.add(r.line); return n; })} />
+          </label>; })}</div>
+        {over && <p className="muted" style={{ color: 'var(--orange)' }}>{t('{n} Moments au maximum par import : les suivants sont laissés de côté.', { n: IMPORT_MAX })}</p>}
+      </>}
+      <button className="btn mt" disabled={!pick.length || done != null} onClick={prepare}>
+        {done != null ? t('{i}/{n}…', { i: done, n: pick.length }) : tn(pick.length, 'Préparer {n} Moment', 'Préparer {n} Moments')}</button>
+      <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t('Chaque Moment s’ouvre avec ses passages déjà placés : tu recadres, ajoutes texte ou musique, puis tu crées.')}</p>
+      {pick.length > 0 && done == null && <button className="btn ghost small" style={{ display: 'block', margin: '0 auto' }} onClick={createAll}>{t('Tout créer directement (image entière, son du match)')}</button>}
+    </Sheet>
+  );
+}
+
+/** Moments à préparer pour cette vidéo (temps importés, gardés dans le compte) : un toucher ouvre l'éditeur avec les passages placés */
+interface Draft { id: string; matchVideoId: string; title: string; clips: { start: number; end: number }[]; order: number }
+function MomentDrafts({ id, onOpen }: { id: string; onOpen: (d: Draft) => void }) {
+  const s = useSession(); const [list, setList] = useState<Draft[]>([]);
+  useEffect(() => { if (!s.user) return;
+    return D.onSnapshot(D.query(D.collection(D.db, 'momentDrafts', s.user.uid, 'items'), D.where('matchVideoId', '==', id)),
+      (q) => setList(q.docs.map((x) => ({ id: x.id, ...x.data() }) as Draft).sort((a, b) => a.order - b.order)), () => setList([])); }, [id, s.user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list.length || !s.user) return null;
+  const drop = (d: Draft) => { haptic(); D.deleteDoc(D.doc(D.db, 'momentDrafts', s.user!.uid, 'items', d.id)).catch(() => s.toast(t('Action impossible. Réessaie.'))); };
+  return <>
+    <div className="group-title mt">{t('Moments à préparer')} · {list.length}</div>
+    <div className="group drafts">{list.map((d) => (
+      <div key={d.id} className="row">
+        <button className="grow" style={{ all: 'unset', flex: 1, cursor: 'pointer' }} onClick={() => onOpen(d)}>
+          <b>{d.title}</b><div className="sub">{tn(d.clips.length, '{n} passage', '{n} passages')} · {Math.round(d.clips.reduce((x, c) => x + c.end - c.start, 0))} s</div></button>
+        <button className="btn secondary small" onClick={() => onOpen(d)}>{t('Préparer')}</button>
+        <button className="icon-btn" aria-label={t('Retirer')} onClick={() => drop(d)}><Ico n="close" size={18} /></button>
+      </div>))}</div>
+  </>;
 }
 
 /** Interrupteur de l'auteur : les autres membres peuvent-ils créer leurs propres Moments à partir de ce montage ? */

@@ -1105,5 +1105,7 @@ a.venue-link, .card a.venue-link { display: block; font-size: 14px; margin-top: 
 .bo-card .mv-pic { background-position: center 30%; }
 .bo-row { gap: 6px; }
 .bo-row .grow { min-width: 0; }
+.drafts .row { gap: 8px; }
+.drafts .icon-btn { width: 34px; height: 34px; min-width: 0; padding: 0; flex: none; color: var(--muted); }
 .bo-row .icon-btn { width: 34px; height: 34px; min-width: 0; padding: 0; flex: none; }
 .bo-row .icon-btn .ico { width: 18px; height: 18px; }
