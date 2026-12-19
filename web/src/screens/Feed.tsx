@@ -101,10 +101,10 @@ export function PostCard({ post, video }: { post: D.Post; video?: GameVideo }) {
       {pl.embed && (() => { const e = parseEmbed(pl.embed); return e ? <Embed e={e} auto /> : null; })()}
       {p.type === 'photo' && <div className="carousel">{(pl.photos as { key: string }[]).map((ph, i) => <img key={i} src={mediaUrl(ph.key)} alt="" loading="lazy" draggable={false} onContextMenu={isYouthMedia ? (e) => e.preventDefault() : undefined} />)}</div>}
       {(p.type === 'video' || p.type === 'moment') && (
-        <a href={p.type === 'video' ? `#/video/${pl.matchVideoId}` : `#/video/${pl.matchVideoId}/m-${pl.momentId}`} style={{ display: 'block', position: 'relative', color: '#fff' }}>
+        <a href={p.type === 'video' ? `#/video/${pl.matchVideoId}` : pl.bestofId ? `#/bestof/${pl.bestofId}` : `#/video/${pl.matchVideoId}/m-${pl.momentId}`} style={{ display: 'block', position: 'relative', color: '#fff' }}>
           <div style={{ aspectRatio: p.type === 'moment' ? '9/16' : '16/9', maxHeight: p.type === 'moment' ? 520 : undefined, margin: '0 auto', background: `#0a0c12 center/cover url(${pl.posterKey ? mediaUrl(pl.posterKey) : ''})` }} />
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><span style={{ width: 64, height: 64, borderRadius: 32, background: 'rgba(0,0,0,.55)', backdropFilter: 'blur(10px)', display: 'grid', placeItems: 'center', fontSize: 26 }}>▶</span></div>
-          <div style={{ position: 'absolute', left: 12, bottom: 10, fontFamily: 'Oswald', fontWeight: 700, textShadow: '0 2px 8px #000' }}>{p.type === 'moment' && <><Ico n="bolt" /> {t('Moment')} · </>}{pl.title} {pl.duration ? `· ${fmtDur(pl.duration)}` : ''}</div>
+          <div style={{ position: 'absolute', left: 12, bottom: 10, fontFamily: 'Oswald', fontWeight: 700, textShadow: '0 2px 8px #000' }}>{p.type === 'moment' && (pl.bestofId ? <><Ico n="sparkles" /> {t('Best-of')} · </> : <><Ico n="bolt" /> {t('Moment')} · </>)}{pl.title} {pl.duration ? `· ${fmtDur(pl.duration)}` : ''}</div>
           {pl.score && <div style={{ position: 'absolute', right: 12, bottom: 8, fontFamily: 'Anton', fontSize: 24 }}>{pl.score}</div>}
         </a>)}
       <div className="card-actions">
@@ -142,6 +142,7 @@ function PostMenu({ post, onClose, onChange }: { post: D.Post; onClose: () => vo
     const save = async (v: Record<string, string>) => {
       try {
         if (kind === 'video') await api('/video/rename', { matchVideoId: pl.matchVideoId, title: v.title });
+        else if (kind === 'moment' && pl.bestofId) await api('/bestof/update', { bestofId: pl.bestofId, title: v.title, text: v.text });
         else if (kind === 'moment') await api('/moment/update', { momentId: pl.momentId, title: v.title, text: v.text });
         else await api('/post/edit', { postId: post.id, text: v.text });
         onChange({ ...post, payload: { ...pl, ...v } }); s.toast(t('Modifié'));
@@ -154,6 +155,7 @@ function PostMenu({ post, onClose, onChange }: { post: D.Post; onClose: () => vo
   }
   const remove = () => {
     if (kind === 'video') { if (confirm(t('Supprimer la vidéo du match ? Ses Moments et ses fichiers seront supprimés définitivement.'))) act(() => api(`/montage/${pl.matchVideoId}`, undefined, 'DELETE'), t('Vidéo supprimée')); }
+    else if (kind === 'moment' && pl.bestofId) { if (confirm(t('Supprimer ce best-of ?'))) act(() => api('/bestof/delete', { bestofId: pl.bestofId }), t('Best-of supprimé')); }
     else if (kind === 'moment') { if (confirm(t('Supprimer ce Moment ?'))) act(() => api('/moment/delete', { momentId: pl.momentId }), t('Moment supprimé')); }
     else if (confirm(t('Supprimer cette publication ?'))) act(() => api('/post/delete', { postId: post.id }), t('Publication supprimée'));
   };
@@ -285,6 +287,11 @@ export function Feed() {
           const e = p.payload?.embed ? parseEmbed(p.payload.embed) : null;
           if (e?.kind === 'youtube') return [{ kind: 'yt', key: `p${p.id}`, id: e.id, short: e.vertical, title: p.payload.text ?? '', by: p.authorName ?? 'BeHoop', date: p.createdAt }];
           // Moment : l'extrait vertical (MP4) du match, lu par notre lecteur ; poster = image du match
+          // Best-of : sa vidéo verticale (fichier indiqué dans la publication)
+          if (p.type === 'moment' && p.payload?.bestofId && typeof p.payload.videoKey === 'string') {
+            return [{ kind: 'clip', key: `p${p.id}`, src: mediaUrl(p.payload.videoKey), poster: p.payload.posterKey ? mediaUrl(p.payload.posterKey) : undefined,
+              title: p.payload.title ?? '', by: p.authorName || 'BeHoop', date: p.createdAt, href: `#/bestof/${p.payload.bestofId}` }];
+          }
           if (p.type === 'moment' && p.payload?.momentId) {
             const vis = p.visibility === 'team' ? `team-${p.teamIdPrivate}` : 'public';
             return [{ kind: 'clip', key: `p${p.id}`, src: mediaUrl(`moments/${vis}/${p.payload.matchVideoId}/${p.payload.momentId}.mp4`), poster: p.payload.posterKey ? mediaUrl(p.payload.posterKey) : undefined,

@@ -409,3 +409,23 @@ describe('Mes créations (libraries)', () => {
     await assertFails(deleteDoc(doc(as('alice'), 'libraries', 'alice')));
   });
 });
+
+describe('Best-of (bestofs)', () => {
+  it('auteur, public, membres de l’équipe ; jamais les autres pour un best-of privé ; jamais écrit depuis l’appli', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'teamMembers', '777', 'members', 'bob'), { uid: 'bob', teamId: 777, role: 'membre', status: 'accepted' });
+      await setDoc(doc(db, 'bestofs', 'pub'), { authorUid: 'alice', visibility: 'public', teamIdPrivate: null });
+      await setDoc(doc(db, 'bestofs', 'team'), { authorUid: 'alice', visibility: 'team', teamIdPrivate: 777 });
+      await setDoc(doc(db, 'bestofs', 'priv'), { authorUid: 'alice', visibility: 'private', teamIdPrivate: null });
+    });
+    for (const id of ['pub', 'team', 'priv']) await assertSucceeds(getDoc(doc(as('alice'), 'bestofs', id)));
+    await assertSucceeds(getDoc(doc(as('carol'), 'bestofs', 'pub')));
+    await assertSucceeds(getDoc(doc(as('bob'), 'bestofs', 'team')));
+    await assertFails(getDoc(doc(as('carol'), 'bestofs', 'team')));
+    await assertFails(getDoc(doc(as('bob'), 'bestofs', 'priv')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'bestofs', 'pub')));
+    await assertFails(setDoc(doc(as('alice'), 'bestofs', 'x'), { authorUid: 'alice', visibility: 'public' }));
+    await assertFails(deleteDoc(doc(as('alice'), 'bestofs', 'pub')));
+  });
+});

@@ -28,6 +28,7 @@ import { useClubRoles } from './club/roles';
 const Montage = lazy(() => import('./screens/Montage'));
 const Moderation = lazy(() => import('./screens/Moderation'));
 const Watch = lazy(() => import('./screens/Watch'));
+const BestofPage = lazy(() => import('./screens/Bestof'));
 const Film = lazy(() => import('./screens/Film'));
 const StatsSeason = lazy(() => import('./screens/StatsSeason'));
 const StatSheet = lazy(() => import('./screens/StatSheet').then((m) => ({ default: m.StatSheet })));
@@ -115,6 +116,7 @@ export function App() {
     case 'moderation': el = <Moderation />; break;
     case 'camp': el = <Camp sub={a} arg={b} />; break;
     case 'video': el = <Watch id={a} t={b} />; break;
+    case 'bestof': el = s.isChild ? <ChildOnly /> : <BestofPage id={a ?? 'nouveau'} />; break;
     case 'stats': el = <StatSheet serie={+a} id={+b} />; break;
     case 'stats-saison': el = <StatsSeason teamId={+a} />; break;
     // Filmer (beta) : réservé au super admin tant que la fonction n'est pas aboutie

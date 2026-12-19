@@ -8,6 +8,7 @@ import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { mediaUrl, ensureMediaCookie } from '../lib/api';
 import { loadLibrary, loadVideos, libraryPost } from '../lib/library';
+import type { Bestof } from './Bestof';
 import { thumbKey } from '../../../shared/library';
 import { teamIndex, teamLabel } from '../lib/data';
 import { Screen, Empty, Skeleton, ErrorBox, useAsync, MoreList, Disc } from '../ui/kit';
@@ -167,6 +168,8 @@ function MyLib() {
   useEffect(() => { const f = () => setTick((x) => x + 1); addEventListener('behoop:lib-changed', f); return () => removeEventListener('behoop:lib-changed', f); }, []);
   const videos = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return loadVideos(uid).catch(() => [] as D.MyVideo[]); }, [uid, tick]);
   const lib = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return loadLibrary(uid, s.privateTeams); }, [uid, s.privateTeams.join(), tick]);
+  // Mes best-of (Moments enchaînés) : en tête de l'onglet Vidéos
+  const bests = useAsync(() => import('./Bestof').then((m) => m.myBestofs(uid)).catch(() => [] as Bestof[]), [uid, tick]);
   // Galerie : toutes mes photos importées — celles de mes Passes et celles de mes montages (copiées dans la galerie du match au rendu)
   const entries = (lib.data?.posts ?? []).filter((e) => !e.off); // masquées par la modération : hors de ma bibliothèque
   const photos: Shot[] = [
@@ -183,7 +186,7 @@ function MyLib() {
   const [open, setOpen] = useState<number | null>(null);
   // Passes : toutes mes Passes (avec ou sans photo) et mes Moments (extraits tirés d'un montage), même retirés du fil
   const texts = [...entries].sort((a, b) => b.at - a.at);
-  const nVid = drafts.length + (videos.data ?? []).length;
+  const nVid = drafts.length + (videos.data ?? []).length + (bests.data ?? []).length;
   const loading = !videos.data || (!lib.data && !lib.error);
   const [kind, setKind] = useState<'vid' | 'photo' | 'text' | null>(() => store.get<'vid' | 'photo' | 'text' | null>('behoop.vestiaire.cree', null));
   const pick = (k: 'vid' | 'photo' | 'text') => { setKind(k); store.set('behoop.vestiaire.cree', k); };
@@ -203,8 +206,13 @@ function MyLib() {
             <Ico n={ic} />{label}{!loading && <span className="lib-count">{n}</span>}
           </button>))}
       </div>
+      {!loading && shown === 'vid' && <a className="bo-cta" href="#/bestof/nouveau">
+        <span className="bo-cta-ic" aria-hidden><Ico n="sparkles" /></span>
+        <span className="grow"><b>{t('Créer un best-of')}</b><small>{t('Enchaîne tes meilleurs Moments de plusieurs matchs')}</small></span>
+        <Ico n="chevRight" /></a>}
       {loading ? <Skeleton h={64} n={3} /> : shown === 'vid' ? (nVid ? (
         <div className="mv-grid">
+          {(bests.data ?? []).map((b) => <BestofTile key={b.id} b={b} />)}
           {drafts.map((d) => <Reel key={d.id} href={`#/montage/${d.id}`} st={d.settings} draft={d} title={d.settings.title} />)}
           {(videos.data ?? []).map((v) => <Reel key={v.id} href={v.status === 'ready' ? `#/video/${v.id}` : `#/montage/${v.id}`} st={v.settings} v={v} title={v.title} />)}
         </div>)
@@ -222,6 +230,23 @@ function MyLib() {
 }
 
 type Shot = { id: string; key: string; at: number; href: string; from: 'pass' | 'oop'; label: string };
+
+/** Vignette d'un best-of (même carte que les vidéos de match) */
+function BestofTile({ b }: { b: Bestof }) {
+  const state = b.status === 'ready' ? 'ready' : b.status === 'error' ? 'error' : 'busy';
+  const label = { ready: t('Best-of'), error: t('Échec du montage'), busy: t('Montage en cours…') }[state];
+  const bg = b.posterKey ? { backgroundImage: `url(${mediaUrl(b.posterKey)})` } : { background: 'linear-gradient(135deg, #f26a1b, #0a0c12 55%, #3d8fdb)' };
+  return (
+    <a className={`mv-card ${state} bo-card`} href={`#/bestof/${b.id}`}>
+      <span className="mv-pic" style={bg}>
+        <span className={`mv-st ${state}`}><Ico n={state === 'ready' ? 'sparkles' : state === 'error' ? 'alert' : 'hourglass'} />{label}</span>
+        {state === 'ready' && <span className="mv-play" aria-hidden><Ico n="play" /></span>}
+      </span>
+      <b className="ellipsis">{b.title || t('Best-of')}</b>
+      <small>{[tn(b.momentIds.length, '{n} Moment', '{n} Moments'), b.visibility === 'public' ? t('Public') : b.visibility === 'team' ? t('Équipe') : t('Privé')].join(' · ')}</small>
+    </a>
+  );
+}
 
 /** Vignette de la galerie : petite image (480 px) si elle existe, sinon la photo entière ; rien si aucune ne se charge */
 function ShotTile({ ph, open, broken }: { ph: Shot; open: () => void; broken: () => void }) {
