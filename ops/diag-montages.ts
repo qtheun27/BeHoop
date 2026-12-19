@@ -10,6 +10,19 @@ const docs = (await db.collection('matchVideos').where('createdAt', '>=', since)
   .sort((a, b) => (a.data().createdAt?.toMillis?.() ?? 0) - (b.data().createdAt?.toMillis?.() ?? 0));
 console.log(`Montages commencés depuis ${since.toISOString().slice(0, 16)} : ${docs.length}`);
 let i = 0;
+/** Envois en cours (multipart pas encore terminé) : nombre, blocs de 10 Mo reçus, dernier bloc */
+async function inflight(id: string): Promise<string> {
+  if (!r2) return 'envois en cours ?';
+  const c: any = (r2 as any).c, base: string = (r2 as any).base;
+  const x = await (await c.fetch(`${base}?uploads&prefix=${encodeURIComponent(`rushes/${id}/`)}`)).text();
+  const ups = [...x.matchAll(/<Upload>.*?<Key>([^<]+)<\/Key>.*?<UploadId>([^<]+)<\/UploadId>.*?<\/Upload>/gs)];
+  let parts = 0, last = 0;
+  for (const u of ups) {
+    const p = await (await c.fetch(`${base}/${u[1].split('/').map(encodeURIComponent).join('/')}?uploadId=${encodeURIComponent(u[2])}&max-parts=1000`)).text();
+    for (const m of p.matchAll(/<Part>.*?<LastModified>([^<]+)<\/LastModified>.*?<\/Part>/gs)) { parts++; last = Math.max(last, Date.parse(m[1]) || 0); }
+  }
+  return `envois en cours ${ups.length} (${parts} blocs reçus${last ? `, dernier ${new Date(last).toISOString().slice(5, 16)}` : ''})`;
+}
 for (const d of docs) {
   const v = d.data(), job = (await db.doc(`renderJobs/${d.id}`).get()).data();
   const files = r2 ? await r2.list(`rushes/${d.id}/`) : [];
@@ -18,5 +31,6 @@ for (const d of docs) {
   console.log([`#${++i}`, `créé ${v.createdAt?.toDate?.().toISOString().slice(5, 16)}`, `statut ${v.status}`,
     `médias déclarés ${media.length} (${media.filter((m) => m.kind === 'video').length} vidéos)`,
     `fichiers reçus ${files.length}${last ? ` (dernier ${new Date(last).toISOString().slice(5, 16)})` : ''}`,
+    await inflight(d.id),
     `rendu ${job ? `${job.status} · ${String(job.step ?? '').slice(0, 40)}${job.error ? ' · erreur' : ''}` : 'aucun'}`].join(' | '));
 }
