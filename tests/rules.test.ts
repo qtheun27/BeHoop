@@ -66,6 +66,37 @@ describe('Visibilité Jeunes / Seniors', () => {
   });
 });
 
+describe('Visibilité club (access/{uid} écrit par le serveur)', () => {
+  const grant = (u: string, teams: number[], until = new Date(Date.now() + 3600_000)) => env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'access', u), { teams, until }));
+  it('un membre du club (autre équipe) lit le fil, les vidéos et les Moments de l’équipe', async () => {
+    await grant('bob', [SEN, U12]);
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'matchVideos', 'vc'), { authorUid: 'alice', visibility: 'team', teamIdPrivate: U12, status: 'ready', matchAwbbId: 7 });
+      await setDoc(doc(c.firestore(), 'moments', 'm1'), { matchVideoId: 'vc', status: 'ready' });
+    });
+    await assertSucceeds(getDoc(doc(as('bob'), 'posts', 'private1')));
+    await assertSucceeds(getDocs(query(collection(as('bob'), 'posts'), where('visibility', '==', 'team'), where('teamIdPrivate', 'in', [SEN, U12]))));
+    await assertSucceeds(getDoc(doc(as('bob'), 'matchVideos', 'vc')));
+    await assertSucceeds(getDoc(doc(as('bob'), 'moments', 'm1')));
+  });
+  it('accès expiré ou équipe absente de la liste : refusé', async () => {
+    await grant('bob', [U12], new Date(Date.now() - 1000));
+    await assertFails(getDoc(doc(as('bob'), 'posts', 'private1')));
+    await grant('bob', [SEN]);
+    await assertFails(getDoc(doc(as('bob'), 'posts', 'private1')));
+  });
+  it('la liste n’est lisible que par soi et jamais écrite par l’appli', async () => {
+    await grant('bob', [SEN]);
+    await assertSucceeds(getDoc(doc(as('bob'), 'access', 'bob')));
+    await assertFails(getDoc(doc(as('alice'), 'access', 'bob')));
+    await assertFails(setDoc(doc(as('bob'), 'access', 'bob'), { teams: [U12], until: new Date(Date.now() + 3600_000) }));
+  });
+  it('le club voit mais ne publie pas dans l’équipe', async () => {
+    await grant('bob', [U12]);
+    await assertFails(setDoc(doc(as('bob'), 'posts', 'pc'), photoPost('bob', U12, 'team')));
+  });
+});
+
 describe('Masquage', () => {
   it('retrait parent immédiat par un membre ; pas par un non-membre', async () => {
     const hide = (u: string) => updateDoc(doc(as(u), 'posts', 'private1'), { hidden: true, hiddenReason: 'parent', hiddenBy: u, hiddenAt: new Date() });

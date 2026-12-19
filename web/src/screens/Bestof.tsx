@@ -62,7 +62,7 @@ function Maker() {
     } catch (e) { s.toast((e as Error)?.message && !/^\d/.test((e as Error).message) ? (e as Error).message : t('Action impossible. Réessaie.')); setBusy(false); }
   };
   const visText = vis.visibility === 'public' ? t('Visible par tous les comptes BeHoop, comme tes Moments publics.')
-    : vis.visibility === 'team' ? t('Visible seulement par les membres de l’équipe {e}.', { e: team.data || t('de ces Moments') })
+    : vis.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: team.data || t('de ces Moments') })
       : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.');
   return (
     <Screen title={t('Nouveau best-of')} back="#/vestiaire" narrow>
@@ -164,7 +164,7 @@ function Viewer({ id }: { id: string }) {
         <span className="bo-kicker"><Ico n="sparkles" />{t('Best-of')} · {tn(b.momentIds.length, '{n} Moment', '{n} Moments')}{b.duration ? ` · ${fmt(b.duration)}` : ''}</span>
         {b.text && <p>{b.text}</p>}
         <p className="muted" style={{ fontSize: 14 }}><Ico n={b.visibility === 'public' ? 'globe' : 'lock'} style={{ marginRight: 4 }} />
-          {b.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : b.visibility === 'team' ? t('Visible seulement par les membres de l’équipe {e}.', { e: team.data || '' }) : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.')}</p>
+          {b.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : b.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: team.data || '' }) : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.')}</p>
       </div>
       {mine && <div className="hstack mt" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn secondary" onClick={async () => {

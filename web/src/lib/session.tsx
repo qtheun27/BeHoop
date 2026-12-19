@@ -4,6 +4,7 @@ import { auth } from './firebase';
 import * as D from './db';
 import { loadIndex, type Club } from './data';
 import { SUPER_ADMIN_EMAIL } from './config';
+import { ensureMediaCookie, accessTeams } from './api';
 import { t, lang, onLang } from './i18n';
 import { applyTheme, defaultTheme, DEFAULT_THEME } from './theme';
 import { db } from './firebase';
@@ -16,6 +17,7 @@ interface Session {
   /** Équipes suivies (directement ou via un club, moins les équipes désactivées) */
   followedTeams: number[]; followedClubs: number[]; followedComps: string[]; targets: string[];
   privateTeams: number[]; responsibleTeams: number[];
+  /** Équipes dont on voit le fil (publications, vidéos, Moments) : les siennes et celles de son club */ seeTeams: number[];
   refresh: () => Promise<void>; setProfile: (p: D.Profile | null) => void;
   toggleFollow: (type: 'club' | 'team', id: number) => Promise<void>;
   toggleComp: (id: string) => Promise<void>;
@@ -33,11 +35,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [follows, setFollows] = useState<D.Follow[]>([]);
   const [memberships, setMemberships] = useState<D.Membership[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
+  const [club, setClub] = useState<number[]>([]);
   const [authSheet, setAuthSheet] = useState<(() => void) | null | undefined>(undefined);
   const [toastMsg, setToast] = useState('');
 
   const load = useCallback(async (u: User | null) => {
-    if (!u) { setProfile(null); setFollows([]); setMemberships([]); return; }
+    if (!u) { setProfile(null); setFollows([]); setMemberships([]); setClub([]); return; }
     const [p, f, m] = await Promise.all([D.getProfile(u.uid), D.listFollows(u.uid).catch(() => []), D.myMemberships(u.uid).catch(() => [])]);
     // Club fusionné (ancien identifiant) : on déplace le suivi vers la fiche actuelle
     const alias = (await loadIndex().catch(() => null))?.alias ?? {};
@@ -50,6 +53,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     if (p && !p.avatarUrl && u.photoURL) { p.avatarUrl = u.photoURL; D.updateProfile(u.uid, { avatarUrl: u.photoURL }).catch(() => {}); }
     setProfile(p); setFollows([...new Map(f.map((x) => [x.id, x])).values()]); setMemberships(m);
+    // Visibilité club : équipes du club, calculées par le serveur (sans attendre : le fil s'enrichit dès qu'elles arrivent)
+    ensureMediaCookie(true).then(() => setClub(accessTeams())).catch(() => {});
   }, []);
   // Connecté seulement une fois le profil chargé : sinon, pendant le chargement, « connecté sans profil » afficherait un
   // instant la création de profil (case « 13 ans ou plus ») à quelqu'un qui en a déjà un
@@ -82,8 +87,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       followedTeams: [...teams], followedClubs: cl, followedComps: follows.filter((f) => f.type === 'comp' && f.compId).map((f) => f.compId!),
       targets: [...[...teams].map((t) => `t:${t}`), ...cl.map((c) => `c:${c}`)],
       privateTeams: acc.map((m) => m.teamId), responsibleTeams: acc.filter((m) => m.role === 'responsable').map((m) => m.teamId),
+      // Ses équipes d'abord (requêtes limitées à 30 équipes)
+      seeTeams: [...new Set([...acc.map((m) => m.teamId), ...club])],
     };
-  }, [follows, memberships, clubs]);
+  }, [follows, memberships, clubs, club]);
 
   const toggleFollow = useCallback(async (type: 'club' | 'team', id: number) => {
     if (!user) return;

@@ -772,6 +772,11 @@ service cloud.firestore {
     function adult() { return active() && !isChild(); }
     function memberDoc(teamId) { return /databases/$(database)/documents/teamMembers/$(string(teamId))/members/$(uid()); }
     function isMember(teamId) { return signedIn() && exists(memberDoc(teamId)) && get(memberDoc(teamId)).data.status == 'accepted'; }
+    // Visibilité club : liste des équipes du club de la personne, écrite par le serveur (access/{uid}, valable 24 h).
+    // Elle ouvre la LECTURE du fil (publications, vidéos, Moments, best-of) ; tout le reste reste réservé à l'équipe.
+    function accessDoc() { return /databases/$(database)/documents/access/$(uid()); }
+    function inClub(teamId) { return signedIn() && exists(accessDoc()) && get(accessDoc()).data.until > request.time && teamId in get(accessDoc()).data.teams; }
+    function canSeeTeam(teamId) { return teamId != null && (inClub(teamId) || isMember(teamId)); }
     function isResponsible(teamId) { return isMember(teamId) && get(memberDoc(teamId)).data.role == 'responsable'; }
     // Catégorie inconnue (pas de document teamInfo) → Jeunes, par sécurité.
     function isSeniors(teamId) {
@@ -792,6 +797,10 @@ service cloud.firestore {
     }
     // « Mes créations » : liste de ses Passes et photos, tenue par le serveur ; lisible par son propriétaire seulement
     match /libraries/{userId} {
+      allow read: if signedIn() && uid() == userId;
+      allow write: if false;
+    }
+    match /access/{userId} {
       allow read: if signedIn() && uid() == userId;
       allow write: if false;
     }
@@ -846,7 +855,7 @@ service cloud.firestore {
 
     // ---------- Posts ----------
     function canRead(d) {
-      return d.visibility == 'public' || isAdmin() || (d.teamIdPrivate != null && isMember(d.teamIdPrivate));
+      return d.visibility == 'public' || isAdmin() || (d.teamIdPrivate != null && canSeeTeam(d.teamIdPrivate));
     }
     function validNewPost(d, postId) {
       let hasMedia = d.type == 'photo';
@@ -970,7 +979,7 @@ service cloud.firestore {
     }
 
     // ---------- Montage vidéo ----------
-    function canReadVideo(d) { return d.authorUid == uid() || d.visibility == 'public' || isAdmin() || (d.get('teamIdPrivate', null) != null && isMember(d.teamIdPrivate)); }
+    function canReadVideo(d) { return d.authorUid == uid() || d.visibility == 'public' || isAdmin() || (d.get('teamIdPrivate', null) != null && canSeeTeam(d.teamIdPrivate)); }
     match /matchVideos/{id} {
       allow read: if signedIn() && canReadVideo(resource.data);
       allow create: if adult() && request.resource.data.authorUid == uid() && request.resource.data.status == 'draft'
@@ -1076,11 +1085,11 @@ service cloud.firestore {
       }
     }
     // Best-of (2 à 10 Moments de l'auteur enchaînés) : écrit par le serveur seulement. Lisible par l'auteur, par tous
-    // s'il ne contient que des Moments publics, par les membres de l'équipe s'il vient d'une seule Équipe 🔒 ; jamais
+    // s'il ne contient que des Moments publics, par les membres du club s'il vient d'une seule Équipe 🔒 ; jamais
     // par d'autres s'il mélange plusieurs Équipes 🔒 (visibilité « private »).
     match /bestofs/{id} {
       allow read: if signedIn() && (resource.data.authorUid == uid() || isAdmin() || resource.data.visibility == 'public'
-                    || (resource.data.visibility == 'team' && isMember(resource.data.teamIdPrivate)));
+                    || (resource.data.visibility == 'team' && canSeeTeam(resource.data.teamIdPrivate)));
       allow write: if false;
     }
     match /momentVotes/{matchVideoId}/votes/{userId} {

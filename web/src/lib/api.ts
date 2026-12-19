@@ -16,11 +16,20 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
   return r.json() as Promise<T>;
 }
 
-let cookieUntil = 0;
-/** Obtient (ou renouvelle) le cookie signé de lecture des médias (6 h). */
-export async function ensureMediaCookie() {
-  if (USE_EMULATOR || Date.now() < cookieUntil || !auth.currentUser) return; // en local : médias servis directement
-  try { const r = await api<{ exp: number }>('/media-cookie', {}); cookieUntil = r.exp * 1000 - 10 * 60 * 1000; } catch { /* Worker indisponible */ }
+let cookieUntil = 0, cookieUid = '';
+let clubTeams: number[] = [];
+/** Équipes dont on voit le fil (les siennes et celles de son club), données par le serveur avec le cookie */
+export const accessTeams = () => clubTeams;
+/** Obtient (ou renouvelle) le cookie signé de lecture des médias (6 h) et la liste des équipes visibles (visibilité club). */
+export async function ensureMediaCookie(force = false) {
+  const u = auth.currentUser;
+  if (USE_EMULATOR || !u) return; // en local : médias servis directement
+  if (!force && u.uid === cookieUid && Date.now() < cookieUntil) return;
+  try {
+    const r = await api<{ exp: number; teams?: number[] }>('/media-cookie', {});
+    cookieUntil = r.exp * 1000 - 10 * 60 * 1000; cookieUid = u.uid;
+    clubTeams = Array.isArray(r.teams) ? r.teams.filter((n) => Number.isInteger(n)) : [];
+  } catch { /* Worker indisponible : on garde ses propres équipes */ }
 }
 /** URL d'un média stocké sur R2 (ou URL directe pour la démo). */
 export function mediaUrl(key: string) {
