@@ -8,7 +8,8 @@ import { Screen, Empty, Skeleton, ErrorBox, Sheet, Disc, useAsync, MoreList } fr
 import { prepare, compressImage, thumbData, ACCEPT, isVideo, type Prepared } from '../lib/media';
 import { uploadFile, uploadSmall, keepAwake, fileId, clearScope, lastMove, savedState, stateForSize, finishSaved, dropStates, PART } from '../lib/upload';
 import { PlanchePreview } from '../planche/Preview';
-import { assignQuarters, mosaicPhotos } from '../../../shared/quarters';
+import { assignQuarters, mosaicPhotos, validSegs, quartersOf } from '../../../shared/quarters';
+import { VideoCutter } from '../ui/VideoCutter';
 import { validateScores } from '../../../shared/scores';
 import type { MatchSettings, MediaItem, PlancheType } from '../../../shared/types';
 import { NoImageNotice } from './Explore';
@@ -344,7 +345,7 @@ function Thumb({ m, onClick, sel }: { m: Item; onClick?: () => void; sel?: boole
   return (
     <button className={`thumb${m.excluded || m.offPlay ? ' off' : ''}${m.featured ? ' feat' : ''}`} onClick={onClick} style={{ backgroundImage: m.thumb ? `url(${m.thumb})` : undefined, outline: sel ? '3px solid var(--accent)' : undefined }} aria-label={m.name}>
       {isDone(m) ? <span className="badge" style={{ left: 'auto', right: 6, top: 6, bottom: 'auto', background: '#1f9d55' }}>✓</span> : needsFile(m) && <span className="badge" style={{ left: 'auto', right: 6, top: 6, bottom: 'auto', background: '#c2410c' }}>{t('à resélectionner')}</span>}
-      <span className="badge">{m.kind === 'video' ? <><Ico n="play" /> {m.duration ? Math.round(m.duration) + ' s' : ''}</> : m.scoreboardOfQuarter ? <><Ico n="scoreboard" /> Q{m.scoreboardOfQuarter}</> : <Ico n={m.featured ? 'star' : 'image'} />}</span>
+      <span className="badge">{m.kind === 'video' ? <><Ico n={validSegs(m) ? 'scissors' : 'play'} /> {validSegs(m) ? t('{n} morceaux', { n: validSegs(m)!.length }) : m.duration ? Math.round(m.duration) + ' s' : ''}</> : m.scoreboardOfQuarter ? <><Ico n="scoreboard" /> Q{m.scoreboardOfQuarter}</> : <Ico n={m.featured ? 'star' : 'image'} />}</span>
     </button>
   );
 }
@@ -358,12 +359,23 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
   const [pl, setPl] = useState<PlancheType>('pre');
   const [sel, setSel] = useState<Item | null>(null);
   const [err, setErr] = useState('');
+  // Couper une vidéo : aperçu depuis le fichier choisi, sinon depuis la vidéo déjà envoyée
+  const [cut, setCut] = useState<{ m: Item; src: string | null } | null>(null);
+  const openCut = async (m: Item) => {
+    setSel(null);
+    const f = FILES.get(m.id), key = SERVER.get(m.id)?.key;
+    let src: string | null = f ? URL.createObjectURL(f) : null;
+    if (!src && key) src = await api<{ url: string }>('/montage/source', { matchVideoId: draft.id, key }).then((r) => r.url).catch(() => null);
+    setCut({ m, src });
+  };
+  useEffect(() => () => { if (cut?.src?.startsWith('blob:')) URL.revokeObjectURL(cut.src); }, [cut]);
   const preview: MatchSettings = useMemo(() => {
     const u = (m?: Item) => m?.thumb ?? '';
     const all = media.filter((m) => m.kind === 'photo' && !m.excluded && !m.offPlay && !m.scoreboardOfQuarter);
     return { ...st, photos: { pre: u(all[0]), q1: mosaicPhotos(media, 1).map(u), q2: mosaicPhotos(media, 2).map(u), q3: mosaicPhotos(media, 3).map(u), fin: all.slice(-8).map(u) } };
   }, [st, media]);
-  const items = media.filter((m) => m.quarter === q).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  // Vidéo coupée : visible dans chaque quart où elle a un morceau
+  const items = media.filter((m) => (validSegs(m) ? validSegs(m)!.some((x) => x.quarter === q) : m.quarter === q)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const patch = (id: string, p: Partial<Item>) => upd({ media: media.map((m) => (m.id === id ? { ...m, ...p } : m)) });
   const setScore = (i: number, side: number, v: number) => { const sc = st.scores.map((x) => [...x] as [number, number]); sc[i][side] = Math.max(0, v); setSt({ scores: sc }); };
   const move = (m: Item, dir: -1 | 1) => {
@@ -449,7 +461,7 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
       </div>
 
       <div className="group-title">{t('Médias par quart-temps')}</div>
-      <div className="seg">{([1, 2, 3, 4] as const).map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>Q{n} ({media.filter((m) => m.quarter === n && !m.excluded).length})</button>)}</div>
+      <div className="seg">{([1, 2, 3, 4] as const).map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>Q{n} ({media.filter((m) => quartersOf(m).includes(n)).length})</button>)}</div>
       <div className="grid3">{items.map((m) => <Thumb key={m.id} m={m} sel={sel?.id === m.id} onClick={() => setSel(m)} />)}</div>
       <PickMedia label={t('＋ Ajouter des médias')} className="btn secondary mt" onFiles={addFiles} />
       <button className="btn ghost" onClick={() => upd({ media: assignQuarters(media) })}>{t('Reclasser automatiquement')}</button>
@@ -458,8 +470,10 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
       <button className="btn mt" onClick={go}>{t('Générer la vidéo')}</button>
 
       {sel && <Sheet title={sel.name} onClose={() => setSel(null)}>
-        <div className="hstack" style={{ flexWrap: 'wrap', gap: 8 }}>{([1, 2, 3, 4] as const).map((n) => <button key={n} className={`btn small${sel.quarter === n ? '' : ' secondary'}`} onClick={() => { patch(sel.id, { quarter: n }); setSel(null); }}>Q{n}</button>)}</div>
+        {validSegs(sel) ? <p className="hint" style={{ margin: 0 }}>{t('Vidéo coupée en {n} morceaux : chaque morceau a son quart-temps.', { n: validSegs(sel)!.length })}</p>
+          : <div className="hstack" style={{ flexWrap: 'wrap', gap: 8 }}>{([1, 2, 3, 4] as const).map((n) => <button key={n} className={`btn small${sel.quarter === n ? '' : ' secondary'}`} onClick={() => { patch(sel.id, { quarter: n }); setSel(null); }}>Q{n}</button>)}</div>}
         <div className="group mt">
+          {sel.kind === 'video' && <button className="row" onClick={() => openCut(sel)}><><Ico n="scissors" />{validSegs(sel) ? t('Modifier le découpage') : t('Couper la vidéo')}</></button>}
           <button className="row" onClick={() => { move(sel, -1); setSel(null); }}>{t('↑ Avancer dans l\'ordre')}</button>
           <button className="row" onClick={() => { move(sel, 1); setSel(null); }}>{t('↓ Reculer dans l\'ordre')}</button>
           <button className="row" onClick={() => { patch(sel.id, { excluded: !sel.excluded }); setSel(null); }}>{sel.excluded ? t('Réintégrer') : t('Exclure du montage')}</button>
@@ -472,6 +486,8 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
           </>}
         </div>
       </Sheet>}
+      {cut && <VideoCutter name={cut.m.name} src={cut.src} duration={cut.m.duration ?? 0} segs={validSegs(cut.m)} quarter={cut.m.quarter ?? q}
+        onSave={(segs) => patch(cut.m.id, { segs })} onClose={() => setCut(null)} />}
     </Screen>
   );
 }

@@ -9,8 +9,9 @@ import type { MediaItem } from '../../shared/types';
 /** Répartit les vidéos entre n tâches, la plus longue d'abord, chacune vers la tâche la moins chargée */
 export function shard(videos: MediaItem[], n: number): MediaItem[][] {
   const out = Array.from({ length: n }, () => [] as MediaItem[]), load = Array(n).fill(0);
-  for (const v of [...videos].sort((a, b) => (b.duration ?? 0) - (a.duration ?? 0) || a.id.localeCompare(b.id))) {
-    const i = load.indexOf(Math.min(...load)); out[i].push(v); load[i] += v.duration ?? 60;
+  const len = (v: MediaItem) => (v.cut ? v.cut.end - v.cut.start : v.duration ?? 60); // morceau d'une vidéo coupée : sa propre durée
+  for (const v of [...videos].sort((a, b) => len(b) - len(a) || a.id.localeCompare(b.id))) {
+    const i = load.indexOf(Math.min(...load)); out[i].push(v); load[i] += len(v);
   }
   return out;
 }
@@ -35,7 +36,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const t0 = Date.now();
     const src = join(work, `src_${m.id}${extname(m.name) || '.mov'}`), out = join(work, `norm_${m.id}.mp4`);
     await r2.download(m.r2Key, src);
-    await normalizeFile(src, out);
+    await normalizeFile(src, out, m.cut);
     rmSync(src, { force: true });
     await r2.upload(normKey(id, m.id), out, 'video/mp4', 'no-store');
     rmSync(out, { force: true });

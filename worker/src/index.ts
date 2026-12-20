@@ -633,6 +633,14 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   }
 
   // ----- Envoi direct navigateur → R2 (multipart S3, URLs pré-signées)
+  // Couper une vidéo du montage : lecture de la vidéo d'origine déjà envoyée (auteur ou super admin), tant qu'elle est gardée (48 h après le montage)
+  if (path === '/montage/source') {
+    const id = String(body.matchVideoId ?? ''), key = String(body.key ?? '');
+    const v = await ownVideo(id);
+    if (!key.startsWith(`rushes/${id}/`) || key.includes('..') || v.rushesPurged) return fail('Vidéo d’origine plus disponible', 404);
+    const url = (await s3.sign(new Request(`${r2url(key)}?X-Amz-Expires=3600`, { method: 'GET' }), { aws: { signQuery: true } })).url;
+    return json({ url });
+  }
   if (path === '/upload/create') {
     await ownVideo(body.matchVideoId);
     const key = `rushes/${body.matchVideoId}/${crypto.randomUUID().slice(0, 8)}-${safeName(body.name)}`;

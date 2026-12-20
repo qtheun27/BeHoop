@@ -13,6 +13,9 @@ import { proposeMoment, type Highlight } from '../../../shared/highlights';
 import { t, tn } from '../lib/i18n';
 import { YtTerms } from '../ui/YtTerms';
 import { ytStatus } from '../ui/YtBehoop';
+import { VideoCutter, clock } from '../ui/VideoCutter';
+import { validSegs } from '../../../shared/quarters';
+import type { MediaItem, VideoSeg } from '../../../shared/types';
 import { Ico } from '../ui/icons';
 import { qs } from '../lib/router';
 import { teamIndex, teamLabel } from '../lib/data';
@@ -22,6 +25,38 @@ import { settingsFromStore, type StoredSettings, type MatchSettings } from '../.
 import { validateScores } from '../../../shared/scores';
 import { parseMomentImport, matchesFromTable, IMPORT_MAX, type ImportMatch } from '../../../shared/momentImport';
 import { toPayload, FileError } from '../lib/fileText';
+
+/** Modifier le découpage d'une vidéo déjà montée (vidéo coupée entre deux quarts, match filmé d'un seul tenant) :
+ *  la vidéo est refaite avec les vidéos d'origine, tant qu'elles sont gardées (48 h après le montage) */
+function RecutSheet({ id, mv, onClose }: { id: string; mv: MatchVideo; onClose: () => void }) {
+  const s = useSession();
+  const [media, setMedia] = useState<MediaItem[]>(() => mv.media ?? []);
+  const [changed, setChanged] = useState(false);
+  const [cut, setCut] = useState<{ m: MediaItem; src: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const videos = media.filter((m) => m.kind === 'video' && !m.excluded).sort((a, b) => (a.quarter ?? 1) - (b.quarter ?? 1) || (a.order ?? 0) - (b.order ?? 0));
+  const open = async (m: MediaItem) => { const src = await api<{ url: string }>('/montage/source', { matchVideoId: id, key: m.r2Key }).then((r) => r.url).catch(() => null); setCut({ m, src }); };
+  const until = mv.purgeAfter?.toMillis();
+  const go = async () => {
+    setBusy(true);
+    try { await api('/render', { matchVideoId: id, media, settings: settingsFromStore(mv.settings!) }); s.toast(t('Découpage modifié : la vidéo est refaite.')); location.hash = `/montage/${id}`; }
+    catch { s.toast(t('Impossible de relancer. Réessaie.')); setBusy(false); }
+  };
+  if (cut) return <VideoCutter name={cut.m.name} src={cut.src} duration={cut.m.duration ?? 0} segs={validSegs(cut.m)} quarter={cut.m.quarter ?? 1}
+    onSave={(segs: VideoSeg[] | null) => { setMedia(media.map((x) => (x.id === cut.m.id ? { ...x, segs } : x))); setChanged(true); }} onClose={() => setCut(null)} />;
+  return (
+    <Sheet title={t('Modifier le découpage')} onClose={onClose}>
+      <p className="hint" style={{ marginTop: 0 }}>{t('Touche une vidéo pour la couper (par exemple à la fin du Q3 quand elle contient aussi le début du Q4) et ranger chaque morceau dans son quart-temps.')}</p>
+      {until && <p className="hint">{t('Possible jusqu’au {d} : les vidéos d’origine sont effacées 48 h après le montage.', { d: new Date(until).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) })}</p>}
+      <div className="group">{videos.map((m) => { const sg = validSegs(m); return (
+        <button key={m.id} className="row" onClick={() => open(m)}><Ico n={sg ? 'scissors' : 'video'} />
+          <div className="grow ellipsis"><b>{m.name}</b><div className="sub">{sg ? sg.filter((x) => !x.off).map((x) => `Q${x.quarter} ${clock(x.start)}–${clock(x.end)}`).join(' · ') : `Q${m.quarter ?? 1}${m.duration ? ` · ${clock(m.duration)}` : ''}`}</div></div>
+          <span className="chev">›</span></button>); })}</div>
+      <p className="hint">{t('La vidéo est refaite avec les mêmes vidéos et photos (cela peut prendre un moment). Tu reçois une notification quand elle est prête.')}</p>
+      <button className="btn" disabled={!changed || busy} onClick={go}><Ico n="scissors" />{t('Refaire la vidéo')}</button>
+    </Sheet>
+  );
+}
 
 /** Corriger le score d'une vidéo déjà montée : les planches sont refaites avec les mêmes médias (nouvelle version) */
 function ScoreSheet({ id, mv, onClose }: { id: string; mv: MatchVideo; onClose: () => void }) {
@@ -359,7 +394,9 @@ function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth
 
 interface MatchVideo { inFeed?: boolean; teamId?: number | null; /** Les autres membres peuvent créer leurs Moments (oui si absent) */ momentsOpen?: boolean; teamIdPrivate?: number | null; youtube?: { status: 'queued' | 'preparing' | 'uploading' | 'done' | 'error'; progress?: number; url?: string; error?: string; at?: number }; settings?: StoredSettings; title: string; status: string; visibility: 'public' | 'team'; teamIds: number[]; authorUid: string; version: number; mp4Status?: 'queued' | 'running' | 'ready' | 'error'; mp4Status1080?: 'queued' | 'running' | 'ready' | 'error'; mp4StatusSince?: number; mp4Status1080Since?: number; affichesStatus?: 'queued' | 'running' | 'ready' | 'error';
   hls?: { masterKey: string; chapters: Chapter[]; duration: number; posterKey: string; mp4Key?: string; mp4Key1080?: string; affiches?: string[] }; voteUntil?: { toMillis: () => number };
-  highlights?: Highlight[]; highlightsAt?: number }
+  highlights?: Highlight[]; highlightsAt?: number;
+  /** Médias du montage ; vidéos d'origine gardées 48 h après le montage (purgeAfter), puis effacées (rushesPurged) */
+  media?: MediaItem[]; rushesPurged?: boolean; purgeAfter?: { toMillis: () => number } }
 interface Moment { id: string; start: number; end: number; status: string; inFeed?: boolean; r2Key?: string; authorUid?: string; youtube?: MatchVideo['youtube']; title?: string; text?: string; posterKey?: string; duration?: number; clips?: { start: number; end: number }[]; music?: { title: string; artist: string; license: string; url: string } }
 
 /** Le volume est-il réglable par la page ? (non sur iPhone/iPad : il suit les boutons du téléphone) */
@@ -470,6 +507,7 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
   // Retour de Google après « Connecter ma chaîne » : on rouvre la publication
   const [yt, setYt] = useState(() => !!qs().get('pub'));
   const [fix, setFix] = useState(false);
+  const [recut, setRecut] = useState(false);
   const [ren, setRen] = useState(false);
   const author = !!s.user && mv.authorUid === s.user.uid;
   const [momentsOpen, setMomentsOpen] = useState(mv.momentsOpen !== false);
@@ -539,6 +577,8 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
       {!s.isChild && !author && !s.isAdmin && !momentsOpen && teamOk && <p className="muted" style={{ marginTop: 10, fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('L’auteur de cette vidéo a désactivé la création de Moments.')}</p>}
       {author && <MomentsOpen id={id} open={momentsOpen} youth={youth} onChange={setMomentsOpen} />}
       {mv.settings && (mv.authorUid === s.user?.uid || s.isAdmin) && <button className="btn ghost mt" onClick={() => setFix(true)}><Ico n="scoreboard" />{t('Corriger le score')}</button>}
+      {mv.settings && (mv.authorUid === s.user?.uid || s.isAdmin) && !mv.rushesPurged && mv.media?.some((m) => m.kind === 'video' && m.r2Key?.startsWith('rushes/')) && (!mv.purgeAfter || mv.purgeAfter.toMillis() > Date.now())
+        && <button className="btn ghost" onClick={() => setRecut(true)}><Ico n="scissors" />{t('Modifier le découpage')}</button>}
       {(mv.authorUid === s.user?.uid || s.isAdmin) && <div className="hstack mt" style={{ gap: 8 }}>
         <button className="btn ghost small" onClick={() => setRen(true)}>{t('Renommer')}</button>
         <FeedToggle on={mv.inFeed !== false} body={{ matchVideoId: id }} />
@@ -547,6 +587,7 @@ function Player({ id, mv, team }: { id: string; mv: MatchVideo; team?: number })
       {ren && <EditSheet title={t('Renommer')} fields={[{ key: 'title', label: t('Titre'), value: mv.title, max: 100, required: true }]} onClose={() => setRen(false)}
         onSave={async (x) => { try { await api('/video/rename', { matchVideoId: id, title: x.title }); s.toast(t('Modifié')); location.reload(); } catch { s.toast(t('Action impossible. Réessaie.')); } }} />}
       {fix && <ScoreSheet id={id} mv={mv} onClose={() => setFix(false)} />}
+      {recut && <RecutSheet id={id} mv={mv} onClose={() => setRecut(false)} />}
       {author && <AffichesBlock id={id} mv={mv} />}
       {ytOn.data?.behoop && <BehoopYt id={id} mv={mv} youth={youth} />}
       {canPublish.data && !ytOn.loading && !ytOn.data?.behoop && <button className="btn ghost mt" onClick={() => setYt(true)}><Ico n="video" />{t('Publier sur YouTube')}</button>}

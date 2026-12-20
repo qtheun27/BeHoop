@@ -28,7 +28,15 @@ export interface MediaItem {
   featured?: boolean;       // photo vedette du quart
   scoreboardOfQuarter?: 1 | 2 | 3 | 4 | null; // photo du tableau « fin du quart N »
   thumb?: string;
+  /** Vidéo coupée en morceaux (fin d'un quart et début du suivant, match filmé d'un seul tenant) : chaque morceau va
+   *  dans son quart ; le quart de la vidéo elle-même n'est alors plus utilisé */
+  segs?: VideoSeg[] | null;
+  /** Morceau d'une vidéo (calculé au rendu à partir de segs) : passage de la vidéo d'origine, en secondes */
+  cut?: { start: number; end: number };
 }
+
+/** Morceau d'une vidéo coupée : de start à end (s, dans la vidéo d'origine), rangé dans un quart, ou exclu du montage */
+export interface VideoSeg { start: number; end: number; quarter: 1 | 2 | 3 | 4; off?: boolean }
 
 export interface MatchSettings {
   home: TeamSide;
