@@ -5,34 +5,34 @@ X-WR-CALNAME:Beker van Limburg U19 Meisjes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-12163487670-comp-cup-beker-van-limburg-u19-meisjes@behoop.be
-DTSTAMP:20261220T061718Z
+DTSTAMP:20261220T182037Z
 DTSTART;TZID=Europe/Brussels:20261220T110000
 DTEND;TZID=Europe/Brussels:20261220T130000
-SUMMARY:Basket Zonhoven M19 A – BC Maasmechelen M19 A
+SUMMARY:Basket Zonhoven M19 A – BC Maasmechelen M19 A (61-40)
 LOCATION:Evenementenhal Den Dijk Zonhoven\, Rozenkransweg 4\, 3520 Zonhoven
 DESCRIPTION:Beker van Limburg U19 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12247375765-comp-cup-beker-van-limburg-u19-meisjes@behoop.be
-DTSTAMP:20261220T061718Z
+DTSTAMP:20261220T182037Z
 DTSTART;TZID=Europe/Brussels:20261220T110000
 DTEND;TZID=Europe/Brussels:20261220T130000
-SUMMARY:BBC Croonen Lommel M19 B – Femina Habac Sint-Truiden M19 A
+SUMMARY:BBC Croonen Lommel M19 B – Femina Habac Sint-Truiden M19 A (33-101)
 LOCATION:De Soeverein  Lommel\, Sportveldenstraat 10\, 3920 Lommel
 DESCRIPTION:Beker van Limburg U19 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12213820527-comp-cup-beker-van-limburg-u19-meisjes@behoop.be
-DTSTAMP:20261220T061718Z
+DTSTAMP:20261220T182037Z
 DTSTART;TZID=Europe/Brussels:20261220T130000
 DTEND;TZID=Europe/Brussels:20261220T150000
-SUMMARY:Basket Lummen M19 B – Koninklijke BBC Union Leopoldsburg M19 A
+SUMMARY:Basket Lummen M19 B – Koninklijke BBC Union Leopoldsburg M19 A (59-66)
 LOCATION:Sportcomplex Vijfsprong\, Sportweg 8\, 3560 Lummen
 DESCRIPTION:Beker van Limburg U19 Meisjes 1/4 Finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-12197042908-comp-cup-beker-van-limburg-u19-meisjes@behoop.be
-DTSTAMP:20261220T061718Z
+DTSTAMP:20261220T182037Z
 DTSTART;TZID=Europe/Brussels:20261220T150000
 DTEND;TZID=Europe/Brussels:20261220T170000
 SUMMARY:BasKet Tongeren M19 A – Basket Houthalen M19 B (20-0)
