@@ -3413,4 +3413,8 @@ export const EN: Record<string, string> = {
   "Vidéos et photos de l’équipe : chaîne YouTube BeHoop (non répertoriées) et écran du club": "Team videos and photos: BeHoop YouTube channel (unlisted) and club screen",
   "Confirmé par {n}.": "Confirmed by {n}.",
   "Pas confirmé : chaque vidéo proposée pour YouTube attend la validation d’un responsable, et rien de l’équipe ne passe sur l’écran du club.": "Not confirmed: each video proposed for YouTube waits for a manager's approval, and nothing from the team appears on the club screen.",
+  "Stats de mes équipes": "My teams' stats",
+  "Tableau de bord": "Dashboard",
+  "Gauche / droite : photo précédente / suivante · OK : pause": "Left / right: previous / next photo · OK: pause",
+  "Haut / bas : faire défiler · Gauche / droite : par match ou total · Retour : fermer": "Up / down: scroll · Left / right: per game or total · Back: close",
 };

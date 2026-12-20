@@ -14,6 +14,14 @@ import { clubColors } from '../lib/theme';
 import { Logo } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
+import { seasonOf } from '../../../shared/ytBehoop';
+import { thumbKey } from '../../../shared/library';
+import type { LiveStats } from '../lib/stats';
+import { TeamDash } from '../club/TeamDash';
+import { StatBoard, rowOf, type BoardRow } from '../club/StatBoard';
+import { seasonByPlayer } from '../club/teamStats';
+import { thOf } from '../club/thresholds';
+import { thDefault } from '../club/catProfile';
 
 const KEY = 'behoop.tv';
 const read = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
@@ -29,8 +37,11 @@ interface Side { name: string; logo: string | null; color: string | null }
 export interface TvVideo { id: string; title: string; date: string; season: string; teamIds: number[]; youth: boolean; poster: string | null; master: string; duration: number;
   chapters: { title: string; start: number; end: number }[]; home: Side | null; away: Side | null; score: [number, number] | null }
 export interface TvMoment { id: string; video: string; title: string; key: string; poster: string | null; duration: number; teamIds: number[]; date: string }
-export interface Feed { mode: 'foyer' | 'club'; name: string | null; clubId: number | null; teams: number[]; videos: TvVideo[]; moments: TvMoment[] }
+export interface TvPhoto { id: string; keys: string[]; date: string; season: string; teamIds: number[]; text: string }
+export interface TvStats { teamId: number; th: unknown; sheets: LiveStats[] }
+export interface Feed { mode: 'foyer' | 'club'; name: string | null; clubId: number | null; teams: number[]; videos: TvVideo[]; moments: TvMoment[]; photos?: TvPhoto[]; stats?: TvStats[] }
 type Playing = { kind: 'video'; v: TvVideo } | { kind: 'moment'; list: TvMoment[]; i: number };
+type Open = Playing | { kind: 'photos'; list: TvPhoto[]; i: number } | { kind: 'stats'; s: TvStats };
 
 const BACK = new Set(['Escape', 'Backspace', 'GoBack', 'BrowserBack']);
 const isBack = (e: KeyboardEvent) => BACK.has(e.key) || e.keyCode === 461 || e.keyCode === 10009;
@@ -155,26 +166,128 @@ function useTeamNames() {
 /* ---------------- « Ma TV » ---------------- */
 function Home({ feed }: { feed: Feed }) {
   const name = useTeamNames();
-  const seasons = useMemo(() => [...new Set(feed.videos.map((v) => v.season))].sort().reverse(), [feed]);
+  const photos = feed.photos ?? [], stats = feed.stats ?? [];
+  const seasons = useMemo(() => [...new Set([...feed.videos.map((v) => v.season), ...photos.map((p) => p.season),
+    ...stats.flatMap((x) => x.sheets.map((sh) => seasonOf(sh.date ?? '')))])].sort().reverse(), [feed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [season, setSeason] = useState(seasons[0] ?? '');
-  const [play, setPlay] = useState<Playing | null>(null);
+  const [play, setPlay] = useState<Open | null>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
   useSpatialNav(!play);
-  useEffect(() => { if (!play) { (lastFocus.current ?? document.querySelector<HTMLElement>('[data-tvf]'))?.focus({ preventScroll: true }); } }, [play]);
-  const open = (p: Playing) => { lastFocus.current = document.activeElement as HTMLElement; setPlay(p); };
+  // Focus sur la première carte (réessayé tant que l'écran d'ouverture la masque encore)
+  useEffect(() => {
+    if (play) return;
+    let n = 0, k = 0;
+    const tryFocus = () => {
+      if ((document.activeElement as HTMLElement | null)?.hasAttribute?.('data-tvf')) return;
+      (lastFocus.current ?? document.querySelector<HTMLElement>('[data-tvf]'))?.focus({ preventScroll: true });
+      if (++n < 25) k = window.setTimeout(tryFocus, 200);
+    };
+    tryFocus();
+    return () => clearTimeout(k);
+  }, [play]);
+  const open = (p: Open) => { lastFocus.current = document.activeElement as HTMLElement; setPlay(p); };
   const inSeason = feed.videos.filter((v) => v.season === season);
   const rows = feed.teams.map((tid) => ({ tid, list: inSeason.filter((v) => v.teamIds.includes(tid)) })).filter((r) => r.list.length);
   const moments = feed.moments.filter((m) => !season || feed.videos.find((v) => v.id === m.video)?.season === season);
+  const pics = photos.filter((p) => p.season === season);
+  const st = stats.map((x) => ({ ...x, sheets: x.sheets.filter((sh) => seasonOf(sh.date ?? '') === season) })).filter((x) => x.sheets.length);
+  const nothing = !feed.videos.length && !photos.length && !stats.length;
+  let first = true; const af = () => { const f = first; first = false; return f; };
   return (
     <main className="tv">
       <TopBar right={feed.name ? <span className="tv-who">{feed.name}</span> : null} />
       {seasons.length > 1 && <div className="tv-seasons">{seasons.map((s) => <button key={s} data-tvf className={`tv-chip${s === season ? ' on' : ''}`} onClick={() => setSeason(s)}>{t('Saison {s}', { s })}</button>)}</div>}
-      {!feed.videos.length && <div className="tv-empty"><Ico n="video" size={64} /><h2>{t('Pas encore de vidéo')}</h2><p>{t('Les vidéos des matchs de tes équipes apparaîtront ici dès qu’elles sont prêtes dans BeHoop.')}</p></div>}
-      {inSeason.length > 0 && <Row title={t('Dernières vidéos')}>{inSeason.slice(0, 12).map((v, i) => <VideoCard key={v.id} v={v} autoFocus={i === 0} onOpen={() => open({ kind: 'video', v })} />)}</Row>}
+      {nothing && <div className="tv-empty"><Ico n="video" size={64} /><h2>{t('Pas encore de vidéo')}</h2><p>{t('Les vidéos des matchs de tes équipes apparaîtront ici dès qu’elles sont prêtes dans BeHoop.')}</p></div>}
+      {st.length > 0 && <Row title={t('Stats de mes équipes')}>{st.map((x) => <StatsCard key={x.teamId} name={name(x.teamId) || t('Équipe')} n={x.sheets.length} autoFocus={af()} onOpen={() => open({ kind: 'stats', s: x })} />)}</Row>}
+      {inSeason.length > 0 && <Row title={t('Dernières vidéos')}>{inSeason.slice(0, 12).map((v) => <VideoCard key={v.id} v={v} autoFocus={af()} onOpen={() => open({ kind: 'video', v })} />)}</Row>}
       {moments.length > 0 && <Row title={t('Moments')}>{moments.slice(0, 20).map((m, i) => <MomentCard key={m.id} m={m} onOpen={() => open({ kind: 'moment', list: moments, i })} />)}</Row>}
+      {pics.length > 0 && <Row title={t('Photos')}>{pics.map((p, i) => <PhotoCard key={p.id} p={p} label={name(p.teamIds[0])} autoFocus={af()} onOpen={() => open({ kind: 'photos', list: pics, i })} />)}</Row>}
       {rows.map((r) => <Row key={r.tid} title={name(r.tid) || t('Équipe')}>{r.list.map((v) => <VideoCard key={v.id} v={v} onOpen={() => open({ kind: 'video', v })} />)}</Row>)}
-      {play && <Player p={play} onClose={() => setPlay(null)} onMoment={(i) => setPlay(play.kind === 'moment' ? { ...play, i } : play)} />}
+      {play && (play.kind === 'video' || play.kind === 'moment') && <Player p={play} onClose={() => setPlay(null)} onMoment={(i) => setPlay(play.kind === 'moment' ? { ...play, i } : play)} />}
+      {play?.kind === 'photos' && <PhotoView list={play.list} start={play.i} onClose={() => setPlay(null)} />}
+      {play?.kind === 'stats' && <StatsView s={play.s} name={name(play.s.teamId) || t('Équipe')} onClose={() => setPlay(null)} />}
     </main>
+  );
+}
+
+const Img = ({ k, alt = '' }: { k: string; alt?: string }) => {
+  const [src, setSrc] = useState(mediaUrl(thumbKey(k)));
+  return <img src={src} alt={alt} loading="lazy" onError={() => { const full = mediaUrl(k); if (src !== full) setSrc(full); }} />;
+};
+function PhotoCard({ p, label, onOpen, autoFocus }: { p: TvPhoto; label: string; onOpen: () => void; autoFocus?: boolean }) {
+  return (
+    <button className="tv-card" data-tvf autoFocus={autoFocus} onClick={onOpen}>
+      <span className="tv-poster"><Img k={p.keys[0]} />{p.keys.length > 1 && <span className="tv-dur"><Ico n="image" size={14} /> {p.keys.length}</span>}</span>
+      <span className="tv-card-t">{p.text || label || t('Photos')}</span>
+      <span className="tv-card-s">{fmtDate(p.date)}</span>
+    </button>
+  );
+}
+function StatsCard({ name, n, onOpen, autoFocus }: { name: string; n: number; onOpen: () => void; autoFocus?: boolean }) {
+  return (
+    <button className="tv-card" data-tvf autoFocus={autoFocus} onClick={onOpen}>
+      <span className="tv-poster tv-statposter"><Ico n="stats" size={56} /><b>{t('Tableau de bord')}</b></span>
+      <span className="tv-card-t">{name}</span>
+      <span className="tv-card-s">{t('{n} feuilles de stats', { n })}</span>
+    </button>
+  );
+}
+
+/** Photos plein écran : gauche / droite, défilement automatique (OK : pause) */
+function PhotoView({ list, start, onClose }: { list: TvPhoto[]; start: number; onClose: () => void }) {
+  const all = useMemo(() => list.flatMap((p) => p.keys.map((k) => ({ k, p }))), [list]);
+  const [i, setI] = useState(() => all.findIndex((x) => x.p === list[start])), [paused, setPaused] = useState(false);
+  const go = (d: number) => setI((x) => (x + d + all.length) % all.length);
+  useEffect(() => { if (paused) return; const k = setTimeout(() => go(1), 6000); return () => clearTimeout(k); }, [i, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (isBack(e)) onClose(); else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1); else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+      else if (e.key === 'Enter' || e.key === ' ') setPaused((x) => !x); else return;
+      e.preventDefault(); e.stopPropagation();
+    };
+    addEventListener('keydown', on, true); return () => removeEventListener('keydown', on, true);
+  });
+  const cur = all[Math.max(0, i)];
+  if (!cur) return null;
+  return (
+    <div className="tv-player tv-photos show" onClick={() => go(1)}>
+      <img src={mediaUrl(cur.k)} alt="" />
+      <div className="tv-ov"><div className="tv-ov-top"><button className="tv-btn ghost" onClick={(e) => { e.stopPropagation(); onClose(); }}><Ico n="close" />{t('Retour')}</button>
+        <h2>{cur.p.text}</h2><span className="tv-muted">{fmtDate(cur.p.date)}</span></div>
+        <div className="tv-ov-row"><span>{i + 1} / {all.length}</span><span className="grow" />{paused && <b>{t('Pause')}</b>}<span className="tv-muted">{t('Gauche / droite : photo précédente / suivante · OK : pause')}</span></div></div>
+    </div>
+  );
+}
+
+/** Coach : tableau de bord de l'équipe et tableau des joueurs (comme dans BeHoop), en grand */
+function StatsView({ s, name, onClose }: { s: TvStats; name: string; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [cat, setCat] = useState<string | null>(null);
+  useEffect(() => { teamIndex().then((m) => setCat(m.get(s.teamId)?.team.cat ?? null)).catch(() => {}); }, [s.teamId]);
+  const [per, setPer] = useState<'moy' | 'tot'>('moy');
+  const sheets = s.sheets.filter((x) => !x.friendly).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  const th = thOf(s.th, thDefault(cat));
+  const season = seasonByPlayer(sheets, { roster: [], links: {} }, (p) => p.k);
+  const names = new Map<string, { n: string; name: string }>();
+  for (const sh of [...sheets].reverse()) for (const p of sh.roster) names.set(p.k, { n: p.n, name: p.name });
+  const rows: BoardRow[] = [...season.entries()].map(([k, se]) => rowOf(k, names.get(k)?.name ?? '?', names.get(k)?.name ?? '?', names.get(k)?.n ?? '', se));
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = ref.current!;
+      if (isBack(e)) onClose(); else if (e.key === 'ArrowDown') el.scrollBy({ top: 260, behavior: 'smooth' }); else if (e.key === 'ArrowUp') el.scrollBy({ top: -260, behavior: 'smooth' });
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter') setPer((x) => (x === 'moy' ? 'tot' : 'moy')); else return;
+      e.preventDefault(); e.stopPropagation();
+    };
+    addEventListener('keydown', on, true); return () => removeEventListener('keydown', on, true);
+  }, [onClose]);
+  return (
+    <div className="tv-full tv-statsview" ref={ref}>
+      <div className="tv-ov-top"><button className="tv-btn ghost" onClick={onClose}><Ico n="close" />{t('Retour')}</button><h2>{name}</h2><span className="grow" />
+        <div className="seg mini" role="tablist">{([['moy', 'Par match'], ['tot', 'Total']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={per === k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{t(l)}</button>)}</div></div>
+      <TeamDash sheets={sheets} th={th} />
+      {rows.length > 0 && <StatBoard rows={rows} per={per} th={th} mode="tableau" link={() => undefined} />}
+      <p className="tv-muted">{t('Haut / bas : faire défiler · Gauche / droite : par match ou total · Retour : fermer')}</p>
+    </div>
   );
 }
 
@@ -269,7 +382,7 @@ function Player({ p, onClose, onMoment }: { p: Playing; onClose: () => void; onM
 }
 
 /* ---------------- Écran du club (défilement automatique) ---------------- */
-type Slide = { k: 'results' | 'next' } | { k: 'table'; serie: number } | { k: 'video'; v: TvVideo };
+type Slide = { k: 'results' | 'next' } | { k: 'table'; serie: number } | { k: 'video'; v: TvVideo } | { k: 'photos'; p: TvPhoto };
 function ClubScreen({ feed }: { feed: Feed }) {
   const [data, setData] = useState<{ club: Club; games: Game[] } | null>(null);
   const [tables, setTables] = useState<Map<number, { name: string; rows: (Standing & { rank: number })[] }>>(new Map());
@@ -292,7 +405,7 @@ function ClubScreen({ feed }: { feed: Feed }) {
     return () => { clearInterval(r); document.documentElement.style.removeProperty('--accent'); };
   }, [feed.clubId]);
   const slides: Slide[] = useMemo(() => [{ k: 'results' }, { k: 'next' }, ...[...tables.keys()].map((serie) => ({ k: 'table' as const, serie })),
-    ...feed.videos.slice(0, 4).map((v) => ({ k: 'video' as const, v }))], [tables, feed.videos]);
+    ...feed.videos.slice(0, 4).map((v) => ({ k: 'video' as const, v })), ...(feed.photos ?? []).slice(0, 4).map((p) => ({ k: 'photos' as const, p }))], [tables, feed.videos, feed.photos]);
   const s = slides[i % slides.length];
   // Diapositive suivante : 15 s (vidéo : 45 s au plus)
   useEffect(() => { const k = setTimeout(() => setI((x) => x + 1), s?.k === 'video' ? 45_000 : 15_000); return () => clearTimeout(k); }, [i, s?.k]);
@@ -314,6 +427,8 @@ function ClubScreen({ feed }: { feed: Feed }) {
         {s.k === 'next' && <><h1>{t('Prochains matchs')}</h1><GameList games={next} label={label} mine={mine} /></>}
         {s.k === 'table' && tables.get(s.serie) && <><h1>{tables.get(s.serie)!.name}</h1><Table rows={tables.get(s.serie)!.rows} mine={mine} games={data.games} /></>}
         {s.k === 'video' && <ClubVideo v={s.v} />}
+        {s.k === 'photos' && <><h1>{name(s.p.teamIds.find((x) => mine.has(x)) ?? 0) || t('Photos')} <small className="tv-muted">{fmtDate(s.p.date)}</small></h1>
+          <div className={`tv-pgrid n${Math.min(3, s.p.keys.length)}`}>{s.p.keys.slice(0, 3).map((k) => <img key={k} src={mediaUrl(k)} alt="" />)}</div></>}
       </div>
       <div className="tv-dots">{slides.map((_, k) => <i key={k} className={k === i % slides.length ? 'on' : ''} />)}</div>
     </main>

@@ -10,6 +10,7 @@ import type { FirebaseUser } from './google';
 import { kidCode, newCode } from './kids';
 import { signCookie } from './access';
 import { seasonOf } from '../../shared/ytBehoop';
+import { spacesOf } from './club';
 
 export const TV_PAIR_TTL = 10 * 60 * 1000;
 export const TV_IDLE = 90 * 86400e3;
@@ -98,23 +99,26 @@ export async function tvPublic(req: Request, path: string, d: Deps): Promise<Res
       for (let i = 0; i < teams.length; i += 30) out.push(...await fs.query('matchVideos', [['teamIds', 'ARRAY_CONTAINS_ANY', teams.slice(i, i + 30)]], { limit: 300 }).catch(() => [] as any[]));
       return out;
     };
+    // Accord des parents (écran du club) : une lecture par équipe Jeunes et par saison
+    const memo = new Map<string, boolean>();
+    const consent = async (team: number, season: string) => {
+      const k = `${team}_${season}`;
+      if (!memo.has(k)) memo.set(k, !!(await d.teamConsent(fs, team, season)));
+      return memo.get(k)!;
+    };
+    let club: number[] = [], mineT: number[] = [], ms: any[] = [];
     if (dev.mode === 'club') {
       clubId = Number(dev.clubId);
-      const club = await teamsOfClub(fs, dev.clubId);
+      club = await teamsOfClub(fs, dev.clubId);
       shown = club;
-      const memo = new Map<string, boolean>();
       const all = await byTeams(club);
-      // Accord des parents : une lecture par équipe Jeunes et par saison
-      for (const v of all) if (v.visibility === 'team' && v.status === 'ready' && club.includes(Number(v.teamIdPrivate))) {
-        const k = `${Number(v.teamIdPrivate)}_${seasonOf(String(v.settings?.date ?? ''))}`;
-        if (!memo.has(k)) memo.set(k, !!(await d.teamConsent(fs, Number(v.teamIdPrivate), k.split('_')[1])));
-      }
+      for (const v of all) if (v.visibility === 'team' && v.status === 'ready' && club.includes(Number(v.teamIdPrivate))) await consent(Number(v.teamIdPrivate), seasonOf(String(v.settings?.date ?? '')));
       const ctx = { mode: 'club' as const, clubTeams: club, consent: (t: number, s: string) => memo.get(`${t}_${s}`) === true };
       cand = all.filter((v) => tvCanShow(v, ctx));
       cookieTeams = [...new Set(cand.filter((v) => v.visibility === 'team').map((v) => Number(v.teamIdPrivate)))];
     } else {
-      const ms = await memberTeams(fs, dev.uid);
-      const mine = [...new Set(ms.map((m: any) => Number(m.teamId)))].filter((n) => Number.isInteger(n) && n > 0);
+      ms = await memberTeams(fs, dev.uid);
+      const mine = mineT = [...new Set(ms.map((m: any) => Number(m.teamId)))].filter((n) => Number.isInteger(n) && n > 0);
       // Visibilité club (comme dans l'appli) : un membre accepté voit les vidéos de toutes les équipes de son club
       const infos: Map<string, any> = await fs.getMany(mine.map((t) => `teamInfo/${t}`)).catch(() => new Map());
       const clubs = [...infos.values()].map((x: any) => x?.clubId).filter((c) => c != null && c !== '');
@@ -150,9 +154,47 @@ export async function tvPublic(req: Request, path: string, d: Deps): Promise<Res
       id: m._id, video: String(m.matchVideoId), title: String(m.title || vById.get(String(m.matchVideoId))?.title || ''), key: m.r2Key, poster: m.posterKey ?? null,
       duration: Number(m.duration ?? 0), teamIds: vById.get(String(m.matchVideoId))?.teamIds ?? [], date: vById.get(String(m.matchVideoId))?.date ?? '',
     }));
+    // Photos des équipes (mêmes règles que les vidéos) ; écran du club : sans texte ni nom d'auteur
+    const pq: any[] = [];
+    for (let i = 0; i < shown.length; i += 30) pq.push(...await fs.query('posts', [['teamIds', 'ARRAY_CONTAINS_ANY', shown.slice(i, i + 30)]], { limit: 300 }).catch(() => [] as any[]));
+    const pseen = new Set<string>(), photos: any[] = [];
+    for (const p of pq.sort((a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0))) {
+      const pid = String(p._path).split('/').pop()!;
+      const keys = (p.payload?.photos ?? []).map((x: any) => x?.key).filter((k: unknown) => typeof k === 'string' && /^(photos|videos)\//.test(k as string));
+      if (p.type !== 'photo' || p.hidden === true || !keys.length || pseen.has(pid)) continue;
+      const date = new Date(Number(p.createdAt) || 0).toISOString().slice(0, 10);
+      let ok: boolean;
+      if (dev.mode === 'club') {
+        ok = (p.teamIds ?? []).some((t: number) => club.includes(Number(t))) && (p.visibility === 'public'
+          || (club.includes(Number(p.teamIdPrivate)) && await consent(Number(p.teamIdPrivate), seasonOf(date))));
+      } else ok = p.visibility === 'public' || p.authorUid === dev.uid || cookieTeams.includes(Number(p.teamIdPrivate));
+      if (!ok) continue;
+      pseen.add(pid);
+      if (dev.mode === 'club' && p.visibility === 'team') cookieTeams = [...new Set([...cookieTeams, Number(p.teamIdPrivate)])];
+      photos.push({ id: pid, keys: keys.slice(0, 20), date, season: seasonOf(date), teamIds: (p.teamIds ?? []).map(Number), text: dev.mode === 'club' ? '' : String(p.payload?.text ?? '').slice(0, 200) });
+      if (photos.length >= 40) break;
+    }
+    // Coach (« Ma TV ») : feuilles de stats des équipes qu'il encadre (responsable, coach de l'Espace Club, admin du club)
+    let stats: any[] = [];
+    if (dev.mode !== 'club') {
+      const u = await fs.get<any>(`users/${dev.uid}`).catch(() => null);
+      const sp = Object.values(spacesOf(u));
+      const staff = new Set<number>(ms.filter((m: any) => m.role === 'responsable').map((m: any) => Number(m.teamId)));
+      for (const x of sp) if (x.role === 'coach') for (const t of (x as any).team_ids ?? []) staff.add(Number(t));
+      for (const t of u?.coach_team_ids ?? []) staff.add(Number(t));
+      for (const x of sp.filter((x) => x.role === 'club_admin').slice(0, 3))
+        for (const t of await fs.query('teams', [['club_id', 'EQUAL', String(x.club_id)]], { limit: 100 }).catch(() => [] as any[])) staff.add(Number(String(t._path).split('/').pop()));
+      const st = [...staff].filter((n) => Number.isInteger(n) && n > 0).slice(0, 30);
+      if (st.length) {
+        const sheets = (await fs.query('liveStats', [['teamId', 'IN', st]], { limit: 400 }).catch(() => [] as any[])).filter((x: any) => Array.isArray(x.roster));
+        const sets: Map<string, any> = await fs.getMany(st.map((t) => `teamSettings/${t}`)).catch(() => new Map());
+        stats = st.map((t) => ({ teamId: t, th: sets.get(`teamSettings/${t}`)?.th ?? null,
+          sheets: sheets.filter((x: any) => Number(x.teamId) === t).map(({ keeper, _path, ...rest }: any) => rest) })).filter((x) => x.sheets.length);
+      }
+    }
     const exp = Math.floor(Date.now() / 1000) + COOKIE_TTL;
     const cookie = await signCookie({ uid: dev.mode === 'club' ? id : String(dev.uid), teams: cookieTeams, exp }, env.MEDIA_COOKIE_SECRET);
-    return json({ mode: dev.mode === 'club' ? 'club' : 'foyer', name: dev.mode === 'club' ? null : String(owner.displayName ?? ''), clubId, teams: shown, videos, moments: outM, exp },
+    return json({ mode: dev.mode === 'club' ? 'club' : 'foyer', name: dev.mode === 'club' ? null : String(owner.displayName ?? ''), clubId, teams: shown, videos, moments: outM, photos, stats, exp },
       200, { 'Set-Cookie': `bh_tv=${cookie}; Path=/; Max-Age=${COOKIE_TTL}; HttpOnly; Secure; SameSite=None`, 'Cache-Control': 'no-store' });
   }
   return fail('Route inconnue', 404);

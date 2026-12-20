@@ -3413,4 +3413,8 @@ export const NL: Record<string, string> = {
   "Vidéos et photos de l’équipe : chaîne YouTube BeHoop (non répertoriées) et écran du club": "Video's en foto's van de ploeg: YouTube-kanaal van BeHoop (niet-vermeld) en clubscherm",
   "Confirmé par {n}.": "Bevestigd door {n}.",
   "Pas confirmé : chaque vidéo proposée pour YouTube attend la validation d’un responsable, et rien de l’équipe ne passe sur l’écran du club.": "Niet bevestigd: elke video die voor YouTube wordt voorgesteld, wacht op de goedkeuring van een verantwoordelijke, en niets van de ploeg verschijnt op het clubscherm.",
+  "Stats de mes équipes": "Stats van mijn ploegen",
+  "Tableau de bord": "Dashboard",
+  "Gauche / droite : photo précédente / suivante · OK : pause": "Links / rechts: vorige / volgende foto · OK: pauze",
+  "Haut / bas : faire défiler · Gauche / droite : par match ou total · Retour : fermer": "Omhoog / omlaag: scrollen · Links / rechts: per wedstrijd of totaal · Terug: sluiten",
 };

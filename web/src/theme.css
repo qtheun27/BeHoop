@@ -1209,3 +1209,17 @@ html.tv-mode body::before, html.tv-mode body::after, html.tv-mode .court-lines, 
 .tv-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.25); }
 .tv-dots i.on { background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .tv-card, .tv-slide { transition: none; animation: none; } }
+.tv-statposter { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: .3em; background: linear-gradient(135deg, var(--accent), #1c1c1e 120%) !important; font-size: 1.2em; }
+.tv-photos { display: flex; align-items: center; justify-content: center; }
+.tv-photos > img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tv-photos .tv-ov { opacity: 1; }
+.tv-full { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: #000; color: #fff; padding: 2.2vw 3.2vw 3vw; box-sizing: border-box; }
+/* Composants de l'appli (tableau de bord, tableau des joueurs) en thème sombre, plus grands */
+.tv-statsview { --bg: #000; --bg2: #1c1c1e; --bg3: #2c2c2e; --fill: rgba(120,120,128,.24); --text: #fff; --text2: rgba(235,235,245,.6); --sep: rgba(84,84,88,.6); --red: #ff453a; --green: #30d158; zoom: 1.35; }
+.tv-statsview .tv-ov-top { margin-bottom: 1em; }
+.tv-statsview .seg { margin: 0; }
+.tv-pgrid { display: grid; gap: 1vw; height: calc(100vh - 13vw - 120px); }
+.tv-slide h1 small { font-family: Inter, system-ui, sans-serif; font-size: .4em; font-weight: 500; margin-left: .5em; letter-spacing: 0; }
+.tv-statsview .seg button { white-space: nowrap; padding: 0 14px; }
+.tv-pgrid.n1 { grid-template-columns: 1fr; } .tv-pgrid.n2 { grid-template-columns: 1fr 1fr; } .tv-pgrid.n3 { grid-template-columns: 1fr 1fr 1fr; }
+.tv-pgrid img { width: 100%; height: 100%; object-fit: cover; border-radius: 18px; background: #111; }
