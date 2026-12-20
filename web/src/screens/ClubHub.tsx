@@ -14,7 +14,7 @@ import { PostCard, ScoreCard, ScoreVideo, useScoreVideos, type ScorePayload } fr
 import type { GameVideo } from '../lib/matchVideos';
 import { NewsCard } from './News';
 import { LiveBadge } from './Live';
-import { YtPending, TeamPlaylists } from '../ui/YtBehoop';
+import { YtPending, TeamPlaylists, YtTeamConsent } from '../ui/YtBehoop';
 import { FollowButton, GameRow, JoinSheet, TeamAdmin, ImageConsentRow, TeamGames, TeamStandings, TeamStats, LinkedClub, TeamList } from './Explore';
 import { Ico, type IconName } from '../ui/icons';
 import { SocialBar } from '../ui/Social';
@@ -184,6 +184,7 @@ function TeamSection({ club, team, games, idx }: { club: Club; team: Team; games
       {accepted && member!.relation === 'parent' && <ImageConsentRow teamId={team.id} member={member!} />}
       {accepted && member!.role === 'responsable' && <TeamAdmin teamId={team.id} />}
       {accepted && member!.role === 'responsable' && <YtPending teamId={team.id} />}
+      {team.ag === 'jeunes' && ((accepted && member!.role === 'responsable') || s.isAdmin) && <YtTeamConsent teamId={team.id} />}
       <Tabs value={tab} onChange={setTab} items={[['fil', 'news', 'Fil'], ['matchs', 'calendar', 'Matchs'], ['classement', 'standings', 'Classement'], ['infos', 'stats', 'Infos']] as const} />
       {/* Fil de l'équipe : uniquement ses résultats et publications (les actus du club restent sur « Tout le club ») */}
       {tab === 'fil' && (sees || team.ag !== 'jeunes') && <TeamPlaylists teamId={team.id} youth={team.ag === 'jeunes'} />}

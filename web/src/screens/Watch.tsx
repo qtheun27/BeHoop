@@ -12,6 +12,7 @@ import { quarterAt, scoreAtQuarterStart, type Chapter } from '../../../shared/ch
 import { proposeMoment, type Highlight } from '../../../shared/highlights';
 import { t, tn } from '../lib/i18n';
 import { YtTerms } from '../ui/YtTerms';
+import { ytStatus } from '../ui/YtBehoop';
 import { Ico } from '../ui/icons';
 import { qs } from '../lib/router';
 import { teamIndex, teamLabel } from '../lib/data';
@@ -279,10 +280,6 @@ function YtPublish({ id, mv, youth, parentsOk, desc, moment }: { id: string; mv:
   </>);
 }
 
-/** État de la chaîne YouTube BeHoop (gardé pour la session : une seule requête) */
-type YtStatus = { available: boolean; connected: boolean; channelTitle: string | null; behoop: { channelId: string; channelTitle: string } | null };
-let ytStatusP: Promise<YtStatus> | null = null;
-export const ytStatus = () => (ytStatusP ??= api<YtStatus>('/youtube/status', {}).catch((e) => { ytStatusP = null; throw e; }));
 
 interface BehoopYoutube { channel: 'behoop'; status: 'pending' | 'queued' | 'preparing' | 'uploading' | 'done' | 'error' | 'refused' | 'removed'; by?: string; byName?: string; teamId?: number; youth?: boolean;
   title?: string; progress?: number; at?: number; url?: string; videoId?: string; playlistUrl?: string; playlistTitle?: string; error?: string }
@@ -291,7 +288,8 @@ interface BehoopYoutube { channel: 'behoop'; status: 'pending' | 'queued' | 'pre
 function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth: boolean; moment?: Moment }) {
   const s = useSession();
   const [y, setY] = useState<BehoopYoutube | null>(null);
-  useEffect(() => D.watchDoc<{ youtube?: BehoopYoutube | null }>(moment ? `moments/${moment.id}` : `matchVideos/${id}`, (x) => setY(x?.youtube?.channel === 'behoop' ? x.youtube : null)), [id, moment?.id]);
+  const [auto, setAuto] = useState(false); // case « Publier aussi sur la chaîne YouTube BeHoop » cochée : envoi d'office dès que c'est prêt
+  useEffect(() => D.watchDoc<{ youtube?: BehoopYoutube | null; ytAuto?: boolean }>(moment ? `moments/${moment.id}` : `matchVideos/${id}`, (x) => { setY(x?.youtube?.channel === 'behoop' ? x.youtube : null); setAuto(x?.ytAuto === true); }), [id, moment?.id]);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(moment ? moment.title || `${mv.title} — Moment` : mv.title);
   const [text, setText] = useState(moment?.text ?? '');
@@ -332,7 +330,14 @@ function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth
       </div>}
     </div>
   );
-  if (!mine) return null;
+  if (!mine && !s.isAdmin) return null;
+  if (auto && !y) return (
+    <div className="group mt" style={{ textAlign: 'left' }}>
+      <div className="row"><Ico n="video" /><div className="grow"><b>{t('Publication prévue sur la chaîne YouTube BeHoop')}</b>
+        <div className="sub">{youth ? t('Dans le quart d’heure, non répertoriée. Si l’accord des parents n’est pas confirmé pour l’équipe, un responsable valide d’abord.') : t('Dans le quart d’heure, en publique, dans la playlist de l’équipe et de la saison.')}</div></div></div>
+      <button className="row" disabled={busy} onClick={() => call('/youtube/auto', { on: false }, () => { setAuto(false); s.toast(t('Ne sera pas publiée sur YouTube.')); })}><div className="grow" style={{ color: 'var(--red)' }}>{t('Ne pas publier sur YouTube')}</div><Ico n="close" /></button>
+    </div>
+  );
   return (<>
     {y?.status === 'refused' && <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="ban" /><div style={{ flex: 1, fontSize: 14 }}>{t('Publication sur YouTube refusée par un responsable de l’équipe.')}</div></div>}
     {y?.status === 'error' && <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="alert" /><div style={{ flex: 1, fontSize: 14 }}>{y.error ?? t('Envoi impossible.')}</div></div>}
@@ -340,8 +345,8 @@ function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth
     <button className="btn secondary mt" onClick={() => setOpen(true)}><Ico n="video" />{t('Proposer sur {c}', { c: label })}</button>
     {open && <Sheet title={label} onClose={() => setOpen(false)}>
       <div className="form">
-        <p className="hint" style={{ margin: 0 }}>{t('La vidéo est publiée sur la chaîne YouTube BeHoop, dans la playlist de l’équipe et de la saison. Un responsable de l’équipe valide avant l’envoi.')}</p>
-        {youth && <p className="hint" style={{ margin: 0 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('Équipe Jeunes : la vidéo sera non répertoriée (visible seulement avec le lien).')}</p>}
+        <p className="hint" style={{ margin: 0 }}>{t('La vidéo est publiée sur la chaîne YouTube BeHoop, dans la playlist de l’équipe et de la saison.')}</p>
+        {youth && <p className="hint" style={{ margin: 0 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('Équipe Jeunes : la vidéo sera non répertoriée (visible seulement avec le lien). Elle part après confirmation de l’accord des parents par un responsable de l’équipe.')}</p>}
         <label className="label">{t('Titre')}</label><input className="field" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} />
         <label className="label">{t('Description')}</label><textarea className="field" rows={3} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} />
         {parentsBox}
@@ -600,6 +605,9 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
   const [layout, setLayout] = useState<'full' | 'fit'>(init?.layout === 'fit' ? 'fit' : 'full'), [pos, setPos] = useState(init?.pos ?? 0.5);
   const [mTitle, setMTitle] = useState(init?.title ?? ''), [mText, setMText] = useState(init?.text ?? '');
   const [mFeed, setMFeed] = useState(init?.inFeed !== false);
+  // Nouveau Moment : publié aussi sur la chaîne YouTube BeHoop d'office (on décoche si on ne veut pas)
+  const ytCh = useAsync(() => ytStatus().then((x) => !!x.behoop).catch(() => false), []);
+  const [mYt, setMYt] = useState(true);
   // Bandeau du score (final, au moment de chaque passage, ou aucun) et carte de fin
   const [scoreMode, setScoreMode] = useState<'final' | 'live' | 'none'>(init?.scoreMode ?? 'final');
   const [endCard, setEndCard] = useState(init?.endCard !== false);
@@ -828,7 +836,7 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
   const create = async () => { stop(); setBusy(true);
     try { const r = await api<{ id: string }>('/moments', { matchVideoId: id, clips: all.map((p) => ({ start: p.a, end: p.b, keys: layout === 'full' ? (p.keys.length ? p.keys : [{ t: 0, pos }]) : undefined,
         texts: p.texts?.length ? p.texts : undefined, replay: p.replay || undefined, zoom: p.zoom ?? undefined,
-        ...(scoreMode === 'live' ? { score: scoreOf(p), q: qOf(p) } : {}) })), scoreMode, endCard, layout, pos, title: mTitle, text: mText, inFeed: mFeed,
+        ...(scoreMode === 'live' ? { score: scoreOf(p), q: qOf(p) } : {}) })), scoreMode, endCard, layout, pos, title: mTitle, text: mText, inFeed: mFeed, youtube: !init?.id && ytCh.data === true && mYt,
       music: music ? { id: music.tr.id, start: music.start } : undefined, momentId: init?.id });
       s.toast(init?.id ? t('Moment modifié : nouvelle version en préparation…') : t('Moment en préparation…')); if (init?.draftId && s.user) D.deleteDoc(D.doc(D.db, 'momentDrafts', s.user.uid, 'items', init.draftId)).catch(() => {}); if (r?.id) { store.set(`mpend-${id}`, [...store.get<string[]>(`mpend-${id}`, []), r.id]); dispatchEvent(new Event('bh-moment')); } onClose(); }
     catch { s.toast(t('Impossible de créer le Moment')); } finally { setBusy(false); } };
@@ -941,6 +949,7 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
         <input className="field" value={mTitle} maxLength={80} onChange={(e) => setMTitle(e.target.value)} placeholder={t('Titre (facultatif) — ex. : le panier de la victoire')} aria-label={t('Titre')} />
         <textarea className="field mt" rows={3} value={mText} maxLength={500} onChange={(e) => setMText(e.target.value)} placeholder={t('Description (facultatif)')} aria-label={t('Description')} />
         <label className="check mt"><input type="checkbox" checked={mFeed} onChange={(e) => setMFeed(e.target.checked)} />{t('Publier dans le fil BeHoop')}</label>
+        {!init?.id && ytCh.data === true && <label className="check mt"><input type="checkbox" checked={mYt} onChange={(e) => setMYt(e.target.checked)} />{t('Publier aussi sur la chaîne YouTube BeHoop')}</label>}
         <div className="fx-sec mt"><b>{t('Score affiché')}</b><span className="muted">{t('Bandeau en haut de la vidéo')}</span></div>
         <div className="seg">{([['final', 'Score final'], ['live', 'Au moment'], ['none', 'Aucun']] as const).map(([k, l]) => <button key={k} className={scoreMode === k ? 'on' : ''} onClick={() => setScoreMode(k)}>{t(l)}</button>)}</div>
         {scoreMode === 'live' && <>
@@ -1102,10 +1111,12 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
     } catch { s.toast(t('Action impossible. Réessaie.')); setDone(null); }
   };
   // Option rapide : tout créer tout de suite, en image entière avec le son du match
+  const ytCh = useAsync(() => ytStatus().then((x) => !!x.behoop).catch(() => false), []);
+  const [yt, setYt] = useState(true);
   const createAll = async () => {
     setDone(0); let ok = 0; const ids: string[] = [];
     for (const [i, r] of pick.entries()) {
-      try { const x = await api<{ id: string }>('/moments', { matchVideoId: id, clips: r.clips, layout: 'fit', pos: 0.5, scoreMode: 'final', endCard: true, inFeed: true, title: title(r, i), text: '' });
+      try { const x = await api<{ id: string }>('/moments', { matchVideoId: id, clips: r.clips, layout: 'fit', pos: 0.5, scoreMode: 'final', endCard: true, inFeed: true, youtube: ytCh.data === true && yt, title: title(r, i), text: '' });
         if (x?.id) ids.push(x.id); ok++; } catch { /* on continue avec les suivants */ }
       setDone(i + 1);
     }
@@ -1145,6 +1156,7 @@ function BulkMoments({ id, dur, onClose }: { id: string; dur: number; onClose: (
       <button className="btn mt" disabled={!pick.length || done != null} onClick={prepare}>
         {done != null ? t('{i}/{n}…', { i: done, n: pick.length }) : !pick.length ? t('Préparer') : tn(pick.length, 'Préparer {n} Moment', 'Préparer {n} Moments')}</button>
       <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t('Chaque Moment s’ouvre avec ses passages déjà placés : tu recadres, ajoutes texte ou musique, puis tu crées.')}</p>
+      {pick.length > 0 && done == null && ytCh.data === true && <label className="check" style={{ justifyContent: 'center' }}><input type="checkbox" checked={yt} onChange={(e) => setYt(e.target.checked)} />{t('Publier aussi sur la chaîne YouTube BeHoop')}</label>}
       {pick.length > 0 && done == null && <button className="btn ghost small" style={{ display: 'block', margin: '0 auto' }} onClick={createAll}>{t('Tout créer directement (image entière, son du match)')}</button>}
     </Sheet>
   );
