@@ -3417,4 +3417,9 @@ export const NL: Record<string, string> = {
   "Tableau de bord": "Dashboard",
   "Gauche / droite : photo précédente / suivante · OK : pause": "Links / rechts: vorige / volgende foto · OK: pauze",
   "Haut / bas : faire défiler · Gauche / droite : par match ou total · Retour : fermer": "Omhoog / omlaag: scrollen · Links / rechts: per wedstrijd of totaal · Terug: sluiten",
+  "Précédent": "Vorige",
+  "Quart-temps précédent": "Vorig kwart",
+  "Quart-temps suivant": "Volgend kwart",
+  "Cette vidéo ne se lance pas sur cet écran.": "Deze video start niet op dit scherm.",
+  "Réessaie, ou regarde-la dans BeHoop sur ton téléphone.": "Probeer opnieuw, of bekijk hem in BeHoop op je telefoon.",
 };

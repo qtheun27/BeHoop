@@ -13,7 +13,7 @@ import { teamIndex, teamLabel, loadClub, loadSerie, isPlayed, ranked, type Game,
 import { clubColors } from '../lib/theme';
 import { Logo } from '../ui/kit';
 import { Ico } from '../ui/icons';
-import { t } from '../lib/i18n';
+import { t, lang } from '../lib/i18n';
 import { seasonOf } from '../../../shared/ytBehoop';
 import { thumbKey } from '../../../shared/library';
 import type { LiveStats } from '../lib/stats';
@@ -45,7 +45,12 @@ type Open = Playing | { kind: 'photos'; list: TvPhoto[]; i: number } | { kind: '
 
 const BACK = new Set(['Escape', 'Backspace', 'GoBack', 'BrowserBack']);
 const isBack = (e: KeyboardEvent) => BACK.has(e.key) || e.keyCode === 461 || e.keyCode === 10009;
-const fmtDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '');
+/** Dates et heure dans la langue de l'appli (pas celle du navigateur de la TV, souvent en anglais) */
+const loc = () => ({ fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB' } as Record<string, string>)[lang()] ?? 'fr-BE';
+/** Plein écran (cache la barre du navigateur de la TV), si le navigateur le permet */
+const canFull = () => { try { return !!document.fullscreenEnabled; } catch { return false; } };
+const enterFull = () => { try { if (canFull() && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch { /* non pris en charge */ } };
+const fmtDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' }) : '');
 const clock = (s: number) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(x).padStart(2, '0')}`; };
 
 export default function Tv() {
@@ -146,15 +151,23 @@ function useSpatialNav(active: boolean) {
       }
       if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); }
     };
-    addEventListener('keydown', on);
-    return () => removeEventListener('keydown', on);
+    // Navigateur de TV avec curseur (télécommande en mode pointeur) : l'élément survolé prend le cadre orange
+    const over = (e: MouseEvent) => { const el = (e.target as HTMLElement)?.closest?.('[data-tvf]') as HTMLElement | null; if (el && el !== document.activeElement) el.focus({ preventScroll: true }); };
+    addEventListener('keydown', on); addEventListener('mouseover', over);
+    return () => { removeEventListener('keydown', on); removeEventListener('mouseover', over); };
   }, [active]);
 }
 
 function useNow(ms = 30_000) { const [n, set] = useState(Date.now()); useEffect(() => { const i = setInterval(() => set(Date.now()), ms); return () => clearInterval(i); }, [ms]); return n; }
+function FullBtn() {
+  const [on, set] = useState(() => !!document.fullscreenElement);
+  useEffect(() => { const f = () => set(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
+  if (on) return null;
+  return <button className="tv-btn ghost tv-fullbtn" data-tvf onClick={enterFull}><Ico n="expand" />{t('Plein écran')}</button>;
+}
 const TopBar = ({ right }: { right?: React.ReactNode }) => {
   const now = useNow();
-  return <header className="tv-top"><Logo size={44} /><b className="tv-brand">TV</b><span className="grow" />{right}<span className="tv-clock">{new Date(now).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span></header>;
+  return <header className="tv-top"><Logo size={44} /><b className="tv-brand">TV</b><span className="grow" />{right}{canFull() && <FullBtn />}<span className="tv-clock">{new Date(now).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}</span></header>;
 };
 
 function useTeamNames() {
@@ -185,7 +198,7 @@ function Home({ feed }: { feed: Feed }) {
     tryFocus();
     return () => clearTimeout(k);
   }, [play]);
-  const open = (p: Open) => { lastFocus.current = document.activeElement as HTMLElement; setPlay(p); };
+  const open = (p: Open) => { lastFocus.current = document.activeElement as HTMLElement; enterFull(); setPlay(p); };
   const inSeason = feed.videos.filter((v) => v.season === season);
   const rows = feed.teams.map((tid) => ({ tid, list: inSeason.filter((v) => v.teamIds.includes(tid)) })).filter((r) => r.list.length);
   const moments = feed.moments.filter((m) => !season || feed.videos.find((v) => v.id === m.video)?.season === season);
@@ -291,9 +304,23 @@ function StatsView({ s, name, onClose }: { s: TvStats; name: string; onClose: ()
   );
 }
 
-const Row = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="tv-row"><h2>{title}</h2><div className="tv-strip">{children}</div></section>
-);
+/** Rangée défilante ; avec un curseur, flèches aux bords pour voir la suite */
+function Row({ title, children }: { title: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ l: false, r: false });
+  const upd = () => { const el = ref.current; if (!el) return; const l = el.scrollLeft > 8, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 8; setEdge((o) => (o.l === l && o.r === r ? o : { l, r })); };
+  useEffect(() => { upd(); addEventListener('resize', upd); return () => removeEventListener('resize', upd); });
+  const by = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.8, behavior: 'smooth' });
+  return (
+    <section className="tv-row"><h2>{title}</h2>
+      <div className="tv-strip-wrap">
+        {edge.l && <button className="tv-scroll l" tabIndex={-1} aria-label={t('Précédent')} onClick={() => by(-1)}>‹</button>}
+        <div className="tv-strip" ref={ref} onScroll={upd}>{children}</div>
+        {edge.r && <button className="tv-scroll r" tabIndex={-1} aria-label={t('Suivant')} onClick={() => by(1)}>›</button>}
+      </div>
+    </section>
+  );
+}
 function VideoCard({ v, onOpen, autoFocus }: { v: TvVideo; onOpen: () => void; autoFocus?: boolean }) {
   return (
     <button className="tv-card" data-tvf autoFocus={autoFocus} onClick={onOpen}>
@@ -314,27 +341,37 @@ function MomentCard({ m, onOpen }: { m: TvMoment; onOpen: () => void }) {
 }
 
 /* ---------------- Lecteur plein écran ---------------- */
+/** Branche un flux HLS : hls.js d'abord (navigateurs de TV : leur lecteur HLS natif n'envoie pas toujours
+ *  le cookie d'accès), le lecteur natif seulement sans MediaSource (iPhone, Apple TV). */
+function attachHls(el: HTMLVideoElement, src: string, start: number, onErr: (c: string) => void) {
+  let hls: any = null, gone = false;
+  const native = () => {
+    el.addEventListener('loadedmetadata', () => { if (start) el.currentTime = start; }, { once: true });
+    el.src = src; el.play().catch(() => {});
+  };
+  const mse = typeof window !== 'undefined' && ('MediaSource' in window || 'ManagedMediaSource' in window);
+  if (!mse && el.canPlayType('application/vnd.apple.mpegurl')) native();
+  else import('hls.js').then(({ default: Hls }) => {
+    if (gone) return;
+    if (!Hls.isSupported()) { if (el.canPlayType('application/vnd.apple.mpegurl')) native(); else onErr('hls'); return; }
+    hls = new Hls({ xhrSetup: (x) => { x.withCredentials = true; }, startPosition: start, capLevelToPlayerSize: true });
+    hls.on(Hls.Events.ERROR, (_: unknown, d: any) => { if (d?.fatal) onErr(`${d.type}/${d.details}${d.response?.code ? `/${d.response.code}` : ''}`); });
+    hls.loadSource(src); hls.attachMedia(el); el.play().catch(() => {});
+  }).catch(() => onErr('load'));
+  return () => { gone = true; hls?.destroy(); };
+}
+
 function Player({ p, onClose, onMoment }: { p: Playing; onClose: () => void; onMoment: (i: number) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [time, setTime] = useState(0), [paused, setPaused] = useState(false), [show, setShow] = useState(true), [poke, setPoke] = useState(0);
+  const [time, setTime] = useState(0), [paused, setPaused] = useState(false), [err, setErr] = useState(''), [show, setShow] = useState(true), [poke, setPoke] = useState(0);
   const v = p.kind === 'video' ? p.v : null, m = p.kind === 'moment' ? p.list[p.i] : null;
   const chapters = v?.chapters ?? [];
   const dur = v?.duration || m?.duration || 0;
   useEffect(() => {
-    const el = ref.current!; let hls: any = null, gone = false;
-    if (m) { el.src = mediaUrl(m.key); el.play().catch(() => {}); }
-    else if (v) {
-      const src = mediaUrl(v.master);
-      // Commence au premier quart-temps (on passe l'avant-match)
-      const start = chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0;
-      if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; el.currentTime = start; el.play().catch(() => {}); }
-      else import('hls.js').then(({ default: Hls }) => {
-        if (gone || !Hls.isSupported()) return;
-        hls = new Hls({ xhrSetup: (x) => { x.withCredentials = true; }, startPosition: start, capLevelToPlayerSize: true });
-        hls.loadSource(src); hls.attachMedia(el); el.play().catch(() => {});
-      });
-    }
-    return () => { gone = true; hls?.destroy(); };
+    const el = ref.current!; setErr('');
+    if (m) { el.src = mediaUrl(m.key); el.play().catch(() => {}); return; }
+    // Commence au premier quart-temps (on passe l'avant-match)
+    if (v) return attachHls(el, mediaUrl(v.master), chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0, setErr);
   }, [v?.id, m?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setShow(true); if (paused) return; const k = setTimeout(() => setShow(false), 4000); return () => clearTimeout(k); }, [poke, paused]);
   const cur = chapters.findIndex((c) => time >= c.start && time < c.end);
@@ -365,14 +402,22 @@ function Player({ p, onClose, onMoment }: { p: Playing; onClose: () => void; onM
   return (
     <div className={`tv-player${show ? ' show' : ''}${m ? ' vertical' : ''}`} onMouseMove={() => setPoke((k) => k + 1)}>
       <video ref={ref} playsInline crossOrigin="use-credentials" poster={(v?.poster || m?.poster) ? mediaUrl((v?.poster || m?.poster)!) : undefined}
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onClick={toggle}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} onPlay={() => setPaused(false)} onCanPlay={(e) => setPaused(e.currentTarget.paused)} onPause={() => setPaused(true)} onClick={toggle}
+        onError={(e) => { if (!v || e.currentTarget.src) setErr(`media/${e.currentTarget.error?.code ?? '?'}`); }}
         onEnded={() => { if (p.kind === 'moment' && p.i + 1 < p.list.length) onMoment(p.i + 1); else onClose(); }} />
+      {err ? <div className="tv-perr"><b>{t('Cette vidéo ne se lance pas sur cet écran.')}</b><span>{t('Réessaie, ou regarde-la dans BeHoop sur ton téléphone.')}</span><small>{err}</small></div>
+        : paused && <button className="tv-bigplay" tabIndex={-1} aria-label={t('Lecture')} onClick={toggle}><Ico n="play" /></button>}
       <div className="tv-ov">
         <div className="tv-ov-top"><button className="tv-btn ghost" onClick={onClose}><Ico n="close" />{t('Retour')}</button><h2>{title}</h2>{v && <span className="tv-muted">{fmtDate(v.date)}</span>}</div>
         <div className="tv-ov-bot">
           {chapters.length > 1 && <div className="tv-chaps">{chapters.map((c, i) => <button key={i} className={`tv-chip${i === cur ? ' on' : ''}`} onClick={() => seek(c.start)}>{c.title}</button>)}</div>}
-          <div className="tv-bar"><i style={{ width: `${dur ? Math.min(100, (time / dur) * 100) : 0}%` }} />{chapters.slice(1).map((c, i) => <b key={i} style={{ left: `${(c.start / dur) * 100}%` }} />)}</div>
-          <div className="tv-ov-row"><button className="tv-btn" onClick={toggle} aria-label={paused ? t('Lecture') : t('Pause')}><Ico n={paused ? 'play' : 'pause'} /></button>
+          <div className="tv-bar" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * dur); }}><i style={{ width: `${dur ? Math.min(100, (time / dur) * 100) : 0}%` }} />{chapters.slice(1).map((c, i) => <b key={i} style={{ left: `${(c.start / dur) * 100}%` }} />)}</div>
+          <div className="tv-ov-row">
+            <button className="tv-btn ghost" onClick={() => chapter(-1)}>{m ? t('Précédent') : t('Quart-temps précédent')}</button>
+            <button className="tv-btn ghost" onClick={() => seek(time - 10)}>−10 s</button>
+            <button className="tv-btn" onClick={toggle} aria-label={paused ? t('Lecture') : t('Pause')}><Ico n={paused ? 'play' : 'pause'} /></button>
+            <button className="tv-btn ghost" onClick={() => seek(time + 10)}>+10 s</button>
+            <button className="tv-btn ghost" onClick={() => chapter(1)}>{m ? t('Suivant') : t('Quart-temps suivant')}</button>
             <span>{clock(time)} / {clock(dur)}</span><span className="grow" />
             <span className="tv-muted">{m ? t('Gauche / droite : 10 s · Haut / bas : Moment précédent / suivant · OK : pause') : t('Gauche / droite : 10 s · Haut / bas : quart-temps · OK : pause')}</span></div>
         </div>
@@ -457,16 +502,7 @@ function Table({ rows, mine, games }: { rows: (Standing & { rank: number })[]; m
 function ClubVideo({ v }: { v: TvVideo }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    const el = ref.current!; let hls: any = null, gone = false;
-    const start = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0;
-    const src = mediaUrl(v.master);
-    if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; el.currentTime = start; el.play().catch(() => {}); }
-    else import('hls.js').then(({ default: Hls }) => {
-      if (gone || !Hls.isSupported()) return;
-      hls = new Hls({ xhrSetup: (x) => { x.withCredentials = true; }, startPosition: start, capLevelToPlayerSize: true });
-      hls.loadSource(src); hls.attachMedia(el); el.play().catch(() => {});
-    });
-    return () => { gone = true; hls?.destroy(); };
+    return attachHls(ref.current!, mediaUrl(v.master), v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0, () => {});
   }, [v.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="tv-cvideo">
