@@ -865,8 +865,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/youtube/propose') {
     if (!(await behoopChannel(fs))) return fail('Chaîne YouTube BeHoop pas encore disponible', 503);
     const d = await ytDoc(body);
+    // Seul l'auteur propose (conditions d'utilisation) ; un responsable de l'équipe ou le super admin valide
     const mine = d.v.authorUid === user.uid || (d.m && d.m.authorUid === user.uid);
-    if (!mine && !isAdmin) throw new Error('FORBIDDEN');
+    if (!mine) throw new Error('FORBIDDEN');
     if (d.cur && ['pending', 'queued', 'preparing', 'uploading'].includes(d.cur.status) && Date.now() - Number(d.cur.at ?? 0) < 3 * 86400e3) return json({ ok: true, already: true });
     if (d.cur?.status === 'done' && d.cur.channel === 'behoop') return json({ ok: true, already: true });
     const base = { by: user.uid, byName: profile?.displayName ?? '', title: String(body.title ?? d.title).slice(0, 100).trim() || d.title, description: String(body.description ?? '').slice(0, 4900) };

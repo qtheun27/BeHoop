@@ -1,0 +1,47 @@
+name: Chaîne YouTube BeHoop — envoi des vidéos existantes (une fois)
+
+# Vidéos de match et Moments déjà dans BeHoop → chaîne YouTube BeHoop, rangés par équipe et saison.
+# « compter » ne change rien (totaux seulement) ; « envoyer » publie une vidéo après l'autre. Journal public : totaux et états.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'compter ou envoyer'
+        required: true
+        default: 'compter'
+        type: choice
+        options: [compter, envoyer]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yt-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data.json
+            !/calendars/
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - name: FFmpeg
+        if: ${{ inputs.mode == 'envoyer' }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx tsx ops/yt-backfill.ts
+        env:
+          MODE: ${{ inputs.mode }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}

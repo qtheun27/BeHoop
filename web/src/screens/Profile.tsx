@@ -219,18 +219,20 @@ function ThemeSheet({ onClose }: { onClose: () => void }) {
 /** Chaîne YouTube reliée (publication des vidéos de match) : connecter / déconnecter */
 function YoutubeRow() {
   const s = useSession();
-  const st = useAsync(() => api<{ available: boolean; connected: boolean; channelTitle: string | null }>('/youtube/status', {}), []);
+  const st = useAsync(() => api<{ available: boolean; connected: boolean; channelTitle: string | null; behoop: { channelTitle: string } | null }>('/youtube/status', {}), []);
   useEffect(() => {
     const r = new URLSearchParams(location.hash.split('?')[1] ?? '').get('yt'); if (!r) return;
     s.toast(r === 'ok' ? t('Chaîne YouTube connectée.') : r === 'sanschaine' ? t('Ce compte Google n’a pas de chaîne YouTube.') : r === 'droits' ? t('Coche l’accès à YouTube sur l’écran de Google pour pouvoir publier.') : t('Connexion à YouTube non terminée.'));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!st.data?.available) return null;
   const d = st.data;
+  // Chaîne BeHoop connectée : les vidéos partent toutes sur elle ; une chaîne perso encore reliée peut seulement être déconnectée
+  if (d.behoop && !d.connected) return null;
   return (
     <button className="row" onClick={async () => {
       if (!d.connected) { try { location.href = (await api<{ url: string }>('/youtube/start', { back: '#/profil' })).url; } catch { s.toast(t('Connexion à YouTube indisponible pour le moment.')); } return; }
       if (!confirm(t('Déconnecter la chaîne {c} ? BeHoop ne pourra plus y publier.', { c: d.channelTitle ?? '' }))) return;
       await api('/youtube/disconnect', {}).catch(() => {}); st.reload(); s.toast(t('Chaîne YouTube déconnectée.'));
-    }}><div className="grow">{t('Chaîne YouTube')}<div className="sub">{d.connected ? t('{c} · touche pour déconnecter', { c: d.channelTitle ?? '' }) : t('Connecter pour publier tes vidéos de match')}{!d.connected && <> · <YtTerms link={false} /></>}</div></div><span className="chev">›</span></button>
+    }}><div className="grow">{t('Chaîne YouTube')}<div className="sub">{d.connected && d.behoop ? t('{c} · plus utilisée : les vidéos partent sur la chaîne BeHoop. Touche pour déconnecter.', { c: d.channelTitle ?? '' }) : d.connected ? t('{c} · touche pour déconnecter', { c: d.channelTitle ?? '' }) : t('Connecter pour publier tes vidéos de match')}{!d.connected && <> · <YtTerms link={false} /></>}</div></div><span className="chev">›</span></button>
   );
 }
