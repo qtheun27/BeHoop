@@ -14,7 +14,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import ffprobeStatic from 'ffprobe-static';
 import { normalizeArgs, framesToClipArgs, photoClipArgs, segmentArgs, concatListArgs, hlsArgs, type ProbeInfo } from '../../shared/ffmpeg';
 import { buildChapters, chaptersToVtt, type Segment } from '../../shared/chapters';
-import { mosaicPhotos, quarterItems } from '../../shared/quarters';
+import { mosaicPhotos, quarterItems, expandSegs } from '../../shared/quarters';
 import { settingsFromStore, type MatchSettings, type MediaItem, type PlancheType } from '../../shared/types';
 import { N } from '../../shared/notifText';
 
@@ -104,17 +104,17 @@ export interface Hooks {
   /** Vidéo déjà préparée en parallèle (render.yml, tâches « norm ») : récupérée telle quelle ; false → on la prépare ici */
   fetchNormalized?: (m: MediaItem, to: string) => Promise<boolean>;
 }
-/** Ordre des vidéos du montage (par quart, puis ordre choisi) */
-export const videoOrder = (media: MediaItem[]) => media.filter((m) => !m.excluded && m.kind === 'video').sort((a, b) => (a.quarter! - b.quarter!) || ((a.order ?? 0) - (b.order ?? 0)));
+/** Ordre des vidéos du montage (par quart, puis ordre choisi) ; une vidéo coupée compte pour un média par morceau */
+export const videoOrder = (media: MediaItem[]) => expandSegs(media).filter((m) => !m.excluded && m.kind === 'video').sort((a, b) => (a.quarter! - b.quarter!) || ((a.order ?? 0) - (b.order ?? 0)));
 /** Préparation d'une vidéo (1080p30, HDR → SDR, débruitage) */
-export async function normalizeFile(src: string, out: string) { await ff(normalizeArgs(src, out, await probe(src))); }
+export async function normalizeFile(src: string, out: string, cut?: { start: number; end: number }) { await ff(normalizeArgs(src, out, await probe(src), cut)); }
 
 /** Rendu complet ; renvoie le dossier HLS et les métadonnées. */
 export async function render(job: Job, work: string, hooks: Hooks) {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(join(work, 'photos'), { recursive: true }); mkdirSync(join(work, 'clips'), { recursive: true });
   const P = hooks.progress;
-  const media = job.media.filter((m) => !m.excluded);
+  const media = expandSegs(job.media).filter((m) => !m.excluded);
 
   // 1. Photos (légères) : téléchargées d'abord pour les planches
   await P(2, 'Préparation des photos');
@@ -129,7 +129,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
     if (!(await hooks.fetchNormalized?.(m, out).catch(() => false))) {
       const src = join(work, `src_${m.id}${extname(m.name) || '.mov'}`);
       await hooks.fetchMedia(m, src);
-      await normalizeFile(src, out);
+      await normalizeFile(src, out, m.cut);
       rmSync(src, { force: true });
     }
     norm.set(m.id, { path: out, duration: await durationOf(out) });

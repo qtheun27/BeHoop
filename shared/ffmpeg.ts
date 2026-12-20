@@ -11,7 +11,7 @@ const DENOISE = 'hqdn3d=1.5:1.5:4:4';
 /** Normalise une vidéo en 1080p30 H.264/AAC ; vidéos verticales sur fond flou ; silence si pas d'audio.
  *  4K et plus : réduction de qualité (lanczos) ; HDR converti en SDR ; débruitage léger. Fichier intermédiaire de haute
  *  qualité (CRF 16) : la qualité finale se joue à l'encodage des segments. */
-export function normalizeArgs(input: string, output: string, p: ProbeInfo): string[] {
+export function normalizeArgs(input: string, output: string, p: ProbeInfo, cut?: { start: number; end: number }): string[] {
   const rotated = Math.abs(p.rotation) % 180 === 90;
   const w = rotated ? p.height : p.width, h = rotated ? p.width : p.height;
   const vertical = h > w;
@@ -24,7 +24,8 @@ export function normalizeArgs(input: string, output: string, p: ProbeInfo): stri
     ? `[0:v]${pre}split=2[bg][fg];[bg]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=30:2,eq=brightness=-0.12[b];` +
       `[fg]scale=${W}:${H}:force_original_aspect_ratio=decrease:${sc},${DENOISE}[f];[b][f]overlay=(W-w)/2:(H-h)/2,fps=30,format=yuv420p,setsar=1[v]`
     : `[0:v]${pre}scale=${W}:${H}:force_original_aspect_ratio=decrease:${sc},${DENOISE},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p,setsar=1[v]`;
-  const args = ['-y', '-i', input];
+  // Morceau d'une vidéo coupée : seulement le passage start → end (recherche précise, la vidéo est réencodée)
+  const args = ['-y', ...(cut ? ['-ss', cut.start.toFixed(2), '-t', Math.max(0.1, cut.end - cut.start).toFixed(2)] : []), '-i', input];
   if (!p.hasAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000');
   args.push('-filter_complex', vf, '-map', '[v]', '-map', p.hasAudio ? '0:a:0' : '1:a:0');
   if (!p.hasAudio) args.push('-shortest');

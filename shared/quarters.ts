@@ -1,4 +1,4 @@
-import type { MediaItem } from './types';
+import type { MediaItem, VideoSeg } from './types';
 
 /**
  * Classe automatiquement les médias par quart-temps.
@@ -75,4 +75,37 @@ export function mosaicPhotos<T extends MediaItem>(items: T[], q: number, max = 6
   const photos = quarterItems(items, q).filter((m) => m.kind === 'photo' && !m.offPlay && !m.scoreboardOfQuarter);
   photos.sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
   return photos.slice(0, max);
+}
+
+/** Durée minimale d'un morceau de vidéo coupée (s) */
+export const SEG_MIN = 1;
+/** Coupures (s) d'une vidéo → morceaux ; chaque morceau garde le quart et l'état d'exclusion de celui qui le contenait */
+export function segsFromCuts(cuts: number[], duration: number, prev: VideoSeg[] | null | undefined, fallback: 1 | 2 | 3 | 4): VideoSeg[] {
+  const at = [...new Set(cuts.map((c) => Math.round(c * 10) / 10))].filter((c) => c >= SEG_MIN && c <= duration - SEG_MIN).sort((a, b) => a - b)
+    .filter((c, i, a) => i === 0 || c - a[i - 1] >= SEG_MIN);
+  const bounds = [0, ...at, Math.round(duration * 10) / 10];
+  const old = (t: number) => (prev ?? []).find((s) => t >= s.start && t < s.end);
+  return bounds.slice(0, -1).map((start, i) => {
+    const end = bounds[i + 1], o = old((start + end) / 2);
+    return { start, end, quarter: o?.quarter ?? fallback, ...(o?.off ? { off: true } : {}) };
+  });
+}
+/** Morceaux valides d'une vidéo (au moins 2, dans l'ordre, sans chevauchement) ; sinon null (vidéo entière) */
+export function validSegs(m: { segs?: VideoSeg[] | null; duration?: number }): VideoSeg[] | null {
+  const s = m.segs;
+  if (!Array.isArray(s) || s.length < 2) return null;
+  const ok = s.every((x, i) => Number.isFinite(x.start) && Number.isFinite(x.end) && x.end - x.start >= SEG_MIN * 0.99 && [1, 2, 3, 4].includes(x.quarter)
+    && (i === 0 || x.start >= s[i - 1].end - 0.01));
+  return ok ? s : null;
+}
+/** Quarts où apparaît un média (une vidéo coupée peut en avoir plusieurs) */
+export const quartersOf = (m: MediaItem): number[] => { const s = validSegs(m); return s ? [...new Set(s.filter((x) => !x.off).map((x) => x.quarter))] : m.excluded ? [] : [m.quarter ?? 1]; };
+/** Au rendu : chaque vidéo coupée devient un média par morceau (même fichier, passage start → end) */
+export function expandSegs<T extends MediaItem>(items: T[]): T[] {
+  return items.flatMap((m) => {
+    const s = m.kind === 'video' ? validSegs(m) : null;
+    if (!s) return [m];
+    return s.map((x, i) => ({ ...m, id: `${m.id}_${Math.round(x.start * 10)}_${Math.round(x.end * 10)}`, quarter: x.quarter, order: (m.order ?? 0) + i / 100,
+      excluded: m.excluded || !!x.off, cut: { start: x.start, end: x.end }, segs: null }));
+  });
 }
