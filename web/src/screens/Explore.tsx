@@ -227,7 +227,8 @@ export function ImageConsentRow({ teamId, member, onChange }: { teamId: number; 
   return (
     <div className="group" style={{ marginBottom: 22 }}><div className="row kid-row"><div className="grow">
       <div><Ico n="lock" style={{ marginRight: 6 }} />{t('Photos et vidéos de {name}', { name: member.child || t('mon enfant') })}</div>
-      <div className="sub">{ok === true ? t('Tu as accepté qu’il ou elle apparaisse (membres du club uniquement).') : ok === false ? t('Tu as refusé : l’équipe sait qu’il ou elle ne doit pas apparaître.') : t('Tu n’as pas encore répondu.')}</div></div>
+      <div className="sub">{ok === true ? t('Tu as accepté qu’il ou elle apparaisse dans les photos et vidéos du club, jamais publiques.') : ok === false ? t('Tu as refusé : l’équipe sait qu’il ou elle ne doit pas apparaître.') : t('Tu n’as pas encore répondu.')}</div>
+      <div className="sub" style={{ fontSize: 13 }}>{t('Détails : dans BeHoop pour les membres du club, sur l’écran du club, et sur la chaîne vidéo BeHoop accessible seulement avec le lien.')}</div></div>
       <button className={`btn small${ok === true ? '' : ' secondary'}`} onClick={() => put(true)}>{t('J’accepte')}</button>
       <button className={`btn small${ok === false ? ' danger' : ' secondary'}`} onClick={() => put(false)}>{t('Je refuse')}</button></div></div>
   );

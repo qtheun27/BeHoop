@@ -11,7 +11,7 @@ export function kidCode(s: string): string | null {
   const c = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
   return c.length === 6 && [...c].every((x) => ALPHA.includes(x)) ? c : null;
 }
-const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => ALPHA[b % ALPHA.length]).join('');
+export const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => ALPHA[b % ALPHA.length]).join('');
 const kidId = () => 'kid_' + [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 interface Ctx { fs: Firestore; env: { FIREBASE_SERVICE_ACCOUNT: string; FIREBASE_PROJECT_ID: string }; user: FirebaseUser; profile: { displayName?: string } | null;

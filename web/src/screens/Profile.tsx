@@ -19,6 +19,7 @@ import { YtTerms } from '../ui/YtTerms';
 import { Ico, type IconName } from '../ui/icons';
 import { useClubRoles } from '../club/roles';
 import { FollowsSheet, followCountLabel, useFollowItems } from '../ui/Follows';
+import { TvRow } from '../ui/TvLink';
 
 export function Profile() {
   const s = useSession();
@@ -66,6 +67,7 @@ export function Profile() {
         <button className="row" onClick={() => setSheet('posts')}><div className="grow">{t('Mes publications')}</div><span className="chev">›</span></button>
         <button className="row" onClick={() => setSheet('phone')}><div className="grow">{t('Mon téléphone')}<div className="sub">{s.profile?.phone || t('Pour le covoiturage, jamais public')}</div></div><span className="chev">›</span></button>
         <button className="row" onClick={() => setSheet('notifs')}><div className="grow">{t('Notifications')}</div><span className="chev">›</span></button>
+        <TvRow />
         <label className="row"><div className="grow">{t('Langue')}</div><LangSwitch /></label>
         <button className="row" onClick={() => setSheet('theme')}><div className="grow">{t('Mon thème')}</div><span className="chev">›</span></button>
         <YoutubeRow />
