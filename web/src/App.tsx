@@ -30,6 +30,7 @@ const Moderation = lazy(() => import('./screens/Moderation'));
 const Watch = lazy(() => import('./screens/Watch'));
 const BestofPage = lazy(() => import('./screens/Bestof'));
 const Film = lazy(() => import('./screens/Film'));
+const Tv = lazy(() => import('./screens/Tv'));
 const StatsSeason = lazy(() => import('./screens/StatsSeason'));
 const StatSheet = lazy(() => import('./screens/StatSheet').then((m) => ({ default: m.StatSheet })));
 // Espace Club (espace « travail » : Hoop Camp, entraînements, Tactique) : chargé à la demande
@@ -74,6 +75,8 @@ export function App() {
   useEffect(() => {
     if (s.user && s.profile?.onboarded && page === 'fil') { const back = takeReturnTo(); if (back && back !== location.hash) location.hash = back; }
   }, [s.user, s.profile?.onboarded, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  // BeHoop TV (behoop.be/tv) : page plein écran pour télévision, sans compte ni barre de navigation
+  if (page === 'tv') return <Guard key="tv"><Suspense fallback={<Loader full />}><Tv /></Suspense></Guard>;
   if (!s.ready) return <Loader full />;
   // Arrivé par un lien de vidéo partagée : directement la vidéo ; le choix des clubs viendra à la prochaine ouverture
   if (s.user && s.profile && !s.profile.onboarded && !/^#\/video\//.test(location.hash)) return <Onboarding />;

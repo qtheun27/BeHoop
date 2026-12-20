@@ -60,6 +60,17 @@ export class Firestore {
       if (w.length) await this.req(`${this.base}:commit`, { method: 'POST', body: JSON.stringify({ writes: w }) });
     }
   }
+  /** Plusieurs documents en une seule requête (batchGet) : chemin → données (absent si le document n'existe pas) */
+  async getMany(paths: string[]): Promise<Map<string, any>> {
+    const out = new Map<string, any>();
+    for (let i = 0; i < paths.length; i += 100) {
+      const chunk = paths.slice(i, i + 100);
+      if (!chunk.length) continue;
+      const res = (await this.req(`${this.base}:batchGet`, { method: 'POST', body: JSON.stringify({ documents: chunk.map((p) => `projects/${this.project}/databases/(default)/documents/${p}`) }) })) as any[];
+      for (const x of res ?? []) if (x.found) out.set(x.found.name.split('/documents/')[1], fromValue({ mapValue: { fields: x.found.fields ?? {} } }));
+    }
+    return out;
+  }
   /** Requête structurée : where = [[champ, op, valeur]] ; parent = « » ou chemin d'un document. */
   async query(collection: string, where: [string, string, Json][], opts: { allDescendants?: boolean; parent?: string; limit?: number } = {}) {
     const filters = where.map(([f, op, v]) => ({ fieldFilter: { field: { fieldPath: f }, op, value: toValue(v) } }));

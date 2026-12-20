@@ -4,6 +4,7 @@
 import { AwsClient } from 'aws4fetch';
 import { verifyIdToken, accessToken, customToken, deleteAuthUser, type FirebaseUser } from './google';
 import { kidCode, KID_CODE_TTL, kidRoutes } from './kids';
+import { tvPublic, tvRoutes, tvSweep } from './tv';
 import { sharePage, shareImage } from './share';
 import { Firestore } from './firestore';
 import { signCookie, verifyCookie, readCookie, canAccess, contentType, safeName, signDl, verifyDl } from './access';
@@ -62,6 +63,7 @@ export default {
     // Chaque nuit (3 h UTC) : autorisations YouTube retirées depuis le compte Google → données effacées ; sinon chaîne mise à jour
     const now = new Date(ev.scheduledTime);
     if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) ctx.waitUntil(ytSweep(env).catch((e) => console.error('youtube', String(e))));
+    if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) ctx.waitUntil(tvSweep(new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT))).catch((e) => console.error('tv', String(e))));
     if (now.getUTCHours() === 3 && now.getUTCMinutes() < 15) ctx.waitUntil(backfillUid(env).catch((e) => console.error('uid', String(e))));
     // Chaque heure : vidéos masquées dans BeHoop (retrait par un parent, signalement, modération) → retirées de la chaîne YouTube BeHoop
     // Toutes les 15 min : vidéos et Moments prêts dont la case « Publier aussi sur la chaîne YouTube BeHoop » était cochée
@@ -80,6 +82,9 @@ export default {
       if (url.pathname.startsWith('/m/')) res = await serveMedia(req, env, ctx, decodeURIComponent(url.pathname.slice(3)));
       else if (url.pathname.startsWith('/dl/')) res = await serveDownload(req, env, url);
       else if (url.pathname === '/api/child/login' && req.method === 'POST') res = await childLogin(req, env);
+      // BeHoop TV : la TV n'a pas de compte (code à confirmer dans l'appli, puis identifiant de l'appareil)
+      else if (['/api/tv/code', '/api/tv/poll', '/api/tv/feed'].includes(url.pathname) && req.method === 'POST')
+        res = await tvPublic(req, url.pathname.slice(4), { fs: new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT)), env, json, fail, teamConsent: ytTeamConsent });
       else if (url.pathname.startsWith('/api/')) res = await api(req, env, url.pathname.slice(4));
       else if (url.pathname.startsWith('/s/')) {
         // Liens de partage : /s/v/{vidéo}, /s/m/{Moment}, affiches publiques /s/img/(v|m)/{id}.jpg
@@ -113,7 +118,9 @@ async function authProxy(req: Request, env: Env, url: URL): Promise<Response> {
 
 /* ---------------- Médias ---------------- */
 async function serveMedia(req: Request, env: Env, ctx: ExecutionContext, key: string): Promise<Response> {
-  const claims = await verifyCookie(readCookie(req.headers.get('Cookie')), env.MEDIA_COOKIE_SECRET);
+  let claims = await verifyCookie(readCookie(req.headers.get('Cookie')), env.MEDIA_COOKIE_SECRET);
+  // BeHoop TV : cookie à part (bh_tv), pour ne pas remplacer celui d'un compte ouvert dans le même navigateur
+  if (!canAccess(key, claims)) { const tv = await verifyCookie(readCookie(req.headers.get('Cookie'), 'bh_tv'), env.MEDIA_COOKIE_SECRET); if (canAccess(key, tv)) claims = tv; }
   if (!canAccess(key, claims)) return fail(claims ? 'Accès refusé' : 'Non connecté', claims ? 403 : 401);
   const range = req.headers.get('Range');
   // Cache Cloudflare (clé interne, après le contrôle d'accès) pour les segments et playlists
@@ -1485,8 +1492,12 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   // ----- Accès enfants (créés et gérés par le parent)
   if (path.startsWith('/child/')) return kidRoutes(path, body, { fs, env, user, profile, customToken, deleteAuthUser, json, fail });
 
+  // ----- BeHoop TV : connecter / lister / déconnecter ses TV
+  if (path.startsWith('/tv/')) return tvRoutes(path, body, { fs, env, json, fail, teamConsent: ytTeamConsent, user, isAdmin });
+
   // ----- Suppression du compte et de ses données (RGPD)
   if (path === '/account' && req.method === 'DELETE') {
+    await tvRoutes('/tv/unlink-all', {}, { fs, env, json, fail, teamConsent: ytTeamConsent, user, isAdmin }).catch(() => {});
     // Les accès de ses enfants disparaissent avec le compte du parent
     await kidRoutes('/child/revoke-all', {}, { fs, env, user, profile, customToken, deleteAuthUser, json, fail }).catch(() => {});
     for (const f of await fs.query('items', [], { parent: `follows/${user.uid}` }).catch(() => [])) await fs.delete(f._path);

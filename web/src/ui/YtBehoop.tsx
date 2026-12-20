@@ -56,7 +56,7 @@ export function YtTeamConsent({ teamId }: { teamId: number }) {
   if (ch.data !== true || !c.data?.can) return null;
   const x = c.data;
   const set = async (on: boolean) => {
-    if (on && !confirm(t('Je confirme avoir l’accord des parents de tous les joueurs de l’équipe pour publier les vidéos de la saison {s} sur la chaîne YouTube BeHoop (non répertoriées : visibles seulement avec le lien).', { s: x.season }))) return;
+    if (on && !confirm(t('Je confirme avoir l’accord des parents de tous les joueurs de l’équipe pour la saison {s} : vidéos et photos de l’équipe sur la chaîne YouTube BeHoop (non répertoriées : visibles seulement avec le lien) et sur l’écran du club.', { s: x.season }))) return;
     setBusy(true);
     try { await api('/youtube/consent', { teamId, on }); c.reload(); s.toast(on ? t('Accord des parents enregistré pour la saison.') : t('Accord retiré : chaque vidéo devra être validée.')); }
     catch { s.toast(t('Action impossible. Réessaie.')); } finally { setBusy(false); }
@@ -65,9 +65,10 @@ export function YtTeamConsent({ teamId }: { teamId: number }) {
     <div className="group" style={{ marginBottom: 22 }}>
       <label className="row">
         <Ico n="video" />
-        <div className="grow">{t('YouTube : accord des parents ({s})', { s: x.season })}
-          <div className="sub">{x.on ? t('Confirmé par {n}. Les vidéos de l’équipe partent d’office sur la chaîne YouTube BeHoop, non répertoriées.', { n: x.byName || t('un responsable') })
-            : t('Pas confirmé : chaque vidéo proposée pour YouTube attend la validation d’un responsable.')}</div>
+        <div className="grow">{t('Accord des parents ({s})', { s: x.season })}
+          <div className="sub">{t('Vidéos et photos de l’équipe : chaîne YouTube BeHoop (non répertoriées) et écran du club')}</div>
+          <div className="sub"><b>{x.on ? t('Confirmé par {n}.', { n: x.byName || t('un responsable') })
+            : t('Pas confirmé : chaque vidéo proposée pour YouTube attend la validation d’un responsable, et rien de l’équipe ne passe sur l’écran du club.')}</b></div>
           {x.refusals > 0 && <div className="sub" style={{ color: 'var(--red)' }}>{t('{n} refus d’accord d’image dans l’équipe : chaque vidéo doit être validée une par une.', { n: x.refusals })}</div>}</div>
         <input type="checkbox" className="switch" checked={x.on} disabled={busy} onChange={(e) => set(e.target.checked)} />
       </label>
