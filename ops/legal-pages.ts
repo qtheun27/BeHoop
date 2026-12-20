@@ -9,8 +9,9 @@ import { EN } from '../web/src/i18n/en';
 const ROOT = resolve(import.meta.dirname, '..');
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // Adresses en clair → liens cliquables
-const linkify = (s: string) => esc(s).replace(/\b((?:https?:\/\/)?(?:[a-z0-9-]+\.)+(?:com|be|org)(?:\/[\w./#-]*)?)/g, (m) => `<a href="${m.startsWith('http') ? m : 'https://' + m}">${m}</a>`)
-  .replace(/([\w.+-]+@[\w-]+\.[\w.]+)/g, '<a href="mailto:$1">$1</a>');
+// Adresse e-mail (lien mailto) ou site (lien https), en un seul passage : le domaine d'une adresse n'est pas lié à part
+const linkify = (s: string) => esc(s).replace(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|\b((?:https?:\/\/)?(?:[a-z0-9-]+\.)+(?:com|be|org)(?:\/[\w./#-]*)?)/g,
+  (m, mail?: string) => (mail ? `<a href="mailto:${mail}">${mail}</a>` : `<a href="${m.startsWith('http') ? m : 'https://' + m}">${m}</a>`));
 
 const pages: { dir: string; doc: string; lang: 'fr' | 'en'; other: string }[] = [
   { dir: 'confidentialite', doc: 'confidentialite', lang: 'fr', other: 'privacy' },
