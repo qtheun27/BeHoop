@@ -1,10 +1,16 @@
 // Chaîne YouTube BeHoop : vidéos à valider (responsables) et playlists de l'équipe par saison
+import { useState } from 'react';
 import * as D from '../lib/db';
 import { api } from '../lib/api';
 import { t } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { useAsync } from './kit';
 import { Ico } from './icons';
+
+/** État de la chaîne YouTube BeHoop (gardé pour la session : une seule requête) */
+type YtStatus = { available: boolean; connected: boolean; channelTitle: string | null; behoop: { channelId: string; channelTitle: string } | null };
+let ytStatusP: Promise<YtStatus> | null = null;
+export const ytStatus = () => (ytStatusP ??= api<YtStatus>('/youtube/status', {}).catch((e) => { ytStatusP = null; throw e; }));
 
 type Pending = { matchVideoId: string; momentId: string | null; title: string; byName: string; youth: boolean; teamId: number };
 
@@ -38,4 +44,33 @@ export function TeamPlaylists({ teamId, youth }: { teamId: number; youth: boolea
         <Ico n="video" /><div className="grow ellipsis"><b>{t('Saison {s}', { s: p.season })}</b><div className="sub ellipsis">{t('Playlist YouTube')}</div></div></a>
         <button className="btn small ghost" onClick={() => share(p.title, p.url)} aria-label={t('Partager le lien')}><Ico n="external" /></button></div>))}</div>
   </>);
+}
+
+type Consent = { season: string; on: boolean; byName: string; at: number | null; refusals: number; can: boolean };
+/** Équipe Jeunes : un responsable confirme une fois par saison l'accord des parents → les vidéos de l'équipe partent d'office sur YouTube (non répertoriées) */
+export function YtTeamConsent({ teamId }: { teamId: number }) {
+  const s = useSession();
+  const ch = useAsync(() => ytStatus().then((x) => !!x.behoop).catch(() => false), []);
+  const c = useAsync(() => api<Consent>('/youtube/consent', { teamId }).catch(() => null), [teamId]);
+  const [busy, setBusy] = useState(false);
+  if (ch.data !== true || !c.data?.can) return null;
+  const x = c.data;
+  const set = async (on: boolean) => {
+    if (on && !confirm(t('Je confirme avoir l’accord des parents de tous les joueurs de l’équipe pour publier les vidéos de la saison {s} sur la chaîne YouTube BeHoop (non répertoriées : visibles seulement avec le lien).', { s: x.season }))) return;
+    setBusy(true);
+    try { await api('/youtube/consent', { teamId, on }); c.reload(); s.toast(on ? t('Accord des parents enregistré pour la saison.') : t('Accord retiré : chaque vidéo devra être validée.')); }
+    catch { s.toast(t('Action impossible. Réessaie.')); } finally { setBusy(false); }
+  };
+  return (
+    <div className="group" style={{ marginBottom: 22 }}>
+      <label className="row">
+        <Ico n="video" />
+        <div className="grow">{t('YouTube : accord des parents ({s})', { s: x.season })}
+          <div className="sub">{x.on ? t('Confirmé par {n}. Les vidéos de l’équipe partent d’office sur la chaîne YouTube BeHoop, non répertoriées.', { n: x.byName || t('un responsable') })
+            : t('Pas confirmé : chaque vidéo proposée pour YouTube attend la validation d’un responsable.')}</div>
+          {x.refusals > 0 && <div className="sub" style={{ color: 'var(--red)' }}>{t('{n} refus d’accord d’image dans l’équipe : chaque vidéo doit être validée une par une.', { n: x.refusals })}</div>}</div>
+        <input type="checkbox" className="switch" checked={x.on} disabled={busy} onChange={(e) => set(e.target.checked)} />
+      </label>
+    </div>
+  );
 }
