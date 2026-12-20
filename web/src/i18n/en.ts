@@ -3417,4 +3417,9 @@ export const EN: Record<string, string> = {
   "Tableau de bord": "Dashboard",
   "Gauche / droite : photo précédente / suivante · OK : pause": "Left / right: previous / next photo · OK: pause",
   "Haut / bas : faire défiler · Gauche / droite : par match ou total · Retour : fermer": "Up / down: scroll · Left / right: per game or total · Back: close",
+  "Précédent": "Previous",
+  "Quart-temps précédent": "Previous quarter",
+  "Quart-temps suivant": "Next quarter",
+  "Cette vidéo ne se lance pas sur cet écran.": "This video won't start on this screen.",
+  "Réessaie, ou regarde-la dans BeHoop sur ton téléphone.": "Try again, or watch it in BeHoop on your phone.",
 };
