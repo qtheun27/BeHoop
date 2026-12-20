@@ -332,7 +332,7 @@ function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth
       </div>}
     </div>
   );
-  if (!mine && !s.isAdmin) return null;
+  if (!mine) return null;
   return (<>
     {y?.status === 'refused' && <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="ban" /><div style={{ flex: 1, fontSize: 14 }}>{t('Publication sur YouTube refusée par un responsable de l’équipe.')}</div></div>}
     {y?.status === 'error' && <div className="banner mt" style={{ textAlign: 'left' }}><Ico n="alert" /><div style={{ flex: 1, fontSize: 14 }}>{y.error ?? t('Envoi impossible.')}</div></div>}
