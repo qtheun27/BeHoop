@@ -41,7 +41,7 @@ for (const x of b.studio.items as any[]) {
     row.push(`${r.split('/')[0]} : liste ${sg[i].t.toFixed(2)} s, réel ${(pi - p0).toFixed(2)} s, écart ${(pi - p0 - sg[i].t).toFixed(2)} s, image ${dm}, total ${sg.reduce((a, g) => a + g.dur, 0).toFixed(1)} s`);
   }
   console.log(row.join(' | '));
-  if (x.fit !== 'full') continue;
+  if (x.fit !== 'full' || (process.env.ITEM && Number(process.env.ITEM) !== n)) continue;
   // Mesure : le passage recadré comme au rendu, puis, à quelques instants, position réelle du cadre dans l'image entière
   const key = master.replace('master.m3u8', '1080p/index.m3u8'), dir = key.replace(/[^/]+$/, '');
   const m1 = await text(key), sg = segs(m1), own = sg.filter((g) => g.t + g.dur > x.s - 1 && g.t < x.e + 1);
@@ -55,19 +55,27 @@ for (const x of b.studio.items as any[]) {
   const gray = (args: string[], w: number, h: number) => execFileSync('ffmpeg', ['-loglevel', 'error', ...args, '-frames:v', '1', '-vf', `scale=${w}:${h}`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 24 });
   const kp = (t: number) => { const k = x.keys as { t: number; pos: number }[] | undefined; if (!k?.length) return x.pos ?? 0.5;
     if (t <= k[0].t) return k[0].pos; for (let i = 0; i < k.length - 1; i++) if (t < k[i + 1].t) { const u = (t - k[i].t) / Math.max(0.05, k[i + 1].t - k[i].t); return k[i].pos + (k[i + 1].pos - k[i].pos) * u * u * (3 - 2 * u); } return k[k.length - 1].pos; };
+  // Même passage dans la version 720p (celle que l'éditeur affiche)
+  const k7 = master.replace('master.m3u8', '720p/index.m3u8'), d7 = k7.replace(/[^/]+$/, ''), m7 = await text(k7), sg7 = segs(m7), own7 = sg7.filter((g) => g.t + g.dur > x.s - 1 && g.t < x.e + 1);
+  const l7 = m7.split('\n'), h7 = l7.slice(0, l7.findIndex((l) => l.startsWith('#EXTINF'))).filter((l) => l && !l.startsWith('#EXT-X-MEDIA-SEQUENCE') && !l.startsWith('#EXT-X-ENDLIST'));
+  mkdirSync(join(tmp, 'p7'), { recursive: true });
+  for (const g of own7) await r2.download(d7 + g.name, join(tmp, 'p7', g.name));
+  const pl7 = join(tmp, 'p7', 'clip.m3u8'), start7 = x.s - own7[0].t;
+  fsx.writeFileSync(pl7, [...h7, ...own7.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
   const res: string[] = [];
   for (let t = 0.2; t < len; t += Math.max(0.5, len / 6)) {
     const full = gray(['-ss', (start + t).toFixed(3), '-i', pl], FW, FH), crop = gray(['-ss', t.toFixed(3), '-i', out], cw, ch);
     const y0 = Math.round((FH - ch) * (x.py ?? 0.5)); let best = 1e18, bx = 0;
     for (let px = 0; px <= FW - cw; px++) { let d = 0; for (let yy = 0; yy < ch; yy += 2) for (let xx = 0; xx < cw; xx += 2) d += Math.abs(full[(y0 + yy) * FW + px + xx] - crop[yy * cw + xx]); if (d < best) { best = d; bx = px; } }
     // Décalage du contenu : instant de l'image entière qui ressemble le plus à l'image du rendu, au même endroit
-    let bd = 1e18, dt = 0;
-    for (let d = -0.8; d <= 0.81; d += 0.1) {
-      const f2 = gray(['-ss', Math.max(0, start + t + d).toFixed(3), '-i', pl], FW, FH); let e = 0;
-      for (let yy = 0; yy < ch; yy += 2) for (let xx = 0; xx < cw; xx += 2) e += Math.abs(f2[(y0 + yy) * FW + bx + xx] - crop[yy * cw + xx]);
-      if (e < bd) { bd = e; dt = d; }
-    }
-    res.push(`t=${t.toFixed(1)} prévu ${kp(t).toFixed(2)} mesuré ${(bx / (FW - cw)).toFixed(2)} image ${dt >= 0 ? '+' : ''}${dt.toFixed(1)} s`);
+    // Instant de l'image source (1080p du rendu, 720p de l'éditeur) la plus proche de l'image du rendu, au même endroit
+    const near = (list: string, st0: number) => { let bd = 1e18, dt = 0;
+      for (let d = -2.5; d <= 2.51; d += 0.1) {
+        const f2 = gray(['-ss', Math.max(0, st0 + t + d).toFixed(3), '-i', list], FW, FH); let e = 0;
+        for (let yy = 0; yy < ch; yy += 2) for (let xx = 0; xx < cw; xx += 2) e += Math.abs(f2[(y0 + yy) * FW + bx + xx] - crop[yy * cw + xx]);
+        if (e < bd) { bd = e; dt = d; }
+      } return `${dt >= 0 ? '+' : ''}${dt.toFixed(1)}`; };
+    res.push(`t=${t.toFixed(1)} prévu ${kp(t).toFixed(2)} mesuré ${(bx / (FW - cw)).toFixed(2)} image 1080p ${near(pl, start)} s, 720p ${near(pl7, start7)} s`);
   }
   console.log(`   cadre #${n} : ${res.join(' · ')}`);
   // Horodatage des images 1080p du passage : sauts (trou ou retour en arrière) et cadence
