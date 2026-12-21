@@ -1419,5 +1419,5 @@ button.st-endc .grow { min-width: 0; } button.st-endc .chev { color: var(--text2
 .st-endlogo.light .logo .em-light { display: inline; } .st-endlogo.light .logo .em-dark { display: none; } .st-endlogo.light .logo .wm b, .st-endlogo.light small { color: #0a0c12; }
 .st-endlogo.onorange .logo .wm i { background: none; color: #0a0c12; -webkit-text-fill-color: #0a0c12; }
 .st-endlogo small { font: 700 9px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .75; color: #fff; }
-.st-ghost { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.st-stage.paused * { animation-play-state: paused !important; }
 .st-endlogo.solo { bottom: auto; top: calc(50% - 32px); animation-delay: .1s; } .st-endlogo.solo small { font-size: 12px; }
