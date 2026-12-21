@@ -207,7 +207,7 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
         <button className="btn ghost small" onClick={onClose}><Ico n="close" />{t('Fermer')}</button>
         <span className="muted st-pv-note">{t('Aperçu rapide : la vidéo finale sera plus fluide.')}</span>
       </div>
-      <div className={`st-stage ${st.format}${playing && !done ? '' : ' paused'}`}>
+      <div className={`st-stage ${st.format}${playing && !done ? '' : ' paused'}`} style={{ '--w1': st.wave?.[0] ?? '#f26a1b', '--w2': st.wave?.[1] ?? '#3d8fdb' } as React.CSSProperties}>
         {[0, 1].map((k) => {
           const sl = slots[k], step = sl.idx != null ? steps[sl.idx] : null, b = blockAt(sl.idx), rel = rels[k], inReplay = tags[k];
           // Plein écran : recadré à pos (gauche → droite) et py (haut → bas), agrandi de zf (même calcul qu'au montage)

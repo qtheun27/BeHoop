@@ -259,7 +259,7 @@ export type LocalBlock =
   | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
   | { k: 'text'; t: string; st: TextStyle; bg: TextBg; len: number; tr?: TrId; sfx?: string | null };
 
-export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null;
+export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
   music?: { path: string; start: number } | null; matchSound: boolean; step?: (p: number, label: string) => void }): Promise<{ out: string; poster: string; duration: number }> {
   const { W, H } = dims(o.format);
   const parts: JoinIn['parts'] = [];
@@ -305,14 +305,14 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
   // La dernière jonction (vers la carte de fin) reprend la transition du dernier bloc ; aucune après le dernier élément
   parts[parts.length - 1].tr = undefined;
   const needWave = parts.some((p) => p.tr === 'wave');
-  const wave = needWave ? await waveFrames(o.browser, o.work, ['#f26a1b', '#3d8fdb'], W, H) : undefined;
+  const wave = needWave ? await waveFrames(o.browser, o.work, o.wave ?? ['#f26a1b', '#3d8fdb'], W, H) : undefined;
   o.step?.(85, 'Assemblage');
   const out = join(o.work, 'studio.mp4');
   const j = studioJoinArgs({ parts, output: out, W, H, wave, whoosh: join(SFX_DIR, 'whoosh.m4a'), music: o.music, matchSound: o.matchSound });
   await ff(j.args);
-  // Affiche : une image du premier passage, Moment ou photo (pas d'un écran de texte)
-  const first = o.blocks.findIndex((b) => b.k !== 'text');
-  const at = first >= 0 ? j.starts[first] + Math.min(1.5, parts[first].duration / 2) : 0.5;
+  // Affiche : la première image de la vidéo ; si elle commence par un écran de texte (vide au tout début, le texte
+  // apparaît en animation), le milieu de cet écran, texte bien affiché
+  const at = o.blocks[0]?.k === 'text' ? parts[0].duration / 2 : 0.04;
   const poster = join(o.work, 'poster.jpg');
   await ff(['-y', '-ss', at.toFixed(2), '-i', out, '-frames:v', '1', '-vf', `scale=${W > H ? 1280 : 720}:-2`, '-q:v', '3', poster]);
   return { out, poster, duration: j.duration };

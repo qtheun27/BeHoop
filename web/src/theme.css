@@ -1395,7 +1395,7 @@ label.btn.disabled { opacity: .6; pointer-events: none; }
 .st-pend { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; text-align: center; background: radial-gradient(80% 60% at 50% 45%, #1b2233, #05070b 70%); animation: stPt .5s ease-out both; }
 .st-pend b { font: 30px Anton, Oswald, sans-serif; text-transform: uppercase; padding: 0 10%; } .st-pend span { font: 700 15px Oswald, sans-serif; letter-spacing: .3em; color: #f26a1b; text-transform: uppercase; }
 .st-veil { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-.st-pwave { position: absolute; inset: -10% -30%; transform: translateX(-130%); pointer-events: none; background: linear-gradient(90deg, transparent 0 25%, #f26a1b 25% 55%, #fff 55% 60%, #3d8fdb 60% 85%, transparent 85%); }
+.st-pwave { position: absolute; inset: -10% -30%; transform: translateX(-130%); pointer-events: none; z-index: 4; background: linear-gradient(90deg, transparent 0 15%, var(--w1, #f26a1b) 15% 36%, #fff 36% 41%, #f26a1b 41% 59%, #fff 59% 64%, var(--w2, #3d8fdb) 64% 85%, transparent 85%); }
 .st-pwait { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: mv-spin 1s linear infinite; }
 .st-pbar { display: flex; gap: 3px; width: 100%; max-width: 520px; margin-top: 14px; }
 .st-pseg { height: 8px; min-width: 6px; flex-basis: 0; border-radius: 4px; background: rgba(255,255,255,.22); padding: 0; border: 0; cursor: pointer; }
@@ -1421,3 +1421,8 @@ button.st-endc .grow { min-width: 0; } button.st-endc .chev { color: var(--text2
 .st-endlogo small { font: 700 9px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .75; color: #fff; }
 .st-stage.paused * { animation-play-state: paused !important; }
 .st-endlogo.solo { bottom: auto; top: calc(50% - 32px); animation-delay: .1s; } .st-endlogo.solo small { font-size: 12px; }
+.st-wavebar { height: 44px; border-radius: 12px; background: linear-gradient(110deg, var(--w1) 0 36%, #fff 36% 41%, #f26a1b 41% 59%, #fff 59% 64%, var(--w2) 64%); box-shadow: inset 0 0 0 1px var(--sep); }
+.st-wdots { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-right: 6px; vertical-align: -3px; background: linear-gradient(90deg, var(--w1) 50%, var(--w2) 50%); box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.st-wpick { display: flex; gap: 16px; margin-top: 12px; } .st-wpick label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.st-wpick input[type=color] { width: 44px; height: 32px; border: 0; padding: 0; background: none; border-radius: 8px; cursor: pointer; }
+.tr-wave .w { background: linear-gradient(90deg, var(--w1, #f07a1a) 0 30%, #fff 30% 38%, var(--w2, #1f4fd1) 38% 100%); }
