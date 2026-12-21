@@ -55,6 +55,10 @@ export async function probe(file: string): Promise<ProbeInfo> {
   const hdr = /arib-std-b67|smpte2084/.test(String(v.color_transfer ?? ''));
   return { width: v.width ?? 1920, height: v.height ?? 1080, rotation: rot, hasAudio: j.streams.some((s: any) => s.codec_type === 'audio'), duration: Number(j.format?.duration ?? v.duration ?? 0), hdr };
 }
+/** Horodatage de la première image vidéo d'un fichier (segment HLS), en secondes */
+export async function firstVideoPts(file: string): Promise<number> {
+  return parseFloat(await run(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'frame=pts_time', '-read_intervals', '%+#1', '-of', 'csv=p=0', file]));
+}
 const durationOf = async (f: string) => (await probe(f)).duration;
 
 /** Petit serveur statique : /app (build), /docs (démo), /work (fichiers du rendu). */

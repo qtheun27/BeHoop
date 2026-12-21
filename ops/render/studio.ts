@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
 import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
+import { firstVideoPts } from './run';
 import { libEntry } from '../../shared/library';
 import { bestofKey, type BestofVis } from '../../shared/bestof';
 import { END_LEN } from '../../shared/ffmpeg';
@@ -54,7 +55,9 @@ try {
       for (const g of own) { const p = join(v.dir, g.name); if (!got.has(p)) { await r2.download(v.base.replace('index.m3u8', g.name), p); got.add(p); } }
       const pl = join(v.dir, `clip_${i}.m3u8`);
       writeFileSync(pl, [...v.head, ...own.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
-      blocks.push({ k: 'clip', input: pl, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
+      // Découpe à l'image près, à partir de l'horodatage de la 1re image de cette petite liste
+      const t0 = await firstVideoPts(join(v.dir, own[0].name)).catch(() => NaN);
+      blocks.push({ k: 'clip', input: pl, t0: Number.isFinite(t0) ? t0 : undefined, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
     } else if (x.k === 'moment') {
       const m = (await db.doc(`moments/${x.id}`).get()).data();
       if (!m?.r2Key) throw new Error('Moment introuvable');

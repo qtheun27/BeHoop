@@ -26,12 +26,19 @@ const fitBlur = (W: number, H: number, input: string, out: string) =>
 /** Passage d'une vidéo de match (source 16:9) : vertical recadré (pos 0 gauche → 1 droite) ou image entière sur fond flou ; horizontal plein cadre */
 /** Taille paire agrandie du recadrage zoomé (zf 1 → 2) */
 const ev = (x: number) => 2 * Math.round(x / 2);
-export function clipPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; output: string }): string[] {
+/** Passage d'une vidéo de match. t0 : horodatage de la 1re image de la liste HLS ; le passage est alors découpé à l'image
+ *  près dans le flux vidéo (la recherche rapide « -ss » de FFmpeg sur une liste HLS peut tomber jusqu'à près d'une
+ *  seconde à côté quand le son et l'image d'un segment ne commencent pas au même instant → cadrage en décalage). */
+export function clipPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; output: string; t0?: number }): string[] {
   const { W, H } = o, z = Math.min(2, Math.max(1, o.zf ?? 1)), py = (o.py ?? 0.5).toFixed(3);
-  const v = W > H ? `[0:v]setpts=PTS-STARTPTS,scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v]`
-    : o.fit === 'full' ? `[0:v]setpts=PTS-STARTPTS,scale=-2:${ev(H * z)}:flags=lanczos,crop=${W}:${H}:(iw-${W})*(${o.keys?.length ? cropPosExpr(o.keys) : o.pos.toFixed(3)}):(ih-${H})*${py},setsar=1,fps=30,format=yuv420p[v]`
-    : fitBlur(W, H, '[0:v]setpts=PTS-STARTPTS,', '[v]');
-  return ['-y', '-ss', o.start.toFixed(3), '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', o.len.toFixed(3),
+  const exact = o.t0 != null && Number.isFinite(o.t0), a = exact ? (o.t0! + o.start).toFixed(3) : '', d = o.len.toFixed(3);
+  const pre = exact ? `[0:v]trim=start=${a}:duration=${d},setpts=PTS-STARTPTS,` : '[0:v]setpts=PTS-STARTPTS,';
+  const v = W > H ? `${pre}scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v]`
+    : o.fit === 'full' ? `${pre}scale=-2:${ev(H * z)}:flags=lanczos,crop=${W}:${H}:(iw-${W})*(${o.keys?.length ? cropPosExpr(o.keys) : o.pos.toFixed(3)}):(ih-${H})*${py},setsar=1,fps=30,format=yuv420p[v]`
+    : fitBlur(W, H, pre, '[v]');
+  if (exact) return ['-y', '-copyts', '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', d,
+    '-filter_complex', o.sound ? `${v};[0:a]atrim=start=${a}:duration=${d},asetpts=PTS-STARTPTS[a]` : v, '-map', '[v]', '-map', o.sound ? '[a]' : '1:a', ...ENC, o.output];
+  return ['-y', '-ss', o.start.toFixed(3), '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', d,
     '-filter_complex', v, '-map', '[v]', '-map', o.sound ? '0:a?' : '1:a', ...ENC, o.output];
 }
 /** Vidéo déjà montée (Moment) : gardée entière, sur fond flou si son format diffère ; son conservé */
@@ -253,7 +260,7 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
 
 /** Bloc prêt à monter (fichiers locaux) */
 export type LocalBlock =
-  | ({ k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
+  | ({ k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null; t0?: number } & ClipFx)
   | { k: 'video'; input: string; len: number; tr?: TrId; sfx?: string | null }
   | ({ k: 'dev'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
   | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
@@ -270,7 +277,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
       const p = b.k === 'dev' ? await probe(b.input) : null;
       const len = p ? Math.max(0.5, Math.min(b.len, p.duration - b.start || b.len)) : b.len;
       const cut = (start: number, l: number, keys: CropKey[] | undefined, output: string) => ff(b.k === 'clip'
-        ? clipPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, output })
+        ? clipPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, output, t0: b.t0 })
         : devPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, hasAudio: !!p?.hasAudio, hdr: !!p?.hdr, output }));
       // Effets des Moments : zoom sur l'action, textes animés, replay au ralenti (ajouté après le passage)
       const fx = b.zoom != null || !!b.texts?.length || !!b.replay;
