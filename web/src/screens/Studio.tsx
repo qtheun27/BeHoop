@@ -87,7 +87,7 @@ export default function StudioPage({ id }: { id?: string }) {
     // Premier enregistrement encore en cours : on attend son numéro (sinon deux brouillons seraient créés)
     if (!sidRef.current && pending.current) await pending.current.catch(() => null);
     try {
-      const r = await api<{ id: string }>('/studio/save', { id: sidRef.current, studio: strip(d) });
+      const r = await api<{ id: string }>('/studio/save', { id: sidRef.current, studio: { ...strip(d), wave: waveOf(d) } });
       sidRef.current = r.id;
       // Pas de changement d'adresse ici : l'appli recrée l'écran quand l'adresse change (le brouillon reste dans le Vestiaire)
       if (!sid) { setSid(r.id); dispatchEvent(new Event('behoop:lib-changed')); }
@@ -109,12 +109,12 @@ export default function StudioPage({ id }: { id?: string }) {
   const tooLong = tl.total > STUDIO_SECONDS + 0.5;
   // Vague aux couleurs du club du montage, d'office tant qu'aucune couleur n'a été choisie (« BeHoop » = choix gardé)
   const idx = useAsync(() => loadIndex(), []);
-  const upd = (f: (d: Draft) => Draft) => { if (!locked) setSt((d) => {
-    const x = f(d);
-    if (x.wave !== undefined || x.items === d.items) return x;
-    const c = montageClub(x.items, src.data, idx.data?.clubs, s.followedClubs, [...s.privateTeams, ...s.followedTeams]);
-    return c ? { ...x, wave: clubWave(c) } : x;
-  }); };
+  const myTeams = [...s.privateTeams, ...s.followedTeams];
+  const clubOf = (items: Block[]) => montageClub(items, src.data, idx.data?.clubs, s.followedClubs, myTeams);
+  const autoClub = clubOf(st.items);
+  /** Couleurs de la vague en vigueur : celles choisies, sinon celles du club du montage (BeHoop si aucun club trouvé) */
+  const waveOf = (d: Draft) => (d.wave !== undefined ? d.wave : (() => { const c = clubOf(d.items); return c ? clubWave(c) : undefined; })());
+  const upd = (f: (d: Draft) => Draft) => { if (!locked) setSt(f); };
   const setItem = (i: number, b: Item) => upd((d) => ({ ...d, items: d.items.map((x, j) => (j === i ? b : x)) }));
   const addItems = (bs: Block[]) => {
     haptic();
@@ -130,7 +130,7 @@ export default function StudioPage({ id }: { id?: string }) {
     if (dupBusy) return; setDupBusy(true);
     try {
       await pending.current;
-      const r = await api<{ id: string }>('/studio/save', { studio: { ...strip(st), title: `${st.title || t('Montage')} (${t('copie')})`.slice(0, 80) } });
+      const r = await api<{ id: string }>('/studio/save', { studio: { ...strip(st), wave: waveOf(st), title: `${st.title || t('Montage')} (${t('copie')})`.slice(0, 80) } });
       dispatchEvent(new Event('behoop:lib-changed')); s.toast(t('Copie créée : tu peux la modifier.'));
       location.hash = `/studio/${r.id}`;
     } catch (e) { s.toast(msg(e)); } finally { setDupBusy(false); }
@@ -242,10 +242,10 @@ export default function StudioPage({ id }: { id?: string }) {
         onReplace={() => { setRep(edit); setEdit(null); setAdd(true); }} />}
       {imp && <Suspense fallback={null}><ImportSheet videos={src.data?.videos ?? []} hasItems={st.items.length > 0} onClose={() => setImp(false)}
         onImport={(bs, mode, title) => { haptic(); upd((d) => ({ ...d, title: d.title || title || '', items: [...(mode === 'replace' ? [] : d.items), ...bs.map((b) => ({ tr: 'fade' as TrId, ...b, u: uid() }) as Item)].slice(0, STUDIO_MAX_ITEMS) })); setImp(false); }} /></Suspense>}
-      {prev && <Suspense fallback={null}><Preview st={strip(st)} videos={videos} moments={moments} onClose={() => setPrev(false)} /></Suspense>}
+      {prev && <Suspense fallback={null}><Preview st={{ ...strip(st), wave: waveOf(st) }} videos={videos} moments={moments} onClose={() => setPrev(false)} /></Suspense>}
       {endOpen && <EndSheet init={st.end ?? { t: st.title, st: 'impact', bg: 'black' }} onClose={() => setEndOpen(false)}
         onSave={(end) => { upd((d) => ({ ...d, end })); setEndOpen(false); }} />}
-      {trAt != null && st.items[trAt] && <TransitionSheet cur={st.items[trAt].tr ?? 'cut'} onClose={() => setTrAt(null)} wave={st.wave ?? null} setWave={(wave) => upd((d) => ({ ...d, wave }))}
+      {trAt != null && st.items[trAt] && <TransitionSheet cur={st.items[trAt].tr ?? 'cut'} onClose={() => setTrAt(null)} wave={waveOf(st) ?? null} club={autoClub} myTeams={myTeams} setWave={(wave) => upd((d) => ({ ...d, wave }))}
         onPick={(tr, all) => { upd((d) => ({ ...d, items: d.items.map((x, j) => (all || j === trAt ? { ...x, tr } : x)) })); setTrAt(null); }} />}
       {musicOpen && <Sheet title={t('Musique')} onClose={() => { audioRef.current?.pause(); setMusicOpen(false); }}>
         {st.music && !track && <div className="group"><div className="row"><Ico n="music" /><div className="grow">{[st.music.title, st.music.artist].filter(Boolean).join(' · ') || t('Morceau choisi')}</div>
@@ -686,7 +686,12 @@ function DeviceSheet({ format, onClose, onAdd }: { format: 'v' | 'h'; onClose: (
 const WAVE_DEF: [string, string] = ['#f26a1b', '#3d8fdb'];
 /** Couleurs de la vague d'un club : ses deux couleurs (la 2e remplacée par la 1re si elles sont trop proches) */
 const near = (a: string, b: string) => { const x = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), y = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16)); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 60; };
-const clubWave = (c: { c1: string; c2: string }): [string, string] => [c.c1.toLowerCase(), /^#[0-9a-f]{6}$/i.test(c.c2) && !near(c.c1, c.c2) ? c.c2.toLowerCase() : c.c1.toLowerCase()];
+const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/** Le logo BeHoop (blanc) passe sur la couleur 1 : la plus foncée des deux si la 1re du club est trop claire */
+const clubWave = (c: { c1: string; c2: string }): [string, string] => {
+  const a = c.c1.toLowerCase(), b = /^#[0-9a-f]{6}$/i.test(c.c2) && !near(c.c1, c.c2) ? c.c2.toLowerCase() : a;
+  return lum(a) > 0.6 && lum(b) < lum(a) ? [b, a] : [a, b];
+};
 /** Club du montage, deviné d'après ses passages de match et ses Moments : l'équipe de chaque vidéo, sinon parmi les deux
  *  clubs du match celui qu'on suit ou dont on est membre ; le plus présent l'emporte */
 function montageClub(items: Block[], src: Sources | undefined, clubs: Club[] | undefined, mine: number[], myTeams: number[]): Club | null {
@@ -705,30 +710,33 @@ function montageClub(items: Block[], src: Sources | undefined, clubs: Club[] | u
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-function WaveColors({ v, set }: { v: [string, string] | null; set: (w: [string, string] | null) => void }) {
+function WaveColors({ v, set, club, myTeams }: { v: [string, string] | null; set: (w: [string, string] | null) => void; club: Club | null; myTeams: number[] }) {
   const s = useSession();
   const idx = useAsync(() => loadIndex(), []);
-  const clubs = (idx.data?.clubs ?? []).filter((c) => s.followedClubs.includes(c.id) && /^#[0-9a-f]{6}$/i.test(c.c1));
+  // Le club du montage d'abord, puis ceux de ses équipes et les clubs suivis
+  const all = idx.data?.clubs ?? [];
+  const clubs = [...new Set([club, ...all.filter((c) => (c.teams ?? []).some((x) => myTeams.includes(x.id))), ...all.filter((c) => s.followedClubs.includes(c.id))])]
+    .filter((c): c is Club => !!c && /^#[0-9a-f]{6}$/i.test(c.c1)).filter((c, i, l) => l.findIndex((y) => y.id === c.id) === i);
   const [c1, c2] = v ?? WAVE_DEF;
   const of = clubWave;
   const same = (w: [string, string]) => w[0] === c1 && w[1] === c2;
   return <>
     <div className="group-title mt">{t('Couleurs de la vague')}</div>
-    <div className="st-wavebar" style={{ '--w1': c1, '--w2': c2 } as React.CSSProperties} aria-hidden />
+    <div className="st-wavebar" style={{ '--w1': c1, '--w2': c2 } as React.CSSProperties} aria-hidden><span>{t('Couleur 1')}</span><span>{t('Couleur 2')}</span></div>
     <div className="chips mt">
       <button className={`chip${!v ? ' on' : ''}`} onClick={() => set(null)}><span className="st-wdots" style={{ '--w1': WAVE_DEF[0], '--w2': WAVE_DEF[1] } as React.CSSProperties} />BeHoop</button>
       {clubs.map((c) => { const w = of(c); return <button key={c.id} className={`chip${v && same(w) ? ' on' : ''}`} onClick={() => set(w)}>
         <span className="st-wdots" style={{ '--w1': w[0], '--w2': w[1] } as React.CSSProperties} />{c.short || c.name}</button>; })}
     </div>
     <div className="st-wpick">
-      <label>{t('Gauche')}<input type="color" value={c1} onChange={(e) => set([e.target.value, c2])} /></label>
-      <label>{t('Droite')}<input type="color" value={c2} onChange={(e) => set([c1, e.target.value])} /></label>
+      <label>{t('Couleur 1')}<input type="color" value={c1} onChange={(e) => set([e.target.value, c2])} /></label>
+      <label>{t('Couleur 2')}<input type="color" value={c2} onChange={(e) => set([c1, e.target.value])} /></label>
     </div>
-    <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('Les mêmes couleurs pour toutes les vagues du montage. L’orange et le logo BeHoop restent au centre.')}</p>
+    <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('Les mêmes couleurs pour toutes les vagues du montage. Le logo BeHoop passe sur la couleur 1.')}</p>
   </>;
 }
 
-function TransitionSheet({ cur, onClose, onPick, wave, setWave }: { cur: TrId; onClose: () => void; onPick: (tr: TrId, all: boolean) => void; wave: [string, string] | null; setWave: (w: [string, string] | null) => void }) {
+function TransitionSheet({ cur, onClose, onPick, wave, setWave, club, myTeams }: { cur: TrId; onClose: () => void; onPick: (tr: TrId, all: boolean) => void; wave: [string, string] | null; setWave: (w: [string, string] | null) => void; club: Club | null; myTeams: number[] }) {
   const [sel, setSel] = useState<TrId>(cur);
   return (
     <Sheet title={t('Transition')} onClose={onClose}>
@@ -736,7 +744,7 @@ function TransitionSheet({ cur, onClose, onPick, wave, setWave }: { cur: TrId; o
         <button key={x.id} className={`st-trt${sel === x.id ? ' on' : ''}`} aria-pressed={sel === x.id} onClick={() => setSel(x.id)}>
           <span className={`st-anim tr-${x.id}`} aria-hidden><i className="a">A</i><i className="b">B</i>{x.id === 'wave' && <i className="w" />}{/^fade(black|white)$/.test(x.id) && <i className="k" />}</span>
           <span className="st-trn">{t(x.label)}</span></button>))}</div>
-      {sel === 'wave' && <WaveColors v={wave} set={setWave} />}
+      {sel === 'wave' && <WaveColors v={wave} set={setWave} club={club} myTeams={myTeams} />}
       <button className="btn block mt" onClick={() => onPick(sel, false)}>{t('Choisir')}</button>
       <button className="btn ghost block" onClick={() => onPick(sel, true)}>{t('Utiliser partout')}</button>
     </Sheet>

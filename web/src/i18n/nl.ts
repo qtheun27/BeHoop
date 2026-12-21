@@ -3631,4 +3631,7 @@ export const NL: Record<string, string> = {
   "Vidéo enregistrée dans Téléchargements.": "Video opgeslagen in Downloads.",
   "Téléchargement interrompu. Reste en Wi-Fi, garde l’appli ouverte et réessaie.": "Download onderbroken. Blijf op wifi, houd de app open en probeer opnieuw.",
   "La vidéo est publiée sur la chaîne YouTube BeHoop.": "De video wordt gepubliceerd op het BeHoop YouTube-kanaal.",
+  "Couleur 1": "Kleur 1",
+  "Couleur 2": "Kleur 2",
+  "Les mêmes couleurs pour toutes les vagues du montage. Le logo BeHoop passe sur la couleur 1.": "Dezelfde kleuren voor alle golven in de montage. Het BeHoop-logo verschijnt op kleur 1.",
 };
