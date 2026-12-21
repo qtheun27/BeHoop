@@ -3624,4 +3624,10 @@ export const EN: Record<string, string> = {
   "Carte de fin": "End card",
   "Ex. MERCI POUR CETTE SAISON !": "E.g. THANKS FOR THIS SEASON!",
   "Passe à la ligne où tu veux couper le texte. Vide : le logo seul.": "Start a new line where you want to break the text. Empty: logo only.",
+  "Couleurs de la vague": "Wave colours",
+  "Gauche": "Left",
+  "Droite": "Right",
+  "Les mêmes couleurs pour toutes les vagues du montage. L’orange et le logo BeHoop restent au centre.": "The same colours for every wave in the edit. The BeHoop orange and logo stay in the middle.",
+  "Vidéo enregistrée dans Téléchargements.": "Video saved to Downloads.",
+  "Téléchargement interrompu. Reste en Wi-Fi, garde l’appli ouverte et réessaie.": "Download interrupted. Stay on Wi-Fi, keep the app open and try again.",
 };

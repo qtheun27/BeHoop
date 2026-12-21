@@ -11,7 +11,7 @@ import { t, tn } from '../lib/i18n';
 import { haptic } from '../lib/util';
 import { teamIndex, teamLabel } from '../lib/data';
 import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility, type BestofVis } from '../../../shared/bestof';
-import { MusicTab, type Track } from './Watch';
+import { MusicTab, SaveToPhotos, type Track } from './Watch';
 
 interface Source { id: string; matchVideoId: string; title: string; posterKey: string | null; net: number; visibility: 'public' | 'team'; teamIdPrivate: number | null; at: number }
 export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'draft' | 'queued' | 'running' | 'ready' | 'error'; kind?: 'studio'; studio?: { items: unknown[] }; dirty?: boolean; progress?: number; step?: string;
@@ -169,6 +169,7 @@ function Viewer({ id }: { id: string }) {
         <p className="muted" style={{ fontSize: 14 }}><Ico n={b.visibility === 'public' ? 'globe' : 'lock'} style={{ marginRight: 4 }} />
           {b.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : b.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: team.data || '' }) : (studio ? (b.status === 'draft' && !b.r2Key ? t('Brouillon : visible par toi seul.') : t('Visible par toi seul : ce montage mélange des sources de plusieurs équipes privées.')) : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.'))}</p>
       </div>
+      {mine && b.status === 'ready' && b.r2Key && <div className="mt" style={{ maxWidth: 360, margin: '12px auto 0' }}><SaveToPhotos simple url={mediaUrl(b.r2Key)} name={`${(b.title || label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'montage'}.mp4`} /></div>}
       {mine && studio && b.r2Key && <a className="btn volt block mt" href={`#/studio/${id}`}><Ico n="film" />{b.dirty ? t('Reprendre le montage (modifications pas encore dans la vidéo)') : t('Modifier le montage')}</a>}
       {mine && <div className="hstack mt" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn secondary" onClick={async () => {

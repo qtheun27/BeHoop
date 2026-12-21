@@ -3,6 +3,7 @@
 // #/studio : nouveau montage ; #/studio/{id} : montage enregistré (brouillon ou vidéo à mettre à jour).
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
+import { loadIndex } from '../lib/data';
 import * as D from '../lib/db';
 import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
 import { Screen, Sheet, Skeleton, ErrorBox, useAsync } from '../ui/kit';
@@ -237,7 +238,7 @@ export default function StudioPage({ id }: { id?: string }) {
       {prev && <Suspense fallback={null}><Preview st={strip(st)} videos={videos} moments={moments} onClose={() => setPrev(false)} /></Suspense>}
       {endOpen && <EndSheet init={st.end ?? { t: st.title, st: 'impact', bg: 'black' }} onClose={() => setEndOpen(false)}
         onSave={(end) => { upd((d) => ({ ...d, end })); setEndOpen(false); }} />}
-      {trAt != null && st.items[trAt] && <TransitionSheet cur={st.items[trAt].tr ?? 'cut'} onClose={() => setTrAt(null)}
+      {trAt != null && st.items[trAt] && <TransitionSheet cur={st.items[trAt].tr ?? 'cut'} onClose={() => setTrAt(null)} wave={st.wave ?? null} setWave={(wave) => upd((d) => ({ ...d, wave }))}
         onPick={(tr, all) => { upd((d) => ({ ...d, items: d.items.map((x, j) => (all || j === trAt ? { ...x, tr } : x)) })); setTrAt(null); }} />}
       {musicOpen && <Sheet title={t('Musique')} onClose={() => { audioRef.current?.pause(); setMusicOpen(false); }}>
         {st.music && !track && <div className="group"><div className="row"><Ico n="music" /><div className="grow">{[st.music.title, st.music.artist].filter(Boolean).join(' · ') || t('Morceau choisi')}</div>
@@ -674,14 +675,41 @@ function DeviceSheet({ format, onClose, onAdd }: { format: 'v' | 'h'; onClose: (
 }
 
 /** Bibliothèque de transitions : chaque vignette montre l'effet (deux images A → B qui se répètent) */
-function TransitionSheet({ cur, onClose, onPick }: { cur: TrId; onClose: () => void; onPick: (tr: TrId, all: boolean) => void }) {
+/** Couleurs de la vague (gauche, droite) : celles d'un club suivi en un geste, ou au choix ; l'orange BeHoop reste au centre */
+const WAVE_DEF: [string, string] = ['#f26a1b', '#3d8fdb'];
+function WaveColors({ v, set }: { v: [string, string] | null; set: (w: [string, string] | null) => void }) {
+  const s = useSession();
+  const idx = useAsync(() => loadIndex(), []);
+  const clubs = (idx.data?.clubs ?? []).filter((c) => s.followedClubs.includes(c.id) && /^#[0-9a-f]{6}$/i.test(c.c1));
+  const [c1, c2] = v ?? WAVE_DEF;
+  const near = (a: string, b: string) => { const x = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), y = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16)); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 60; };
+  const of = (c: { c1: string; c2: string }): [string, string] => [c.c1.toLowerCase(), /^#[0-9a-f]{6}$/i.test(c.c2) && !near(c.c1, c.c2) ? c.c2.toLowerCase() : c.c1.toLowerCase()];
+  const same = (w: [string, string]) => w[0] === c1 && w[1] === c2;
+  return <>
+    <div className="group-title mt">{t('Couleurs de la vague')}</div>
+    <div className="st-wavebar" style={{ '--w1': c1, '--w2': c2 } as React.CSSProperties} aria-hidden />
+    <div className="chips mt">
+      <button className={`chip${!v ? ' on' : ''}`} onClick={() => set(null)}><span className="st-wdots" style={{ '--w1': WAVE_DEF[0], '--w2': WAVE_DEF[1] } as React.CSSProperties} />BeHoop</button>
+      {clubs.map((c) => { const w = of(c); return <button key={c.id} className={`chip${v && same(w) ? ' on' : ''}`} onClick={() => set(w)}>
+        <span className="st-wdots" style={{ '--w1': w[0], '--w2': w[1] } as React.CSSProperties} />{c.short || c.name}</button>; })}
+    </div>
+    <div className="st-wpick">
+      <label>{t('Gauche')}<input type="color" value={c1} onChange={(e) => set([e.target.value, c2])} /></label>
+      <label>{t('Droite')}<input type="color" value={c2} onChange={(e) => set([c1, e.target.value])} /></label>
+    </div>
+    <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('Les mêmes couleurs pour toutes les vagues du montage. L’orange et le logo BeHoop restent au centre.')}</p>
+  </>;
+}
+
+function TransitionSheet({ cur, onClose, onPick, wave, setWave }: { cur: TrId; onClose: () => void; onPick: (tr: TrId, all: boolean) => void; wave: [string, string] | null; setWave: (w: [string, string] | null) => void }) {
   const [sel, setSel] = useState<TrId>(cur);
   return (
     <Sheet title={t('Transition')} onClose={onClose}>
-      <div className="st-trs">{TRANSITIONS.map((x) => (
+      <div className="st-trs" style={{ '--w1': wave?.[0] ?? '#f07a1a', '--w2': wave?.[1] ?? '#1f4fd1' } as React.CSSProperties}>{TRANSITIONS.map((x) => (
         <button key={x.id} className={`st-trt${sel === x.id ? ' on' : ''}`} aria-pressed={sel === x.id} onClick={() => setSel(x.id)}>
           <span className={`st-anim tr-${x.id}`} aria-hidden><i className="a">A</i><i className="b">B</i>{x.id === 'wave' && <i className="w" />}{/^fade(black|white)$/.test(x.id) && <i className="k" />}</span>
           <span className="st-trn">{t(x.label)}</span></button>))}</div>
+      {sel === 'wave' && <WaveColors v={wave} set={setWave} />}
       <button className="btn block mt" onClick={() => onPick(sel, false)}>{t('Choisir')}</button>
       <button className="btn ghost block" onClick={() => onPick(sel, true)}>{t('Utiliser partout')}</button>
     </Sheet>

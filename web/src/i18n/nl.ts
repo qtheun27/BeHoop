@@ -3624,4 +3624,10 @@ export const NL: Record<string, string> = {
   "Carte de fin": "Eindkaart",
   "Ex. MERCI POUR CETTE SAISON !": "Bv. BEDANKT VOOR DIT SEIZOEN!",
   "Passe à la ligne où tu veux couper le texte. Vide : le logo seul.": "Begin een nieuwe regel waar je de tekst wilt afbreken. Leeg: alleen het logo.",
+  "Couleurs de la vague": "Kleuren van de golf",
+  "Gauche": "Links",
+  "Droite": "Rechts",
+  "Les mêmes couleurs pour toutes les vagues du montage. L’orange et le logo BeHoop restent au centre.": "Dezelfde kleuren voor alle golven in de montage. Het BeHoop-oranje en het logo blijven in het midden.",
+  "Vidéo enregistrée dans Téléchargements.": "Video opgeslagen in Downloads.",
+  "Téléchargement interrompu. Reste en Wi-Fi, garde l’appli ouverte et réessaie.": "Download onderbroken. Blijf op wifi, houd de app open en probeer opnieuw.",
 };

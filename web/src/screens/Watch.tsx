@@ -194,7 +194,7 @@ function Affiches({ id, keys, title }: { id: string; keys: string[]; title: stri
 /** Enregistrer dans Photos : une appli web ne peut pas écrire directement dans Photos ; on télécharge la vidéo dans
  *  l'appli, puis le partage de l'iPhone propose « Enregistrer la vidéo » (Photos) ou YouTube. Fichier gardé en mémoire :
  *  le 720p est plus sûr pour une longue vidéo. */
-function SaveToPhotos({ url, name }: { url: string; name: string }) {
+export function SaveToPhotos({ url, name, simple }: { url: string; name: string; /** Pas de 720p ni de « Télécharger dans Fichiers » à proposer */ simple?: boolean }) {
   const s = useSession();
   const [st, setSt] = useState<{ pc?: number; file?: File; err?: string }>({});
   const go = async () => {
@@ -207,12 +207,13 @@ function SaveToPhotos({ url, name }: { url: string; name: string }) {
       const reader = r.body.getReader(); const parts: Uint8Array[] = []; let got = 0;
       for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) setSt({ pc: Math.floor((got / total) * 100) }); }
       setSt({ file: new File(parts as BlobPart[], name, { type: 'video/mp4' }) });
-    } catch { setSt({ err: t('Téléchargement interrompu (vidéo trop lourde pour la mémoire du téléphone ?). Essaie le 720p, ou « Télécharger dans Fichiers ».') }); }
+    } catch { setSt({ err: simple ? t('Téléchargement interrompu. Reste en Wi-Fi, garde l’appli ouverte et réessaie.') : t('Téléchargement interrompu (vidéo trop lourde pour la mémoire du téléphone ?). Essaie le 720p, ou « Télécharger dans Fichiers ».') }); }
     finally { keepAwake(false); }
   };
   const share = async () => {
     const f = st.file!;
-    if (!navigator.canShare?.({ files: [f] })) { s.toast(t('Ton téléphone ne permet pas ce partage : utilise « Télécharger dans Fichiers ».')); return; }
+    // Ordinateur (pas de partage de fichier) : la vidéo est enregistrée dans Téléchargements
+    if (!navigator.canShare?.({ files: [f] })) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); s.toast(t('Vidéo enregistrée dans Téléchargements.')); return; }
     try { await navigator.share({ files: [f] }); } catch { /* partage annulé */ }
   };
   if (st.file) return <button className="btn" onClick={share}><Ico n="image" />{t('Enregistrer dans Photos / YouTube…')}</button>;
@@ -989,7 +990,7 @@ function MomentPlayer({ id, vid, mv, youth }: { id: string; vid: string; mv: Mat
       <div className="hstack mt" style={{ gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn secondary" onClick={() => shareLink(mo.title || mv.title, momentShareUrl(id), s.toast)}><Ico n="external" />{t('Partager le lien')}</button>
       </div>
-      {canPublish && mo.r2Key && <div className="mt" style={{ maxWidth: 360, margin: '12px auto 0' }}><SaveToPhotos url={url} name={`${(mo.title || mv.title).replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'moment'}.mp4`} /></div>}
+      {canPublish && mo.r2Key && <div className="mt" style={{ maxWidth: 360, margin: '12px auto 0' }}><SaveToPhotos url={url} name={`${(mo.title || mv.title).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'moment'}.mp4`} /></div>}
       {youth && <p className="muted" style={{ fontSize: 14 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('Moment d\'une équipe Jeunes : seuls les membres du club peuvent l\'ouvrir.')}</p>}
       {ytOn.data?.behoop ? <div style={{ maxWidth: 420, margin: '0 auto' }}><BehoopYt id={vid} mv={mv} youth={youth} moment={mo} /></div>
         : canPublish && !ytOn.loading && <button className="btn secondary mt" onClick={() => setYt(true)}><Ico n="video" />{mo.youtube?.status === 'done' ? t('Publié sur YouTube (Short)') : t('Publier sur YouTube (Short)')}</button>}

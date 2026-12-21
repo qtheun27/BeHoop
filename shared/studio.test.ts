@@ -89,6 +89,12 @@ describe('Studio : ligne de temps', () => {
     const r2 = cleanStudio({ title: 'T', items: [{ k: 'text', t: 'x', d: 3 }] });
     expect(r2.ok && r2.s.end).toBeUndefined();
   });
+  it('garde des couleurs de vague valides seulement', () => {
+    const ok = cleanStudio({ title: 'T', items: [{ k: 'text', t: 'x', d: 3 }], wave: ['#C8102E', '#ffd100'] });
+    expect(ok.ok && ok.s.wave).toEqual(['#c8102e', '#ffd100']);
+    const bad = cleanStudio({ title: 'T', items: [{ k: 'text', t: 'x', d: 3 }], wave: ['red', '#ffd100'] });
+    expect(bad.ok && bad.s.wave).toBeUndefined();
+  });
   it('a des listes de bruitages et de transitions sans doublon', () => {
     expect(new Set(SFX.map((s) => s.id)).size).toBe(SFX.length);
     expect(new Set(TRANSITIONS.map((s) => s.id)).size).toBe(TRANSITIONS.length);
