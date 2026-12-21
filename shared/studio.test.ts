@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest';
+import { cleanStudio, timeline, parseTime, parseRange, fmtTime, TR_LEN, STUDIO_END, SFX, TRANSITIONS } from './studio';
+
+describe('Studio : temps tapés comme dans un tableur', () => {
+  it('lit 39\'19, 39:19, 1:02:03, 125 et les plages', () => {
+    expect(parseTime("39'19")).toBe(2359);
+    expect(parseTime('39:19')).toBe(2359);
+    expect(parseTime('1:02:03')).toBe(3723);
+    expect(parseTime('125')).toBe(125);
+    expect(parseTime("0'55")).toBe(55);
+    expect(parseTime("2'75")).toBeNull();
+    expect(parseRange("39'19-39'24")).toEqual([2359, 2364]);
+    expect(parseRange("44'04 – 44'09")).toEqual([2644, 2649]);
+    expect(parseRange("44'09-44'04")).toBeNull();
+    expect(fmtTime(2359)).toBe("39'19");
+    expect(fmtTime(65.5)).toBe("1'05.5");
+  });
+});
+
+describe('Studio : nettoyage du montage', () => {
+  it('garde les blocs valides et borne les durées', () => {
+    const r = cleanStudio({ title: ' Vidéo 1 ', format: 'h', items: [
+      { k: 'text', t: '  UNE SAISON.  ', st: 'neon', bg: 'orange', d: 50, sfx: 'ballon', tr: 'fadeblack' },
+      { k: 'clip', v: 'abcd1234', s: 2359, e: 2364, tr: 'wave', sfx: 'inconnu' },
+      { k: 'photo', key: 'clips/uid_1/studio/x1.jpg', d: 0.2 },
+      { k: 'moment', id: '0123456789abcdef', tr: 'nimporte' },
+    ], music: { id: '123', start: 4 } });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.s.title).toBe('Vidéo 1');
+    expect(r.s.format).toBe('h');
+    expect(r.s.items[0]).toMatchObject({ k: 'text', t: 'UNE SAISON.', st: 'neon', bg: 'orange', d: 10, sfx: 'ballon', tr: 'fadeblack' });
+    expect(r.s.items[1]).toMatchObject({ k: 'clip', s: 2359, e: 2364, fit: 'fit', snd: true, tr: 'wave' });
+    expect(r.s.items[1].sfx).toBeUndefined();
+    expect(r.s.items[2]).toMatchObject({ k: 'photo', d: 1 });
+    expect(r.s.items[3].tr).toBeUndefined();
+    expect(r.s.music).toMatchObject({ id: '123', start: 4 });
+  });
+  it('refuse les sources douteuses', () => {
+    expect(cleanStudio({ items: [{ k: 'photo', key: 'rushes/x/1.jpg' }] }).ok).toBe(false);
+    expect(cleanStudio({ items: [{ k: 'photo', key: 'photos/team-3/../x.jpg' }] }).ok).toBe(false);
+    expect(cleanStudio({ items: [{ k: 'clip', v: 'abcd1234', s: 10, e: 100 }] }).ok).toBe(false);
+    expect(cleanStudio({ items: [{ k: 'text', t: '   ' }] }).ok).toBe(false);
+    expect(cleanStudio({ items: Array.from({ length: 41 }, () => ({ k: 'text', t: 'x' })) }).ok).toBe(false);
+  });
+});
+
+describe('Studio : ligne de temps', () => {
+  it('déduit les chevauchements des transitions et ajoute la carte de fin', () => {
+    const items = [{ k: 'text', t: 'a', st: 'impact', bg: 'black', d: 3, tr: 'fade' }, { k: 'clip', v: 'abcd1234', s: 0, e: 5, tr: 'cut' }, { k: 'moment', id: '0123456789abcdef', tr: 'wave' }] as never[];
+    const { starts, total } = timeline(items, () => 4);
+    expect(starts).toEqual([0, 3 - TR_LEN, 3 - TR_LEN + 5]);
+    expect(total).toBeCloseTo(3 + 5 + 4 - TR_LEN + STUDIO_END);
+  });
+  it('a des listes de bruitages et de transitions sans doublon', () => {
+    expect(new Set(SFX.map((s) => s.id)).size).toBe(SFX.length);
+    expect(new Set(TRANSITIONS.map((s) => s.id)).size).toBe(TRANSITIONS.length);
+  });
+});

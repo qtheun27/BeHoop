@@ -210,6 +210,10 @@ function MyLib() {
         <span className="bo-cta-ic" aria-hidden><Ico n="sparkles" /></span>
         <span className="grow"><b>{t('Créer un best-of')}</b><small>{t('Enchaîne tes meilleurs Moments de plusieurs matchs')}</small></span>
         <Ico n="chevRight" /></a>}
+      {!loading && shown === 'vid' && <a className="bo-cta st-cta" href="#/studio">
+        <span className="bo-cta-ic" aria-hidden><Ico n="film" /></span>
+        <span className="grow"><b>{t('Studio')}</b><small>{t('Monte librement : passages de matchs, photos, textes, transitions, bruitages')}</small></span>
+        <Ico n="chevRight" /></a>}
       {loading ? <Skeleton h={64} n={3} /> : shown === 'vid' ? (nVid ? (
         <div className="mv-grid">
           {(bests.data ?? []).map((b) => <BestofTile key={b.id} b={b} />)}
@@ -233,17 +237,19 @@ type Shot = { id: string; key: string; at: number; href: string; from: 'pass' | 
 
 /** Vignette d'un best-of (même carte que les vidéos de match) */
 function BestofTile({ b }: { b: Bestof }) {
-  const state = b.status === 'ready' ? 'ready' : b.status === 'error' ? 'error' : 'busy';
-  const label = { ready: t('Best-of'), error: t('Échec du montage'), busy: t('Montage en cours…') }[state];
+  const studio = b.kind === 'studio';
+  const state = b.status === 'draft' ? (b.r2Key ? 'ready' : 'draft') : b.status === 'ready' || (b.status === 'error' && b.r2Key) ? 'ready' : b.status === 'error' ? 'error' : 'busy';
+  const label = { ready: studio ? t('Montage') : t('Best-of'), draft: t('Brouillon'), error: t('Échec du montage'), busy: t('Montage en cours…') }[state];
+  const n = studio ? tn(b.studio?.items?.length ?? 0, '{n} élément', '{n} éléments') : tn(b.momentIds?.length ?? 0, '{n} Moment', '{n} Moments');
   const bg = b.posterKey ? { backgroundImage: `url(${mediaUrl(b.posterKey)})` } : { background: 'linear-gradient(135deg, #f26a1b, #0a0c12 55%, #3d8fdb)' };
   return (
-    <a className={`mv-card ${state} bo-card`} href={`#/bestof/${b.id}`}>
+    <a className={`mv-card ${state} bo-card`} href={state === 'draft' || (studio && b.status === 'error' && !b.r2Key) ? `#/studio/${b.id}` : `#/bestof/${b.id}`}>
       <span className="mv-pic" style={bg}>
-        <span className={`mv-st ${state}`}><Ico n={state === 'ready' ? 'sparkles' : state === 'error' ? 'alert' : 'hourglass'} />{label}</span>
+        <span className={`mv-st ${state}`}><Ico n={state === 'ready' ? (studio ? 'film' : 'sparkles') : state === 'error' ? 'alert' : state === 'draft' ? 'edit' : 'hourglass'} />{label}</span>
         {state === 'ready' && <span className="mv-play" aria-hidden><Ico n="play" /></span>}
       </span>
-      <b className="ellipsis">{b.title || t('Best-of')}</b>
-      <small>{[tn(b.momentIds.length, '{n} Moment', '{n} Moments'), b.visibility === 'public' ? t('Public') : b.visibility === 'team' ? t('Équipe') : t('Privé')].join(' · ')}</small>
+      <b className="ellipsis">{b.title || (studio ? t('Montage sans titre') : t('Best-of'))}</b>
+      <small>{[n, b.visibility === 'public' ? t('Public') : b.visibility === 'team' ? t('Équipe') : t('Privé')].join(' · ')}</small>
     </a>
   );
 }

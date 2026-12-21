@@ -14,7 +14,7 @@ import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility, type BestofVi
 import { MusicTab, type Track } from './Watch';
 
 interface Source { id: string; matchVideoId: string; title: string; posterKey: string | null; net: number; visibility: 'public' | 'team'; teamIdPrivate: number | null; at: number }
-export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'queued' | 'running' | 'ready' | 'error'; progress?: number; step?: string;
+export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'draft' | 'queued' | 'running' | 'ready' | 'error'; kind?: 'studio'; studio?: { items: unknown[] }; dirty?: boolean; progress?: number; step?: string;
   r2Key?: string; posterKey?: string; duration?: number; momentIds: string[]; items?: { momentId: string; matchVideoId: string; title: string }[];
   visibility: BestofVis['visibility']; teamIdPrivate: number | null; inFeed?: boolean; music?: { title: string; artist: string; license: string; url: string } | null; createdAt?: { toMillis(): number } }
 
@@ -141,16 +141,19 @@ function Viewer({ id }: { id: string }) {
   if (b === null) return <Screen title={t('Best-of')} back="#/vestiaire"><Empty ill="bolt" title={t('Best-of introuvable')} text={t('Il a peut-être été supprimé, ou tu n’y as pas accès.')} /></Screen>;
   const mine = b.authorUid === s.user?.uid || s.isAdmin;
   const del = async () => {
-    if (!confirm(t('Supprimer ce best-of ?'))) return;
-    try { await api('/bestof/delete', { bestofId: id }); dispatchEvent(new Event('behoop:lib-changed')); s.toast(t('Best-of supprimé')); location.hash = '/vestiaire'; }
+    if (!confirm(b.kind === 'studio' ? t('Supprimer ce montage ?') : t('Supprimer ce best-of ?'))) return;
+    try { await api('/bestof/delete', { bestofId: id }); dispatchEvent(new Event('behoop:lib-changed')); s.toast(b.kind === 'studio' ? t('Montage supprimé') : t('Best-of supprimé')); location.hash = '/vestiaire'; }
     catch { s.toast(t('Action impossible. Réessaie.')); }
   };
   const onFeed = feed ?? b.inFeed !== false;
+  const studio = b.kind === 'studio', label = studio ? t('Montage') : t('Best-of');
   return (
-    <Screen title={b.title || t('Best-of')} back="#/vestiaire" narrow>
-      {b.status !== 'ready' || !b.r2Key ? (
-        b.status === 'error' ? <div className="banner"><Ico n="alert" /><div style={{ flex: 1 }}>{t('Le montage du best-of a échoué.')}</div></div>
-          : <div className="banner"><Ico n="sparkles" /><div style={{ flex: 1 }}><b>{t('Best-of en préparation : {n} %', { n: b.progress ?? 0 })}</b>
+    <Screen title={b.title || label} back="#/vestiaire" narrow>
+      {b.status === 'draft' && !b.r2Key ? <a className="banner" href={`#/studio/${id}`} style={{ color: 'inherit', textDecoration: 'none' }}><Ico n="edit" /><div style={{ flex: 1 }}><b>{t('Brouillon')}</b>
+        <div className="muted" style={{ fontSize: 13 }}>{t('Pas encore de vidéo : continue le montage dans le Studio.')}</div></div><Ico n="chevRight" /></a>
+      : (b.status !== 'ready' && !(b.status === 'error' && b.r2Key)) || !b.r2Key ? (
+        b.status === 'error' ? <div className="banner"><Ico n="alert" /><div style={{ flex: 1 }}>{studio ? t('Le montage a échoué. Vérifie tes éléments dans le Studio et relance.') : t('Le montage du best-of a échoué.')}</div></div>
+          : <div className="banner"><Ico n="sparkles" /><div style={{ flex: 1 }}><b>{studio ? t('Montage en préparation : {n} %', { n: b.progress ?? 0 }) : t('Best-of en préparation : {n} %', { n: b.progress ?? 0 })}</b>
             <div className="muted" style={{ fontSize: 13 }}>{b.status === 'queued' ? t('En attente du serveur…') : t(b.step ?? 'Préparation')} · {t('tu peux fermer l’appli')}</div>
             <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${b.progress ?? 0}%` }} /></div></div></div>
       ) : (
@@ -161,15 +164,16 @@ function Viewer({ id }: { id: string }) {
         </div>
       )}
       <div className="bo-meta">
-        <span className="bo-kicker"><Ico n="sparkles" />{t('Best-of')} · {tn(b.momentIds.length, '{n} Moment', '{n} Moments')}{b.duration ? ` · ${fmt(b.duration)}` : ''}</span>
+        <span className="bo-kicker"><Ico n={studio ? 'film' : 'sparkles'} />{label} · {studio ? tn(b.studio?.items?.length ?? 0, '{n} élément', '{n} éléments') : tn(b.momentIds?.length ?? 0, '{n} Moment', '{n} Moments')}{b.duration ? ` · ${fmt(b.duration)}` : ''}</span>
         {b.text && <p>{b.text}</p>}
         <p className="muted" style={{ fontSize: 14 }}><Ico n={b.visibility === 'public' ? 'globe' : 'lock'} style={{ marginRight: 4 }} />
-          {b.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : b.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: team.data || '' }) : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.')}</p>
+          {b.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : b.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: team.data || '' }) : (studio ? (b.status === 'draft' && !b.r2Key ? t('Brouillon : visible par toi seul.') : t('Visible par toi seul : ce montage mélange des sources de plusieurs équipes privées.')) : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.'))}</p>
       </div>
+      {mine && studio && b.r2Key && <a className="btn volt block mt" href={`#/studio/${id}`}><Ico n="film" />{b.dirty ? t('Reprendre le montage (modifications pas encore dans la vidéo)') : t('Modifier le montage')}</a>}
       {mine && <div className="hstack mt" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn secondary" onClick={async () => {
           const url = `${location.origin}/app/#/bestof/${id}`;
-          try { if (navigator.share) { await navigator.share({ title: b.title || 'Best-of', url }); return; } } catch { return; }
+          try { if (navigator.share) { await navigator.share({ title: b.title || label, url }); return; } } catch { return; }
           await navigator.clipboard?.writeText(url).then(() => s.toast(t('Lien copié.'))).catch(() => {}); }}><Ico n="external" />{t('Partager le lien')}</button>}
         <button className="btn ghost small" onClick={() => setEd(true)}>{t('Renommer')}</button>
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn ghost small" onClick={async () => {
@@ -177,13 +181,13 @@ function Viewer({ id }: { id: string }) {
           catch { s.toast(t('Action impossible. Réessaie.')); } }}>{onFeed ? t('Retirer de Highlights') : t('Publier dans Highlights')}</button>}
         <button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={del}>{t('Supprimer')}</button>
       </div>}
-      {!!b.items?.length && <>
+      {!studio && !!b.items?.length && <>
         <div className="group-title mt">{t('Les Moments')}</div>
         <div className="group">{b.items.map((x, i) => (
           <a key={x.momentId} className="row" href={`#/video/${x.matchVideoId}/m-${x.momentId}`} style={{ color: 'inherit' }}>
             <span className="bo-idx">{i + 1}</span><div className="grow ellipsis">{x.title}</div><span className="chev">›</span></a>))}</div>
       </>}
-      {ed && <EditSheet title={t('Modifier le best-of')} onClose={() => setEd(false)}
+      {ed && <EditSheet title={studio ? t('Renommer le montage') : t('Modifier le best-of')} onClose={() => setEd(false)}
         fields={[{ key: 'title', label: t('Titre'), value: b.title ?? '', max: 80 }, { key: 'text', label: t('Description'), value: b.text ?? '', max: 500, multiline: true }]}
         onSave={async (x) => { try { await api('/bestof/update', { bestofId: id, ...x }); s.toast(t('Modifié')); } catch { s.toast(t('Action impossible. Réessaie.')); } }} />}
     </Screen>

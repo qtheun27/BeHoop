@@ -1,0 +1,118 @@
+// Studio BeHoop : montage libre en story-board (passages de matchs, Moments, photos, écrans de texte),
+// avec transitions, bruitages et musique. Rendu par ops/render/studio.ts ; rangé dans bestofs/{id} (kind « studio »).
+
+export const STUDIO_MAX_ITEMS = 40, STUDIO_SECONDS = 180;
+export const CLIP_MIN = 1, CLIP_MAX = 60, CARD_MIN = 1, CARD_MAX = 10;
+/** Durée d'une transition (s) : les deux blocs se chevauchent pendant ce temps */
+export const TR_LEN = 0.5;
+export const STUDIO_END = 2.5;
+
+/** Bruitages (fichiers web/public/sfx/{id}.m4a, générés par ops/sfx.ts) */
+export const SFX = [
+  { id: 'ballon', label: 'Ballon' }, { id: 'sifflet', label: 'Sifflet' }, { id: 'buzzer', label: 'Buzzer' }, { id: 'filet', label: 'Filet' },
+  { id: 'applaudissements', label: 'Applaudissements' }, { id: 'crissement', label: 'Baskets' }, { id: 'whoosh', label: 'Whoosh' },
+  { id: 'impact', label: 'Impact' }, { id: 'montee', label: 'Montée' }, { id: 'tambour', label: 'Roulement de tambour' },
+  { id: 'coeur', label: 'Battements de cœur' }, { id: 'chrono', label: 'Chrono' }, { id: 'cloche', label: 'Cloche' },
+  { id: 'declic', label: 'Appareil photo' }, { id: 'glitch', label: 'Glitch' },
+] as const;
+export type SfxId = (typeof SFX)[number]['id'];
+const SFX_IDS = new Set<string>(SFX.map((s) => s.id));
+
+/** Transitions : « cut » coupe nette, « wave » la vague BeHoop, les autres sont des transitions FFmpeg (xfade) */
+export const TRANSITIONS = [
+  { id: 'cut', label: 'Coupe nette' }, { id: 'wave', label: 'Vague BeHoop' }, { id: 'fade', label: 'Fondu' },
+  { id: 'fadeblack', label: 'Fondu au noir' }, { id: 'fadewhite', label: 'Flash blanc' }, { id: 'dissolve', label: 'Dissolution' },
+  { id: 'slideleft', label: 'Glisser à gauche' }, { id: 'slideright', label: 'Glisser à droite' }, { id: 'slideup', label: 'Glisser vers le haut' },
+  { id: 'smoothleft', label: 'Balayage doux' }, { id: 'wipeleft', label: 'Volet' }, { id: 'circleopen', label: 'Cercle' },
+  { id: 'zoomin', label: 'Zoom' }, { id: 'radial', label: 'Radar' }, { id: 'pixelize', label: 'Pixels' }, { id: 'hblur', label: 'Flou' },
+  { id: 'diagtl', label: 'Diagonale' }, { id: 'horzopen', label: 'Rideau' }, { id: 'squeezeh', label: 'Écrasement' },
+] as const;
+export type TrId = (typeof TRANSITIONS)[number]['id'];
+const TR_IDS = new Set<string>(TRANSITIONS.map((x) => x.id));
+/** Transition à chevauchement (les deux blocs se superposent pendant TR_LEN) */
+export const overlaps = (tr: TrId | undefined) => !!tr && tr !== 'cut' && tr !== 'wave';
+
+export const TEXT_STYLES = [{ id: 'impact', label: 'Impact' }, { id: 'clean', label: 'Sobre' }, { id: 'neon', label: 'Néon' }, { id: 'stamp', label: 'Tampon' }] as const;
+export type TextStyle = (typeof TEXT_STYLES)[number]['id'];
+export const TEXT_BGS = [{ id: 'black', label: 'Noir' }, { id: 'orange', label: 'Orange' }, { id: 'blue', label: 'Bleu' }, { id: 'white', label: 'Blanc' }] as const;
+export type TextBg = (typeof TEXT_BGS)[number]['id'];
+
+interface Common { sfx?: SfxId | null; tr?: TrId }
+/** Passage d'une vidéo de match (temps en secondes dans la vidéo) */
+export interface BClip extends Common { k: 'clip'; v: string; s: number; e: number; fit?: 'fit' | 'full'; pos?: number; snd?: boolean }
+/** Un de ses Moments, tel qu'il a été monté */
+export interface BMoment extends Common { k: 'moment'; id: string }
+/** Photo : de sa bibliothèque (photos/…) ou envoyée depuis l'appareil (clips/{uid}/studio/…) */
+export interface BPhoto extends Common { k: 'photo'; key: string; d: number }
+export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg: TextBg; d: number }
+export type Block = BClip | BMoment | BPhoto | BText;
+/** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
+export interface StudioMusic { id: string; start: number; title?: string; artist?: string }
+export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean }
+
+const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+/** Nettoie un montage reçu (appli → serveur) ; null si invalide. Les durées des Moments sont vérifiées par le serveur. */
+export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err: string } {
+  if (!x || typeof x !== 'object') return { ok: false, err: 'Montage invalide' };
+  const items: Block[] = [];
+  const raw = Array.isArray(x.items) ? x.items : [];
+  if (raw.length > STUDIO_MAX_ITEMS) return { ok: false, err: `${STUDIO_MAX_ITEMS} éléments au maximum` };
+  for (const b of raw) {
+    const c: Common = {};
+    if (typeof b?.sfx === 'string' && SFX_IDS.has(b.sfx)) c.sfx = b.sfx as SfxId;
+    if (typeof b?.tr === 'string' && TR_IDS.has(b.tr)) c.tr = b.tr as TrId;
+    if (b?.k === 'clip') {
+      const s = num(b.s), e = num(b.e);
+      if (typeof b.v !== 'string' || !/^[a-z0-9]{8,32}$/.test(b.v) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Passage invalide' };
+      if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
+      items.push({ k: 'clip', v: b.v, s: r1(s), e: r1(e), fit: b.fit === 'full' ? 'full' : 'fit', pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), snd: b.snd !== false, ...c });
+    } else if (b?.k === 'moment') {
+      if (typeof b.id !== 'string' || !/^[a-f0-9]{16}$/.test(b.id)) return { ok: false, err: 'Moment invalide' };
+      items.push({ k: 'moment', id: b.id, ...c });
+    } else if (b?.k === 'photo') {
+      if (typeof b.key !== 'string' || b.key.includes('..') || !/^(photos\/(public|team-\d+)\/|clips\/[\w-]+\/studio\/)[\w./-]+\.(jpe?g|png|webp)$/.test(b.key)) return { ok: false, err: 'Photo invalide' };
+      items.push({ k: 'photo', key: b.key, d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
+    } else if (b?.k === 'text') {
+      const t = String(b.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120);
+      if (!t) return { ok: false, err: 'Écran de texte vide' };
+      items.push({ k: 'text', t, st: TEXT_STYLES.some((y) => y.id === b.st) ? b.st : 'impact', bg: TEXT_BGS.some((y) => y.id === b.bg) ? b.bg : 'black', d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
+    } else return { ok: false, err: 'Élément inconnu' };
+  }
+  const music = x.music && typeof x.music.id === 'string' && /^\d{1,12}$/.test(x.music.id)
+    ? { id: x.music.id, start: Math.max(0, r1(num(x.music.start) || 0)), title: String(x.music.title ?? '').slice(0, 120), artist: String(x.music.artist ?? '').slice(0, 120) } : null;
+  return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
+    matchSound: x.matchSound !== false, endCard: x.endCard !== false } };
+}
+
+/** Durée d'un bloc (Moment : durée fournie, sans sa carte de fin) */
+export const blockLen = (b: Block, momentLen: (id: string) => number) => (b.k === 'clip' ? b.e - b.s : b.k === 'moment' ? momentLen(b.id) : b.d);
+
+/** Ligne de temps : début de chaque bloc dans la vidéo finale et durée totale (transitions à chevauchement déduites) */
+export function timeline(items: Block[], momentLen: (id: string) => number, endCard = true) {
+  const starts: number[] = []; let t = 0;
+  items.forEach((b, i) => {
+    if (i > 0 && overlaps(items[i - 1].tr)) t -= TR_LEN;
+    starts.push(Math.round(t * 100) / 100); t += blockLen(b, momentLen);
+  });
+  if (endCard && items.length) { if (overlaps(items[items.length - 1].tr)) t -= TR_LEN; t += STUDIO_END; }
+  return { starts, total: Math.round(t * 100) / 100 };
+}
+
+/** Lecture d'un temps tapé comme dans un tableur : 39'19, 39:19, 1:02:03, 125 (secondes), 39'19"5 */
+export function parseTime(s: string): number | null {
+  const m = /^\s*(?:(\d+)\s*[:hH]\s*)?(\d+)\s*['’:mM]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["”sS])?\s*$/.exec(s) ?? null;
+  if (m) { const h = Number(m[1] ?? 0), mi = Number(m[2]), se = Number(m[3].replace(',', '.')); return se < 60 ? h * 3600 + mi * 60 + se : null; }
+  const n = /^\s*(\d+(?:[.,]\d+)?)\s*s?\s*$/.exec(s);
+  return n ? Number(n[1].replace(',', '.')) : null;
+}
+/** « 39'19-39'24 » → [début, fin] */
+export function parseRange(s: string): [number, number] | null {
+  const p = s.split(/\s*[-–—à]\s*/);
+  if (p.length !== 2) return null;
+  const a = parseTime(p[0]), b = parseTime(p[1]);
+  return a != null && b != null && b > a ? [a, b] : null;
+}
+export const fmtTime = (x: number) => { const m = Math.floor(x / 60), s = x - m * 60; return `${m}'${s < 10 ? '0' : ''}${Number.isInteger(s) ? s : s.toFixed(1)}`; };

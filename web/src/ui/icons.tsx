@@ -69,6 +69,15 @@ const P = {
   euro: 'M17.5 6.8a7 7 0 1 0 0 10.4M4 10.2h9.5M4 13.8h9.5',
   stopwatch: 'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v3.5l2.5 1.5M9.5 2.5h5M12 2.5V6M18.3 6.2l1.4-1.4',
   playbook: 'M5 4h14v17H5zM9 2.5h6V5H9zM8 9l3 3M11 9l-3 3M15 16.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM10.5 15.5c1.5-2 2.5-3.5 4-5M13 10.5h1.5V12',
+  // Studio (montage)
+  music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9 9l11-2',
+  text: 'M5 6V4h14v2M12 4v16M9 20h6',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  transition: 'M3 6h10v12H3zM11 6h10v12H11z',
+  film: 'M4 9h16v11H4zM4 9l1.5-5 15 2-1.5 3M8.5 4.6 7 8.6M13 5.2l-1.5 4M17.5 5.8l-1.5 4',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   chevLeft: 'M15 5l-7 7 7 7',
   chevRight: 'M9 5l7 7-7 7',
 } as const;

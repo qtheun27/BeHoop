@@ -22,7 +22,7 @@ export function collectKeys(root = '.') {
   const ICONS = new Set([...readFileSync(join(root, 'web/src/ui/icons.tsx'), 'utf8').matchAll(/^\s{2}(\w+): '/gm)].map((m) => m[1]));
   const keys = new Set<string>();
   const add = (x: string) => { if (/\p{L}/u.test(x)) keys.add(x); };
-  for (const f of [...files(join(root, 'web/src')), join(root, 'shared/chapters.ts'), join(root, 'shared/usage.ts'), join(root, 'shared/aiModels.ts')]) {
+  for (const f of [...files(join(root, 'web/src')), join(root, 'shared/chapters.ts'), join(root, 'shared/usage.ts'), join(root, 'shared/aiModels.ts'), join(root, 'shared/studio.ts')]) {
     const src = readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '');
     // t('…'), tr('…') ; t(cond ? '…' : '…') ; t(({ a: '…' } as Record<…>)[k])
     for (const m of src.matchAll(new RegExp(String.raw`\bt[r]?\((${S})`, 'g'))) add(unq(m[1]));

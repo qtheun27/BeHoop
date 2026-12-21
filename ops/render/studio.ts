@@ -1,0 +1,113 @@
+// Rendu d'un montage du Studio (bestofs/{id}, kind « studio ») : sources téléchargées de R2 (seuls les segments utiles des
+// vidéos de match), assemblage (studioCore.ts), envoi dans R2, publication dans Highlights (sauf montage privé) et « Mes créations ».
+import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+import { renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
+import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
+import { libEntry } from '../../shared/library';
+import { bestofKey, type BestofVis } from '../../shared/bestof';
+import { END_LEN } from '../../shared/ffmpeg';
+import type { Studio } from '../../shared/studio';
+import { N } from '../../shared/notifText';
+
+const ROOT = resolve(import.meta.dirname, '../..');
+const id = process.argv[2];
+const { db, FieldValue } = admin();
+const r2 = new R2();
+const ref = db.doc(`bestofs/${id}`);
+try {
+  const b = (await ref.get()).data()!;
+  if (b.kind !== 'studio') throw new Error('pas un montage du Studio');
+  const st = b.studio as Studio;
+  const work = join(ROOT, 'out', 'studio', id); rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true });
+  const step = (progress: number, label: string) => ref.update({ progress, step: label }).catch(() => {});
+  await ref.update({ status: 'running', progress: 3, step: 'Préparation' });
+
+  // Vidéos de match : liste des segments 1080p (téléchargée une fois par vidéo)
+  type Seg = { name: string; t: number; dur: number };
+  const hls = new Map<string, { dir: string; head: string[]; segs: Seg[]; base: string }>();
+  const videoOf = async (vid: string) => {
+    if (hls.has(vid)) return hls.get(vid)!;
+    const mv = (await db.doc(`matchVideos/${vid}`).get()).data();
+    if (!mv?.hls?.masterKey || mv.status !== 'ready') throw new Error('vidéo de match indisponible');
+    const base = String(mv.hls.masterKey).replace('master.m3u8', '1080p/index.m3u8');
+    const dir = join(work, `v_${vid}`); mkdirSync(dir, { recursive: true });
+    await r2.download(base, join(dir, 'index.m3u8'));
+    const list = readFileSync(join(dir, 'index.m3u8'), 'utf8').split('\n');
+    const head = list.slice(0, list.findIndex((l) => l.startsWith('#EXTINF'))).filter((l) => l && !l.startsWith('#EXT-X-MEDIA-SEQUENCE') && !l.startsWith('#EXT-X-ENDLIST'));
+    const segs: Seg[] = []; let t = 0;
+    for (let i = 0; i < list.length; i++) { const d = /#EXTINF:([\d.]+)/.exec(list[i]); if (!d) continue; segs.push({ name: list[i + 1], t, dur: Number(d[1]) }); t += Number(d[1]); }
+    const x = { dir, head, segs, base }; hls.set(vid, x); return x;
+  };
+  const got = new Set<string>();
+  const sfx = (s?: string | null) => (s && existsSync(join(SFX_DIR, `${s}.m4a`)) ? join(SFX_DIR, `${s}.m4a`) : null);
+  const blocks: LocalBlock[] = [];
+  for (const [i, x] of st.items.entries()) {
+    await step(3 + Math.round((i / st.items.length) * 7), 'Téléchargement des sources');
+    const common = { tr: x.tr, sfx: sfx(x.sfx) };
+    if (x.k === 'clip') {
+      const v = await videoOf(x.v);
+      // Seuls les segments du passage : petite liste à part (FFmpeg n'a pas à chercher dans tout le match)
+      const own = v.segs.filter((g) => g.t + g.dur > x.s - 1 && g.t < x.e + 1);
+      if (!own.length) throw new Error(`passage ${i + 1} hors de la vidéo`);
+      for (const g of own) { const p = join(v.dir, g.name); if (!got.has(p)) { await r2.download(v.base.replace('index.m3u8', g.name), p); got.add(p); } }
+      const pl = join(v.dir, `clip_${i}.m3u8`);
+      writeFileSync(pl, [...v.head, ...own.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
+      blocks.push({ k: 'clip', input: pl, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, sound: x.snd !== false, ...common });
+    } else if (x.k === 'moment') {
+      const m = (await db.doc(`moments/${x.id}`).get()).data();
+      if (!m?.r2Key) throw new Error('Moment introuvable');
+      const p = join(work, `m_${i}.mp4`); await r2.download(m.r2Key, p);
+      blocks.push({ k: 'video', input: p, len: Math.max(1, Number(m.duration ?? 0) - (m.endCard !== false ? END_LEN : 0)), ...common });
+    } else if (x.k === 'photo') {
+      const p = join(work, `ph_${i}.${x.key.split('.').pop()}`); await r2.download(x.key, p);
+      blocks.push({ k: 'photo', input: p, len: x.d, ...common });
+    } else blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
+  }
+  let music: { path: string; start: number } | null = null;
+  if (b.music?.audio) {
+    const r = await fetch(b.music.audio);
+    if (!r.ok) throw new Error(`bande son introuvable (${r.status})`);
+    const mp = join(work, 'music.mp3'); writeFileSync(mp, Buffer.from(await r.arrayBuffer()));
+    music = { path: mp, start: Number(b.music.start) || 0 };
+  }
+  const title = st.title || 'Montage';
+  const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
+  let res;
+  try {
+    res = await renderStudio({ browser, work, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, music, matchSound: !music || st.matchSound !== false, step });
+  } finally { await browser.close(); }
+  const vis: BestofVis = { visibility: b.visibility, teamIdPrivate: b.teamIdPrivate ?? null };
+  // Nouvelle version d'un montage modifié → nouveau fichier (pas d'ancienne copie en cache)
+  const key = bestofKey(id, vis, b.authorUid).replace(/\.mp4$/, b.rev ? `-${b.rev}.mp4` : '.mp4'), posterKey = key.replace(/\.mp4$/, '.jpg');
+  await step(95, 'Envoi');
+  await r2.upload(key, res.out, 'video/mp4');
+  await r2.upload(posterKey, res.poster, 'image/jpeg');
+  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete() });
+  for (const k of (Array.isArray(b.prevKeys) ? b.prevKeys : []) as string[]) if (k && k !== key && k !== posterKey) await r2.remove(k).catch(() => {});
+  if (b.prevKeys) await ref.update({ prevKeys: FieldValue.delete() });
+  const post = db.doc(`posts/bestof-${id}`);
+  if (vis.visibility !== 'private') {
+    const payload = { bestofId: id, studio: true, format: st.format, videoKey: key, title, ...(st.text ? { text: st.text } : {}),
+      ...(b.music ? { music: { title: b.music.title, artist: b.music.artist, license: b.music.license, url: b.music.url } } : {}),
+      duration: Math.round(res.duration), posterKey, count: st.items.length };
+    const old = (await post.get()).data();
+    // Montage modifié : la publication garde ses réactions, sa date et un éventuel masquage par la modération
+    if (old) await post.update({ payload, visibility: vis.visibility, teamIdPrivate: vis.teamIdPrivate, teamIds: b.teamIds ?? [], targets: (b.teamIds ?? []).filter(Boolean).map((x: number) => `t:${x}`),
+      ...(!old.hidden || old.hiddenReason === 'auteur' ? { hidden: b.inFeed === false, hiddenReason: b.inFeed === false ? 'auteur' : null } : {}) });
+    else await post.set({
+      type: 'moment', authorUid: b.authorUid, authorName: b.authorName ?? '', clubId: null, teamIds: b.teamIds ?? [], targets: (b.teamIds ?? []).filter(Boolean).map((x: number) => `t:${x}`),
+      visibility: vis.visibility, teamIdPrivate: vis.teamIdPrivate, hidden: b.inFeed === false, ...(b.inFeed === false ? { hiddenReason: 'auteur', hiddenBy: b.authorUid } : {}), reactions: {},
+      createdAt: FieldValue.serverTimestamp(), payload,
+    });
+    await libraryAdd(db, b.authorUid, libEntry(`bestof-${id}`, { type: 'moment', createdAt: old?.createdAt ?? Date.now(), hidden: b.inFeed === false, hiddenReason: b.inFeed === false ? 'auteur' : null })).catch(() => {});
+  } else await post.delete().catch(() => {}); // devenu privé (nouvelle source privée d'une autre équipe) : plus de publication
+  await notifyUsers([b.authorUid], { title: N.studioReady, body: title, url: `/app/#/bestof/${id}` }, 'videoReady', null).catch(() => 0);
+} catch (e) {
+  console.error(e);
+  // Montage modifié : en cas d'échec, l'ancienne version (toujours en ligne) reste visible
+  const cur = (await ref.get().catch(() => null))?.data();
+  await ref.update(cur?.rev && cur?.r2Key ? { status: 'ready', prevKeys: FieldValue.delete(), error: String((e as Error).message).slice(0, 300) } : { status: 'error', error: String((e as Error).message).slice(0, 300) }).catch(() => {});
+  process.exitCode = 1;
+}

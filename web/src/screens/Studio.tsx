@@ -1,0 +1,427 @@
+// Studio BeHoop : montage libre en story-board. On ajoute des blocs (passage d'un match, Moment, photo, écran de texte),
+// on choisit la transition entre chacun et un bruitage au début de chacun, une musique, puis le montage se fait sur nos serveurs.
+// #/studio : nouveau montage ; #/studio/{id} : montage enregistré (brouillon ou vidéo à mettre à jour).
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useSession } from '../lib/session';
+import * as D from '../lib/db';
+import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
+import { Screen, Sheet, Skeleton, ErrorBox, useAsync } from '../ui/kit';
+import { Ico } from '../ui/icons';
+import { t } from '../lib/i18n';
+import { haptic } from '../lib/util';
+import { compressImage } from '../lib/media';
+import { uploadSmall } from '../lib/upload';
+import { thumbKey } from '../../../shared/library';
+import { MusicTab, type Track } from './Watch';
+import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, timeline, parseTime, fmtTime,
+  type Block, type BClip, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg } from '../../../shared/studio';
+
+interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; duration: number; home: string; away: string; chapters: { title: string; start: number; end: number }[] }
+interface SrcMoment { id: string; matchVideoId: string; title: string; poster: string | null; key: string; net: number }
+interface Sources { videos: SrcVideo[]; moments: SrcMoment[]; photos: { key: string; at: number }[] }
+type Item = Block & { u: string };
+interface Draft extends Omit<StudioData, 'items'> { items: Item[] }
+interface Meta { status: string; r2Key?: string; dirty?: boolean; inFeed?: boolean; progress?: number }
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const dur = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+const secs = (x: number) => `${Number.isInteger(Math.round(x * 10) / 10) ? Math.round(x) : (Math.round(x * 10) / 10).toString().replace('.', ',')} s`;
+const sfxUrl = (id: string) => `${import.meta.env.BASE_URL}sfx/${id}.m4a`;
+const sfxLabel = (id?: string | null) => (id ? t(SFX.find((x) => x.id === id)?.label ?? '') : '');
+const trLabel = (id?: TrId) => t(TRANSITIONS.find((x) => x.id === (id ?? 'cut'))?.label ?? 'Coupe nette');
+const vName = (v?: SrcVideo) => (v ? (v.home && v.away ? `${v.home} – ${v.away}` : v.title || t('Match')) : t('Vidéo supprimée'));
+const strip = (d: Draft): StudioData => ({ ...d, items: d.items.map(({ u: _u, ...b }) => b as Block) });
+const EMPTY: Draft = { title: '', text: '', format: 'v', items: [], music: null, matchSound: true, endCard: true };
+
+/** Lecture d'un bruitage (un seul à la fois) */
+let sfxAudio: HTMLAudioElement | null = null;
+const playSfx = (id: string) => { try { sfxAudio?.pause(); sfxAudio = new Audio(sfxUrl(id)); sfxAudio.play().catch(() => {}); } catch { /* pas de son */ } };
+
+export default function StudioPage({ id }: { id?: string }) {
+  const s = useSession();
+  const src = useAsync(async () => { await ensureMediaCookie().catch(() => {}); return api<Sources>('/studio/sources', {}); }, []);
+  const [sid, setSid] = useState<string | null>(id && /^[a-f0-9]{16}$/.test(id) ? id : null);
+  const [st, setSt] = useState<Draft>(EMPTY);
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [loaded, setLoaded] = useState(!sid);
+  const [missing, setMissing] = useState(false);
+  const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [busy, setBusy] = useState(false);
+  const [inFeed, setInFeed] = useState(true);
+  // Feuilles ouvertes
+  const [add, setAdd] = useState(false);
+  const [pick, setPick] = useState<'clip' | 'moment' | 'photo' | 'text' | null>(null);
+  const [edit, setEdit] = useState<number | null>(null);
+  const [trAt, setTrAt] = useState<number | null>(null);
+  const [musicOpen, setMusicOpen] = useState(false);
+  const [track, setTrack] = useState<{ tr: Track; start: number } | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audio = () => (audioRef.current ??= new Audio());
+  useEffect(() => () => { audioRef.current?.pause(); sfxAudio?.pause(); }, []);
+
+  // Montage enregistré : story-board chargé une fois ; avancement suivi en direct
+  useEffect(() => {
+    if (!sid || loaded) return;
+    D.getDoc(D.doc(D.db, 'bestofs', sid)).then((x) => {
+      const d = x.data() as { kind?: string; studio?: StudioData; inFeed?: boolean } | undefined;
+      if (!x.exists() || d?.kind !== 'studio' || !d.studio) { setMissing(true); return; }
+      setSt({ ...EMPTY, ...d.studio, items: (d.studio.items ?? []).map((b) => ({ ...b, u: uid() }) as Item) });
+      setInFeed(d.inFeed !== false);
+    }).catch(() => setMissing(true)).finally(() => setLoaded(true));
+  }, [sid, loaded]);
+  useEffect(() => (sid ? D.watchDoc<Meta>(`bestofs/${sid}`, (x) => setMeta(x ?? null)) : undefined), [sid]);
+  const locked = meta?.status === 'queued' || meta?.status === 'running';
+
+  // Enregistrement automatique (brouillon) peu après chaque modification
+  const first = useRef(true), pending = useRef<Promise<string | null> | null>(null), timer = useRef<number>();
+  const save = async (d: Draft): Promise<string | null> => {
+    setSaving('saving');
+    try {
+      const r = await api<{ id: string }>('/studio/save', { id: sid, studio: strip(d) });
+      if (!sid) { setSid(r.id); history.replaceState(null, '', `#/studio/${r.id}`); dispatchEvent(new Event('behoop:lib-changed')); }
+      setSaving('saved'); return r.id;
+    } catch (e) { setSaving('error'); s.toast(msg(e)); return null; }
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    if (first.current) { first.current = false; return; }
+    if (locked || (!sid && !st.items.length)) return;
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { pending.current = save(st); }, 900);
+    return () => clearTimeout(timer.current);
+  }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const moments = useMemo(() => new Map((src.data?.moments ?? []).map((m) => [m.id, m])), [src.data]);
+  const videos = useMemo(() => new Map((src.data?.videos ?? []).map((v) => [v.id, v])), [src.data]);
+  const tl = timeline(st.items, (m) => moments.get(m)?.net ?? 4, st.endCard !== false);
+  const tooLong = tl.total > STUDIO_SECONDS + 0.5;
+  const upd = (f: (d: Draft) => Draft) => { if (!locked) setSt(f); };
+  const setItem = (i: number, b: Item) => upd((d) => ({ ...d, items: d.items.map((x, j) => (j === i ? b : x)) }));
+  const addItems = (bs: Block[]) => { haptic(); upd((d) => ({ ...d, items: [...d.items, ...bs.map((b) => ({ tr: 'fade' as TrId, ...b, u: uid() }) as Item)].slice(0, STUDIO_MAX_ITEMS) })); };
+  const move = (i: number, k: -1 | 1) => upd((d) => { const n = [...d.items], j = i + k; if (j < 0 || j >= n.length) return d; [n[i], n[j]] = [n[j], n[i]]; return { ...d, items: n }; });
+  const remove = (i: number) => upd((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }));
+  const dup = (i: number) => upd((d) => ({ ...d, items: [...d.items.slice(0, i + 1), { ...d.items[i], u: uid() }, ...d.items.slice(i + 1)].slice(0, STUDIO_MAX_ITEMS) }));
+
+  const render = async () => {
+    if (busy) return;
+    setBusy(true); clearTimeout(timer.current); audioRef.current?.pause();
+    try {
+      await pending.current;
+      const rid = await save(st); if (!rid) { setBusy(false); return; }
+      await api('/studio/render', { id: rid, inFeed });
+      dispatchEvent(new Event('behoop:lib-changed'));
+      location.hash = `/bestof/${rid}`;
+    } catch (e) { s.toast(msg(e)); setBusy(false); }
+  };
+
+  if (missing) return <Screen title={t('Studio')} back="#/vestiaire" narrow><ErrorBox msg={t('Montage introuvable.')} /></Screen>;
+  if (!loaded) return <Screen title={t('Studio')} back="#/vestiaire" narrow><Skeleton h={300} n={1} /></Screen>;
+  const canRender = st.items.some((x) => x.k !== 'text') && !tooLong && !busy && !locked;
+  return (
+    <Screen title={st.title || t('Nouveau montage')} back="#/vestiaire" narrow
+      right={<span className={`st-saved ${saving}`}>{saving === 'saving' ? t('Enregistrement…') : saving === 'saved' ? t('Enregistré') : saving === 'error' ? t('Non enregistré') : ''}</span>}>
+      {locked && <a className="banner" href={`#/bestof/${sid}`}><Ico n="hourglass" /><div style={{ flex: 1 }}><b>{t('Montage en cours : {n} %', { n: meta?.progress ?? 0 })}</b>
+        <div className="muted" style={{ fontSize: 13 }}>{t('Tu pourras le modifier quand il sera prêt.')}</div></div><Ico n="chevRight" /></a>}
+      {meta?.r2Key && !locked && <a className="st-current" href={`#/bestof/${sid}`}><Ico n="play" />{meta.dirty ? t('Modifications pas encore dans la vidéo : mets-la à jour en bas de page.') : t('Voir la vidéo montée')}<Ico n="chevRight" /></a>}
+      {src.error && <ErrorBox msg={src.error} retry={src.reload} />}
+      <div className="st-form">
+        <label>{t('Titre')}<input className="field" maxLength={80} value={st.title} disabled={locked} placeholder={t('Ex. Ils ont mérité leur place')}
+          onChange={(e) => upd((d) => ({ ...d, title: e.target.value }))} /></label>
+      </div>
+      <div className="seg mt" role="tablist" aria-label={t('Format')}>
+        {([['v', t('Vertical'), t('Réseaux, Shorts')], ['h', t('Horizontal'), t('YouTube, TV')]] as const).map(([k, a, b]) => (
+          <button key={k} role="tab" aria-selected={st.format === k} className={st.format === k ? 'on' : ''} disabled={locked} onClick={() => upd((d) => ({ ...d, format: k }))}>
+            <span className={`st-fmt ${k}`} aria-hidden />{a}<small className="st-fmt-sub">{b}</small></button>))}
+      </div>
+
+      <div className="group-title mt">{t('Story-board')} <span className="muted">· {dur(tl.total)} / {dur(STUDIO_SECONDS)} max</span></div>
+      {!st.items.length ? (
+        <div className="st-empty"><Ico n="film" /><b>{t('Ton montage commence ici')}</b>
+          <p>{t('Ajoute des passages de tes matchs, des Moments, des photos et des écrans de texte. Tu choisis ensuite les transitions et les bruitages.')}</p></div>
+      ) : (
+        <div className={`st-board${locked ? ' locked' : ''}`}>
+          {st.items.map((b, i) => (
+            <Fragment key={b.u}>
+              <BlockRow b={b} i={i} n={st.items.length} start={tl.starts[i]} videos={videos} moments={moments}
+                open={() => setEdit(i)} up={() => move(i, -1)} down={() => move(i, 1)} />
+              {(i < st.items.length - 1 || st.endCard !== false) && (
+                <button className="st-tr" onClick={() => setTrAt(i)} disabled={locked}><span className="st-tr-line" aria-hidden /><span className="st-tr-chip"><Ico n="transition" />{trLabel(b.tr)}</span><span className="st-tr-line" aria-hidden /></button>)}
+            </Fragment>))}
+          {st.endCard !== false && <div className="st-block st-endc"><span className="st-thumb st-thumb-end" aria-hidden><Ico n="sparkles" /></span>
+            <div className="grow"><b>{t('Carte de fin BeHoop')}</b><div className="sub">{secs(2.5)}</div></div></div>}
+        </div>
+      )}
+      {st.items.length < STUDIO_MAX_ITEMS && <button className="btn secondary block mt" disabled={locked} onClick={() => setAdd(true)}><Ico n="plus" />{t('Ajouter')}</button>}
+
+      <div className="group mt">
+        <button className="row" onClick={() => setMusicOpen(true)} disabled={locked}>
+          <Ico n="music" /><div className="grow">{t('Musique')}<div className="sub">{st.music ? [st.music.title, st.music.artist].filter(Boolean).join(' · ') || t('Morceau choisi') : t('Aucune : le son des vidéos est gardé')}</div></div><span className="chev">›</span></button>
+        {st.music && <label className="row"><div className="grow">{t('Garder le son des vidéos')}<div className="sub">{t('Baissé sous la musique')}</div></div>
+          <input type="checkbox" className="switch" checked={st.matchSound !== false} disabled={locked} onChange={(e) => upd((d) => ({ ...d, matchSound: e.target.checked }))} /></label>}
+        <label className="row"><div className="grow">{t('Carte de fin BeHoop')}<div className="sub">{t('Ton titre et le logo, 2,5 s')}</div></div>
+          <input type="checkbox" className="switch" checked={st.endCard !== false} disabled={locked} onChange={(e) => upd((d) => ({ ...d, endCard: e.target.checked }))} /></label>
+        <label className="row"><div className="grow">{t('Publier dans Highlights')}<div className="sub">{t('Sinon, il reste dans Mes créations et par son lien.')}</div></div>
+          <input type="checkbox" className="switch" checked={inFeed} disabled={locked} onChange={(e) => setInFeed(e.target.checked)} /></label>
+      </div>
+      <div className={`bo-sum${tooLong ? ' bad' : ''}`}>
+        <div><Ico n="clock" /> <b>{dur(tl.total)}</b> <span className="muted">/ {dur(STUDIO_SECONDS)} {t('max')}</span></div>
+        <div className="bo-vis team"><Ico n="lock" />{t('Qui le verra : comme la source la plus privée du montage (une équipe Jeunes : seulement les membres du club).')}</div>
+        {tooLong && <div className="bo-warn">{t('Trop long : retire un élément ou raccourcis des passages.')}</div>}
+      </div>
+      <button className="btn volt block mt" disabled={!canRender} onClick={render}><Ico n="film" />
+        {busy ? t('Envoi…') : !st.items.some((x) => x.k !== 'text') ? t('Ajoute au moins un passage, un Moment ou une photo') : meta?.r2Key ? t('Mettre à jour la vidéo') : t('Créer la vidéo')}</button>
+      <p className="muted" style={{ textAlign: "center", fontSize: 13 }}>{t('Le montage se fait sur nos serveurs : tu peux fermer l’appli, on te prévient quand il est prêt.')}</p>
+
+      {add && <Sheet title={t('Ajouter')} onClose={() => setAdd(false)}>
+        <div className="group">
+          {([['clip', 'video', t('Passage d’un match'), t('Choisis le début et la fin dans une vidéo de match')], ['moment', 'bolt', t('Moment'), t('Un de tes Moments, tel quel')],
+            ['photo', 'image', t('Photo'), t('De ta galerie BeHoop ou de ton appareil')], ['text', 'text', t('Écran de texte'), t('Un titre animé, sur fond de couleur')]] as const).map(([k, ic, a, b]) => (
+            <button key={k} className="row" onClick={() => { setAdd(false); setPick(k); }}><Ico n={ic} /><div className="grow">{a}<div className="sub">{b}</div></div><span className="chev">›</span></button>))}
+        </div>
+      </Sheet>}
+      {pick === 'clip' && <ClipSheet videos={src.data?.videos ?? []} loading={src.loading} format={st.format} onClose={() => setPick(null)} onSave={(b) => { addItems([b]); setPick(null); }} />}
+      {pick === 'moment' && <MomentPicker list={src.data?.moments ?? []} loading={src.loading} onClose={() => setPick(null)} onPick={(ids) => { addItems(ids.map((x) => ({ k: 'moment', id: x }))); setPick(null); }} />}
+      {pick === 'photo' && <PhotoPicker list={src.data?.photos ?? []} onClose={() => setPick(null)} onPick={(keys) => { addItems(keys.map((key) => ({ k: 'photo', key, d: 3 }))); setPick(null); }} />}
+      {pick === 'text' && <TextSheet onClose={() => setPick(null)} onSave={(b) => { addItems([b]); setPick(null); }} />}
+      {edit != null && st.items[edit] && <EditSheet b={st.items[edit]} format={st.format} videos={src.data?.videos ?? []} moments={moments}
+        onClose={() => setEdit(null)} onSave={(b) => { setItem(edit, { ...b, u: st.items[edit].u } as Item); setEdit(null); }}
+        onDelete={() => { remove(edit); setEdit(null); }} onDup={() => { dup(edit); setEdit(null); }} />}
+      {trAt != null && st.items[trAt] && <TransitionSheet cur={st.items[trAt].tr ?? 'cut'} onClose={() => setTrAt(null)}
+        onPick={(tr, all) => { upd((d) => ({ ...d, items: d.items.map((x, j) => (all || j === trAt ? { ...x, tr } : x)) })); setTrAt(null); }} />}
+      {musicOpen && <Sheet title={t('Musique')} onClose={() => { audioRef.current?.pause(); setMusicOpen(false); }}>
+        {st.music && !track && <div className="group"><div className="row"><Ico n="music" /><div className="grow">{[st.music.title, st.music.artist].filter(Boolean).join(' · ') || t('Morceau choisi')}</div>
+          <button className="btn ghost small" onClick={() => upd((d) => ({ ...d, music: null }))}>{t('Retirer')}</button></div></div>}
+        <MusicTab music={track} total={tl.total} audio={audio} stopPreview={() => {}}
+          setMusic={(m) => { setTrack(m); upd((d) => ({ ...d, music: m ? { id: m.tr.id, start: m.start, title: m.tr.title, artist: m.tr.artist } : null })); }} />
+      </Sheet>}
+    </Screen>
+  );
+}
+const msg = (e: unknown) => ((e as Error)?.message && !/^\d/.test((e as Error).message) ? (e as Error).message : t('Action impossible. Réessaie.'));
+
+/** Une ligne du story-board */
+function BlockRow({ b, i, n, start, videos, moments, open, up, down }: { b: Item; i: number; n: number; start: number; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; open: () => void; up: () => void; down: () => void }) {
+  const v = b.k === 'clip' ? videos.get(b.v) : undefined, m = b.k === 'moment' ? moments.get(b.id) : undefined;
+  const pic = b.k === 'clip' ? v?.poster : b.k === 'moment' ? m?.poster : b.k === 'photo' ? thumbKey(b.key) : null;
+  const [title, sub] = b.k === 'clip' ? [vName(v), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}`]
+    : b.k === 'moment' ? [m?.title ?? t('Moment introuvable'), `${t('Moment')} · ${secs(m?.net ?? 0)}`]
+    : b.k === 'photo' ? [t('Photo'), secs(b.d)] : [b.t.replace(/\n/g, ' '), `${t('Texte')} · ${secs(b.d)}`];
+  const bad = (b.k === 'clip' && !v) || (b.k === 'moment' && !m);
+  return (
+    <div className={`st-block${bad ? ' bad' : ''}`}>
+      <button className="st-open" onClick={open}>
+        {b.k === 'text' ? <span className={`st-thumb st-tt ${b.bg}`} aria-hidden><Ico n="text" /></span>
+          : <span className="st-thumb" style={pic ? { backgroundImage: `url(${mediaUrl(pic)})` } : undefined} aria-hidden>{!pic && <Ico n={b.k === 'photo' ? 'image' : 'video'} />}</span>}
+        <span className="grow" style={{ minWidth: 0 }}>
+          <b className="ellipsis" style={{ display: 'block' }}>{title}</b>
+          <span className="sub">{`${dur(start)} · ${sub}`}{b.sfx ? <> · <Ico n="volume" size={13} /> {sfxLabel(b.sfx)}</> : null}</span>
+        </span>
+      </button>
+      <button className="icon-btn" aria-label={t('Monter')} disabled={i === 0} onClick={up}><Ico n="up" /></button>
+      <button className="icon-btn" aria-label={t('Descendre')} disabled={i === n - 1} onClick={down}><Ico n="down" /></button>
+    </div>
+  );
+}
+
+/** Choix d'un bruitage (écoute en le touchant) */
+function SfxPick({ v, set }: { v?: SfxId | null; set: (x: SfxId | null) => void }) {
+  return <>
+    <div className="group-title mt">{t('Bruitage au début')}</div>
+    <div className="chips st-sfx">
+      <button className={`chip${!v ? ' on' : ''}`} onClick={() => set(null)}>{t('Aucun')}</button>
+      {SFX.map((x) => <button key={x.id} className={`chip${v === x.id ? ' on' : ''}`} onClick={() => { set(x.id); playSfx(x.id); }}><Ico n="volume" />{t(x.label)}</button>)}
+    </div>
+  </>;
+}
+function Dur({ v, set }: { v: number; set: (x: number) => void }) {
+  return <>
+    <div className="group-title mt">{t('Durée')}</div>
+    <div className="seg">{[2, 3, 4, 5, 6, 8].filter((x) => x >= CARD_MIN && x <= CARD_MAX).map((x) => <button key={x} className={v === x ? 'on' : ''} onClick={() => set(x)}>{x} s</button>)}</div>
+  </>;
+}
+
+/** Modifier un bloc du story-board */
+function EditSheet({ b, format, videos, moments, onClose, onSave, onDelete, onDup }: { b: Item; format: 'v' | 'h'; videos: SrcVideo[]; moments: Map<string, SrcMoment>;
+  onClose: () => void; onSave: (b: Block) => void; onDelete: () => void; onDup: () => void }) {
+  const foot = <div className="hstack mt" style={{ gap: 8, justifyContent: 'center' }}>
+    <button className="btn ghost small" onClick={onDup}><Ico n="copy" />{t('Dupliquer')}</button>
+    <button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={onDelete}><Ico n="trash" />{t('Supprimer')}</button></div>;
+  if (b.k === 'clip') return <ClipSheet init={b} videos={videos} loading={false} format={format} onClose={onClose} onSave={onSave} foot={foot} />;
+  if (b.k === 'text') return <TextSheet init={b} onClose={onClose} onSave={onSave} foot={foot} />;
+  return <SimpleSheet b={b} moments={moments} onClose={onClose} onSave={onSave} foot={foot} />;
+}
+function SimpleSheet({ b, moments, onClose, onSave, foot }: { b: Item; moments: Map<string, SrcMoment>; onClose: () => void; onSave: (b: Block) => void; foot: React.ReactNode }) {
+  const [x, setX] = useState<Block>(b);
+  const m = b.k === 'moment' ? moments.get(b.id) : undefined;
+  return (
+    <Sheet title={b.k === 'photo' ? t('Photo') : t('Moment')} onClose={onClose}>
+      <div className="st-preview">{b.k === 'photo' ? <img src={mediaUrl(b.key)} alt="" />
+        : m ? <video src={mediaUrl(m.key)} poster={m.poster ? mediaUrl(m.poster) : undefined} controls playsInline crossOrigin="use-credentials" /> : <p className="muted">{t('Moment introuvable')}</p>}</div>
+      {x.k === 'photo' && <Dur v={x.d} set={(d) => setX({ ...x, d })} />}
+      <SfxPick v={x.sfx} set={(sfx) => setX({ ...x, sfx })} />
+      <button className="btn block mt" onClick={() => onSave(x)}>{t('Valider')}</button>
+      {foot}
+    </Sheet>
+  );
+}
+
+/** Passage d'un match : choix de la vidéo, puis du début et de la fin (boutons ou temps tapés : 39'19) */
+function ClipSheet({ init, videos, loading, format, onClose, onSave, foot }: { init?: BClip; videos: SrcVideo[]; loading: boolean; format: 'v' | 'h'; onClose: () => void; onSave: (b: BClip) => void; foot?: React.ReactNode }) {
+  const [vid, setVid] = useState<string | null>(init?.v ?? null);
+  const v = videos.find((x) => x.id === vid);
+  if (!vid || !v) return (
+    <Sheet title={t('Choisis le match')} onClose={onClose}>
+      {loading ? <Skeleton h={60} n={4} /> : !videos.length ? <p className="muted">{t('Aucune vidéo de match disponible : publie un Alley-oop, ou demande à l’auteur d’une vidéo de ton équipe d’ouvrir la création de Moments.')}</p>
+        : <div className="group">{videos.map((x) => (
+          <button key={x.id} className="row" onClick={() => setVid(x.id)}>
+            <span className="st-thumb" style={x.poster ? { backgroundImage: `url(${mediaUrl(x.poster)})` } : undefined} aria-hidden />
+            <div className="grow" style={{ minWidth: 0 }}><span className="ellipsis" style={{ display: 'block' }}>{vName(x)}</span><div className="sub">{x.date ? new Date(`${x.date}T12:00:00`).toLocaleDateString() : ''} · {dur(x.duration)}</div></div>
+            <span className="chev">›</span></button>))}</div>}
+    </Sheet>
+  );
+  return <Trimmer v={v} init={init} format={format} onBack={init ? undefined : () => setVid(null)} onClose={onClose} onSave={onSave} foot={foot} />;
+}
+function Trimmer({ v, init, format, onBack, onClose, onSave, foot }: { v: SrcVideo; init?: BClip; format: 'v' | 'h'; onBack?: () => void; onClose: () => void; onSave: (b: BClip) => void; foot?: React.ReactNode }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const q1 = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0;
+  const [s, setS] = useState(init?.s ?? q1), [e, setE] = useState(init?.e ?? Math.min(v.duration || q1 + 5, q1 + 5));
+  const [ts, setTs] = useState(fmtTime(init?.s ?? q1)), [te, setTe] = useState(fmtTime(init?.e ?? Math.min(v.duration || q1 + 5, q1 + 5)));
+  const [cur, setCur] = useState(init?.s ?? q1), [playing, setPlaying] = useState(false), stopAt = useRef<number | null>(null);
+  const [fit, setFit] = useState<'fit' | 'full'>(init?.fit ?? 'fit'), [pos, setPos] = useState(init?.pos ?? 0.5), [snd, setSnd] = useState(init?.snd !== false);
+  const [sfx, setSfx] = useState<SfxId | null>(init?.sfx ?? null);
+  useEffect(() => {
+    const el = ref.current!; let h: { destroy(): void } | null = null, gone = false; const src = mediaUrl(v.master);
+    const go = () => { el.currentTime = init?.s ?? q1; };
+    if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; el.addEventListener('loadedmetadata', go, { once: true }); }
+    else import('hls.js').then(({ default: Hls }) => { if (gone || !Hls.isSupported()) return;
+      const x = new Hls({ xhrSetup: (r) => { r.withCredentials = true; }, startPosition: init?.s ?? q1, capLevelToPlayerSize: true }); x.loadSource(src); x.attachMedia(el); h = x; });
+    return () => { gone = true; h?.destroy(); };
+  }, [v.master]); // eslint-disable-line react-hooks/exhaustive-deps
+  const seek = (x: number) => { const el = ref.current!; el.currentTime = Math.max(0, Math.min(v.duration || 1e6, x)); setCur(el.currentTime); };
+  const setStart = (x: number) => { const a = Math.max(0, x); setS(a); setTs(fmtTime(a)); if (e <= a + CLIP_MIN || e - a > CLIP_MAX) { const b = Math.min(a + 5, v.duration || a + 5); setE(b); setTe(fmtTime(b)); } };
+  const setEnd = (x: number) => { setE(x); setTe(fmtTime(x)); };
+  const len = e - s, ok = len >= CLIP_MIN - 0.01 && len <= CLIP_MAX + 0.01 && (!v.duration || e <= v.duration + 0.5);
+  const replay = () => { const el = ref.current!; el.currentTime = s; stopAt.current = e; el.play().catch(() => {}); };
+  const full = format === 'v' && fit === 'full';
+  return (
+    <Sheet title={t('Passage d’un match')} onClose={onClose}>
+      <div className="hstack" style={{ gap: 8, marginBottom: 8, alignItems: 'center' }}>
+        <b className="ellipsis" style={{ flex: 1, minWidth: 0 }}>{vName(v)}</b>
+        {onBack && <button className="btn ghost small" onClick={onBack}><Ico n="chevLeft" />{t('Autre match')}</button>}</div>
+      <div className="st-vid">
+        <video ref={ref} playsInline crossOrigin="use-credentials" poster={v.poster ? mediaUrl(v.poster) : undefined} onClick={() => (ref.current!.paused ? ref.current!.play() : ref.current!.pause())}
+          onTimeUpdate={(x) => { const tt = x.currentTarget.currentTime; setCur(tt); if (stopAt.current != null && tt >= stopAt.current) { x.currentTarget.pause(); stopAt.current = null; } }}
+          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+        {full && <span className="st-crop" style={{ left: `${pos * (100 - 31.64)}%` }} aria-hidden />}
+      </div>
+      {v.chapters.length > 1 && <div className="chips st-chaps">{v.chapters.map((c, i) => <button key={i} className="chip" onClick={() => seek(c.start)}>{c.title}</button>)}</div>}
+      <div className="st-ctrl">
+        <button className="btn ghost small" onClick={() => seek(cur - 5)}>−5 s</button>
+        <button className="btn ghost small" onClick={() => seek(cur - 1)}>−1 s</button>
+        <button className="btn small" onClick={() => (playing ? ref.current!.pause() : ref.current!.play().catch(() => {}))} aria-label={playing ? t('Pause') : t('Lecture')}><Ico n={playing ? 'pause' : 'play'} /></button>
+        <button className="btn ghost small" onClick={() => seek(cur + 1)}>+1 s</button>
+        <button className="btn ghost small" onClick={() => seek(cur + 5)}>+5 s</button>
+        <b className="st-now">{fmtTime(Math.round(cur * 10) / 10)}</b>
+      </div>
+      <div className="st-io">
+        <label>{t('Début')}<input className="field" value={ts} inputMode="text" onChange={(x) => setTs(x.target.value)} onBlur={() => { const x = parseTime(ts); if (x != null) { setStart(x); seek(x); } else setTs(fmtTime(s)); }} />
+          <button className="btn secondary small" onClick={() => setStart(Math.round(cur * 10) / 10)}>{t('Début ici')}</button></label>
+        <label>{t('Fin')}<input className="field" value={te} inputMode="text" onChange={(x) => setTe(x.target.value)} onBlur={() => { const x = parseTime(te); if (x != null) setEnd(x); else setTe(fmtTime(e)); }} />
+          <button className="btn secondary small" onClick={() => setEnd(Math.round(cur * 10) / 10)}>{t('Fin ici')}</button></label>
+      </div>
+      <p className={`muted st-len${ok ? '' : ' bad'}`}>{ok ? t('Passage de {n}', { n: secs(len) }) : t('Un passage dure de {a} à {b} secondes.', { a: CLIP_MIN, b: CLIP_MAX })}
+        {ok && <button className="btn ghost small" onClick={replay}><Ico n="play" />{t('Revoir le passage')}</button>}</p>
+      {format === 'v' && <>
+        <div className="group-title mt">{t('Cadrage (vidéo verticale)')}</div>
+        <div className="seg"><button className={fit === 'fit' ? 'on' : ''} onClick={() => setFit('fit')}>{t('Image entière')}</button><button className={fit === 'full' ? 'on' : ''} onClick={() => setFit('full')}>{t('Plein écran')}</button></div>
+        {full && <input type="range" className="st-range" min={0} max={1} step={0.01} value={pos} onChange={(x) => setPos(Number(x.target.value))} aria-label={t('Position du cadre')} />}
+      </>}
+      <label className="row st-switch"><div className="grow">{t('Son du match')}</div><input type="checkbox" className="switch" checked={snd} onChange={(x) => setSnd(x.target.checked)} /></label>
+      <SfxPick v={sfx} set={setSfx} />
+      <button className="btn block mt" disabled={!ok} onClick={() => onSave({ k: 'clip', v: v.id, s: Math.round(s * 10) / 10, e: Math.round(e * 10) / 10, fit, pos, snd, sfx, tr: init?.tr ?? 'fade' })}>{init ? t('Valider') : t('Ajouter ce passage')}</button>
+      {foot}
+    </Sheet>
+  );
+}
+
+const STYLE_LABEL: Record<TextStyle, string> = Object.fromEntries(TEXT_STYLES.map((x) => [x.id, x.label])) as Record<TextStyle, string>;
+function TextSheet({ init, onClose, onSave, foot }: { init?: BText; onClose: () => void; onSave: (b: BText) => void; foot?: React.ReactNode }) {
+  const [x, setX] = useState<BText>(init ?? { k: 'text', t: '', st: 'impact', bg: 'black', d: 3, tr: 'fade' });
+  return (
+    <Sheet title={t('Écran de texte')} onClose={onClose}>
+      <div className={`st-tprev ${x.st} ${x.bg}`}><span>{x.t || t('Ton texte')}</span></div>
+      <textarea className="field mt" rows={3} maxLength={120} value={x.t} placeholder={t('Ex. UNE SAISON. UN GROUPE. UN RÊVE.')} onChange={(e) => setX({ ...x, t: e.target.value })} />
+      <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>{t('Passe à la ligne où tu veux couper le texte.')}</p>
+      <div className="group-title mt">{t('Style')}</div>
+      <div className="seg">{TEXT_STYLES.map((y) => <button key={y.id} className={x.st === y.id ? 'on' : ''} onClick={() => setX({ ...x, st: y.id })}>{t(STYLE_LABEL[y.id])}</button>)}</div>
+      <div className="group-title mt">{t('Fond')}</div>
+      <div className="st-bgs">{TEXT_BGS.map((y) => <button key={y.id} className={`st-bg ${y.id}${x.bg === y.id ? ' on' : ''}`} onClick={() => setX({ ...x, bg: y.id as TextBg })} aria-label={t(y.label)} aria-pressed={x.bg === y.id} />)}</div>
+      <Dur v={x.d} set={(d) => setX({ ...x, d })} />
+      <SfxPick v={x.sfx} set={(sfx) => setX({ ...x, sfx })} />
+      <button className="btn block mt" disabled={!x.t.trim()} onClick={() => onSave({ ...x, t: x.t.trim() })}>{init ? t('Valider') : t('Ajouter cet écran')}</button>
+      {foot}
+    </Sheet>
+  );
+}
+
+function MomentPicker({ list, loading, onClose, onPick }: { list: SrcMoment[]; loading: boolean; onClose: () => void; onPick: (ids: string[]) => void }) {
+  const [sel, setSel] = useState<string[]>([]);
+  return (
+    <Sheet title={t('Tes Moments')} onClose={onClose}>
+      {loading ? <Skeleton h={120} n={2} /> : !list.length ? <p className="muted">{t('Pas encore de Moment : crée-en depuis une vidéo de match.')}</p> : <>
+        <div className="bo-grid">{list.map((m) => { const n = sel.indexOf(m.id); return (
+          <button key={m.id} type="button" className={`bo-pick${n >= 0 ? ' on' : ''}`} aria-pressed={n >= 0} onClick={() => setSel((l) => (l.includes(m.id) ? l.filter((y) => y !== m.id) : [...l, m.id]))}>
+            <span className="bo-pic" style={m.poster ? { backgroundImage: `url(${mediaUrl(m.poster)})` } : undefined}><span className="bo-num" aria-hidden>{n >= 0 ? n + 1 : ''}</span><span className="bo-dur">{dur(m.net)}</span></span>
+            <span className="ellipsis bo-ti">{m.title}</span></button>); })}</div>
+        <button className="btn block mt" disabled={!sel.length} onClick={() => onPick(sel)}>{sel.length > 1 ? t('Ajouter ces {n} Moments', { n: sel.length }) : t('Ajouter')}</button>
+      </>}
+    </Sheet>
+  );
+}
+
+function PhotoPicker({ list, onClose, onPick }: { list: { key: string }[]; onClose: () => void; onPick: (keys: string[]) => void }) {
+  const s = useSession();
+  const [sel, setSel] = useState<string[]>([]), [up, setUp] = useState<string | null>(null);
+  const fromDevice = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const keys: string[] = [];
+    try {
+      for (const [i, f] of [...files].slice(0, 10).entries()) {
+        setUp(t('Envoi de la photo {i}/{n}…', { i: i + 1, n: Math.min(files.length, 10) }));
+        keys.push(await uploadSmall('studio', await compressImage(f, 2048), {}));
+      }
+      onPick(keys);
+    } catch { s.toast(t('Envoi impossible. Réessaie.')); if (keys.length) onPick(keys); }
+    finally { setUp(null); }
+  };
+  return (
+    <Sheet title={t('Photo')} onClose={onClose}>
+      <label className={`btn secondary block${up ? ' disabled' : ''}`}><Ico n="folder" />{up ?? t('Depuis l’appareil')}
+        <input type="file" accept="image/*" multiple hidden disabled={!!up} onChange={(e) => { fromDevice(e.target.files); e.target.value = ''; }} /></label>
+      <p className="muted" style={{ fontSize: 13 }}>{t('Une affiche, un logo, une photo d’équipe… Elle reste privée : elle ne sert qu’à ce montage.')}</p>
+      <div className="group-title mt">{t('Ta galerie BeHoop')}</div>
+      {!list.length ? <p className="muted">{t('Les photos de tes Passes apparaîtront ici.')}</p> : <>
+        <div className="grid3 st-photos">{list.map((p) => { const on = sel.includes(p.key); return (
+          <button key={p.key} type="button" className={`thumb${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setSel((l) => (on ? l.filter((y) => y !== p.key) : [...l, p.key]))}>
+            <img src={mediaUrl(thumbKey(p.key))} alt="" loading="lazy" onError={(e) => { const i = e.currentTarget; if (!i.dataset.f) { i.dataset.f = '1'; i.src = mediaUrl(p.key); } }} />
+            {on && <span className="st-check" aria-hidden><Ico n="check" /></span>}</button>); })}</div>
+        <button className="btn block mt" disabled={!sel.length} onClick={() => onPick(sel)}>{sel.length > 1 ? t('Ajouter ces {n} photos', { n: sel.length }) : t('Ajouter')}</button>
+      </>}
+    </Sheet>
+  );
+}
+
+/** Bibliothèque de transitions : chaque vignette montre l'effet (deux images A → B qui se répètent) */
+function TransitionSheet({ cur, onClose, onPick }: { cur: TrId; onClose: () => void; onPick: (tr: TrId, all: boolean) => void }) {
+  const [sel, setSel] = useState<TrId>(cur);
+  return (
+    <Sheet title={t('Transition')} onClose={onClose}>
+      <div className="st-trs">{TRANSITIONS.map((x) => (
+        <button key={x.id} className={`st-trt${sel === x.id ? ' on' : ''}`} aria-pressed={sel === x.id} onClick={() => setSel(x.id)}>
+          <span className={`st-anim tr-${x.id}`} aria-hidden><i className="a">A</i><i className="b">B</i>{x.id === 'wave' && <i className="w" />}{/^fade(black|white)$/.test(x.id) && <i className="k" />}</span>
+          <span className="st-trn">{t(x.label)}</span></button>))}</div>
+      <button className="btn block mt" onClick={() => onPick(sel, false)}>{t('Choisir')}</button>
+      <button className="btn ghost block" onClick={() => onPick(sel, true)}>{t('Utiliser partout')}</button>
+    </Sheet>
+  );
+}

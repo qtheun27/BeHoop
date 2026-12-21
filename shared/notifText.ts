@@ -15,6 +15,7 @@ export const N = {
   newVideo: (h: string, a: string) => ({ fr: `Nouvelle vidéo : ${h} – ${a}`, nl: `Nieuwe video: ${h} – ${a}`, en: `New video: ${h} – ${a}` }),
   momentReady: { fr: 'Ton Moment est prêt ⚡', nl: 'Je Moment is klaar ⚡', en: 'Your Moment is ready ⚡' },
   bestofReady: { fr: 'Ton best-of est prêt ⚡', nl: 'Je best-of is klaar ⚡', en: 'Your best-of is ready ⚡' },
+  studioReady: { fr: 'Ton montage est prêt ⚡', nl: 'Je montage is klaar ⚡', en: 'Your edit is ready ⚡' },
   result: (h: string, hs: number | string, as: number | string, a: string) => ({
     fr: `Résultat final : ${h} ${hs} – ${as} ${a}`, nl: `Eindresultaat: ${h} ${hs} – ${as} ${a}`, en: `Final result: ${h} ${hs} – ${as} ${a}` }),
   removedTitle: { fr: 'Contenu retiré', nl: 'Inhoud verwijderd', en: 'Content removed' },
