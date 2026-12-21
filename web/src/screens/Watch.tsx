@@ -322,17 +322,20 @@ interface BehoopYoutube { channel: 'behoop'; status: 'pending' | 'queued' | 'pre
   title?: string; progress?: number; at?: number; url?: string; videoId?: string; playlistUrl?: string; playlistTitle?: string; error?: string }
 
 /** Chaîne YouTube BeHoop : l'auteur propose, un responsable de l'équipe valide, BeHoop publie et range dans la playlist de l'équipe et de la saison */
-function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth: boolean; moment?: Moment }) {
+export function BehoopYt({ id, mv, youth, moment, bestof }: { id: string; mv: Pick<MatchVideo, 'title' | 'authorUid'>; youth: boolean; moment?: Moment;
+  /** Montage ou best-of : publié tel quel ; sans équipe (montage public), pas de playlist d'équipe */
+  bestof?: { text?: string; vertical: boolean; team: boolean } }) {
   const s = useSession();
   const [y, setY] = useState<BehoopYoutube | null>(null);
   const [auto, setAuto] = useState(false); // case « Publier aussi sur la chaîne YouTube BeHoop » cochée : envoi d'office dès que c'est prêt
-  useEffect(() => D.watchDoc<{ youtube?: BehoopYoutube | null; ytAuto?: boolean }>(moment ? `moments/${moment.id}` : `matchVideos/${id}`, (x) => { setY(x?.youtube?.channel === 'behoop' ? x.youtube : null); setAuto(x?.ytAuto === true); }), [id, moment?.id]);
+  useEffect(() => D.watchDoc<{ youtube?: BehoopYoutube | null; ytAuto?: boolean }>(bestof ? `bestofs/${id}` : moment ? `moments/${moment.id}` : `matchVideos/${id}`, (x) => { setY(x?.youtube?.channel === 'behoop' ? x.youtube : null); setAuto(x?.ytAuto === true); }), [id, moment?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(moment ? moment.title || `${mv.title} — Moment` : mv.title);
-  const [text, setText] = useState(moment?.text ?? '');
+  const [text, setText] = useState(moment?.text ?? bestof?.text ?? '');
   const [parents, setParents] = useState(false);
   const [busy, setBusy] = useState(false);
-  const target = moment ? { matchVideoId: id, momentId: moment.id } : { matchVideoId: id };
+  const target = bestof ? { bestofId: id } : moment ? { matchVideoId: id, momentId: moment.id } : { matchVideoId: id };
+  const short = !!moment || !!bestof?.vertical;
   const mine = !!s.user && (mv.authorUid === s.user.uid || moment?.authorUid === s.user.uid);
   const reviewer = !!y && (s.isAdmin || (!!y.teamId && s.responsibleTeams.includes(y.teamId)));
   const running = !!y && ['queued', 'preparing', 'uploading'].includes(y.status) && Date.now() - Number(y.at ?? 0) < 3 * 3600e3;
@@ -343,11 +346,11 @@ function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth
   // Lien YouTube d'une vidéo Jeunes : non répertoriée, toute personne qui a le lien peut la regarder
   const share = (name: string, url: string) => { if (youth && !confirm(t('Toute personne qui reçoit ce lien peut regarder la vidéo. Partager ?'))) return; shareLink(name, url, s.toast); };
   const parentsBox = youth && <label className="check"><input type="checkbox" checked={parents} onChange={(e) => setParents(e.target.checked)} />{t('J’ai l’accord des parents des joueurs filmés pour publier cette vidéo sur YouTube.')}</label>;
-  const label = moment ? t('YouTube BeHoop (Short)') : t('YouTube BeHoop');
+  const label = short ? t('YouTube BeHoop (Short)') : t('YouTube BeHoop');
   if (y?.status === 'done' && y.url) return (
     <div className="group mt" style={{ textAlign: 'left' }}>
       <div className="row"><Ico n="video" /><div className="grow"><b>{t('Sur la chaîne YouTube BeHoop')}</b>{y.playlistTitle && <div className="sub ellipsis">{y.playlistTitle}</div>}</div></div>
-      <a className="row" href={y.url} target="_blank" rel="noopener noreferrer"><div className="grow">{moment ? t('Voir le Short') : t('Ouvrir sur YouTube')}</div><Ico n="external" /></a>
+      <a className="row" href={y.url} target="_blank" rel="noopener noreferrer"><div className="grow">{short ? t('Voir le Short') : t('Ouvrir sur YouTube')}</div><Ico n="external" /></a>
       <button className="row" onClick={() => share(y.title || mv.title, y.url!)}><div className="grow">{t('Partager le lien YouTube')}</div><Ico n="external" /></button>
       {y.playlistUrl && <button className="row" onClick={() => share(y.playlistTitle || t('Playlist'), y.playlistUrl!)}><div className="grow">{t('Partager la playlist de la saison')}</div><Ico n="external" /></button>}
     </div>
@@ -382,12 +385,12 @@ function BehoopYt({ id, mv, youth, moment }: { id: string; mv: MatchVideo; youth
     <button className="btn secondary mt" onClick={() => setOpen(true)}><Ico n="video" />{t('Proposer sur {c}', { c: label })}</button>
     {open && <Sheet title={label} onClose={() => setOpen(false)}>
       <div className="form">
-        <p className="hint" style={{ margin: 0 }}>{t('La vidéo est publiée sur la chaîne YouTube BeHoop, dans la playlist de l’équipe et de la saison.')}</p>
+        <p className="hint" style={{ margin: 0 }}>{bestof && !bestof.team ? t('La vidéo est publiée sur la chaîne YouTube BeHoop.') : t('La vidéo est publiée sur la chaîne YouTube BeHoop, dans la playlist de l’équipe et de la saison.')}</p>
         {youth && <p className="hint" style={{ margin: 0 }}><Ico n="lock" style={{ marginRight: 4 }} />{t('Équipe Jeunes : la vidéo sera non répertoriée (visible seulement avec le lien). Elle part après confirmation de l’accord des parents par un responsable de l’équipe.')}</p>}
         <label className="label">{t('Titre')}</label><input className="field" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} />
         <label className="label">{t('Description')}</label><textarea className="field" rows={3} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} />
         {parentsBox}
-        <button className="btn" disabled={busy || !title.trim() || (youth && !parents)} onClick={() => call('/youtube/propose', { title, description: `${text ? `${text}\n\n` : ''}${mv.title}`, parentsOk: parents }, (r) => {
+        <button className="btn" disabled={busy || !title.trim() || (youth && !parents)} onClick={() => call('/youtube/propose', { title, description: bestof ? text : `${text ? `${text}\n\n` : ''}${mv.title}`, parentsOk: parents }, (r) => {
           s.toast(r.published ? t('Publication lancée.') : t('Proposé : un responsable de l’équipe va valider.')); setOpen(false); })}><Ico n="video" />{t('Proposer')}</button>
       </div>
     </Sheet>}

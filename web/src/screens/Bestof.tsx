@@ -11,10 +11,11 @@ import { t, tn } from '../lib/i18n';
 import { haptic } from '../lib/util';
 import { teamIndex, teamLabel } from '../lib/data';
 import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility, type BestofVis } from '../../../shared/bestof';
-import { MusicTab, SaveToPhotos, type Track } from './Watch';
+import { MusicTab, SaveToPhotos, BehoopYt, type Track } from './Watch';
+import { ytStatus } from '../ui/YtBehoop';
 
 interface Source { id: string; matchVideoId: string; title: string; posterKey: string | null; net: number; visibility: 'public' | 'team'; teamIdPrivate: number | null; at: number }
-export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'draft' | 'queued' | 'running' | 'ready' | 'error'; kind?: 'studio'; studio?: { items: unknown[] }; dirty?: boolean; progress?: number; step?: string;
+export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'draft' | 'queued' | 'running' | 'ready' | 'error'; kind?: 'studio'; studio?: { items: unknown[]; format?: 'v' | 'h' }; dirty?: boolean; progress?: number; step?: string;
   r2Key?: string; posterKey?: string; duration?: number; momentIds: string[]; items?: { momentId: string; matchVideoId: string; title: string }[];
   visibility: BestofVis['visibility']; teamIdPrivate: number | null; inFeed?: boolean; music?: { title: string; artist: string; license: string; url: string } | null; createdAt?: { toMillis(): number } }
 
@@ -137,6 +138,7 @@ function Viewer({ id }: { id: string }) {
   const team = useTeamName(b?.visibility === 'team' ? b.teamIdPrivate : null);
   const [ed, setEd] = useState(false);
   const [feed, setFeed] = useState<boolean | null>(null);
+  const ytOn = useAsync(() => ytStatus().then((x) => !!x.behoop).catch(() => false), []);
   if (b === undefined) return <Screen title={t('Best-of')} back="#/vestiaire"><Skeleton h={400} n={1} /></Screen>;
   if (b === null) return <Screen title={t('Best-of')} back="#/vestiaire"><Empty ill="bolt" title={t('Best-of introuvable')} text={t('Il a peut-être été supprimé, ou tu n’y as pas accès.')} /></Screen>;
   const mine = b.authorUid === s.user?.uid || s.isAdmin;
@@ -170,6 +172,9 @@ function Viewer({ id }: { id: string }) {
           {b.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : b.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: team.data || '' }) : (studio ? (b.status === 'draft' && !b.r2Key ? t('Brouillon : visible par toi seul.') : t('Visible par toi seul : ce montage mélange des sources de plusieurs équipes privées.')) : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.'))}</p>
       </div>
       {mine && b.status === 'ready' && b.r2Key && <div className="mt" style={{ maxWidth: 360, margin: '12px auto 0' }}><SaveToPhotos simple url={mediaUrl(b.r2Key)} name={`${(b.title || label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'montage'}.mp4`} /></div>}
+      {/* YouTube BeHoop : l'auteur propose (un responsable valide pour une équipe Jeunes) ; jamais un montage « visible par toi seul » */}
+      {b.status === 'ready' && b.r2Key && ytOn.data && b.visibility !== 'private' && <div style={{ maxWidth: 420, margin: '0 auto' }}>
+        <BehoopYt id={id} mv={{ title: b.title || label, authorUid: b.authorUid }} youth={b.visibility === 'team'} bestof={{ text: b.text, vertical: b.studio?.format !== 'h', team: b.visibility === 'team' }} /></div>}
       {mine && studio && b.r2Key && <a className="btn volt block mt" href={`#/studio/${id}`}><Ico n="film" />{b.dirty ? t('Reprendre le montage (modifications pas encore dans la vidéo)') : t('Modifier le montage')}</a>}
       {mine && <div className="hstack mt" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn secondary" onClick={async () => {

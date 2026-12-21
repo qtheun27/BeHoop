@@ -73,7 +73,7 @@ export const deviceKeys = (items: Block[] | undefined, uid: string) =>
 export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string }
 /** Carte de fin personnalisée : texte (sinon le titre), style et fond comme un écran de texte */
 export interface StudioEnd { t: string; st: TextStyle; bg: TextBg }
-export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite), sinon celles de BeHoop */ wave?: [string, string] | null }
+export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite) ; null = celles de BeHoop (choisi) ; absent = d'office celles du club du montage dans le Studio */ wave?: [string, string] | null }
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -141,7 +141,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}) } : null;
   return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
     matchSound: x.matchSound !== false, endCard: x.endCard !== false,
-    ...(Array.isArray(x.wave) && x.wave.length === 2 && x.wave.every((c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? { wave: [x.wave[0].toLowerCase(), x.wave[1].toLowerCase()] as [string, string] } : {}),
+    ...(Array.isArray(x.wave) && x.wave.length === 2 && x.wave.every((c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? { wave: [x.wave[0].toLowerCase(), x.wave[1].toLowerCase()] as [string, string] } : x.wave === null ? { wave: null } : {}),
     ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' } } : {}) } };
 }
 

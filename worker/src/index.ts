@@ -375,7 +375,7 @@ async function ytBehoopSweep(env: Env) {
   for (const p of await fs.query('posts', [['hidden', 'EQUAL', true]], { limit: 500 })) {
     if (!ytMustRemove(p)) continue;
     const pid = String(p._path).split('/').pop()!;
-    const target = pid.startsWith('video-') ? `matchVideos/${pid.slice(6)}` : pid.startsWith('moment-') ? `moments/${pid.slice(7)}` : null;
+    const target = pid.startsWith('video-') ? `matchVideos/${pid.slice(6)}` : pid.startsWith('moment-') ? `moments/${pid.slice(7)}` : pid.startsWith('bestof-') ? `bestofs/${pid.slice(7)}` : null;
     if (target) await ytBehoopRemove(fs, target).catch((e) => console.error('retrait youtube', String(e).slice(0, 200)));
   }
 }
@@ -387,9 +387,18 @@ async function ytBehoopRemove(fs: Firestore, path: string, doc?: any) {
 }
 
 // ----- Chaîne YouTube BeHoop : proposition (auteur, admin, ou d'office à la mise en ligne), validation, envoi
-type YtBehoopDoc = { path: string; id: string; mid: string | null; v: any; m: any; cur: any; youth: boolean; teamId: number; title: string; text: string; date: string };
+type YtBehoopDoc = { path: string; id: string; mid: string | null; bid?: string; v: any; m: any; cur: any; youth: boolean; teamId: number; title: string; text: string; date: string };
 /** Vidéo du match ou Moment à publier, avec l'équipe qui range la vidéo (playlist) */
 async function ytBehoopDoc(fs: Firestore, b: any): Promise<YtBehoopDoc> {
+  // Montage du Studio ou best-of : l'équipe est celle de sa visibilité (Équipe 🔒) ; un montage public n'a pas de playlist d'équipe.
+  // Montage « visible par toi seul » (plusieurs Équipes 🔒 mélangées) : jamais sur YouTube.
+  if (typeof b.bestofId === 'string') {
+    const bid = b.bestofId; if (!/^[a-f0-9]{16}$/.test(bid)) throw new Error('FORBIDDEN');
+    const x = await fs.get<any>(`bestofs/${bid}`); if (!x || x.status !== 'ready' || !x.r2Key) throw new Error('NOT_READY');
+    if (x.visibility !== 'public' && x.visibility !== 'team') throw new Error('FORBIDDEN');
+    return { path: `bestofs/${bid}`, id: bid, mid: null, bid, v: { authorUid: x.authorUid, title: x.title }, m: null, cur: x.youtube ?? null, youth: x.visibility === 'team',
+      teamId: x.visibility === 'team' ? Number(x.teamIdPrivate ?? 0) : 0, title: String(x.title || 'Montage').slice(0, 100), text: String(x.text ?? ''), date: new Date().toISOString().slice(0, 10) };
+  }
   const id = String(b.matchVideoId ?? ''); if (!/^[a-z0-9]{8,32}$/.test(id)) throw new Error('FORBIDDEN');
   const v = await fs.get<any>(`matchVideos/${id}`); if (!v || v.status !== 'ready') throw new Error('NOT_READY');
   const mid = typeof b.momentId === 'string' && /^[a-f0-9]{16}$/.test(b.momentId) ? b.momentId : null;
@@ -404,6 +413,8 @@ async function ytBehoopDoc(fs: Firestore, b: any): Promise<YtBehoopDoc> {
   return { path: mid ? `moments/${mid}` : `matchVideos/${id}`, id, mid, v, m, cur: ((m ?? v).youtube ?? null) as any, youth: v.visibility === 'team', teamId,
     title: String(mid ? (m.title || `${v.title} — Moment`) : v.title).slice(0, 100), text: String(m?.text ?? ''), date: String(v.settings?.date ?? '') };
 }
+/** Page de l'appli de la vidéo publiée */
+const ytDocUrl = (d: YtBehoopDoc) => (d.bid ? `/app/#/bestof/${d.bid}` : d.mid ? `/app/#/video/${d.id}/m-${d.mid}` : `/app/#/video/${d.id}`);
 /** Déjà sur la chaîne BeHoop, ou en route */
 const ytBehoopBusy = (cur: any) => cur?.channel === 'behoop' && (cur.status === 'done' || (['pending', 'queued', 'preparing', 'uploading'].includes(cur.status) && Date.now() - Number(cur.at ?? 0) < 3 * 86400e3));
 async function ytTeamTitle(env: Env, fs: Firestore, teamId: number) {
@@ -423,8 +434,8 @@ async function ytTeamConsent(fs: Firestore, teamId: number, season: string): Pro
 async function ytBehoopQueue(fs: Firestore, env: Env, d: YtBehoopDoc, base: Record<string, unknown>, reviewedBy: string | null) {
   const season = seasonOf(d.date);
   await fs.set(d.path, { youtube: { ...base, channel: 'behoop', status: 'queued', reviewedBy, teamId: d.teamId, youth: d.youth, privacy: ytPrivacy(d.youth),
-    season, playlistTitle: playlistTitle(await ytTeamTitle(env, fs, d.teamId), season), progress: 0, at: Date.now() } as any });
-  await dispatch(env, 'youtube.yml', { matchVideoId: d.id, momentId: d.mid ?? '' });
+    season, playlistTitle: d.teamId ? playlistTitle(await ytTeamTitle(env, fs, d.teamId), season) : null, progress: 0, at: Date.now() } as any });
+  await dispatch(env, 'youtube.yml', d.bid ? { matchVideoId: '', bestofId: d.bid } : { matchVideoId: d.id, momentId: d.mid ?? '' });
 }
 /** Proposition : Seniors → envoi direct ; Jeunes → envoi si l'accord des parents est confirmé (par celui qui propose, ou pour l'équipe et la saison), sinon un responsable valide */
 async function ytBehoopSubmit(fs: Firestore, env: Env, d: YtBehoopDoc, base: { by: string; byName: string; title: string; description: string }, confirmedBy: string | null): Promise<'published' | 'pending'> {
@@ -435,7 +446,7 @@ async function ytBehoopSubmit(fs: Firestore, env: Env, d: YtBehoopDoc, base: { b
   const resp = (await fs.query('members', [['status', 'EQUAL', 'accepted']], { parent: `teamMembers/${d.teamId}` }).catch(() => [] as any[]))
     .filter((m: any) => m.role === 'responsable' && m.uid !== base.by).map((m: any) => String(m.uid));
   if (resp.length) await sendToUsers(fs, env, resp, { title: { fr: 'Vidéo à valider pour YouTube', nl: 'Video te valideren voor YouTube', en: 'Video to approve for YouTube' },
-    body: { fr: base.title, nl: base.title, en: base.title }, url: d.mid ? `/app/#/video/${d.id}/m-${d.mid}` : `/app/#/video/${d.id}` }, 'videoReady', null).catch(() => {});
+    body: { fr: base.title, nl: base.title, en: base.title }, url: ytDocUrl(d) }, 'videoReady', null).catch(() => {});
   return 'pending';
 }
 /** Publication d'office (case cochée à la mise en ligne) : dès que la vidéo ou le Moment est prêt */
@@ -554,6 +565,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const ups = b.kind === 'studio' ? await unshared(b.authorUid, bid, studioUploads(b.studio, b.authorUid)) : [];
     await env.BUCKET.delete([b.r2Key, b.posterKey, ...(Array.isArray(b.prevKeys) ? b.prevKeys : []), ...ups].filter((k) => typeof k === 'string' && k)).catch(() => {});
     { const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null); if (p) await dropPost(`bestof-${bid}`, p); }
+    await ytBehoopRemove(fs, `bestofs/${bid}`, b).catch(() => {});
     await fs.delete(`bestofs/${bid}`);
   };
   /** Photos et vidéos envoyées depuis l'appareil pour un montage du Studio (dossier privé de l'auteur) */
@@ -1003,7 +1015,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const d = await ytBehoopDoc(fs, body);
     if (d.cur?.status !== 'pending' || d.cur?.channel !== 'behoop') return fail('Rien à valider', 409);
     if (!isAdmin && !(await responsibleOf(d.teamId))) throw new Error('FORBIDDEN');
-    const url = d.mid ? `/app/#/video/${d.id}/m-${d.mid}` : `/app/#/video/${d.id}`;
+    const url = ytDocUrl(d);
     if (body.ok !== true) {
       await fs.set(d.path, { youtube: { ...d.cur, status: 'refused', reviewedBy: user.uid, at: Date.now() } });
       await sendToUsers(fs, env, [String(d.cur.by)], { title: { fr: 'Publication YouTube refusée', nl: 'Publicatie op YouTube geweigerd', en: 'YouTube publication declined' },
@@ -1020,9 +1032,10 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       .filter((m: any) => m.role === 'responsable').map((m: any) => Number(m.teamId));
     if (teams && !teams.length) return json({ items: [] });
     const items: any[] = [];
-    for (const c of ['matchVideos', 'moments']) for (const x of await fs.query(c, [['youtube.status', 'EQUAL', 'pending']], { limit: 100 }).catch(() => [] as any[])) {
+    for (const c of ['matchVideos', 'moments', 'bestofs']) for (const x of await fs.query(c, [['youtube.status', 'EQUAL', 'pending']], { limit: 100 }).catch(() => [] as any[])) {
       const y = x.youtube; if (y?.channel !== 'behoop' || (teams && !teams.includes(Number(y.teamId)))) continue;
       const own = String(x._path).split('/').pop();
+      if (c === 'bestofs') { items.push({ bestofId: own, matchVideoId: null, momentId: null, title: y.title, byName: y.byName ?? '', youth: !!y.youth, teamId: y.teamId, at: y.at }); continue; }
       items.push({ matchVideoId: c === 'moments' ? x.matchVideoId : own, momentId: c === 'moments' ? own : null, title: y.title, byName: y.byName ?? '', youth: !!y.youth, teamId: y.teamId, at: y.at });
     }
     return json({ items: items.sort((a, b) => b.at - a.at) });
@@ -1138,6 +1151,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       .map((v) => ({ id: v._id, title: String(v.title ?? ''), date: String(v.settings?.date ?? '') || new Date(Number(v.createdAt) || 0).toISOString().slice(0, 10),
         poster: v.hls.posterKey ?? null, master: v.hls.masterKey, duration: Number(v.hls.duration ?? 0),
         home: String(v.settings?.home?.name ?? ''), away: String(v.settings?.away?.name ?? ''),
+        // Équipe de la vidéo (Équipe 🔒, sinon celle choisie au montage) et les deux du match : couleurs du club pour la vague
+        team: Number(v.teamIdPrivate ?? v.teamId ?? 0) || null, teams: (Array.isArray(v.teamIds) ? v.teamIds : []).map(Number).filter((n: number) => n > 0),
         chapters: (v.hls.chapters ?? []).map((c: any) => ({ title: String(c.title ?? ''), start: Number(c.start ?? 0), end: Number(c.end ?? 0) })) }))
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 200);
     const moments: any[] = [];

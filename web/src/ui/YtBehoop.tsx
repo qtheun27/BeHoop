@@ -12,7 +12,7 @@ type YtStatus = { available: boolean; connected: boolean; channelTitle: string |
 let ytStatusP: Promise<YtStatus> | null = null;
 export const ytStatus = () => (ytStatusP ??= api<YtStatus>('/youtube/status', {}).catch((e) => { ytStatusP = null; throw e; }));
 
-type Pending = { matchVideoId: string; momentId: string | null; title: string; byName: string; youth: boolean; teamId: number };
+type Pending = { bestofId?: string; matchVideoId: string | null; momentId: string | null; title: string; byName: string; youth: boolean; teamId: number };
 
 /** Vidéos proposées pour la chaîne YouTube BeHoop, en attente de validation (équipes dont on est responsable ; toutes pour le super admin) */
 export function YtPending({ teamId }: { teamId?: number }) {
@@ -21,7 +21,7 @@ export function YtPending({ teamId }: { teamId?: number }) {
   return (<>
     <div className="group-title mt">{t('À valider pour YouTube')}</div>
     <div className="group" style={{ marginBottom: 22 }}>{l.data.map((x) => (
-      <a key={x.momentId ?? x.matchVideoId} className="row" href={x.momentId ? `#/video/${x.matchVideoId}/m-${x.momentId}` : `#/video/${x.matchVideoId}`}>
+      <a key={x.bestofId ?? x.momentId ?? x.matchVideoId} className="row" href={x.bestofId ? `#/bestof/${x.bestofId}` : x.momentId ? `#/video/${x.matchVideoId}/m-${x.momentId}` : `#/video/${x.matchVideoId}`}>
         <Ico n="video" /><div className="grow ellipsis"><b>{x.title}</b><div className="sub ellipsis">{[x.byName, x.youth ? t('Jeunes') : ''].filter(Boolean).join(' · ')}</div></div><span className="chev">›</span></a>))}</div>
   </>);
 }

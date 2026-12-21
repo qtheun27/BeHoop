@@ -3630,4 +3630,5 @@ export const NL: Record<string, string> = {
   "Les mêmes couleurs pour toutes les vagues du montage. L’orange et le logo BeHoop restent au centre.": "Dezelfde kleuren voor alle golven in de montage. Het BeHoop-oranje en het logo blijven in het midden.",
   "Vidéo enregistrée dans Téléchargements.": "Video opgeslagen in Downloads.",
   "Téléchargement interrompu. Reste en Wi-Fi, garde l’appli ouverte et réessaie.": "Download onderbroken. Blijf op wifi, houd de app open en probeer opnieuw.",
+  "La vidéo est publiée sur la chaîne YouTube BeHoop.": "De video wordt gepubliceerd op het BeHoop YouTube-kanaal.",
 };
