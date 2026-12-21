@@ -68,13 +68,18 @@ for (const x of b.studio.items as any[]) {
     const A = join(tmp, 'a.mp4'), B = join(tmp, 'b.mp4');
     cut(['-ss', start.toFixed(3), '-i', pl, '-t', len.toFixed(3)], A);
     cut(['-i', pl, '-ss', start.toFixed(3), '-t', len.toFixed(3)], B);
+    const t0 = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'frame=pts_time', '-read_intervals', '%+#1', '-of', 'csv=p=0', join(tmp, own[0].name)]).toString());
+    const C = join(tmp, 'c.mp4');
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-copyts', '-i', pl, '-an', '-t', len.toFixed(3), '-vf', `trim=start=${(t0 + start).toFixed(3)}:duration=${len.toFixed(3)},setpts=PTS-STARTPTS,scale=320:180,fps=30`, '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '0', C]);
     const fr = (f: string, tt: number) => execFileSync('ffmpeg', ['-loglevel', 'error', '-ss', tt.toFixed(3), '-i', f, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 22 });
     const diff = (a: Buffer, b: Buffer) => { let e = 0; for (let i = 0; i < a.length; i++) e += Math.abs(a[i] - b[i]); return e / a.length; };
     const out2: string[] = [];
     for (const tt of [0.5, 1.5, 2.5, 3.5]) {
-      const a = fr(A, tt); let bd = 1e9, bt = 0;
-      for (let d = -1.5; d <= 1.51; d += 1 / 30) { const v = tt + d; if (v < 0 || v > len - 0.05) continue; const e = diff(a, fr(B, v)); if (e < bd) { bd = e; bt = d; } }
-      out2.push(`t=${tt} : rendu = exact ${bt >= 0 ? '+' : ''}${bt.toFixed(2)} s (diff ${bd.toFixed(1)})`);
+      for (const [nm, F] of [['ancien', A], ['nouveau', C]] as const) {
+        const a = fr(F, tt); let bd = 1e9, bt = 0;
+        for (let d = -1.5; d <= 1.51; d += 1 / 30) { const v = tt + d; if (v < 0 || v > len - 0.05) continue; const e = diff(a, fr(B, v)); if (e < bd) { bd = e; bt = d; } }
+        out2.push(`t=${tt} ${nm} ${bt >= 0 ? '+' : ''}${bt.toFixed(2)} s (diff ${bd.toFixed(1)})`);
+      }
     }
     console.log(`   découpe #${n} : ${out2.join(' · ')}`);
   }
