@@ -62,6 +62,22 @@ for (const x of b.studio.items as any[]) {
   for (const g of own7) await r2.download(d7 + g.name, join(tmp, 'p7', g.name));
   const pl7 = join(tmp, 'p7', 'clip.m3u8'), start7 = x.s - own7[0].t;
   fsx.writeFileSync(pl7, [...h7, ...own7.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
+  // Découpe : recherche rapide avant l'entrée (rendu actuel) vs lecture depuis le début du segment (exacte), image entière
+  {
+    const cut = (args: string[], o: string) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...args, '-an', '-vf', 'setpts=PTS-STARTPTS,scale=320:180,fps=30', '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '0', o]);
+    const A = join(tmp, 'a.mp4'), B = join(tmp, 'b.mp4');
+    cut(['-ss', start.toFixed(3), '-i', pl, '-t', len.toFixed(3)], A);
+    cut(['-i', pl, '-ss', start.toFixed(3), '-t', len.toFixed(3)], B);
+    const fr = (f: string, tt: number) => execFileSync('ffmpeg', ['-loglevel', 'error', '-ss', tt.toFixed(3), '-i', f, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 22 });
+    const diff = (a: Buffer, b: Buffer) => { let e = 0; for (let i = 0; i < a.length; i++) e += Math.abs(a[i] - b[i]); return e / a.length; };
+    const out2: string[] = [];
+    for (const tt of [0.5, 1.5, 2.5, 3.5]) {
+      const a = fr(A, tt); let bd = 1e9, bt = 0;
+      for (let d = -1.5; d <= 1.51; d += 1 / 30) { const v = tt + d; if (v < 0 || v > len - 0.05) continue; const e = diff(a, fr(B, v)); if (e < bd) { bd = e; bt = d; } }
+      out2.push(`t=${tt} : rendu = exact ${bt >= 0 ? '+' : ''}${bt.toFixed(2)} s (diff ${bd.toFixed(1)})`);
+    }
+    console.log(`   découpe #${n} : ${out2.join(' · ')}`);
+  }
   const res: string[] = [];
   for (let t = 0.2; t < len; t += Math.max(0.5, len / 6)) {
     const full = gray(['-ss', (start + t).toFixed(3), '-i', pl], FW, FH), crop = gray(['-ss', t.toFixed(3), '-i', out], cw, ch);
