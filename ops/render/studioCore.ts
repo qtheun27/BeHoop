@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import type { Browser } from '@playwright/test';
 import { ff, probe } from './run';
 import { waveFrames, WAVE_CUT } from './wave';
-import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg } from '../../shared/studio';
+import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg, type PhotoMove } from '../../shared/studio';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 export const SFX_DIR = join(ROOT, 'web/public/sfx');
@@ -35,10 +35,13 @@ export function videoPartArgs(o: { input: string; len: number; W: number; H: num
     '-filter_complex', fitBlur(o.W, o.H, '[0:v]', '[v]'), '-map', '[v]', '-map', o.sound ? '0:a?' : '1:a', ...ENC, o.output];
 }
 /** Photo : entière sur fond flou, léger zoom (Ken Burns) */
-export function photoPartArgs(o: { input: string; len: number; W: number; H: number; output: string }): string[] {
+export function photoPartArgs(o: { input: string; len: number; W: number; H: number; output: string; move?: PhotoMove }): string[] {
   const n = Math.round(o.len * 30);
+  // Zoom avant (défaut), zoom arrière, panoramique gauche → droite (image agrandie de 10 %), fixe
+  const zp = { in: `z='1+0.06*on/${n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`, out: `z='1.06-0.06*on/${n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`,
+    pan: `z='1.1':x='(iw-iw/zoom)*on/${n}':y='ih/2-(ih/zoom/2)'`, none: `z='1':x='0':y='0'` }[o.move ?? 'in'];
   return ['-y', '-loop', '1', '-framerate', '30', '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', o.len.toFixed(3),
-    '-filter_complex', `${fitBlur(o.W, o.H, '[0:v]', '[c]')};[c]zoompan=z='1+0.06*on/${n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${o.W}x${o.H}:fps=30,format=yuv420p[v]`,
+    '-filter_complex', `${fitBlur(o.W, o.H, '[0:v]', '[c]')};[c]zoompan=${zp}:d=1:s=${o.W}x${o.H}:fps=30,format=yuv420p[v]`,
     '-map', '[v]', '-map', '1:a', ...ENC, o.output];
 }
 /** Séquence d'images (écran de texte, carte de fin) → vidéo muette */
@@ -52,12 +55,15 @@ const BG: Record<TextBg, { bg: string; fg: string; accent: string }> = {
   orange: { bg: 'linear-gradient(150deg,#f5a623,#f26a1b 55%,#c94c0c)', fg: '#fff', accent: '#0a0c12' },
   blue: { bg: 'linear-gradient(150deg,#3d8fdb,#163a6b 70%)', fg: '#fff', accent: '#f5a623' },
   white: { bg: 'radial-gradient(80% 60% at 50% 45%,#ffffff,#e9edf3 75%)', fg: '#0a0c12', accent: '#f26a1b' },
+  red: { bg: 'linear-gradient(150deg,#e8414f,#a50d26 65%,#5c0715)', fg: '#fff', accent: '#f2c14e' },
+  green: { bg: 'linear-gradient(150deg,#2fb36b,#0f7a41 60%,#063d20)', fg: '#fff', accent: '#f2c14e' },
+  grad: { bg: 'linear-gradient(160deg,#f2c14e 0%,#f26a1b 35%,#1c2233 75%,#0a0c12)', fg: '#fff', accent: '#3d8fdb' },
 };
 /** Page d'un écran de texte animé (W×H, durée len), contrôlée image par image par window.seek(ms) */
 export function textCardHtml(text: string, st: TextStyle, bg: TextBg, W: number, H: number, len: number): string {
   // Ponctuation française : espace insécable avant ? ! : ; (jamais seule en début de ligne)
-  const c = BG[bg] ?? BG.black, small = Math.min(W, H), lines = text.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').split('\n').map(esc).join('<br>');
-  const base = Math.round(small * (st === 'clean' ? 0.085 : 0.13));
+  const c = BG[bg] ?? BG.black, small = Math.min(W, H), lines = text.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').split('\n').map((l) => (st === 'type' ? [...l].map((ch) => `<span class="c">${esc(ch)}</span>`).join('') : st === 'band' ? `<span class="l">${esc(l)}</span>` : esc(l))).join('<br>');
+  const base = Math.round(small * (st === 'clean' ? 0.085 : st === 'type' || st === 'band' ? 0.11 : 0.13));
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:Anton;src:url(data:font/woff2;base64,${font('anton', 'anton-latin-400-normal.woff2')}) format('woff2')}
 @font-face{font-family:Oswald;font-weight:300;src:url(data:font/woff2;base64,${font('oswald', 'oswald-latin-300-normal.woff2')}) format('woff2')}
@@ -71,6 +77,9 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${c.bg}
 .neon #w{font-family:Oswald,sans-serif;font-weight:700;text-transform:uppercase;color:#fff;text-shadow:0 0 ${Math.round(small * 0.01)}px #fff,0 0 ${Math.round(small * 0.03)}px ${c.accent},0 0 ${Math.round(small * 0.07)}px ${c.accent}}
 .stamp #w{font-family:Anton,Impact,sans-serif;text-transform:uppercase;color:${c.accent === '#0a0c12' ? '#0a0c12' : c.accent};border:${Math.round(small * 0.012)}px solid currentColor;padding:.12em .35em;border-radius:.12em;transform:rotate(-6deg)}
 .ch{display:inline-block;white-space:pre}
+.type #w{font-family:Oswald,sans-serif;font-weight:700;letter-spacing:.02em;text-align:left}
+.band #w{font-family:Anton,Impact,sans-serif;text-transform:uppercase;line-height:1.25;color:${c.accent === '#0a0c12' ? '#fff' : '#fff'}}
+.band #w span.l{display:inline-block;margin:.04em 0;background:${c.accent === '#0a0c12' ? '#0a0c12' : c.accent};padding:.02em .3em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 </style></head><body class="${st}"><div class="box"><div id="w">${lines}</div>${st === 'clean' ? '<div id="bar"></div>' : ''}</div>
 <script>
 const D=${Math.round(len * 1000)}, o={duration:D,fill:'both'}, at=(s)=>Math.min(.99,s*1000/D), w=document.getElementById('w');
@@ -88,6 +97,13 @@ if(st==='impact'){
   document.getElementById('bar').animate([{offset:0,transform:'scaleX(0)'},{offset:at(.5),transform:'scaleX(1)',easing:'ease-out'},{offset:out,transform:'scaleX(1)',opacity:1},{offset:1,opacity:0}],o);
 } else if(st==='neon'){
   w.animate([{offset:0,opacity:0},{offset:at(.08),opacity:1},{offset:at(.14),opacity:.2},{offset:at(.2),opacity:1},{offset:at(.26),opacity:.5},{offset:at(.32),opacity:1},{offset:out,opacity:1},{offset:1,opacity:0}],o);
+} else if(st==='type'){
+  const cs=[...document.querySelectorAll('.c')], end=at(Math.min(D/1000*.6,cs.length*.06));
+  cs.forEach((c,i)=>c.animate([{offset:0,opacity:0},{offset:Math.max(.001,end*i/cs.length),opacity:0},{offset:Math.min(.99,end*i/cs.length+.001),opacity:1},{offset:out,opacity:1},{offset:1,opacity:0}],o));
+} else if(st==='band'){
+  document.querySelectorAll('.l').forEach((l,i)=>{ const a=at(.12*i), b=at(.12*i+.35);
+    l.animate([{offset:0,clipPath:'inset(0 100% 0 0)'},{offset:a,clipPath:'inset(0 100% 0 0)'},{offset:b,clipPath:'inset(0 0 0 0)',easing:'cubic-bezier(.6,0,.2,1)'},{offset:out,clipPath:'inset(0 0 0 0)'},{offset:1,clipPath:'inset(0 0 0 100%)'}],o); });
+  w.animate([{offset:0,transform:'translateX(-4%)'},{offset:at(.5),transform:'none',easing:'ease-out'},{offset:1,transform:'translateX(2%)'}],o);
 } else {
   w.animate([{offset:0,opacity:0,transform:'rotate(-6deg) scale(3)'},{offset:at(.14),opacity:1,transform:'rotate(-6deg) scale(.95)',easing:'ease-in'},{offset:at(.22),transform:'rotate(-6deg) scale(1)'},
     {offset:out,opacity:1,transform:'rotate(-6deg) scale(1)'},{offset:1,opacity:0,transform:'rotate(-6deg) scale(1)'}],o);
@@ -215,7 +231,7 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
 export type LocalBlock =
   | { k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; sound: boolean; tr?: TrId; sfx?: string | null }
   | { k: 'video'; input: string; len: number; tr?: TrId; sfx?: string | null }
-  | { k: 'photo'; input: string; len: number; tr?: TrId; sfx?: string | null }
+  | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
   | { k: 'text'; t: string; st: TextStyle; bg: TextBg; len: number; tr?: TrId; sfx?: string | null };
 
 export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean;
@@ -227,7 +243,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
     const out = join(o.work, `part_${i}.mp4`);
     if (b.k === 'clip') await ff(clipPartArgs({ input: b.input, start: b.start, len: b.len, W, H, fit: b.fit, pos: b.pos, sound: b.sound, output: out }));
     else if (b.k === 'video') await ff(videoPartArgs({ input: b.input, len: b.len, W, H, output: out, sound: true }));
-    else if (b.k === 'photo') await ff(photoPartArgs({ input: b.input, len: b.len, W, H, output: out }));
+    else if (b.k === 'photo') await ff(photoPartArgs({ input: b.input, len: b.len, W, H, output: out, move: b.move }));
     else await textPart(o.browser, o.work, i, { t: b.t, st: b.st, bg: b.bg, d: b.len }, W, H);
     const d = (await probe(out)).duration;
     if (!(d > 0.5)) throw new Error(`élément ${i + 1} vide`);

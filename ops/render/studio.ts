@@ -62,8 +62,9 @@ try {
       blocks.push({ k: 'video', input: p, len: Math.max(1, Number(m.duration ?? 0) - (m.endCard !== false ? END_LEN : 0)), ...common });
     } else if (x.k === 'photo') {
       const p = join(work, `ph_${i}.${x.key.split('.').pop()}`); await r2.download(x.key, p);
-      blocks.push({ k: 'photo', input: p, len: x.d, ...common });
-    } else blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
+      blocks.push({ k: 'photo', input: p, len: x.d, move: x.m ?? 'in', ...common });
+    } else if (x.k === 'text') blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
+    else throw new Error(`élément ${i + 1} à compléter`);
   }
   let music: { path: string; start: number } | null = null;
   if (b.music?.audio) {
