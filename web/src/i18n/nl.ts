@@ -3619,4 +3619,9 @@ export const NL: Record<string, string> = {
   "Agrandit l’image pour la recadrer ; touche la vidéo pour placer le cadre": "Vergroot het beeld om het bij te snijden; tik op de video om het kader te plaatsen",
   "Touche la vidéo pour placer le cadre.": "Tik op de video om het kader te plaatsen.",
   "recadré": "bijgesneden",
+  "Logo seul": "Alleen logo",
+  "Ton texte et le logo, 2,5 s": "Je tekst en het logo, 2,5 s",
+  "Carte de fin": "Eindkaart",
+  "Ex. MERCI POUR CETTE SAISON !": "Bv. BEDANKT VOOR DIT SEIZOEN!",
+  "Passe à la ligne où tu veux couper le texte. Vide : le logo seul.": "Begin een nieuwe regel waar je de tekst wilt afbreken. Leeg: alleen het logo.",
 };

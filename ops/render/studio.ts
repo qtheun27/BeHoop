@@ -80,7 +80,7 @@ try {
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   let res;
   try {
-    res = await renderStudio({ browser, work, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, music, matchSound: !music || st.matchSound !== false, step });
+    res = await renderStudio({ browser, work, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, end: st.end, music, matchSound: !music || st.matchSound !== false, step });
   } finally { await browser.close(); }
   const vis: BestofVis = { visibility: b.visibility, teamIdPrivate: b.teamIdPrivate ?? null };
   // Nouvelle version d'un montage modifié → nouveau fichier (pas d'ancienne copie en cache)

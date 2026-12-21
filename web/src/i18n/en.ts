@@ -3619,4 +3619,9 @@ export const EN: Record<string, string> = {
   "Agrandit l’image pour la recadrer ; touche la vidéo pour placer le cadre": "Enlarges the picture to reframe it; touch the video to place the frame",
   "Touche la vidéo pour placer le cadre.": "Touch the video to place the frame.",
   "recadré": "reframed",
+  "Logo seul": "Logo only",
+  "Ton texte et le logo, 2,5 s": "Your text and the logo, 2.5 s",
+  "Carte de fin": "End card",
+  "Ex. MERCI POUR CETTE SAISON !": "E.g. THANKS FOR THIS SEASON!",
+  "Passe à la ligne où tu veux couper le texte. Vide : le logo seul.": "Start a new line where you want to break the text. Empty: logo only.",
 };

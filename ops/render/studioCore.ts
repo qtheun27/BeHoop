@@ -8,7 +8,7 @@ import { ff, probe } from './run';
 import { waveFrames, WAVE_CUT } from './wave';
 import { TONEMAP, cropPosExpr, zoomExpr, joinPairArgs, type CropKey } from '../../shared/ffmpeg';
 import { textFrames, TEXT_Y } from './textFx';
-import type { ClipFx } from '../../shared/studio';
+import type { ClipFx, StudioEnd } from '../../shared/studio';
 import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg, type PhotoMove } from '../../shared/studio';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -92,16 +92,24 @@ const BG: Record<TextBg, { bg: string; fg: string; accent: string }> = {
   grad: { bg: 'linear-gradient(160deg,#f2c14e 0%,#f26a1b 35%,#1c2233 75%,#0a0c12)', fg: '#fff', accent: '#3d8fdb' },
 };
 /** Page d'un écran de texte animé (W×H, durée len), contrôlée image par image par window.seek(ms) */
-export function textCardHtml(text: string, st: TextStyle, bg: TextBg, W: number, H: number, len: number): string {
+export function textCardHtml(text: string, st: TextStyle, bg: TextBg, W: number, H: number, len: number, logo = false): string {
   // Ponctuation française : espace insécable avant ? ! : ; (jamais seule en début de ligne)
   const c = BG[bg] ?? BG.black, small = Math.min(W, H), lines = text.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').split('\n').map((l) => (st === 'type' ? [...l].map((ch) => `<span class="c">${esc(ch)}</span>`).join('') : st === 'band' ? `<span class="l">${esc(l)}</span>` : esc(l))).join('<br>');
   const base = Math.round(small * (st === 'clean' ? 0.085 : st === 'type' || st === 'band' ? 0.11 : 0.13));
+  // Carte de fin : logo BeHoop discret en bas (emblème + lettrage), le texte remonte au-dessus
+  const em = logo ? `data:image/png;base64,${readFileSync(join(ROOT, `icons/emblem-${bg === 'white' ? 'light' : 'dark'}.png`)).toString('base64')}` : '';
+  const solo = logo && !text.trim(), lh = Math.round(small * (solo ? 0.13 : 0.075)), hoop = bg === 'orange' ? '#0a0c12' : '#f26a1b';
+  const foot = logo ? `<div id="lg"><div class="r"><img src="${em}" alt=""><span class="wm">Be<i>Hoop</i></span></div><div class="u">behoop.be</div></div>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:Anton;src:url(data:font/woff2;base64,${font('anton', 'anton-latin-400-normal.woff2')}) format('woff2')}
 @font-face{font-family:Oswald;font-weight:300;src:url(data:font/woff2;base64,${font('oswald', 'oswald-latin-300-normal.woff2')}) format('woff2')}
 @font-face{font-family:Oswald;font-weight:700;src:url(data:font/woff2;base64,${font('oswald', 'oswald-latin-700-normal.woff2')}) format('woff2')}
 html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${c.bg}}
-.box{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 ${Math.round(W * 0.08)}px;box-sizing:border-box}
+.box{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 ${Math.round(W * 0.08)}px ${logo ? Math.round(H * 0.16) : 0}px;box-sizing:border-box}
+#lg{position:absolute;left:0;right:0;${solo ? `top:50%;margin-top:-${Math.round(lh * 0.75)}px` : `bottom:${Math.round(H * (H > W ? 0.09 : 0.07))}px`};display:flex;flex-direction:column;align-items:center;gap:${Math.round(lh * 0.15)}px;color:${c.fg}}
+#lg .r{display:flex;align-items:center;gap:${Math.round(lh * 0.22)}px}#lg img{height:${lh}px;width:${lh}px;object-fit:contain}
+#lg .wm{font:300 ${Math.round(lh * 0.72)}px/1 Oswald,sans-serif;letter-spacing:-.01em}#lg .wm i{font-style:normal;font-weight:700;color:${hoop}}
+#lg .u{font:700 ${Math.round(lh * 0.3)}px Oswald,sans-serif;letter-spacing:.16em;opacity:.75;text-transform:uppercase}
 #w{text-align:center;color:${c.fg};font-size:${base}px;line-height:1.05;overflow-wrap:anywhere;max-width:100%}
 .impact #w{font-family:Anton,Impact,sans-serif;text-transform:uppercase;transform:skewX(-7deg);text-shadow:0 ${Math.round(small * 0.008)}px 0 ${c.accent}}
 .clean #w{font-family:Oswald,sans-serif;font-weight:300;letter-spacing:.08em;text-transform:uppercase}
@@ -112,21 +120,21 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${c.bg}
 .type #w{font-family:Oswald,sans-serif;font-weight:700;letter-spacing:.02em;text-align:left}
 .band #w{font-family:Anton,Impact,sans-serif;text-transform:uppercase;line-height:1.25;color:${c.accent === '#0a0c12' ? '#fff' : '#fff'}}
 .band #w span.l{display:inline-block;margin:.04em 0;background:${c.accent === '#0a0c12' ? '#0a0c12' : c.accent};padding:.02em .3em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-</style></head><body class="${st}"><div class="box"><div id="w">${lines}</div>${st === 'clean' ? '<div id="bar"></div>' : ''}</div>
+</style></head><body class="${st}">${solo ? '<div id="w" hidden></div>' : `<div class="box"><div id="w">${lines}</div>${st === 'clean' ? '<div id="bar"></div>' : ''}</div>`}${foot}
 <script>
 const D=${Math.round(len * 1000)}, o={duration:D,fill:'both'}, at=(s)=>Math.min(.99,s*1000/D), w=document.getElementById('w');
 // Texte trop grand : réduit jusqu'à tenir
 // Chaque ligne tapée reste sur une ligne tant que possible (réduction jusqu'à 55 %), sinon retour à la ligne automatique
 let fs=${base}; w.style.whiteSpace='nowrap'; while(w.scrollWidth>${Math.round(W * 0.86)}&&fs>${base}*.55){fs-=4;w.style.fontSize=fs+'px';}
 if(w.scrollWidth>${Math.round(W * 0.86)}){w.style.whiteSpace='normal';fs=${base};w.style.fontSize=fs+'px';}
-while((w.scrollWidth>${Math.round(W * 0.86)}||w.scrollHeight>${Math.round(H * 0.7)})&&fs>20){fs-=4;w.style.fontSize=fs+'px';}
+while((w.scrollWidth>${Math.round(W * 0.86)}||w.scrollHeight>${Math.round(H * (logo ? 0.55 : 0.7))})&&fs>20){fs-=4;w.style.fontSize=fs+'px';}
 const st='${st}', out=at(Math.max(.4,D/1000-.35));
 if(st==='impact'){
   w.animate([{offset:0,opacity:0,transform:'skewX(-7deg) scale(2.2)'},{offset:at(.18),opacity:1,transform:'skewX(-7deg) scale(.94)',easing:'ease-out'},{offset:at(.3),transform:'skewX(-7deg) scale(1)'},
     {offset:out,opacity:1,transform:'skewX(-7deg) scale(1.06)'},{offset:1,opacity:0,transform:'skewX(-7deg) scale(1.12)'}],o);
 } else if(st==='clean'){
   w.animate([{offset:0,opacity:0,letterSpacing:'.3em'},{offset:at(.6),opacity:1,letterSpacing:'.08em',easing:'ease-out'},{offset:out,opacity:1},{offset:1,opacity:0}],o);
-  document.getElementById('bar').animate([{offset:0,transform:'scaleX(0)'},{offset:at(.5),transform:'scaleX(1)',easing:'ease-out'},{offset:out,transform:'scaleX(1)',opacity:1},{offset:1,opacity:0}],o);
+  document.getElementById('bar')?.animate([{offset:0,transform:'scaleX(0)'},{offset:at(.5),transform:'scaleX(1)',easing:'ease-out'},{offset:out,transform:'scaleX(1)',opacity:1},{offset:1,opacity:0}],o);
 } else if(st==='neon'){
   w.animate([{offset:0,opacity:0},{offset:at(.08),opacity:1},{offset:at(.14),opacity:.2},{offset:at(.2),opacity:1},{offset:at(.26),opacity:.5},{offset:at(.32),opacity:1},{offset:out,opacity:1},{offset:1,opacity:0}],o);
 } else if(st==='type'){
@@ -140,6 +148,7 @@ if(st==='impact'){
   w.animate([{offset:0,opacity:0,transform:'rotate(-6deg) scale(3)'},{offset:at(.14),opacity:1,transform:'rotate(-6deg) scale(.95)',easing:'ease-in'},{offset:at(.22),transform:'rotate(-6deg) scale(1)'},
     {offset:out,opacity:1,transform:'rotate(-6deg) scale(1)'},{offset:1,opacity:0,transform:'rotate(-6deg) scale(1)'}],o);
 }
+const lg=document.getElementById('lg'); if(lg) lg.animate([{offset:0,opacity:0,transform:'translateY(20%)'},{offset:at(${solo ? 0.05 : 0.35}),opacity:0,transform:'translateY(20%)'},{offset:at(.7),opacity:1,transform:'none',easing:'ease-out'},{offset:1,opacity:1}],o);
 document.getAnimations().forEach((a)=>a.pause());
 window.seek=(ms)=>document.getAnimations().forEach((a)=>a.currentTime=ms);
 </script></body></html>`;
@@ -162,32 +171,15 @@ async function capture(browser: Browser, html: string, W: number, H: number, len
   return join(dir, '%04d.jpg');
 }
 
-/** Carte de fin BeHoop au format du montage : titre, logo, adresse */
-export function endCardHtml(title: string, W: number, H: number): string {
-  const em = readFileSync(join(ROOT, 'icons/emblem.svg'), 'utf8').replace('<svg ', `<svg style="height:${Math.round(Math.min(W, H) * 0.19)}px;width:auto;color:#fff" `);
-  const s = Math.min(W, H) / 1080, px = (n: number) => `${Math.round(n * s)}px`;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:Anton;src:url(data:font/woff2;base64,${font('anton', 'anton-latin-400-normal.woff2')}) format('woff2')}
-@font-face{font-family:Oswald;font-weight:300;src:url(data:font/woff2;base64,${font('oswald', 'oswald-latin-300-normal.woff2')}) format('woff2')}
-@font-face{font-family:Oswald;font-weight:700;src:url(data:font/woff2;base64,${font('oswald', 'oswald-latin-700-normal.woff2')}) format('woff2')}
-html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;color:#fff;background:radial-gradient(90% 50% at 85% 8%,rgba(242,106,27,.42),transparent 60%),radial-gradient(90% 50% at 0% 100%,rgba(61,143,219,.32),transparent 60%),linear-gradient(170deg,#0a0c12 0%,#121a2b 55%,#0a0c12 100%)}
-.c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${px(40)};padding:0 ${px(80)};text-align:center}
-.ti{font:${px(110)}/1.02 Anton;text-transform:uppercase;max-height:${px(360)};overflow:hidden}
-.w{font:300 ${px(90)} Oswald;letter-spacing:-.01em}.w i{font-style:normal;font-weight:700;color:#f26a1b}
-.u{font:700 ${px(36)} Oswald;letter-spacing:.14em;opacity:.8}
-</style></head><body><div class="c" id="c">${title ? `<div class="ti">${esc(title)}</div>` : ''}${em}<div class="w">Be<i>Hoop</i></div><div class="u">BEHOOP.BE</div></div>
-<script>document.getElementById('c').animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'scale(1)',offset:.2},{opacity:1,transform:'scale(1.03)'}],{duration:${STUDIO_END * 1000},fill:'both',easing:'ease-out'});
-document.getAnimations().forEach((a)=>a.pause());window.seek=(ms)=>document.getAnimations().forEach((a)=>a.currentTime=ms);</script></body></html>`;
-}
-
 export async function textPart(browser: Browser, work: string, i: number, b: { t: string; st: TextStyle; bg: TextBg; d: number }, W: number, H: number) {
   const pat = await capture(browser, textCardHtml(b.t, b.st, b.bg, W, H, b.d), W, H, b.d, join(work, `txt_${i}`));
   const out = join(work, `part_${i}.mp4`); await ff(framesPartArgs(pat, b.d, out));
   rmSync(join(work, `txt_${i}`), { recursive: true, force: true });
   return out;
 }
-export async function endPart(browser: Browser, work: string, title: string, W: number, H: number) {
-  const pat = await capture(browser, endCardHtml(title, W, H), W, H, STUDIO_END, join(work, 'endc'));
+/** Carte de fin : ton texte (style et fond au choix, comme un écran de texte) et le logo BeHoop en petit */
+export async function endPart(browser: Browser, work: string, end: { t: string; st: TextStyle; bg: TextBg }, W: number, H: number) {
+  const pat = await capture(browser, textCardHtml(end.t, end.st, end.bg, W, H, STUDIO_END, true), W, H, STUDIO_END, join(work, 'endc'));
   const out = join(work, 'part_end.mp4'); await ff(framesPartArgs(pat, STUDIO_END, out));
   return out;
 }
@@ -267,7 +259,7 @@ export type LocalBlock =
   | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
   | { k: 'text'; t: string; st: TextStyle; bg: TextBg; len: number; tr?: TrId; sfx?: string | null };
 
-export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean;
+export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null;
   music?: { path: string; start: number } | null; matchSound: boolean; step?: (p: number, label: string) => void }): Promise<{ out: string; poster: string; duration: number }> {
   const { W, H } = dims(o.format);
   const parts: JoinIn['parts'] = [];
@@ -309,7 +301,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
     if (!(d > 0.5)) throw new Error(`élément ${i + 1} vide`);
     parts.push({ path: out, duration: d, tr: b.tr, sfx: b.sfx ?? null });
   }
-  if (o.endCard) { o.step?.(78, 'Carte de fin'); const e = await endPart(o.browser, o.work, o.title, W, H); parts.push({ path: e, duration: (await probe(e)).duration }); }
+  if (o.endCard) { o.step?.(78, 'Carte de fin'); const e = await endPart(o.browser, o.work, o.end ?? { t: o.title, st: 'impact', bg: 'black' }, W, H); parts.push({ path: e, duration: (await probe(e)).duration }); }
   // La dernière jonction (vers la carte de fin) reprend la transition du dernier bloc ; aucune après le dernier élément
   parts[parts.length - 1].tr = undefined;
   const needWave = parts.some((p) => p.tr === 'wave');

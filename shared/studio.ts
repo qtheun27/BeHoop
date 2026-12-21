@@ -71,7 +71,9 @@ export const deviceKeys = (items: Block[] | undefined, uid: string) =>
   (items ?? []).flatMap((x) => ((x.k === 'photo' || x.k === 'vid') && x.key.startsWith(`clips/${uid}/studio/`) ? [x.key] : []));
 /** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
 export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string }
-export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean }
+/** Carte de fin personnalisée : texte (sinon le titre), style et fond comme un écran de texte */
+export interface StudioEnd { t: string; st: TextStyle; bg: TextBg }
+export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean; end?: StudioEnd | null }
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -138,7 +140,8 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       // Lien d'écoute (aperçu dans l'appli seulement : le serveur relit le morceau au rendu)
       ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}) } : null;
   return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
-    matchSound: x.matchSound !== false, endCard: x.endCard !== false } };
+    matchSound: x.matchSound !== false, endCard: x.endCard !== false,
+    ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' } } : {}) } };
 }
 
 /** Durée d'un bloc (Moment : durée fournie, sans sa carte de fin) */
