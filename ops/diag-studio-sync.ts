@@ -19,7 +19,7 @@ const text = async (key: string) => { const f = join(tmp, 'x.m3u8'); await r2.do
 const segs = (m: string) => { const out: { name: string; t: number; dur: number }[] = []; let t = 0; const l = m.split('\n');
   for (let i = 0; i < l.length; i++) { const d = /#EXTINF:([\d.]+)/.exec(l[i]); if (d) { out.push({ name: l[i + 1], t, dur: Number(d[1]) }); t += Number(d[1]); } } return out; };
 const firstPts = async (key: string) => { const f = join(tmp, 's.ts'); await r2.download(key, f);
-  return Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-read_intervals', '%+#1', '-of', 'csv=p=0', f]).toString().trim().split('\n')[0]); };
+  return parseFloat(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-read_intervals', '%+#1', '-of', 'csv=p=0', f]).toString().trim().split('\n')[0]); };
 let n = 0;
 for (const x of b.studio.items as any[]) {
   n++;
@@ -35,7 +35,7 @@ for (const x of b.studio.items as any[]) {
     const sg = segs(await text(key)); const i = sg.findIndex((g) => g.t + g.dur > x.s); if (i < 0) { row.push(`${r.split('/')[0]} hors`); continue; }
     const dir = key.replace(/[^/]+$/, '');
     const p0 = await firstPts(dir + sg[0].name), pi = await firstPts(dir + sg[i].name);
-    row.push(`${r.split('/')[0]} : liste ${sg[i].t.toFixed(2)} s, réel ${(pi - p0).toFixed(2)} s, total ${sg.reduce((a, g) => a + g.dur, 0).toFixed(1)} s`);
+    row.push(`${r.split('/')[0]} : liste ${sg[i].t.toFixed(2)} s, réel ${(pi - p0).toFixed(2)} s, écart ${(pi - p0 - sg[i].t).toFixed(2)} s, total ${sg.reduce((a, g) => a + g.dur, 0).toFixed(1)} s`);
   }
   console.log(row.join(' | '));
 }
