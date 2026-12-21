@@ -1,10 +1,11 @@
 // Tâches planifiées (notify.yml, toutes les 30 min) :
-//  • « Match dans 2 h » aux abonnés ; • rappel covoiturage la veille (18 h) ; • messages de plus de 12 mois effacés ; • créneaux de bénévoles de plus de 3 mois effacés ; • purge des rushes 48 h après le montage ; • MP4 des montages effacés après 7 jours (refaits à la demande) et anciennes versions.
+//  • « Match dans 2 h » aux abonnés ; • rappel covoiturage la veille (18 h) ; • messages de plus de 12 mois effacés ; • créneaux de bénévoles de plus de 3 mois effacés ; • purge des rushes (et des fichiers du Studio) 48 h après le montage ; • MP4 des montages effacés après 7 jours (refaits à la demande) et anciennes versions.
 import { admin, hasFirebase, notifyUsers, followers, R2 } from './lib/admin';
 import { isPlayed } from './appData';
 import { loadAll } from './allData';
 import { N } from '../shared/notifText';
 import { purgeStorage } from './purge-storage';
+import { purgeStudio } from './purge-studio';
 
 if (!hasFirebase()) { console.log('ℹ️  Pas de compte de service Firebase : rien à faire.'); process.exit(0); }
 const { db } = admin();
@@ -94,4 +95,6 @@ if (process.env.R2_ACCESS_KEY_ID) {
 
   // 5. Stockage des montages : MP4 de plus de 7 jours et anciennes versions (ops/purge-storage.ts), une fois par jour vers 3 h UTC
   if (new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 30) await purgeStorage(db, r2);
+  // 6. Studio : photos et vidéos envoyées depuis l'appareil, effacées comme les rushes (ops/purge-studio.ts)
+  await purgeStudio(db, r2, new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 30).catch((e) => console.error('purge Studio', String(e).slice(0, 200)));
 }

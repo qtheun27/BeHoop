@@ -16,7 +16,7 @@ import { N } from '../../shared/notifText';
 import { LIB_V, libEntry, thumbKey, type LibEntry } from '../../shared/library';
 import { libraryPatch } from './library';
 import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility } from '../../shared/bestof';
-import { cleanStudio, timeline, STUDIO_SECONDS, type Studio } from '../../shared/studio';
+import { cleanStudio, timeline, deviceKeys, VID_KEY, VID_MAX_BYTES, STUDIO_SECONDS, type Studio } from '../../shared/studio';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
@@ -556,8 +556,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     { const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null); if (p) await dropPost(`bestof-${bid}`, p); }
     await fs.delete(`bestofs/${bid}`);
   };
-  /** Images envoyées depuis l'appareil pour un montage du Studio (dossier privé de l'auteur) */
-  const studioUploads = (st: Studio | undefined, uid: string) => (st?.items ?? []).flatMap((x) => (x.k === 'photo' && x.key.startsWith(`clips/${uid}/studio/`) ? [x.key] : []));
+  /** Photos et vidéos envoyées depuis l'appareil pour un montage du Studio (dossier privé de l'auteur) */
+  const studioUploads = (st: Studio | undefined, uid: string) => deviceKeys(st?.items, uid);
   /** Parmi ces images, celles qu'aucun autre montage de l'auteur n'utilise (un montage dupliqué partage ses images) */
   const unshared = async (uid: string, exceptId: string, keys: string[]) => {
     if (!keys.length) return keys;
@@ -661,6 +661,19 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const url = (await s3.sign(new Request(`${r2url(key)}?X-Amz-Expires=3600`, { method: 'GET' }), { aws: { signQuery: true } })).url;
     return json({ url });
   }
+  // Vidéo envoyée depuis l'appareil pour un montage du Studio : dossier privé de l'auteur (effacée 48 h après le montage)
+  const studioVidKey = (k: unknown) => typeof k === 'string' && k.startsWith(`clips/${user.uid}/studio/`) && VID_KEY.test(k);
+  if (path === '/upload/create' && body.studio === true) {
+    // Type parfois absent (.mov sous Windows) : déduit de l'extension
+    const nm = String(body.name ?? '').toLowerCase(), ty = String(body.type ?? '');
+    const type = /^video\/[\w.+-]+$/.test(ty) ? ty : nm.endsWith('.mov') ? 'video/quicktime' : nm.endsWith('.webm') ? 'video/webm' : /\.(mp4|m4v)$/.test(nm) ? 'video/mp4' : '';
+    if (!type) return fail('Ce fichier n’est pas une vidéo');
+    if (!(Number(body.size) > 0) || Number(body.size) > VID_MAX_BYTES) return fail('Vidéo trop lourde (1 Go au maximum)');
+    const ext = /quicktime/.test(type) ? 'mov' : /webm/.test(type) ? 'webm' : /x-m4v/.test(type) ? 'm4v' : 'mp4';
+    const key = `clips/${user.uid}/studio/${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}.${ext}`;
+    const mp = await env.BUCKET.createMultipartUpload(key, { httpMetadata: { contentType: type }, customMetadata: { uid: user.uid } });
+    return json({ key, uploadId: mp.uploadId });
+  }
   if (path === '/upload/create') {
     await ownVideo(body.matchVideoId);
     const key = `rushes/${body.matchVideoId}/${crypto.randomUUID().slice(0, 8)}-${safeName(body.name)}`;
@@ -668,15 +681,15 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json({ key, uploadId: mp.uploadId });
   }
   if (path === '/upload/sign') {
-    const mv = /^rushes\/([a-z0-9]+)\//.exec(body.key)?.[1]; if (!mv) return fail('clé invalide');
-    await ownVideo(mv);
+    const mv = /^rushes\/([a-z0-9]+)\//.exec(body.key)?.[1]; if (!mv && !studioVidKey(body.key)) return fail('clé invalide');
+    if (mv) await ownVideo(mv);
     const urls: Record<number, string> = {};
     for (const n of (body.parts as number[]).slice(0, 10)) urls[n] = await presign(body.key, `partNumber=${n}&uploadId=${encodeURIComponent(body.uploadId)}`);
     return json({ urls });
   }
   if (path === '/upload/complete') {
-    const mv = /^rushes\/([a-z0-9]+)\//.exec(body.key)?.[1]; if (!mv) return fail('clé invalide');
-    await ownVideo(mv);
+    const mv = /^rushes\/([a-z0-9]+)\//.exec(body.key)?.[1]; if (!mv && !studioVidKey(body.key)) return fail('clé invalide');
+    if (mv) await ownVideo(mv);
     const up = env.BUCKET.resumeMultipartUpload(body.key, body.uploadId);
     try { await up.complete((body.parts as { partNumber: number; etag: string }[]).sort((a, b) => a.partNumber - b.partNumber)); }
     catch (e) {
@@ -1153,7 +1166,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (old && ['queued', 'running'].includes(old.status)) return fail('Montage en cours : attends qu’il soit prêt pour le modifier');
     // Images de l'appareil : seulement les siennes ; celles retirées du montage sont effacées
     const owner = old?.authorUid ?? user.uid;
-    if (c.s.items.some((x) => x.k === 'photo' && x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`))) throw new Error('FORBIDDEN');
+    if (c.s.items.some((x) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`))) throw new Error('FORBIDDEN');
     if (old) { const keep = new Set(studioUploads(c.s, owner)); const gone = await unshared(owner, sid!, studioUploads(old.studio, owner).filter((k) => !keep.has(k))); if (gone.length) await env.BUCKET.delete(gone).catch(() => {}); }
     const id = old ? sid! : crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     if (old) await fs.set(`bestofs/${id}`, { studio: c.s as any, title: c.s.title, text: c.s.text ?? '', dirty: !!old.r2Key, updatedAt: new Date() } as any);
@@ -1196,12 +1209,17 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
         const t = /^photos\/team-(\d+)\//.exec(x.key);
         if (t) { if (!isAdmin && !teams.includes(Number(t[1]))) throw new Error('FORBIDDEN'); vis.push({ visibility: 'team', teamIdPrivate: Number(t[1]) }); }
         else if (x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`)) throw new Error('FORBIDDEN');
-        if (!(await env.BUCKET.head(x.key))) return fail(`Élément ${i + 1} : photo introuvable`);
+        if (!(await env.BUCKET.head(x.key))) return fail(`Élément ${i + 1} : photo effacée, remplace-la`);
+      } else if (x.k === 'vid') {
+        if (!x.key.startsWith(`clips/${owner}/studio/`)) throw new Error('FORBIDDEN');
+        if (!(await env.BUCKET.head(x.key))) return fail(`Élément ${i + 1} : vidéo effacée, remplace-la`);
       }
     }
     const { total } = timeline(st.items, (mid) => mlen.get(mid) ?? 1, st.endCard !== false);
     if (total > STUDIO_SECONDS + 0.5) return fail('3 minutes au maximum au total');
-    const v = bestofVisibility(vis);
+    // Seulement des fichiers de l'appareil (aucun match, Moment ni photo de la galerie) : on ne sait pas qui y figure → montage privé (son auteur)
+    const dev = (x: (typeof st.items)[number]) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/');
+    const v = st.items.some(dev) && !st.items.some((x) => x.k === 'clip' || x.k === 'moment' || (x.k === 'photo' && !dev(x))) ? { visibility: 'private' as const, teamIdPrivate: null } : bestofVisibility(vis);
     let music: any = null;
     if (st.music?.id) {
       const cf = await fs.get<any>('config/jamendo');

@@ -10,11 +10,11 @@ import { Ico } from '../ui/icons';
 import { t, tn } from '../lib/i18n';
 import { haptic } from '../lib/util';
 import { compressImage } from '../lib/media';
-import { uploadSmall } from '../lib/upload';
+import { uploadSmall, uploadFile, keepAwake } from '../lib/upload';
 import { thumbKey } from '../../../shared/library';
 import { MusicTab, type Track } from './Watch';
-import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, timeline, parseTime, fmtTime,
-  type Block, type BClip, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg, type PhotoMove } from '../../../shared/studio';
+import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, VID_MAX_BYTES, timeline, parseTime, fmtTime,
+  type Block, type BClip, type BVid, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg, type PhotoMove } from '../../../shared/studio';
 const ImportSheet = lazy(() => import('./StudioImport'));
 const Preview = lazy(() => import('./StudioPreview'));
 
@@ -23,7 +23,7 @@ export interface SrcMoment { id: string; matchVideoId: string; title: string; po
 interface Sources { videos: SrcVideo[]; moments: SrcMoment[]; photos: { key: string; at: number }[] }
 type Item = Block & { u: string };
 interface Draft extends Omit<StudioData, 'items'> { items: Item[] }
-interface Meta { status: string; r2Key?: string; dirty?: boolean; inFeed?: boolean; progress?: number }
+interface Meta { status: string; r2Key?: string; dirty?: boolean; inFeed?: boolean; progress?: number; purgedKeys?: string[] }
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const dur = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
@@ -52,7 +52,7 @@ export default function StudioPage({ id }: { id?: string }) {
   const [inFeed, setInFeed] = useState(true);
   // Feuilles ouvertes
   const [add, setAdd] = useState(false);
-  const [pick, setPick] = useState<'clip' | 'moment' | 'photo' | 'text' | null>(null);
+  const [pick, setPick] = useState<'clip' | 'moment' | 'photo' | 'device' | 'text' | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const [trAt, setTrAt] = useState<number | null>(null);
   const [rep, setRep] = useState<number | null>(null); // bloc « À compléter » en cours de remplacement
@@ -143,9 +143,13 @@ export default function StudioPage({ id }: { id?: string }) {
 
   if (missing) return <Screen title={t('Studio')} back="#/vestiaire" narrow><ErrorBox msg={t('Montage introuvable.')} /></Screen>;
   if (!loaded) return <Screen title={t('Studio')} back="#/vestiaire" narrow><Skeleton h={300} n={1} /></Screen>;
-  const notes = st.items.filter((x) => x.k === 'note').length;
+  const purged = new Set(meta?.purgedKeys ?? []);
+  const isGone = (b: Block) => (b.k === 'photo' || b.k === 'vid') && purged.has(b.key);
+  const notes = st.items.filter((x) => x.k === 'note').length, gone = st.items.filter(isGone).length;
   const hasMedia = st.items.some((x) => x.k !== 'text' && x.k !== 'note');
-  const canRender = hasMedia && !notes && !tooLong && !busy && !locked;
+  const dev = (x: Block) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/');
+  const onlyDevice = st.items.some(dev) && !st.items.some((x) => x.k === 'clip' || x.k === 'moment' || (x.k === 'photo' && !dev(x)));
+  const canRender = hasMedia && !notes && !gone && !tooLong && !busy && !locked;
   return (
     <Screen title={st.title || t('Nouveau montage')} back="#/vestiaire" narrow
       right={<span className={`st-saved ${saving}`}>{saving === 'saving' ? t('Enregistrement…') : saving === 'saved' ? t('Enregistré') : saving === 'error' ? t('Non enregistré') : ''}</span>}>
@@ -171,7 +175,7 @@ export default function StudioPage({ id }: { id?: string }) {
         <div className={`st-board${locked ? ' locked' : ''}`}>
           {st.items.map((b, i) => (
             <Fragment key={b.u}>
-              <BlockRow b={b} i={i} n={st.items.length} start={tl.starts[i]} videos={videos} moments={moments}
+              <BlockRow b={b} i={i} n={st.items.length} start={tl.starts[i]} videos={videos} moments={moments} gone={isGone(b)}
                 open={() => setEdit(i)} up={() => move(i, -1)} down={() => move(i, 1)} />
               {(i < st.items.length - 1 || st.endCard !== false) && (
                 <button className="st-tr" onClick={() => setTrAt(i)} disabled={locked}><span className="st-tr-line" aria-hidden /><span className="st-tr-chip"><Ico n="transition" />{trLabel(b.tr)}</span><span className="st-tr-line" aria-hidden /></button>)}
@@ -201,25 +205,28 @@ export default function StudioPage({ id }: { id?: string }) {
       </div>
       <div className={`bo-sum${tooLong ? ' bad' : ''}`}>
         <div><Ico n="clock" /> <b>{dur(tl.total)}</b> <span className="muted">/ {dur(STUDIO_SECONDS)} {t('max')}</span></div>
-        <div className="bo-vis team"><Ico n="lock" />{t('Qui le verra : comme la source la plus privée du montage (une équipe Jeunes : seulement les membres du club).')}</div>
+        <div className="bo-vis team"><Ico n="lock" />{onlyDevice ? t('Qui le verra : toi seul (le montage ne contient que des fichiers de ton appareil). Ajoute un passage de match ou un Moment pour le partager avec son équipe.')
+          : t('Qui le verra : comme la source la plus privée du montage (une équipe Jeunes : seulement les membres du club).')}</div>
         {tooLong && <div className="bo-warn">{t('Trop long : retire un élément ou raccourcis des passages.')}</div>}
       </div>
       <button className="btn volt block mt" disabled={!canRender} onClick={render}><Ico n="film" />
-        {busy ? t('Envoi…') : notes ? tn(notes, 'Complète d’abord {n} élément « À compléter »', 'Complète d’abord {n} éléments « À compléter »') : !hasMedia ? t('Ajoute au moins un passage, un Moment ou une photo') : meta?.r2Key ? t('Mettre à jour la vidéo') : t('Créer la vidéo')}</button>
+        {busy ? t('Envoi…') : gone ? tn(gone, 'Remplace d’abord {n} fichier effacé', 'Remplace d’abord {n} fichiers effacés') : notes ? tn(notes, 'Complète d’abord {n} élément « À compléter »', 'Complète d’abord {n} éléments « À compléter »') : !hasMedia ? t('Ajoute au moins un passage, un Moment ou une photo') : meta?.r2Key ? t('Mettre à jour la vidéo') : t('Créer la vidéo')}</button>
       <p className="muted" style={{ textAlign: "center", fontSize: 13 }}>{t('Le montage se fait sur nos serveurs : tu peux fermer l’appli, on te prévient quand il est prêt.')}</p>
 
       {add && <Sheet title={rep != null ? t('Remplacer par…') : t('Ajouter')} onClose={() => { setAdd(false); setRep(null); }}>
         <div className="group">
           {([['clip', 'video', t('Passage d’un match'), t('Choisis le début et la fin dans une vidéo de match')], ['moment', 'bolt', t('Moment'), t('Un de tes Moments, tel quel')],
-            ['photo', 'image', t('Photo'), t('De ta galerie BeHoop ou de ton appareil')], ['text', 'text', t('Écran de texte'), t('Un titre animé, sur fond de couleur')]] as const).map(([k, ic, a, b]) => (
+            ['device', 'device', t('Photo ou vidéo de ton appareil'), t('Depuis ton ordinateur ou ton téléphone')], ['photo', 'image', t('Photo de ta galerie BeHoop'), t('Les photos de tes Passes')],
+            ['text', 'text', t('Écran de texte'), t('Un titre animé, sur fond de couleur')]] as const).map(([k, ic, a, b]) => (
             <button key={k} className="row" onClick={() => { setAdd(false); setPick(k); }}><Ico n={ic} /><div className="grow">{a}<div className="sub">{b}</div></div><span className="chev">›</span></button>))}
         </div>
       </Sheet>}
       {pick === 'clip' && <ClipSheet videos={src.data?.videos ?? []} loading={src.loading} format={st.format} onClose={() => { setPick(null); setRep(null); }} onSave={(b) => { addItems([b]); setPick(null); }} />}
       {pick === 'moment' && <MomentPicker list={src.data?.moments ?? []} loading={src.loading} onClose={() => { setPick(null); setRep(null); }} onPick={(ids) => { addItems(ids.map((x) => ({ k: 'moment', id: x }))); setPick(null); }} />}
       {pick === 'photo' && <PhotoPicker list={src.data?.photos ?? []} onClose={() => { setPick(null); setRep(null); }} onPick={(keys) => { addItems(keys.map((key) => ({ k: 'photo', key, d: 3, m: 'in' }))); setPick(null); }} />}
+      {pick === 'device' && <DeviceSheet format={st.format} onClose={() => { setPick(null); setRep(null); }} onAdd={(bs) => { addItems(bs); setPick(null); }} />}
       {pick === 'text' && <TextSheet onClose={() => { setPick(null); setRep(null); }} onSave={(b) => { addItems([b]); setPick(null); }} />}
-      {edit != null && st.items[edit] && <EditSheet b={st.items[edit]} format={st.format} videos={src.data?.videos ?? []} moments={moments}
+      {edit != null && st.items[edit] && <EditSheet b={st.items[edit]} gone={isGone(st.items[edit])} format={st.format} videos={src.data?.videos ?? []} moments={moments}
         onClose={() => setEdit(null)} onSave={(b) => { setItem(edit, { ...b, u: st.items[edit].u } as Item); setEdit(null); }}
         onDelete={() => { remove(edit); setEdit(null); }} onDup={() => { dup(edit); setEdit(null); }}
         onReplace={() => { setRep(edit); setEdit(null); setAdd(true); }} />}
@@ -240,22 +247,25 @@ export default function StudioPage({ id }: { id?: string }) {
 const msg = (e: unknown) => ((e as Error)?.message && !/^\d/.test((e as Error).message) ? (e as Error).message : t('Action impossible. Réessaie.'));
 
 /** Une ligne du story-board */
-function BlockRow({ b, i, n, start, videos, moments, open, up, down }: { b: Item; i: number; n: number; start: number; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; open: () => void; up: () => void; down: () => void }) {
+function BlockRow({ b, i, n, start, videos, moments, gone, open, up, down }: { b: Item; i: number; n: number; start: number; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; gone: boolean; open: () => void; up: () => void; down: () => void }) {
   const v = b.k === 'clip' ? videos.get(b.v) : undefined, m = b.k === 'moment' ? moments.get(b.id) : undefined;
   const pic = b.k === 'clip' ? v?.poster : b.k === 'moment' ? m?.poster : b.k === 'photo' ? thumbKey(b.key) : null;
-  const [title, sub] = b.k === 'clip' ? [vName(v), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}`]
+  const [title, sub] = gone ? [b.k === 'vid' ? t('Vidéo de ton appareil') : t('Photo'), t('Fichier effacé : touche pour le remplacer')]
+    : b.k === 'vid' ? [t('Vidéo de ton appareil'), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}`]
+    : b.k === 'clip' ? [vName(v), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}`]
     : b.k === 'moment' ? [m?.title ?? t('Moment introuvable'), `${t('Moment')} · ${secs(m?.net ?? 0)}`]
     : b.k === 'photo' ? [t('Photo'), secs(b.d)] : b.k === 'note' ? [b.t, t('À compléter : touche pour remplacer')] : [b.t.replace(/\n/g, ' '), `${t('Texte')} · ${secs(b.d)}`];
-  const bad = (b.k === 'clip' && !v) || (b.k === 'moment' && !m);
+  const bad = gone || (b.k === 'clip' && !v) || (b.k === 'moment' && !m);
   return (
     <div className={`st-block${bad ? ' bad' : ''}${b.k === 'note' ? ' note' : ''}`}>
       <button className="st-open" onClick={open}>
         {b.k === 'note' ? <span className="st-thumb st-tnote" aria-hidden><Ico n="alert" /></span>
           : b.k === 'text' ? <span className={`st-thumb st-tt ${b.bg}`} aria-hidden><Ico n="text" /></span>
-          : <span className="st-thumb" style={pic ? { backgroundImage: `url(${mediaUrl(pic)})` } : undefined} aria-hidden>{!pic && <Ico n={b.k === 'photo' ? 'image' : 'video'} />}</span>}
+          : b.k === 'vid' && !gone ? <span className="st-thumb" aria-hidden><video src={`${mediaUrl(b.key)}#t=${b.s + 0.1}`} muted playsInline preload="metadata" crossOrigin="use-credentials" /></span>
+          : <span className="st-thumb" style={pic && !gone ? { backgroundImage: `url(${mediaUrl(pic)})` } : undefined} aria-hidden>{(!pic || gone) && <Ico n={gone ? 'alert' : b.k === 'photo' ? 'image' : 'video'} />}</span>}
         <span className="grow" style={{ minWidth: 0 }}>
           <b className="ellipsis" style={{ display: 'block' }}>{title}</b>
-          <span className="sub">{b.k === 'note' ? sub : `${dur(start)} · ${sub}`}{b.sfx ? <> · <Ico n="volume" size={13} /> {sfxLabel(b.sfx)}</> : null}</span>
+          <span className="sub">{b.k === 'note' || gone ? sub : `${dur(start)} · ${sub}`}{b.sfx ? <> · <Ico n="volume" size={13} /> {sfxLabel(b.sfx)}</> : null}</span>
         </span>
       </button>
       <button className="icon-btn" aria-label={t('Monter')} disabled={i === 0} onClick={up}><Ico n="up" /></button>
@@ -282,19 +292,21 @@ function Dur({ v, set }: { v: number; set: (x: number) => void }) {
 }
 
 /** Modifier un bloc du story-board */
-function EditSheet({ b, format, videos, moments, onClose, onSave, onDelete, onDup, onReplace }: { b: Item; format: 'v' | 'h'; videos: SrcVideo[]; moments: Map<string, SrcMoment>;
+function EditSheet({ b, gone, format, videos, moments, onClose, onSave, onDelete, onDup, onReplace }: { b: Item; gone: boolean; format: 'v' | 'h'; videos: SrcVideo[]; moments: Map<string, SrcMoment>;
   onClose: () => void; onSave: (b: Block) => void; onDelete: () => void; onDup: () => void; onReplace: () => void }) {
   const foot = <div className="hstack mt" style={{ gap: 8, justifyContent: 'center' }}>
     <button className="btn ghost small" onClick={onDup}><Ico n="copy" />{t('Dupliquer')}</button>
     <button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={onDelete}><Ico n="trash" />{t('Supprimer')}</button></div>;
-  if (b.k === 'note') return (
-    <Sheet title={t('À compléter')} onClose={onClose}>
-      <div className="st-notebox"><Ico n="alert" /><p>{b.t}</p></div>
-      <p className="muted" style={{ fontSize: 14 }}>{t('Ce repère vient de ton plan. Remplace-le par un passage, un Moment, une photo (par exemple une affiche) ou un écran de texte.')}</p>
+  if (b.k === 'note' || gone) return (
+    <Sheet title={b.k === 'note' ? t('À compléter') : t('Fichier effacé')} onClose={onClose}>
+      {b.k === 'note' ? <div className="st-notebox"><Ico n="alert" /><p>{b.t}</p></div> : null}
+      <p className="muted" style={{ fontSize: 14 }}>{b.k === 'note' ? t('Ce repère vient de ton plan. Remplace-le par un passage, un Moment, une photo ou une vidéo de ton appareil, ou un écran de texte.')
+        : t('Les fichiers envoyés depuis ton appareil sont effacés 48 h après la création de la vidéo. Envoie-le à nouveau ou choisis autre chose.')}</p>
       <button className="btn block mt" onClick={onReplace}><Ico n="plus" />{t('Remplacer par…')}</button>
       <div className="hstack mt" style={{ gap: 8, justifyContent: 'center' }}><button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={onDelete}><Ico n="trash" />{t('Supprimer')}</button></div>
     </Sheet>);
   if (b.k === 'clip') return <ClipSheet init={b} videos={videos} loading={false} format={format} onClose={onClose} onSave={onSave} foot={foot} />;
+  if (b.k === 'vid') return <Trimmer v={devSrc(b.n ?? 0)} url={mediaUrl(b.key)} init={b} format={format} onClose={onClose} onSave={(x) => onSave({ ...b, ...x })} foot={foot} />;
   if (b.k === 'text') return <TextSheet init={b} onClose={onClose} onSave={onSave} foot={foot} />;
   return <SimpleSheet b={b} moments={moments} onClose={onClose} onSave={onSave} foot={foot} />;
 }
@@ -331,40 +343,48 @@ function ClipSheet({ init, videos, loading, format, onClose, onSave, foot }: { i
             <span className="chev">›</span></button>))}</div>}
     </Sheet>
   );
-  return <Trimmer v={v} init={init} format={format} onBack={init ? undefined : () => setVid(null)} onClose={onClose} onSave={onSave} foot={foot} />;
+  return <Trimmer v={v} init={init} format={format} onBack={init ? undefined : () => setVid(null)} onClose={onClose} onSave={(x) => onSave({ k: 'clip', v: v.id, ...x })} foot={foot} />;
 }
-function Trimmer({ v, init, format, onBack, onClose, onSave, foot }: { v: SrcVideo; init?: BClip; format: 'v' | 'h'; onBack?: () => void; onClose: () => void; onSave: (b: BClip) => void; foot?: React.ReactNode }) {
+/** Vidéo de l'appareil présentée comme une source (pas de chapitres) */
+const devSrc = (duration: number): SrcVideo => ({ id: '', title: t('Vidéo de ton appareil'), date: '', poster: null, master: '', duration, home: '', away: '', chapters: [] });
+type Cut = Pick<BClip, 's' | 'e' | 'fit' | 'pos' | 'snd' | 'sfx' | 'tr'>;
+/** Choix du début et de la fin : vidéo de match (HLS) ou vidéo de l'appareil (url : fichier local ou envoyé) ; wait : envoi en cours */
+function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: { v: SrcVideo; url?: string; wait?: string | null; init?: Partial<Cut>; format: 'v' | 'h'; onBack?: () => void; onClose: () => void; onSave: (b: Cut) => void; foot?: React.ReactNode }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const q1 = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0;
-  const [s, setS] = useState(init?.s ?? q1), [e, setE] = useState(init?.e ?? Math.min(v.duration || q1 + 5, q1 + 5));
-  const [ts, setTs] = useState(fmtTime(init?.s ?? q1)), [te, setTe] = useState(fmtTime(init?.e ?? Math.min(v.duration || q1 + 5, q1 + 5)));
+  const q1 = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0, first = url ? Math.min(v.duration || 15, 15) : Math.min(v.duration || q1 + 5, q1 + 5);
+  const [s, setS] = useState(init?.s ?? q1), [e, setE] = useState(init?.e ?? first);
+  const [ts, setTs] = useState(fmtTime(init?.s ?? q1)), [te, setTe] = useState(fmtTime(init?.e ?? first));
+  const [ar, setAr] = useState(16 / 9); // format de la source (vidéo de l'appareil : souvent verticale)
   const [cur, setCur] = useState(init?.s ?? q1), [playing, setPlaying] = useState(false), stopAt = useRef<number | null>(null);
   const [fit, setFit] = useState<'fit' | 'full'>(init?.fit ?? 'fit'), [pos, setPos] = useState(init?.pos ?? 0.5), [snd, setSnd] = useState(init?.snd !== false);
   const [sfx, setSfx] = useState<SfxId | null>(init?.sfx ?? null);
   useEffect(() => {
-    const el = ref.current!; let h: { destroy(): void } | null = null, gone = false; const src = mediaUrl(v.master);
+    const el = ref.current!; let h: { destroy(): void } | null = null, gone = false; const src = url ?? mediaUrl(v.master);
     const go = () => { el.currentTime = init?.s ?? q1; };
-    if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; el.addEventListener('loadedmetadata', go, { once: true }); }
+    if (url || el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; el.addEventListener('loadedmetadata', go, { once: true }); }
     else import('hls.js').then(({ default: Hls }) => { if (gone || !Hls.isSupported()) return;
       const x = new Hls({ xhrSetup: (r) => { r.withCredentials = true; }, startPosition: init?.s ?? q1, capLevelToPlayerSize: true }); x.loadSource(src); x.attachMedia(el); h = x; });
     return () => { gone = true; h?.destroy(); };
-  }, [v.master]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [v.master, url]); // eslint-disable-line react-hooks/exhaustive-deps
   const seek = (x: number) => { const el = ref.current!; el.currentTime = Math.max(0, Math.min(v.duration || 1e6, x)); setCur(el.currentTime); };
   const setStart = (x: number) => { const a = Math.max(0, x); setS(a); setTs(fmtTime(a)); if (e <= a + CLIP_MIN || e - a > CLIP_MAX) { const b = Math.min(a + 5, v.duration || a + 5); setE(b); setTe(fmtTime(b)); } };
   const setEnd = (x: number) => { setE(x); setTe(fmtTime(x)); };
   const len = e - s, ok = len >= CLIP_MIN - 0.01 && len <= CLIP_MAX + 0.01 && (!v.duration || e <= v.duration + 0.5);
   const replay = () => { const el = ref.current!; el.currentTime = s; stopAt.current = e; el.play().catch(() => {}); };
-  const full = format === 'v' && fit === 'full';
+  // Cadre « plein écran » : largeur de la zone gardée par rapport à l'image source
+  const cropW = Math.min(100, ((format === 'v' ? 9 / 16 : 16 / 9) / ar) * 100);
+  const full = fit === 'full' && (format === 'v' || !!url), slide = full && cropW < 99;
   return (
-    <Sheet title={t('Passage d’un match')} onClose={onClose}>
-      <div className="hstack" style={{ gap: 8, marginBottom: 8, alignItems: 'center' }}>
+    <Sheet title={url ? t('Vidéo de ton appareil') : t('Passage d’un match')} onClose={onClose}>
+      {!url && <div className="hstack" style={{ gap: 8, marginBottom: 8, alignItems: 'center' }}>
         <b className="ellipsis" style={{ flex: 1, minWidth: 0 }}>{vName(v)}</b>
-        {onBack && <button className="btn ghost small" onClick={onBack}><Ico n="chevLeft" />{t('Autre match')}</button>}</div>
+        {onBack && <button className="btn ghost small" onClick={onBack}><Ico n="chevLeft" />{t('Autre match')}</button>}</div>}
       <div className="st-vid">
-        <video ref={ref} playsInline crossOrigin="use-credentials" poster={v.poster ? mediaUrl(v.poster) : undefined} onClick={() => (ref.current!.paused ? ref.current!.play() : ref.current!.pause())}
+        <video ref={ref} playsInline crossOrigin={url?.startsWith('blob:') ? undefined : 'use-credentials'} poster={v.poster ? mediaUrl(v.poster) : undefined} onClick={() => (ref.current!.paused ? ref.current!.play() : ref.current!.pause())}
+          onLoadedMetadata={(x) => { const el = x.currentTarget; if (el.videoWidth && el.videoHeight) setAr(el.videoWidth / el.videoHeight); }}
           onTimeUpdate={(x) => { const tt = x.currentTarget.currentTime; setCur(tt); if (stopAt.current != null && tt >= stopAt.current) { x.currentTarget.pause(); stopAt.current = null; } }}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-        {full && <span className="st-crop" style={{ left: `${pos * (100 - 31.64)}%` }} aria-hidden />}
+        {slide && ar > 1 && <span className="st-crop" style={{ left: `${pos * (100 - cropW)}%`, width: `${cropW}%` }} aria-hidden />}
       </div>
       {v.chapters.length > 1 && <div className="chips st-chaps">{v.chapters.map((c, i) => <button key={i} className="chip" onClick={() => seek(c.start)}>{c.title}</button>)}</div>}
       <div className="st-ctrl">
@@ -383,14 +403,15 @@ function Trimmer({ v, init, format, onBack, onClose, onSave, foot }: { v: SrcVid
       </div>
       <p className={`muted st-len${ok ? '' : ' bad'}`}>{ok ? t('Passage de {n}', { n: secs(len) }) : t('Un passage dure de {a} à {b} secondes.', { a: CLIP_MIN, b: CLIP_MAX })}
         {ok && <button className="btn ghost small" onClick={replay}><Ico n="play" />{t('Revoir le passage')}</button>}</p>
-      {format === 'v' && <>
-        <div className="group-title mt">{t('Cadrage (vidéo verticale)')}</div>
+      {(format === 'v' || url) && <>
+        <div className="group-title mt">{format === 'v' ? t('Cadrage (vidéo verticale)') : t('Cadrage (vidéo horizontale)')}</div>
         <div className="seg"><button className={fit === 'fit' ? 'on' : ''} onClick={() => setFit('fit')}>{t('Image entière')}</button><button className={fit === 'full' ? 'on' : ''} onClick={() => setFit('full')}>{t('Plein écran')}</button></div>
-        {full && <input type="range" className="st-range" min={0} max={1} step={0.01} value={pos} onChange={(x) => setPos(Number(x.target.value))} aria-label={t('Position du cadre')} />}
+        {slide && ar > 1 && <input type="range" className="st-range" min={0} max={1} step={0.01} value={pos} onChange={(x) => setPos(Number(x.target.value))} aria-label={t('Position du cadre')} />}
       </>}
-      <label className="row st-switch"><div className="grow">{t('Son du match')}</div><input type="checkbox" className="switch" checked={snd} onChange={(x) => setSnd(x.target.checked)} /></label>
+      <label className="row st-switch"><div className="grow">{url ? t('Son de la vidéo') : t('Son du match')}</div><input type="checkbox" className="switch" checked={snd} onChange={(x) => setSnd(x.target.checked)} /></label>
       <SfxPick v={sfx} set={setSfx} />
-      <button className="btn block mt" disabled={!ok} onClick={() => onSave({ k: 'clip', v: v.id, s: Math.round(s * 10) / 10, e: Math.round(e * 10) / 10, fit, pos, snd, sfx, tr: init?.tr ?? 'fade' })}>{init ? t('Valider') : t('Ajouter ce passage')}</button>
+      <button className="btn block mt" disabled={!ok || !!wait} onClick={() => onSave({ s: Math.round(s * 10) / 10, e: Math.round(e * 10) / 10, fit, pos, snd, sfx, tr: init?.tr ?? 'fade' })}>
+        {wait ?? (init?.e != null ? t('Valider') : url ? t('Ajouter cette vidéo') : t('Ajouter ce passage'))}</button>
       {foot}
     </Sheet>
   );
@@ -459,6 +480,74 @@ function PhotoPicker({ list, onClose, onPick }: { list: { key: string }[]; onClo
             {on && <span className="st-check" aria-hidden><Ico n="check" /></span>}</button>); })}</div>
         <button className="btn block mt" disabled={!sel.length} onClick={() => onPick(sel)}>{sel.length > 1 ? t('Ajouter ces {n} photos', { n: sel.length }) : t('Ajouter')}</button>
       </>}
+    </Sheet>
+  );
+}
+
+/** Durée d'une vidéo choisie sur l'appareil (0 si le navigateur ne sait pas la lire) */
+const fileDuration = (url: string) => new Promise<number>((ok) => {
+  const el = document.createElement('video'); el.preload = 'metadata'; el.muted = true;
+  const end = (d: number) => { clearTimeout(tm); el.removeAttribute('src'); el.load(); ok(Number.isFinite(d) ? d : 0); };
+  const tm = setTimeout(() => end(0), 8000);
+  el.onloadedmetadata = () => end(el.duration); el.onerror = () => end(0);
+  el.src = url;
+});
+const pct = (a: number, b: number) => `${Math.min(99, Math.floor((a / Math.max(1, b)) * 100))} %`;
+
+/** Photos et vidéos de l'ordinateur ou du téléphone. Une seule vidéo : on choisit tout de suite le passage pendant l'envoi.
+ *  Plusieurs fichiers : envoyés à la suite (vidéos : leurs 15 premières secondes, à ajuster ensuite). Dossier privé, effacé 48 h après la vidéo. */
+function DeviceSheet({ format, onClose, onAdd }: { format: 'v' | 'h'; onClose: () => void; onAdd: (bs: Block[]) => void }) {
+  const s = useSession();
+  const [up, setUp] = useState<string | null>(null);
+  const [one, setOne] = useState<{ url: string; n: number; key: string | null; sent: number; size: number; err?: boolean } | null>(null);
+  const alive = useRef(true), ctl = useRef(new AbortController());
+  useEffect(() => () => { alive.current = false; ctl.current.abort(); keepAwake(false); }, []);
+  useEffect(() => () => { if (one?.url) URL.revokeObjectURL(one.url); }, [one?.url]);
+  const isVid = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(f.name);
+  // Envoi toujours neuf (un fichier déjà envoyé a pu être effacé depuis : on ne reprend pas son ancienne clé)
+  const sendVid = (f: File, onBytes: (n: number) => void) => uploadFile('studio', f, { studio: true }, onBytes, ctl.current.signal, `studio:${f.name}:${f.size}:${Date.now()}`);
+  const pickFiles = async (fl: FileList | null) => {
+    const files = [...(fl ?? [])].slice(0, 10);
+    if (!files.length) return;
+    if (files.some((f) => isVid(f) && f.size > VID_MAX_BYTES)) { s.toast(t('Vidéo trop lourde (1 Go au maximum)')); return; }
+    keepAwake(true);
+    // Une seule vidéo : découpage pendant l'envoi
+    if (files.length === 1 && isVid(files[0])) {
+      const f = files[0], url = URL.createObjectURL(f), n = await fileDuration(url);
+      if (n && n < CLIP_MIN) { URL.revokeObjectURL(url); keepAwake(false); s.toast(t('Vidéo trop courte')); return; }
+      setOne({ url, n, key: null, sent: 0, size: f.size });
+      sendVid(f, (b) => alive.current && setOne((o) => (o ? { ...o, sent: b } : o)))
+        .then((key) => alive.current && setOne((o) => (o ? { ...o, key } : o)))
+        .catch(() => { if (alive.current) { setOne((o) => (o ? { ...o, err: true } : o)); s.toast(t('Envoi impossible. Réessaie.')); } })
+        .finally(() => keepAwake(false));
+      return;
+    }
+    const out: Block[] = [];
+    try {
+      for (const [i, f] of files.entries()) {
+        const head = t('Envoi {i}/{n}', { i: i + 1, n: files.length });
+        setUp(`${head}…`);
+        if (isVid(f)) {
+          const url = URL.createObjectURL(f), n = await fileDuration(url); URL.revokeObjectURL(url);
+          if (n && n < CLIP_MIN) continue;
+          const key = await sendVid(f, (b) => alive.current && setUp(`${head} · ${pct(b, f.size)}`));
+          const e = Math.min(n || 15, 15);
+          out.push({ k: 'vid', key, s: 0, e: Math.max(CLIP_MIN, Math.round(e * 10) / 10), ...(n ? { n: Math.round(n * 10) / 10 } : {}), fit: 'fit', pos: 0.5, snd: true } as BVid);
+        } else if (f.type.startsWith('image/')) out.push({ k: 'photo', key: await uploadSmall('studio', await compressImage(f, 2048), {}), d: 3, m: 'in' });
+      }
+      if (alive.current) onAdd(out);
+    } catch { if (alive.current) { s.toast(t('Envoi impossible. Réessaie.')); if (out.length) onAdd(out); } }
+    finally { keepAwake(false); if (alive.current) setUp(null); }
+  };
+  if (one) return <Trimmer v={devSrc(one.n)} url={one.url} format={format} onClose={onClose}
+    wait={one.err ? t('Envoi impossible. Réessaie.') : one.key ? null : t('Envoi de la vidéo… {p}', { p: pct(one.sent, one.size) })}
+    onSave={(x) => one.key && onAdd([{ k: 'vid', key: one.key, ...(one.n ? { n: Math.round(one.n * 10) / 10 } : {}), ...x } as BVid])} />;
+  return (
+    <Sheet title={t('Photo ou vidéo de ton appareil')} onClose={onClose}>
+      <label className={`btn block${up ? ' disabled' : ''}`}><Ico n="device" />{up ?? t('Choisir des photos ou des vidéos')}
+        <input type="file" accept="image/*,video/*" multiple hidden disabled={!!up} onChange={(e) => { pickFiles(e.target.files); e.target.value = ''; }} /></label>
+      <p className="muted" style={{ fontSize: 13 }}>{t('Une célébration, une affiche, une photo d’équipe… Une seule vidéo : tu choisis tout de suite le passage à garder. Plusieurs fichiers : ils sont ajoutés à la suite, tu ajustes ensuite.')}</p>
+      <p className="muted" style={{ fontSize: 13 }}><Ico n="lock" size={13} /> {t('Ils restent privés : ils ne servent qu’à ce montage et sont effacés 48 h après la création de la vidéo. Vidéo : 1 Go au maximum.')}</p>
     </Sheet>
   );
 }

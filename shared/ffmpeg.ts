@@ -4,7 +4,7 @@ export interface ProbeInfo { width: number; height: number; rotation: number; ha
 const W = 1920, H = 1080;
 
 /** Vidéo HDR de l'iPhone (HLG / PQ, BT.2020) → SDR BT.709 : sans cela, couleurs délavées et image terne */
-const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
+export const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
 /** Débruitage léger (grain des salles peu éclairées), appliqué après réduction en 1080p */
 const DENOISE = 'hqdn3d=1.5:1.5:4:4';
 

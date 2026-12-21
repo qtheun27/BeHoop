@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import type { Browser } from '@playwright/test';
 import { ff, probe } from './run';
 import { waveFrames, WAVE_CUT } from './wave';
+import { TONEMAP } from '../../shared/ffmpeg';
 import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg, type PhotoMove } from '../../shared/studio';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -33,6 +34,16 @@ export function clipPartArgs(o: { input: string; start: number; len: number; W: 
 export function videoPartArgs(o: { input: string; len: number; W: number; H: number; output: string; sound: boolean }): string[] {
   return ['-y', '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', o.len.toFixed(3),
     '-filter_complex', fitBlur(o.W, o.H, '[0:v]', '[v]'), '-map', '[v]', '-map', o.sound ? '0:a?' : '1:a', ...ENC, o.output];
+}
+/** Vidéo envoyée depuis l'appareil (tout format, souvent verticale ; HDR de l'iPhone converti en SDR) :
+ *  image entière sur fond flou, ou plein cadre recadré (pos 0 gauche → 1 droite) ; silence si pas de son ou son coupé */
+export function devPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; sound: boolean; hasAudio: boolean; hdr: boolean; output: string }): string[] {
+  const { W, H } = o;
+  const pre = `[0:v]setpts=PTS-STARTPTS,${o.hdr ? `${TONEMAP},` : ''}`;
+  const v = o.fit === 'full' ? `${pre}scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H}:(iw-${W})*${o.pos.toFixed(3)}:(ih-${H})/2,setsar=1,fps=30,format=yuv420p[v]`
+    : fitBlur(W, H, pre, '[v]');
+  return ['-y', '-ss', o.start.toFixed(3), '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', o.len.toFixed(3),
+    '-filter_complex', v, '-map', '[v]', '-map', o.sound && o.hasAudio ? '0:a:0' : '1:a', ...ENC, o.output];
 }
 /** Photo : entière sur fond flou, léger zoom (Ken Burns) */
 export function photoPartArgs(o: { input: string; len: number; W: number; H: number; output: string; move?: PhotoMove }): string[] {
@@ -231,6 +242,7 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
 export type LocalBlock =
   | { k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; sound: boolean; tr?: TrId; sfx?: string | null }
   | { k: 'video'; input: string; len: number; tr?: TrId; sfx?: string | null }
+  | { k: 'dev'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; sound: boolean; tr?: TrId; sfx?: string | null }
   | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
   | { k: 'text'; t: string; st: TextStyle; bg: TextBg; len: number; tr?: TrId; sfx?: string | null };
 
@@ -242,6 +254,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
     o.step?.(10 + Math.round((i / o.blocks.length) * 65), `Élément ${i + 1}/${o.blocks.length}`);
     const out = join(o.work, `part_${i}.mp4`);
     if (b.k === 'clip') await ff(clipPartArgs({ input: b.input, start: b.start, len: b.len, W, H, fit: b.fit, pos: b.pos, sound: b.sound, output: out }));
+    else if (b.k === 'dev') { const p = await probe(b.input); await ff(devPartArgs({ input: b.input, start: b.start, len: Math.max(0.5, Math.min(b.len, p.duration - b.start || b.len)), W, H, fit: b.fit, pos: b.pos, sound: b.sound, hasAudio: p.hasAudio, hdr: !!p.hdr, output: out })); }
     else if (b.k === 'video') await ff(videoPartArgs({ input: b.input, len: b.len, W, H, output: out, sound: true }));
     else if (b.k === 'photo') await ff(photoPartArgs({ input: b.input, len: b.len, W, H, output: out, move: b.move }));
     else await textPart(o.browser, o.work, i, { t: b.t, st: b.st, bg: b.bg, d: b.len }, W, H);
