@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanStudio, timeline, parseTime, parseRange, fmtTime, TR_LEN, STUDIO_END, SFX, TRANSITIONS } from './studio';
+import { cleanStudio, timeline, parseTime, parseRange, fmtTime, TR_LEN, STUDIO_END, SFX, TRANSITIONS, deviceKeys, blockLen } from './studio';
 
 describe('Studio : temps tapés comme dans un tableur', () => {
   it('lit 39\'19, 39:19, 1:02:03, 125 et les plages', () => {
@@ -42,6 +42,18 @@ describe('Studio : nettoyage du montage', () => {
     expect(cleanStudio({ items: [{ k: 'clip', v: 'abcd1234', s: 10, e: 100 }] }).ok).toBe(false);
     expect(cleanStudio({ items: [{ k: 'text', t: '   ' }] }).ok).toBe(false);
     expect(cleanStudio({ items: Array.from({ length: 41 }, () => ({ k: 'text', t: 'x' })) }).ok).toBe(false);
+  });
+  it('accepte une vidéo de l’appareil (dossier privé) et refuse les autres', () => {
+    const r = cleanStudio({ items: [{ k: 'vid', key: 'clips/u1/studio/abc123.mov', s: 1.23, e: 7, n: 12, fit: 'full', pos: 2 }, { k: 'photo', key: 'clips/u1/studio/x.jpg', d: 3 }] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.s.items[0]).toEqual({ k: 'vid', key: 'clips/u1/studio/abc123.mov', s: 1.2, e: 7, n: 12, fit: 'full', pos: 1, snd: true });
+    expect(blockLen(r.s.items[0], () => 0)).toBeCloseTo(5.8);
+    expect(deviceKeys(r.s.items, 'u1')).toEqual(['clips/u1/studio/abc123.mov', 'clips/u1/studio/x.jpg']);
+    expect(deviceKeys(r.s.items, 'u2')).toEqual([]);
+    expect(cleanStudio({ items: [{ k: 'vid', key: 'rushes/x/a.mp4', s: 0, e: 3 }] }).ok).toBe(false);
+    expect(cleanStudio({ items: [{ k: 'vid', key: 'clips/u1/studio/../a.mp4', s: 0, e: 3 }] }).ok).toBe(false);
+    expect(cleanStudio({ items: [{ k: 'vid', key: 'clips/u1/studio/a.mp4', s: 0, e: 90 }] }).ok).toBe(false);
   });
 });
 

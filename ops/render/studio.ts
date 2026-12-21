@@ -8,7 +8,7 @@ import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
 import { libEntry } from '../../shared/library';
 import { bestofKey, type BestofVis } from '../../shared/bestof';
 import { END_LEN } from '../../shared/ffmpeg';
-import type { Studio } from '../../shared/studio';
+import { deviceKeys, type Studio } from '../../shared/studio';
 import { N } from '../../shared/notifText';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -63,6 +63,9 @@ try {
     } else if (x.k === 'photo') {
       const p = join(work, `ph_${i}.${x.key.split('.').pop()}`); await r2.download(x.key, p);
       blocks.push({ k: 'photo', input: p, len: x.d, move: x.m ?? 'in', ...common });
+    } else if (x.k === 'vid') {
+      const p = join(work, `dv_${i}.${x.key.split('.').pop()}`); await r2.download(x.key, p);
+      blocks.push({ k: 'dev', input: p, start: x.s, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, sound: x.snd !== false, ...common });
     } else if (x.k === 'text') blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
     else throw new Error(`élément ${i + 1} à compléter`);
   }
@@ -85,7 +88,9 @@ try {
   await step(95, 'Envoi');
   await r2.upload(key, res.out, 'video/mp4');
   await r2.upload(posterKey, res.poster, 'image/jpeg');
-  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete() });
+  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete(),
+    // Photos et vidéos envoyées depuis l'appareil : effacées 48 h après le montage, comme les rushes (ops/purge-studio.ts)
+    ...(deviceKeys(st.items, b.authorUid).length ? { purgeAfter: new Date(Date.now() + 48 * 3600e3) } : {}) });
   for (const k of (Array.isArray(b.prevKeys) ? b.prevKeys : []) as string[]) if (k && k !== key && k !== posterKey) await r2.remove(k).catch(() => {});
   if (b.prevKeys) await ref.update({ prevKeys: FieldValue.delete() });
   const post = db.doc(`posts/bestof-${id}`);

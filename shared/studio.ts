@@ -52,7 +52,16 @@ export interface BPhoto extends Common { k: 'photo'; key: string; d: number; m?:
 export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg: TextBg; d: number }
 /** « À compléter » : repère venu d'un plan importé (ex. « affiche des demi-finales ») ; à remplacer avant le rendu */
 export interface BNote extends Common { k: 'note'; t: string }
-export type Block = BClip | BMoment | BPhoto | BText | BNote;
+/** Vidéo envoyée depuis l'appareil (clips/{uid}/studio/…, privée) : passage s → e ; n = durée du fichier (affichage) */
+export interface BVid extends Common { k: 'vid'; key: string; s: number; e: number; n?: number; fit?: 'fit' | 'full'; pos?: number; snd?: boolean }
+export type Block = BClip | BMoment | BPhoto | BText | BNote | BVid;
+/** Clé d'une vidéo de l'appareil (dossier privé de l'auteur) */
+export const VID_KEY = /^clips\/[\w-]+\/studio\/[\w-]+\.(mp4|mov|m4v|webm)$/;
+/** Taille maximale d'une vidéo envoyée depuis l'appareil (1 Go) */
+export const VID_MAX_BYTES = 1_000_000_000;
+/** Fichiers envoyés depuis l'appareil pour ce montage (photos et vidéos du dossier privé de l'auteur) */
+export const deviceKeys = (items: Block[] | undefined, uid: string) =>
+  (items ?? []).flatMap((x) => ((x.k === 'photo' || x.k === 'vid') && x.key.startsWith(`clips/${uid}/studio/`) ? [x.key] : []));
 /** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
 export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string }
 export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean }
@@ -86,6 +95,12 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       const t = String(b.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120);
       if (!t) return { ok: false, err: 'Écran de texte vide' };
       items.push({ k: 'text', t, st: TEXT_STYLES.some((y) => y.id === b.st) ? b.st : 'impact', bg: TEXT_BGS.some((y) => y.id === b.bg) ? b.bg : 'black', d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
+    } else if (b?.k === 'vid') {
+      const s = num(b.s), e = num(b.e), n = num(b.n);
+      if (typeof b.key !== 'string' || b.key.includes('..') || !VID_KEY.test(b.key) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Vidéo invalide' };
+      if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
+      items.push({ k: 'vid', key: b.key, s: r1(s), e: r1(e), ...(n > 0 ? { n: r1(n) } : {}), fit: b.fit === 'full' ? 'full' : 'fit',
+        pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), snd: b.snd !== false, ...c });
     } else if (b?.k === 'note') {
       items.push({ k: 'note', t: String(b.t ?? '').trim().slice(0, 200) || 'À compléter', ...c });
     } else return { ok: false, err: 'Élément inconnu' };
@@ -99,7 +114,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
 }
 
 /** Durée d'un bloc (Moment : durée fournie, sans sa carte de fin) */
-export const blockLen = (b: Block, momentLen: (id: string) => number) => (b.k === 'clip' ? b.e - b.s : b.k === 'moment' ? momentLen(b.id) : b.k === 'note' ? 0 : b.d);
+export const blockLen = (b: Block, momentLen: (id: string) => number) => (b.k === 'clip' || b.k === 'vid' ? b.e - b.s : b.k === 'moment' ? momentLen(b.id) : b.k === 'note' ? 0 : b.d);
 
 /** Ligne de temps : début de chaque bloc dans la vidéo finale et durée totale (transitions à chevauchement déduites) */
 export function timeline(items: Block[], momentLen: (id: string) => number, endCard = true) {

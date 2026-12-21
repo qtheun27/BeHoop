@@ -74,16 +74,16 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
     if ('b' in step && step.b.sfx) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(step.b.sfx)); sfx.current.volume = 0.9; sfx.current.play().catch(() => {}); }
     let timer = 0;
     const b = 'b' in step ? step.b : null;
-    if (b && (b.k === 'clip' || b.k === 'moment')) {
+    if (b && (b.k === 'clip' || b.k === 'moment' || b.k === 'vid')) {
       const v = b.k === 'clip' ? videos.get(b.v) : undefined, mo = b.k === 'moment' ? moments.get(b.id) : undefined;
-      const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : '';
+      const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : b.k === 'vid' ? mediaUrl(b.key) : '';
       if (!src) { timer = window.setTimeout(next, 600); return () => clearTimeout(timer); }
       setWait(true);
-      el.muted = b.k === 'clip' && b.snd === false || (!!st.music && st.matchSound === false);
+      el.muted = (b.k === 'clip' || b.k === 'vid') && b.snd === false || (!!st.music && st.matchSound === false);
       el.volume = st.music ? 0.45 : 1;
       attach(src, b.k === 'clip').then(() => {
         if (gone) return;
-        el.currentTime = b.k === 'clip' ? b.s : 0; stopAt.current = b.k === 'clip' ? b.e : step.len;
+        el.currentTime = b.k === 'clip' || b.k === 'vid' ? b.s : 0; stopAt.current = b.k === 'clip' || b.k === 'vid' ? b.e : step.len;
         el.play().catch(() => {}); setWait(false); enter();
       });
       // Filet de sécurité : une source qui ne répond pas ne bloque pas l'aperçu
@@ -99,9 +99,9 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   const restart = (k = 0) => { stopAt.current = null; setI(k); setRun((x) => x + 1); setPlaying(true); };
   const cur = steps[Math.min(i, steps.length - 1)];
   const b = cur && 'b' in cur ? cur.b : null;
-  const showVideo = !done && !!b && (b.k === 'clip' || b.k === 'moment');
+  const showVideo = !done && !!b && (b.k === 'clip' || b.k === 'moment' || b.k === 'vid');
   const total = steps.reduce((a, x) => a + x.len, 0) || 1;
-  const fit = b?.k === 'clip' && st.format === 'v' ? (b.fit === 'full' ? { objectFit: 'cover' as const, objectPosition: `${(b.pos ?? 0.5) * 100}% 50%` } : { objectFit: 'contain' as const }) : { objectFit: 'contain' as const };
+  const fit = (b?.k === 'clip' && st.format === 'v') || b?.k === 'vid' ? (b.fit === 'full' ? { objectFit: 'cover' as const, objectPosition: `${(b.pos ?? 0.5) * 100}% 50%` } : { objectFit: 'contain' as const }) : { objectFit: 'contain' as const };
 
   return (
     <div className="st-pv" role="dialog" aria-label={t('Aperçu')}>
