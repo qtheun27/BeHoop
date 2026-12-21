@@ -248,7 +248,7 @@ export default function StudioPage({ id }: { id?: string }) {
 const msg = (e: unknown) => ((e as Error)?.message && !/^\d/.test((e as Error).message) ? (e as Error).message : t('Action impossible. Réessaie.'));
 
 /** Réglages d'un passage rappelés dans le story-board */
-const fxLabel = (b: BClip | BVid) => [b.keys?.length ? t('cadre qui suit l’action') : '', b.texts?.length ? t('textes') : '', b.replay ? t('replay') : '', b.zoom != null ? t('zoom') : '']
+const fxLabel = (b: BClip | BVid) => [b.keys?.length ? t('cadre qui suit l’action') : '', b.texts?.length ? t('textes') : '', b.replay ? t('replay') : '', b.zoom != null ? t('zoom') : '', b.zf ? t('recadré') : '']
   .filter(Boolean).map((x) => ` · ${x}`).join('');
 /** Une ligne du story-board */
 function BlockRow({ b, i, n, start, videos, moments, gone, open, up, down }: { b: Item; i: number; n: number; start: number; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; gone: boolean; open: () => void; up: () => void; down: () => void }) {
@@ -351,7 +351,7 @@ function ClipSheet({ init, videos, loading, format, onClose, onSave, foot }: { i
 }
 /** Vidéo de l'appareil présentée comme une source (pas de chapitres) */
 const devSrc = (duration: number): SrcVideo => ({ id: '', title: t('Vidéo de ton appareil'), date: '', poster: null, master: '', duration, home: '', away: '', chapters: [] });
-type Cut = Pick<BClip, 's' | 'e' | 'fit' | 'pos' | 'keys' | 'snd' | 'sfx' | 'tr' | 'texts' | 'replay' | 'zoom'>;
+type Cut = Pick<BClip, 's' | 'e' | 'fit' | 'pos' | 'keys' | 'snd' | 'sfx' | 'tr' | 'texts' | 'replay' | 'zoom' | 'zf' | 'py'>;
 const TEXT_LEN = { hit: 1.6, free: 2.6 } as const;
 /** Choix du début et de la fin : vidéo de match (HLS) ou vidéo de l'appareil (url : fichier local ou envoyé) ; wait : envoi en cours */
 function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: { v: SrcVideo; url?: string; wait?: string | null; init?: Partial<Cut>; format: 'v' | 'h'; onBack?: () => void; onClose: () => void; onSave: (b: Cut) => void; foot?: React.ReactNode }) {
@@ -364,6 +364,8 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
   // Vertical : plein écran recadré par défaut pour un passage de match (comme un Moment)
   const [fit, setFit] = useState<'fit' | 'full'>(init?.fit ?? (format === 'v' && !url ? 'full' : 'fit')), [pos, setPos] = useState(init?.pos ?? 0.5), [snd, setSnd] = useState(init?.snd !== false);
   const [sfx, setSfx] = useState<SfxId | null>(init?.sfx ?? null);
+  // Recadrage zoomé (plein écran) : agrandissement zf et hauteur du cadre py (0 haut → 1 bas)
+  const [zf, setZf] = useState(init?.zf ?? 1), [py, setPy] = useState(init?.py ?? 0.5);
   // Points de cadrage (comme les Moments) : le cadre glisse de point en point pendant le passage
   const [keys, setKeys] = useState<Key[]>(init?.keys ?? []), [selKey, setSelKey] = useState<number | null>(null);
   const [scan, setScan] = useState<number | null>(null), [pick, setPick] = useState(false);
@@ -383,9 +385,12 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
   const setEnd = (x: number) => { setE(x); setTe(fmtTime(x)); };
   const len = e - s, ok = len >= CLIP_MIN - 0.01 && len <= CLIP_MAX + 0.01 && (!v.duration || e <= v.duration + 0.5);
   const replayCut = () => { const el = ref.current!; el.currentTime = s; stopAt.current = e; el.play().catch(() => {}); };
-  // Cadre « plein écran » : largeur de la zone gardée par rapport à l'image source
-  const cropW = Math.min(100, ((format === 'v' ? 9 / 16 : 16 / 9) / ar) * 100);
-  const full = fit === 'full' && (format === 'v' || !!url), slide = full && cropW < 99 && ar > 1;
+  // Cadre « plein écran » : zone gardée (fractions de l'image source), réduite par le zoom de recadrage
+  const O = format === 'v' ? 9 / 16 : 16 / 9, C = 16 / 9, full = fit === 'full' && (format === 'v' || !!url), z = full ? zf : 1;
+  const cwF = Math.min(1, O / ar) / z, chF = Math.min(1, ar / O) / z, cropW = cwF * 100;
+  const slide = full && cwF < 0.99, slideY = full && chF < 0.99;
+  // Image affichée dans le lecteur 16:9 (en % du lecteur) : sert à placer le cadre et les textes
+  const vw = ar >= C ? 100 : (ar / C) * 100, vh = ar >= C ? (C / ar) * 100 : 100, vx = (100 - vw) / 2, vy = (100 - vh) / 2;
   // Cadre affiché : suit les points pendant la lecture
   const rel = Math.round(Math.min(e - s, Math.max(0, cur - s)) * 10) / 10;
   const shown = keys.length && cur >= s - 0.05 && cur <= e + 0.05 ? keyPos(keys, cur - s) : pos;
@@ -400,16 +405,25 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
     catch { s0.toast(t('Analyse impossible sur cet appareil : place les points à la main.')); }
     finally { setScan(null); el.currentTime = s; }
   };
-  const drag = useRef<{ l: number; w: number; x0: number; moved?: boolean } | null>(null);
-  const frameAt = (x: number, d: { l: number; w: number }) => { const fw = (d.w * cropW) / 100; const p = Math.round(Math.min(1, Math.max(0, (x - d.l - fw / 2) / (d.w - fw))) * 100) / 100; setPos(p); upsert(p); };
+  const drag = useRef<{ r: DOMRect; x0: number; y0: number; moved?: boolean } | null>(null);
+  // Point touché → fractions de l'image (0 → 1), même si elle est plus étroite que le lecteur (vidéo verticale)
+  const inImg = (r: DOMRect, x: number, y: number) => ({ fx: Math.min(1, Math.max(0, (((x - r.left) / r.width) * 100 - vx) / vw)), fy: Math.min(1, Math.max(0, (((y - r.top) / r.height) * 100 - vy) / vh)) });
+  const r2 = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
+  const frameAt = (x: number, y: number, r: DOMRect) => { const { fx, fy } = inImg(r, x, y);
+    if (slide) { const p = r2((fx - cwF / 2) / (1 - cwF)); setPos(p); upsert(p); }
+    if (slideY) setPy(r2((fy - chF / 2) / (1 - chF))); };
   const touchDown = (ev: React.PointerEvent<HTMLDivElement>) => {
     ev.preventDefault(); const r = ev.currentTarget.getBoundingClientRect();
     if (cur < s - 0.05 || cur > e + 0.05) seek(s);
-    if (pick) { setPick(false); const px = (ev.clientX - r.left) / r.width, py = (ev.clientY - r.top) / r.height;
-      auto((el) => trackPlayer(el, s, e, px, py, cropW, setScan), t('Joueur suivi : vérifie avec l’aperçu, corrige si besoin.')); return; }
-    pause(); haptic(); ev.currentTarget.setPointerCapture(ev.pointerId); const d = { l: r.left, w: r.width, x0: ev.clientX }; drag.current = d; frameAt(ev.clientX, d);
+    if (pick) { setPick(false); const { fx, fy } = inImg(r, ev.clientX, ev.clientY);
+      auto((el) => trackPlayer(el, s, e, fx, fy, cropW, setScan), t('Joueur suivi : vérifie avec l’aperçu, corrige si besoin.')); return; }
+    pause(); haptic(); ev.currentTarget.setPointerCapture(ev.pointerId); drag.current = { r, x0: ev.clientX, y0: ev.clientY }; frameAt(ev.clientX, ev.clientY, r);
   };
-  const touchMove = (ev: React.PointerEvent) => { const d = drag.current; if (!d) return; if (!d.moved && Math.abs(ev.clientX - d.x0) < 4) return; d.moved = true; frameAt(ev.clientX, d); };
+  const touchMove = (ev: React.PointerEvent) => { const d = drag.current; if (!d) return; if (!d.moved && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 4) return; d.moved = true; frameAt(ev.clientX, ev.clientY, d.r); };
+  // Cadre gardé et zone des textes, en % du lecteur (textes : sur le cadre final, à sa taille)
+  const box = slide || slideY ? { left: vx + shown * (1 - cwF) * vw, width: cwF * vw, top: vy + py * (1 - chF) * vh, height: chF * vh }
+    : format === 'v' ? { left: (100 - (O / C) * 100) / 2, width: (O / C) * 100, top: 0, height: 100 } : { left: 0, width: 100, top: 0, height: 100 };
+  const pct = (b: typeof box) => ({ left: `${b.left}%`, width: `${b.width}%`, top: `${b.top}%`, height: `${b.height}%` });
   const lineAt = (ev: React.PointerEvent<HTMLDivElement>) => { const r = ev.currentTarget.getBoundingClientRect(); seek(s + Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * (e - s)); };
   const scrub = useRef(false);
   return (
@@ -422,10 +436,10 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
           onLoadedMetadata={(x) => { const el = x.currentTarget; if (el.videoWidth && el.videoHeight) setAr(el.videoWidth / el.videoHeight); }}
           onTimeUpdate={(x) => { const tt = x.currentTarget.currentTime; setCur(tt); if (stopAt.current != null && tt >= stopAt.current) { x.currentTarget.pause(); stopAt.current = null; } }}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-        {slide && <span className="st-crop" style={{ left: `${shown * (100 - cropW)}%`, width: `${cropW}%` }} aria-hidden />}
-        {liveTxt && <div className="fx-live" style={slide ? { left: `${shown * (100 - cropW)}%`, width: `${cropW}%` } : { left: 0, width: '100%' }} aria-hidden>
+        {(slide || slideY) && <span className="st-crop" style={pct(box)} aria-hidden />}
+        {liveTxt && <div className="fx-live" style={pct(box)} aria-hidden>
           <div key={`${liveTxt.t}${liveTxt.w}`} className={`fx-t ${liveTxt.k} ${liveTxt.y}`}><span>{liveTxt.w}</span></div></div>}
-        {slide && <div className={`st-croptouch${pick ? ' pick' : ''}`} onPointerDown={touchDown} onPointerMove={touchMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />}
+        {(slide || slideY) && <div className={`st-croptouch${pick ? ' pick' : ''}${slide && slideY ? ' xy' : slide ? '' : ' y'}`} onPointerDown={touchDown} onPointerMove={touchMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />}
       </div>
       {v.chapters.length > 1 && <div className="chips st-chaps">{v.chapters.map((c, i) => <button key={i} className="chip" onClick={() => seek(c.start)}>{c.title}</button>)}</div>}
       <div className="st-ctrl">
@@ -447,6 +461,9 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
       {(format === 'v' || url) && <>
         <div className="group-title mt">{format === 'v' ? t('Cadrage (vidéo verticale)') : t('Cadrage (vidéo horizontale)')}</div>
         <div className="seg"><button className={fit === 'fit' ? 'on' : ''} onClick={() => setFit('fit')}>{t('Image entière')}</button><button className={fit === 'full' ? 'on' : ''} onClick={() => setFit('full')}>{t('Plein écran')}</button></div>
+        <div className="fx-sec mt"><b>{t('Zoom du cadre')}</b><span className="muted">{t('Agrandit l’image pour la recadrer ; touche la vidéo pour placer le cadre')}</span></div>
+        <div className="seg">{[1, 1.25, 1.5, 2].map((n) => <button key={n} className={z === n ? 'on' : ''} onClick={() => { haptic(); setZf(n); if (n > 1) setFit('full'); }}>{n === 1 ? t('Non') : `×${String(n).replace('.', ',')}`}</button>)}</div>
+        {slideY && !slide && <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>{t('Touche la vidéo pour placer le cadre.')}</p>}
         {slide && <>
           <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>{pick ? t('Touche le joueur sur la vidéo…')
             : t('Glisse le doigt sur la frise pour choisir l’instant, puis touche la vidéo là où est l’action : un point est posé. Le cadre glisse de point en point.')}</p>
@@ -468,6 +485,12 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
       </>}
       <div className="group-title mt">{t('Effets')}</div>
       <div className="fx-sec"><b>{t('Textes')}</b><span className="muted">{t('Place la vidéo à l’instant voulu puis touche un mot')}</span></div>
+      <div className="key-line" onPointerDown={(ev) => { pause(); scrub.current = true; ev.currentTarget.setPointerCapture(ev.pointerId); lineAt(ev); }}
+        onPointerMove={(ev) => scrub.current && lineAt(ev)} onPointerUp={() => { scrub.current = false; }} onPointerCancel={() => { scrub.current = false; }}>
+        <div className="ph" style={{ left: `${Math.min(100, Math.max(0, ((cur - s) / Math.max(0.1, e - s)) * 100))}%` }} />
+        {texts.filter((x) => x.t <= e - s).map((x) => <button key={`${x.t}${x.w}`} className="kd txt" style={{ left: `${(x.t / Math.max(0.1, e - s)) * 100}%` }} aria-label={x.w}
+          onPointerDown={(ev) => { ev.stopPropagation(); haptic(); seek(s + x.t); }}>T</button>)}
+      </div>
       <div className="seg fx-pos">{(['top', 'mid', 'low'] as const).map((k) => <button key={k} className={txtY === k ? 'on' : ''} onClick={() => setTxtY(k)}>{t(k === 'top' ? 'Haut' : k === 'low' ? 'Bas' : 'Milieu')}</button>)}</div>
       <div className="fx-words">{FX_WORDS.map((w) => <button key={w} className="fx-word" disabled={texts.length >= 8} onClick={() => addText(w, 'hit')}>{w}</button>)}</div>
       <div className="hstack" style={{ gap: 8, marginTop: 8 }}>
@@ -487,7 +510,7 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
       </div>
       <label className="row st-switch"><div className="grow">{url ? t('Son de la vidéo') : t('Son du match')}</div><input type="checkbox" className="switch" checked={snd} onChange={(x) => setSnd(x.target.checked)} /></label>
       <SfxPick v={sfx} set={setSfx} />
-      <button className="btn block mt" disabled={!ok || !!wait} onClick={() => { const ks = slide ? keys.filter((k) => k.t <= e - s + 0.05) : []; onSave({ s: Math.round(s * 10) / 10, e: Math.round(e * 10) / 10, fit, pos: ks[0]?.pos ?? pos, keys: ks.length ? ks : undefined, snd, sfx, tr: init?.tr ?? 'fade',
+      <button className="btn block mt" disabled={!ok || !!wait} onClick={() => { const ks = slide ? keys.filter((k) => k.t <= e - s + 0.05) : []; onSave({ s: Math.round(s * 10) / 10, e: Math.round(e * 10) / 10, fit, pos: ks[0]?.pos ?? pos, keys: ks.length ? ks : undefined, zf: full && zf > 1 ? zf : undefined, py: slideY ? py : undefined, snd, sfx, tr: init?.tr ?? 'fade',
           texts: texts.filter((x) => x.t <= e - s).length ? texts.filter((x) => x.t <= e - s) : undefined, replay: replay && replay <= e - s ? replay : undefined, zoom: zoom != null && zoom <= e - s ? zoom : undefined }); }}>
         {wait ?? (init?.e != null ? t('Valider') : url ? t('Ajouter cette vidéo') : t('Ajouter ce passage'))}</button>
       {foot}

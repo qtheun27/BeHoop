@@ -44,7 +44,7 @@ export type TextBg = (typeof TEXT_BGS)[number]['id'];
 
 interface Common { sfx?: SfxId | null; tr?: TrId }
 /** Passage d'une vidéo de match (temps en secondes dans la vidéo) */
-export interface BClip extends Common, ClipFx { k: 'clip'; v: string; s: number; e: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean }
+export interface BClip extends Common, ClipFx { k: 'clip'; v: string; s: number; e: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean; zf?: number; py?: number }
 /** Effets d'un passage, comme dans les Moments : textes animés (t s depuis le début du passage), replay au ralenti des
  *  n dernières secondes (ajouté après le passage, dure 2n), zoom sur l'action à l'instant zoom */
 export interface ClipText { t: number; w: string; k: 'hit' | 'free'; y: 'top' | 'mid' | 'low' }
@@ -60,7 +60,7 @@ export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg:
 /** « À compléter » : repère venu d'un plan importé (ex. « affiche des demi-finales ») ; à remplacer avant le rendu */
 export interface BNote extends Common { k: 'note'; t: string }
 /** Vidéo envoyée depuis l'appareil (clips/{uid}/studio/…, privée) : passage s → e ; n = durée du fichier (affichage) */
-export interface BVid extends Common, ClipFx { k: 'vid'; key: string; s: number; e: number; n?: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean }
+export interface BVid extends Common, ClipFx { k: 'vid'; key: string; s: number; e: number; n?: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean; zf?: number; py?: number }
 export type Block = BClip | BMoment | BPhoto | BText | BNote | BVid;
 /** Clé d'une vidéo de l'appareil (dossier privé de l'auteur) */
 export const VID_KEY = /^clips\/[\w-]+\/studio\/[\w-]+\.(mp4|mov|m4v|webm)$/;
@@ -82,6 +82,11 @@ const cleanFx = (b: any, len: number): ClipFx => {
     k: x?.k === 'free' ? 'free' : 'hit', y: x?.y === 'top' || x?.y === 'low' ? x.y : 'mid' } as ClipText)).filter((x: ClipText) => x.w && x.t >= 0 && x.t <= len);
   const rp = num(b?.replay), z = num(b?.zoom);
   return { ...(texts.length ? { texts } : {}), ...(rp === 2 || rp === 3 ? { replay: Math.min(rp, Math.floor(len)) } : {}), ...(z >= 0 && z <= len ? { zoom: r1(z) } : {}) };
+};
+/** Recadrage zoomé (plein écran) : zf de 1 à 2 (agrandissement), py 0 haut → 1 bas (hauteur du cadre) */
+const cleanFrame = (b: any): { zf?: number; py?: number } => {
+  const z = Math.round(clamp(num(b?.zf) || 1, 1, 2) * 100) / 100, y = num(b?.py);
+  return { ...(z > 1.01 ? { zf: z } : {}), ...(Number.isFinite(y) && Math.abs(y - 0.5) > 0.005 ? { py: Math.round(clamp(y, 0, 1) * 100) / 100 } : {}) };
 };
 /** Points de cadrage valides (30 au plus, dans le passage), triés ; absents si aucun */
 const cleanKeys = (x: unknown, len: number): { keys?: CropPt[] } => {
@@ -107,7 +112,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       if (typeof b.v !== 'string' || !/^[a-z0-9]{8,32}$/.test(b.v) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Passage invalide' };
       if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
       items.push({ k: 'clip', v: b.v, s: r1(s), e: r1(e), fit: b.fit === 'full' ? 'full' : 'fit', pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1),
-        ...(b.fit === 'full' ? cleanKeys(b.keys, e - s) : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
+        ...(b.fit === 'full' ? { ...cleanKeys(b.keys, e - s), ...cleanFrame(b) } : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
     } else if (b?.k === 'moment') {
       if (typeof b.id !== 'string' || !/^[a-f0-9]{16}$/.test(b.id)) return { ok: false, err: 'Moment invalide' };
       items.push({ k: 'moment', id: b.id, ...c });
@@ -123,7 +128,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       if (typeof b.key !== 'string' || b.key.includes('..') || !VID_KEY.test(b.key) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Vidéo invalide' };
       if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
       items.push({ k: 'vid', key: b.key, s: r1(s), e: r1(e), ...(n > 0 ? { n: r1(n) } : {}), fit: b.fit === 'full' ? 'full' : 'fit',
-        pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), ...(b.fit === 'full' ? cleanKeys(b.keys, e - s) : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
+        pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), ...(b.fit === 'full' ? { ...cleanKeys(b.keys, e - s), ...cleanFrame(b) } : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
     } else if (b?.k === 'note') {
       items.push({ k: 'note', t: String(b.t ?? '').trim().slice(0, 200) || 'À compléter', ...c });
     } else return { ok: false, err: 'Élément inconnu' };

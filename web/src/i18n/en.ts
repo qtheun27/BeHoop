@@ -3615,4 +3615,8 @@ export const EN: Record<string, string> = {
   "textes": "texts",
   "replay": "replay",
   "zoom": "zoom",
+  "Zoom du cadre": "Frame zoom",
+  "Agrandit l’image pour la recadrer ; touche la vidéo pour placer le cadre": "Enlarges the picture to reframe it; touch the video to place the frame",
+  "Touche la vidéo pour placer le cadre.": "Touch the video to place the frame.",
+  "recadré": "reframed",
 };

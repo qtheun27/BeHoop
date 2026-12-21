@@ -111,7 +111,18 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   const b = cur && 'b' in cur ? cur.b : null;
   const showVideo = !done && !!b && (b.k === 'clip' || b.k === 'moment' || b.k === 'vid');
   const total = steps.reduce((a, x) => a + x.len, 0) || 1;
-  const fit = (b?.k === 'clip' && st.format === 'v') || b?.k === 'vid' ? (b.fit === 'full' ? { objectFit: 'cover' as const, objectPosition: `${(b.pos ?? 0.5) * 100}% 50%` } : { objectFit: 'contain' as const }) : { objectFit: 'contain' as const };
+  // Plein écran : recadré à pos (gauche → droite) et py (haut → bas), agrandi de zf (même calcul qu'au montage)
+  const full = ((b?.k === 'clip' && st.format === 'v') || b?.k === 'vid') && b.fit === 'full', zf = full ? b.zf ?? 1 : 1;
+  const at = full ? `${(b.pos ?? 0.5) * 100}% ${(b.py ?? 0.5) * 100}%` : '50% 50%';
+  const fit = full ? { objectFit: 'cover' as const, objectPosition: at, transformOrigin: at } : { objectFit: 'contain' as const };
+  // Points de cadrage : le cadre suit l'action à chaque image (glissement fluide, comme au montage)
+  const kb = full && b && (b.k === 'clip' || b.k === 'vid') && b.keys?.length ? b : null;
+  useEffect(() => {
+    if (!kb?.keys) return; let id = 0;
+    const tick = () => { const el = vRef.current; if (el) el.style.objectPosition = el.style.transformOrigin = `${keyPos(kb.keys!, el.currentTime - kb.s) * 100}% ${(kb.py ?? 0.5) * 100}%`; id = requestAnimationFrame(tick); };
+    id = requestAnimationFrame(tick); return () => cancelAnimationFrame(id);
+  }, [kb]);
+  const zfx = b && (b.k === 'clip' || b.k === 'vid') && b.zoom != null && !inReplay && rel > b.zoom - 0.5 && rel < b.zoom + 1.6 ? 1.3 : 1;
 
   return (
     <div className="st-pv" role="dialog" aria-label={t('Aperçu')}>
@@ -122,13 +133,11 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
       <div className={`st-stage ${st.format}`}>
         <div ref={layer} className="st-layer">
           <video ref={vRef} playsInline crossOrigin="use-credentials" style={{ ...fit, visibility: showVideo ? 'visible' : 'hidden', transition: 'transform .25s linear',
-            transform: b && (b.k === 'clip' || b.k === 'vid') && b.zoom != null && !inReplay && rel > b.zoom - 0.5 && rel < b.zoom + 1.6 ? 'scale(1.3)' : 'none' }}
+            transform: zf * zfx > 1.001 ? `scale(${zf * zfx})` : 'none' }}
             onTimeUpdate={(e) => { const el = e.currentTarget;
               if (b && (b.k === 'clip' || b.k === 'vid') && !replaying.current) setRel(el.currentTime - b.s);
               // Replay au ralenti : à la fin du passage, ses dernières secondes rejouées à vitesse ×0,5
               if (stopAt.current != null && el.currentTime >= stopAt.current - 0.05 && startReplay(el)) return;
-              // Points de cadrage : le cadre suit l'action (plein écran)
-              if (b && (b.k === 'clip' || b.k === 'vid') && b.fit === 'full' && b.keys?.length) el.style.objectPosition = `${keyPos(b.keys, el.currentTime - b.s) * 100}% 50%`;
               if (stopAt.current != null && el.currentTime >= stopAt.current - 0.05) next(); }} onEnded={(e) => { const el = e.currentTarget;
               // Fin du fichier : ignorée si la vidéo a déjà été replacée (replay lancé juste avant) ou si l'élément a changé
               if (showVideo && stopAt.current != null && el.currentTime >= stopAt.current - 0.05 && !startReplay(el)) next(); }} />
