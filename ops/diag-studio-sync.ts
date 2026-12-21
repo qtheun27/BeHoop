@@ -70,6 +70,12 @@ for (const x of b.studio.items as any[]) {
     res.push(`t=${t.toFixed(1)} prévu ${kp(t).toFixed(2)} mesuré ${(bx / (FW - cw)).toFixed(2)} image ${dt >= 0 ? '+' : ''}${dt.toFixed(1)} s`);
   }
   console.log(`   cadre #${n} : ${res.join(' · ')}`);
+  // Horodatage des images 1080p du passage : sauts (trou ou retour en arrière) et cadence
+  for (const g of own) {
+    const pts = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'frame=pts_time,pkt_dts_time', '-of', 'csv=p=0', join(tmp, g.name)], { maxBuffer: 1 << 26 }).toString().trim().split('\n').map((l) => parseFloat(l));
+    const jumps = pts.slice(1).map((p, i) => p - pts[i]).map((d, i) => ({ d, i })).filter((x) => x.d > 0.1 || x.d <= 0);
+    console.log(`   segment ${g.t.toFixed(2)} s (${g.dur.toFixed(2)} s) : ${pts.length} images, de ${(pts[0] - pts[0]).toFixed(2)} à ${(pts[pts.length - 1] - pts[0]).toFixed(2)} s, sauts ${jumps.length}${jumps.length ? ' : ' + jumps.slice(0, 6).map((x) => `${x.d.toFixed(2)} s à l'image ${x.i + 1}`).join(', ') : ''}`);
+  }
   void cropPosExpr;
 }
 rmSync(tmp, { recursive: true, force: true });
