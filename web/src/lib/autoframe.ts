@@ -28,19 +28,25 @@ export async function followAction(v: HTMLVideoElement, a: number, b: number, cr
         let best = -1, bx = 0, sum = 0;
         for (let x = 0; x < W; x++) { sum += col[x]; if (x >= cw) sum -= col[x - cw]; if (x >= cw - 1 && sum > best) { best = sum; bx = x - cw + 1; } }
         // caméra qui bouge (tout l'écran change) ou presque rien ne bouge : on garde la position précédente
-        raw.push({ t: Math.min(tt, b) - a, c: tot > W * H * 0.45 || best < 12 ? null : bx / (W - cw) });
+        // cadre centré sur le centre du mouvement de la zone la plus animée (et non collé à son bord)
+        let mx = 0, mw = 0; for (let x = bx; x < bx + cw; x++) { mx += x * col[x]; mw += col[x]; }
+        const cx = mw ? mx / mw : bx + cw / 2;
+        raw.push({ t: Math.min(tt, b) - a, c: tot > W * H * 0.45 || best < 12 ? null : Math.min(1, Math.max(0, (cx - cw / 2) / (W - cw))) });
       }
       prev = d; onProg(Math.round(((tt - a) / Math.max(0.1, b - a)) * 100));
     }
     let last = raw.find((r) => r.c != null)?.c ?? 0.5;
     const filled = raw.map((r) => (last = r.c ?? last));
-    const sm = filled.map((_, i) => { const w = filled.slice(Math.max(0, i - 5), i + 6); return w.reduce((x, y) => x + y, 0) / w.length; });
+    // Lissage : fenêtre réduite pour un passage court (sinon le cadre traîne derrière l'action, surtout au début et à la fin)
+    const r = Math.max(1, Math.min(5, Math.round(filled.length / 10)));
+    const sm = filled.map((_, i) => { const w = filled.slice(Math.max(0, i - r), i + r + 1); return w.reduce((x, y) => x + y, 0) / w.length; });
     // Simplification (Ramer–Douglas–Peucker) : seuls les points qui changent vraiment la trajectoire du cadre
     const pts = raw.map((r, i) => ({ t: Math.round(r.t * 10) / 10, pos: Math.round(sm[i] * 100) / 100 }));
     const keep = new Set([0, pts.length - 1]);
     const rdp = (i0: number, i1: number) => { let m = -1, mi = -1; for (let i = i0 + 1; i < i1; i++) { const f = (pts[i].t - pts[i0].t) / Math.max(0.01, pts[i1].t - pts[i0].t), d = Math.abs(pts[i].pos - (pts[i0].pos + f * (pts[i1].pos - pts[i0].pos))); if (d > m) { m = d; mi = i; } } if (m > 0.1) { keep.add(mi); rdp(i0, mi); rdp(mi, i1); } };
     if (pts.length > 2) rdp(0, pts.length - 1);
-    const k: Key[] = pts.filter((_, i) => keep.has(i)).filter((p, i, arr) => i === 0 || i === arr.length - 1 || p.t - arr[i - 1].t >= 1.5);
+    const gap = Math.min(1.5, (b - a) / 4); // passage court : points plus rapprochés permis
+    const k: Key[] = pts.filter((_, i) => keep.has(i)).filter((p, i, arr) => i === 0 || i === arr.length - 1 || p.t - arr[i - 1].t >= gap);
   return k;
 }
 /** Suivre le joueur touché en (px, py) (fractions de l'image) à l'instant affiché */
