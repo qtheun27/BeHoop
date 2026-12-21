@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { admin, hasFirebase, R2 } from './lib/admin';
+import { clipPartArgs } from './render/studioCore';
+import { cropPosExpr } from '../shared/ffmpeg';
 
 if (!hasFirebase()) { console.log('Secrets absents'); process.exit(0); }
 const { db } = admin();
@@ -39,5 +41,28 @@ for (const x of b.studio.items as any[]) {
     row.push(`${r.split('/')[0]} : liste ${sg[i].t.toFixed(2)} s, réel ${(pi - p0).toFixed(2)} s, écart ${(pi - p0 - sg[i].t).toFixed(2)} s, image ${dm}, total ${sg.reduce((a, g) => a + g.dur, 0).toFixed(1)} s`);
   }
   console.log(row.join(' | '));
+  if (x.fit !== 'full') continue;
+  // Mesure : le passage recadré comme au rendu, puis, à quelques instants, position réelle du cadre dans l'image entière
+  const key = master.replace('master.m3u8', '1080p/index.m3u8'), dir = key.replace(/[^/]+$/, '');
+  const m1 = await text(key), sg = segs(m1), own = sg.filter((g) => g.t + g.dur > x.s - 1 && g.t < x.e + 1);
+  const lines = m1.split('\n'), head = lines.slice(0, lines.findIndex((l) => l.startsWith('#EXTINF'))).filter((l) => l && !l.startsWith('#EXT-X-MEDIA-SEQUENCE') && !l.startsWith('#EXT-X-ENDLIST'));
+  for (const g of own) await r2.download(dir + g.name, join(tmp, g.name));
+  const fsx = await import('node:fs'); const pl = join(tmp, 'clip.m3u8');
+  fsx.writeFileSync(pl, [...head, ...own.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
+  const W = 1080, H = 1920, len = x.e - x.s, start = x.s - own[0].t, out = join(tmp, 'part.mp4');
+  execFileSync('ffmpeg', ['-loglevel', 'error', ...clipPartArgs({ input: pl, start, len, W, H, fit: 'full', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: false, output: out })]);
+  const z = Math.min(2, Math.max(1, x.zf ?? 1)), FW = 640, FH = 360, cw = Math.round(FW * (9 / 16) / (16 / 9) / z), ch = Math.round(FH / z);
+  const gray = (args: string[], w: number, h: number) => execFileSync('ffmpeg', ['-loglevel', 'error', ...args, '-frames:v', '1', '-vf', `scale=${w}:${h}`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 24 });
+  const kp = (t: number) => { const k = x.keys as { t: number; pos: number }[] | undefined; if (!k?.length) return x.pos ?? 0.5;
+    if (t <= k[0].t) return k[0].pos; for (let i = 0; i < k.length - 1; i++) if (t < k[i + 1].t) { const u = (t - k[i].t) / Math.max(0.05, k[i + 1].t - k[i].t); return k[i].pos + (k[i + 1].pos - k[i].pos) * u * u * (3 - 2 * u); } return k[k.length - 1].pos; };
+  const res: string[] = [];
+  for (let t = 0.2; t < len; t += Math.max(0.5, len / 6)) {
+    const full = gray(['-ss', (start + t).toFixed(3), '-i', pl], FW, FH), crop = gray(['-ss', t.toFixed(3), '-i', out], cw, ch);
+    const y0 = Math.round((FH - ch) * (x.py ?? 0.5)); let best = 1e18, bx = 0;
+    for (let px = 0; px <= FW - cw; px++) { let d = 0; for (let yy = 0; yy < ch; yy += 2) for (let xx = 0; xx < cw; xx += 2) d += Math.abs(full[(y0 + yy) * FW + px + xx] - crop[yy * cw + xx]); if (d < best) { best = d; bx = px; } }
+    res.push(`t=${t.toFixed(1)} prévu ${kp(t).toFixed(2)} mesuré ${(bx / (FW - cw)).toFixed(2)}`);
+  }
+  console.log(`   cadre #${n} : ${res.join(' · ')}`);
+  void cropPosExpr;
 }
 rmSync(tmp, { recursive: true, force: true });
