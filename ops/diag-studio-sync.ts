@@ -60,7 +60,14 @@ for (const x of b.studio.items as any[]) {
     const full = gray(['-ss', (start + t).toFixed(3), '-i', pl], FW, FH), crop = gray(['-ss', t.toFixed(3), '-i', out], cw, ch);
     const y0 = Math.round((FH - ch) * (x.py ?? 0.5)); let best = 1e18, bx = 0;
     for (let px = 0; px <= FW - cw; px++) { let d = 0; for (let yy = 0; yy < ch; yy += 2) for (let xx = 0; xx < cw; xx += 2) d += Math.abs(full[(y0 + yy) * FW + px + xx] - crop[yy * cw + xx]); if (d < best) { best = d; bx = px; } }
-    res.push(`t=${t.toFixed(1)} prévu ${kp(t).toFixed(2)} mesuré ${(bx / (FW - cw)).toFixed(2)}`);
+    // Décalage du contenu : instant de l'image entière qui ressemble le plus à l'image du rendu, au même endroit
+    let bd = 1e18, dt = 0;
+    for (let d = -0.8; d <= 0.81; d += 0.1) {
+      const f2 = gray(['-ss', Math.max(0, start + t + d).toFixed(3), '-i', pl], FW, FH); let e = 0;
+      for (let yy = 0; yy < ch; yy += 2) for (let xx = 0; xx < cw; xx += 2) e += Math.abs(f2[(y0 + yy) * FW + bx + xx] - crop[yy * cw + xx]);
+      if (e < bd) { bd = e; dt = d; }
+    }
+    res.push(`t=${t.toFixed(1)} prévu ${kp(t).toFixed(2)} mesuré ${(bx / (FW - cw)).toFixed(2)} image ${dt >= 0 ? '+' : ''}${dt.toFixed(1)} s`);
   }
   console.log(`   cadre #${n} : ${res.join(' · ')}`);
   void cropPosExpr;
