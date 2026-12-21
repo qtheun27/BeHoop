@@ -102,9 +102,9 @@ export function PostCard({ post, video }: { post: D.Post; video?: GameVideo }) {
       {p.type === 'photo' && <div className="carousel">{(pl.photos as { key: string }[]).map((ph, i) => <img key={i} src={mediaUrl(ph.key)} alt="" loading="lazy" draggable={false} onContextMenu={isYouthMedia ? (e) => e.preventDefault() : undefined} />)}</div>}
       {(p.type === 'video' || p.type === 'moment') && (
         <a href={p.type === 'video' ? `#/video/${pl.matchVideoId}` : pl.bestofId ? `#/bestof/${pl.bestofId}` : `#/video/${pl.matchVideoId}/m-${pl.momentId}`} style={{ display: 'block', position: 'relative', color: '#fff' }}>
-          <div style={{ aspectRatio: p.type === 'moment' ? '9/16' : '16/9', maxHeight: p.type === 'moment' ? 520 : undefined, margin: '0 auto', background: `#0a0c12 center/cover url(${pl.posterKey ? mediaUrl(pl.posterKey) : ''})` }} />
+          <div style={{ aspectRatio: p.type === 'moment' && pl.format !== 'h' ? '9/16' : '16/9', maxHeight: p.type === 'moment' && pl.format !== 'h' ? 520 : undefined, margin: '0 auto', background: `#0a0c12 center/cover url(${pl.posterKey ? mediaUrl(pl.posterKey) : ''})` }} />
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><span style={{ width: 64, height: 64, borderRadius: 32, background: 'rgba(0,0,0,.55)', backdropFilter: 'blur(10px)', display: 'grid', placeItems: 'center', fontSize: 26 }}>▶</span></div>
-          <div style={{ position: 'absolute', left: 12, bottom: 10, fontFamily: 'Oswald', fontWeight: 700, textShadow: '0 2px 8px #000' }}>{p.type === 'moment' && (pl.bestofId ? <><Ico n="sparkles" /> {t('Best-of')} · </> : <><Ico n="bolt" /> {t('Moment')} · </>)}{pl.title} {pl.duration ? `· ${fmtDur(pl.duration)}` : ''}</div>
+          <div style={{ position: 'absolute', left: 12, bottom: 10, fontFamily: 'Oswald', fontWeight: 700, textShadow: '0 2px 8px #000' }}>{p.type === 'moment' && (pl.studio ? <><Ico n="film" /> {t('Montage')} · </> : pl.bestofId ? <><Ico n="sparkles" /> {t('Best-of')} · </> : <><Ico n="bolt" /> {t('Moment')} · </>)}{pl.title} {pl.duration ? `· ${fmtDur(pl.duration)}` : ''}</div>
           {pl.score && <div style={{ position: 'absolute', right: 12, bottom: 8, fontFamily: 'Anton', fontSize: 24 }}>{pl.score}</div>}
         </a>)}
       <div className="card-actions">

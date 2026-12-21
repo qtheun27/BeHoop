@@ -16,6 +16,7 @@ import { N } from '../../shared/notifText';
 import { LIB_V, libEntry, thumbKey, type LibEntry } from '../../shared/library';
 import { libraryPatch } from './library';
 import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility } from '../../shared/bestof';
+import { cleanStudio, timeline, STUDIO_SECONDS, type Studio } from '../../shared/studio';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
@@ -549,10 +550,14 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   };
   /** Best-of supprimé : sa vidéo, son affiche, sa publication */
   const dropBestof = async (bid: string, b: any) => {
-    await env.BUCKET.delete([b.r2Key, b.posterKey].filter((k) => typeof k === 'string' && k)).catch(() => {});
+    // Montage du Studio : aussi ses anciennes versions et les images envoyées pour lui (jamais les photos de la bibliothèque)
+    const ups = b.kind === 'studio' ? studioUploads(b.studio, b.authorUid) : [];
+    await env.BUCKET.delete([b.r2Key, b.posterKey, ...(Array.isArray(b.prevKeys) ? b.prevKeys : []), ...ups].filter((k) => typeof k === 'string' && k)).catch(() => {});
     { const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null); if (p) await dropPost(`bestof-${bid}`, p); }
     await fs.delete(`bestofs/${bid}`);
   };
+  /** Images envoyées depuis l'appareil pour un montage du Studio (dossier privé de l'auteur) */
+  const studioUploads = (st: Studio | undefined, uid: string) => (st?.items ?? []).flatMap((x) => (x.k === 'photo' && x.key.startsWith(`clips/${uid}/studio/`) ? [x.key] : []));
   /** Vidéo de match supprimée : fiche marquée supprimée, publication, Moments, fichiers et carte de partage effacés */
   const dropVideo = async (id: string, v: any) => {
     await ytBehoopRemove(fs, `matchVideos/${id}`, v).catch(() => {});
@@ -707,6 +712,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     let key: string;
     if (body.kind === 'avatar') key = `avatars/${user.uid}-${crypto.randomUUID().slice(0, 6)}.jpg`;
     else if (body.kind === 'clip') { const ext = /quicktime/.test(body.type) ? 'mov' : /webm/.test(body.type) ? 'webm' : 'mp4'; key = `clips/${user.uid}/${crypto.randomUUID().slice(0, 12)}.${ext}`; }
+    else if (body.kind === 'studio') key = `clips/${user.uid}/studio/${crypto.randomUUID().slice(0, 12)}.jpg`; // image d'un montage : privée
     else if (body.kind === 'logo') key = `logos/${Number(body.teamId) || 'x'}-${crypto.randomUUID().slice(0, 8)}.png`;
     else if (body.rush) { await ownVideo(body.matchVideoId); key = `rushes/${body.matchVideoId}/${crypto.randomUUID().slice(0, 8)}.jpg`; }
     else {
@@ -1086,6 +1092,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const ch: Record<string, unknown> = {};
     if (typeof body.title === 'string') ch.title = body.title.trim().slice(0, 80);
     if (typeof body.text === 'string') ch.text = body.text.trim().slice(0, 500);
+    // Montage du Studio : le titre et la description vivent aussi dans son story-board
+    if (b.kind === 'studio' && b.studio && ('title' in ch || 'text' in ch)) ch.studio = { ...b.studio, ...('title' in ch ? { title: ch.title } : {}), ...('text' in ch ? { text: ch.text } : {}) };
     await fs.set(`bestofs/${bid}`, ch as any);
     if ('title' in ch || 'text' in ch) await patchPost(`bestof-${bid}`, { ...('title' in ch ? { title: ch.title || 'Best-of' } : {}), ...('text' in ch ? { text: ch.text || null } : {}) });
     if (typeof body.inFeed === 'boolean') {
@@ -1094,6 +1102,111 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       if (p && (!p.hidden || p.hiddenReason === 'auteur')) await fs.set(`posts/bestof-${bid}`, body.inFeed ? { hidden: false, hiddenReason: null } : { hidden: true, hiddenReason: 'auteur', hiddenBy: user.uid } as any);
     }
     return json({ ok: true });
+  }
+
+  // ----- Studio : montage libre (story-board), rangé dans bestofs/{id} avec kind « studio » ; rendu par ops/render/studio.ts
+  // Sources proposées : ses vidéos de match et celles de ses équipes (si la création de Moments y est ouverte), ses Moments, ses photos
+  if (path === '/studio/sources') {
+    const teams = await memberTeams(user.uid);
+    const cand: any[] = [...await fs.query('matchVideos', [['authorUid', 'EQUAL', user.uid]], { limit: 300 }).catch(() => [] as any[])];
+    for (let i = 0; i < teams.length; i += 30) cand.push(...await fs.query('matchVideos', [['teamIds', 'ARRAY_CONTAINS_ANY', teams.slice(i, i + 30)]], { limit: 300 }).catch(() => [] as any[]));
+    const seen = new Set<string>();
+    const videos = cand.map((v) => ({ ...v, _id: String(v._path).split('/').pop() }))
+      .filter((v) => !seen.has(v._id) && seen.add(v._id) && v.status === 'ready' && v.hls?.masterKey)
+      .filter((v) => v.authorUid === user.uid || isAdmin || (v.momentsOpen !== false && (v.visibility !== 'team' || teams.includes(Number(v.teamIdPrivate)))))
+      .map((v) => ({ id: v._id, title: String(v.title ?? ''), date: String(v.settings?.date ?? '') || new Date(Number(v.createdAt) || 0).toISOString().slice(0, 10),
+        poster: v.hls.posterKey ?? null, master: v.hls.masterKey, duration: Number(v.hls.duration ?? 0),
+        home: String(v.settings?.home?.name ?? ''), away: String(v.settings?.away?.name ?? ''),
+        chapters: (v.hls.chapters ?? []).map((c: any) => ({ title: String(c.title ?? ''), start: Number(c.start ?? 0), end: Number(c.end ?? 0) })) }))
+      .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 200);
+    const moments: any[] = [];
+    for (const m of await fs.query('moments', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])) {
+      if (m.status !== 'ready' || !m.r2Key) continue;
+      moments.push({ id: String(m._path).split('/').pop(), matchVideoId: String(m.matchVideoId), title: String(m.title || 'Moment'), poster: m.posterKey ?? null, key: m.r2Key,
+        net: Math.max(1, Number(m.duration ?? 0) - (m.endCard !== false ? 2.5 : 0)), at: Number(m.readyAt ?? m.createdAt ?? 0) || 0 });
+    }
+    const lib = await fs.get<any>(`libraries/${user.uid}`).catch(() => null);
+    const photos = ((lib?.posts ?? []) as any[]).filter((e) => !e.off).flatMap((e) => (e.photos ?? []).map((k: string) => ({ key: k, at: Number(e.at) || 0 })))
+      .filter((x) => /^photos\/(public|team-\d+)\/[\w./-]+\.(jpe?g|png|webp)$/.test(x.key) && !x.key.includes('..')).slice(0, 300);
+    return json({ videos, moments: moments.sort((a, b) => b.at - a.at), photos });
+  }
+  // Enregistrer (brouillon) : rien n'est monté tant qu'on ne lance pas le rendu
+  const ownStudio = async (sid: unknown) => {
+    const b = typeof sid === 'string' && /^[a-f0-9]{16}$/.test(sid) ? await fs.get<any>(`bestofs/${sid}`) : null;
+    if (!b || b.kind !== 'studio') return null;
+    if (b.authorUid !== user.uid && !isAdmin) throw new Error('FORBIDDEN');
+    return b;
+  };
+  if (path === '/studio/save') {
+    const c = cleanStudio(body.studio); if (!c.ok) return fail(c.err);
+    const sid = body.id ? String(body.id) : null;
+    const old = sid ? await ownStudio(sid) : null;
+    if (sid && !old) return fail('Montage introuvable', 404);
+    if (old && ['queued', 'running'].includes(old.status)) return fail('Montage en cours : attends qu’il soit prêt pour le modifier');
+    // Images de l'appareil : seulement les siennes ; celles retirées du montage sont effacées
+    const owner = old?.authorUid ?? user.uid;
+    if (c.s.items.some((x) => x.k === 'photo' && x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`))) throw new Error('FORBIDDEN');
+    if (old) { const keep = new Set(studioUploads(c.s, owner)); const gone = studioUploads(old.studio, owner).filter((k) => !keep.has(k)); if (gone.length) await env.BUCKET.delete(gone).catch(() => {}); }
+    const id = old ? sid! : crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    if (old) await fs.set(`bestofs/${id}`, { studio: c.s as any, title: c.s.title, text: c.s.text ?? '', dirty: !!old.r2Key, updatedAt: new Date() } as any);
+    else await fs.set(`bestofs/${id}`, { kind: 'studio', authorUid: user.uid, authorName: profile?.displayName ?? '', studio: c.s as any, title: c.s.title, text: c.s.text ?? '',
+      momentIds: [], status: 'draft', progress: 0, inFeed: true, createdAt: new Date(), updatedAt: new Date() } as any, false);
+    return json({ id });
+  }
+  // Lancer le rendu : accès à chaque source vérifié, visibilité = la plus restreinte des sources (comme un best-of)
+  if (path === '/studio/render') {
+    const b = await ownStudio(body.id), id = String(body.id);
+    if (!b) return fail('Montage introuvable', 404);
+    if (['queued', 'running'].includes(b.status)) return fail('Montage déjà en préparation');
+    const c = cleanStudio(b.studio); if (!c.ok) return fail(c.err);
+    const st = c.s, owner = b.authorUid;
+    if (!st.items.some((x) => x.k !== 'text')) return fail('Ajoute au moins un passage, un Moment ou une photo');
+    if ((await fs.query('bestofs', [['authorUid', 'EQUAL', owner]]).catch(() => [] as any[])).some((x) => String(x._path).split('/').pop() !== id && ['queued', 'running'].includes(x.status)))
+      return fail('Un montage est déjà en préparation, patiente un instant');
+    const teams = await memberTeams(user.uid);
+    const vis: { visibility?: string; teamIdPrivate?: number | null }[] = [], teamIds = new Set<number>(), vids = new Set<string>(), mlen = new Map<string, number>();
+    const vCache = new Map<string, any>();
+    const video = async (vid: string) => { if (!vCache.has(vid)) vCache.set(vid, await fs.get<any>(`matchVideos/${vid}`).catch(() => null)); return vCache.get(vid); };
+    for (const [i, x] of st.items.entries()) {
+      if (x.k === 'clip') {
+        const v = await video(x.v);
+        if (!v || v.status !== 'ready' || !v.hls?.masterKey) return fail(`Élément ${i + 1} : la vidéo du match a été supprimée`);
+        const author = v.authorUid === owner || isAdmin;
+        if (!author && v.visibility === 'team' && !teams.includes(Number(v.teamIdPrivate))) throw new Error('FORBIDDEN');
+        if (!author && v.momentsOpen === false) return fail(`Élément ${i + 1} : l’auteur de la vidéo a désactivé la création de Moments`, 403);
+        const d = Number(v.hls.duration ?? 0); if (d && x.e > d + 0.5) return fail(`Élément ${i + 1} : le passage dépasse la fin de la vidéo`);
+        vis.push({ visibility: v.visibility, teamIdPrivate: v.teamIdPrivate ?? null }); vids.add(x.v); (v.teamIds ?? []).forEach((n: number) => teamIds.add(Number(n)));
+      } else if (x.k === 'moment') {
+        const m = await fs.get<any>(`moments/${x.id}`);
+        if (!m || m.authorUid !== owner) return fail(`Élément ${i + 1} : Moment introuvable`);
+        if (m.status !== 'ready' || !m.r2Key) return fail(`Élément ${i + 1} : ce Moment n’est pas encore prêt`);
+        const v = await video(String(m.matchVideoId)); if (!v || v.status !== 'ready') return fail(`Élément ${i + 1} : ce Moment vient d’une vidéo supprimée`);
+        mlen.set(x.id, Math.max(1, Number(m.duration ?? 0) - (m.endCard !== false ? 2.5 : 0)));
+        vis.push({ visibility: m.visibility, teamIdPrivate: m.teamIdPrivate ?? null }); vids.add(String(m.matchVideoId)); (v.teamIds ?? []).forEach((n: number) => teamIds.add(Number(n)));
+      } else if (x.k === 'photo') {
+        const t = /^photos\/team-(\d+)\//.exec(x.key);
+        if (t) { if (!isAdmin && !teams.includes(Number(t[1]))) throw new Error('FORBIDDEN'); vis.push({ visibility: 'team', teamIdPrivate: Number(t[1]) }); }
+        else if (x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`)) throw new Error('FORBIDDEN');
+        if (!(await env.BUCKET.head(x.key))) return fail(`Élément ${i + 1} : photo introuvable`);
+      }
+    }
+    const { total } = timeline(st.items, (mid) => mlen.get(mid) ?? 1, st.endCard !== false);
+    if (total > STUDIO_SECONDS + 0.5) return fail('3 minutes au maximum au total');
+    const v = bestofVisibility(vis);
+    let music: any = null;
+    if (st.music?.id) {
+      const cf = await fs.get<any>('config/jamendo');
+      const r = cf?.clientId ? await jamendo(cf.clientId, { id: st.music.id }) : null;
+      const tr = r?.ok ? r.tracks[0] : null;
+      if (!tr) return fail('Morceau indisponible, choisis-en un autre');
+      music = { ...tr, start: Math.round(Math.min(Math.max(0, tr.duration - total), st.music.start) * 10) / 10 };
+    }
+    const tIds = v.visibility === 'team' ? [v.teamIdPrivate] : [...teamIds].filter(Boolean);
+    await fs.set(`bestofs/${id}`, { ...v, teamIds: tIds, matchVideoIds: [...vids], music, duration: Math.round(total * 10) / 10, title: st.title, text: st.text ?? '',
+      ...(typeof body.inFeed === 'boolean' ? { inFeed: body.inFeed } : {}), status: 'queued', progress: 0, step: 'En attente', dirty: false, error: null,
+      ...(b.r2Key ? { rev: Number(b.rev ?? 0) + 1, prevKeys: [b.r2Key, b.posterKey].filter(Boolean) } : {}) } as any);
+    await dispatch(env, 'studio.yml', { bestofId: id });
+    return json({ id, visibility: v.visibility });
   }
 
   // ----- Créer plusieurs Moments : photo d'un tableau de temps (prénoms × matchs) → texte à vérifier. Rien n'est gardé côté serveur.

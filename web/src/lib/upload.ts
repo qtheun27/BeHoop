@@ -119,7 +119,7 @@ export async function uploadThumb(blob: Blob, meta: { postId: string; n: number;
   await putWithRetry(async () => { const r = await api<{ key: string; url: string }>('/upload/thumb', { type: 'image/jpeg', size: blob.size, ...meta });
     if (!r.key.endsWith('_t.jpg')) throw new Error('vignette'); return r.url; }, blob);
 }
-export async function uploadSmall(kind: 'photo' | 'avatar' | 'logo' | 'clip', blob: Blob, meta: Record<string, unknown>): Promise<string> {
+export async function uploadSmall(kind: 'photo' | 'avatar' | 'logo' | 'clip' | 'studio', blob: Blob, meta: Record<string, unknown>): Promise<string> {
   let key = '';
   // Lien neuf à chaque essai (il expire après 1 h)
   await putWithRetry(async () => { const r = await api<{ key: string; url: string }>('/upload/single', { kind, type: blob.type || 'image/jpeg', size: blob.size, ...meta }); key = r.key; return r.url; }, blob);

@@ -29,6 +29,7 @@ const Montage = lazy(() => import('./screens/Montage'));
 const Moderation = lazy(() => import('./screens/Moderation'));
 const Watch = lazy(() => import('./screens/Watch'));
 const BestofPage = lazy(() => import('./screens/Bestof'));
+const StudioPage = lazy(() => import('./screens/Studio'));
 const Film = lazy(() => import('./screens/Film'));
 const Tv = lazy(() => import('./screens/Tv'));
 const StatsSeason = lazy(() => import('./screens/StatsSeason'));
@@ -122,6 +123,7 @@ export function App() {
     case 'camp': el = <Camp sub={a} arg={b} />; break;
     case 'video': el = <Watch id={a} t={b} />; break;
     case 'bestof': el = s.isChild ? <ChildOnly /> : <BestofPage id={a ?? 'nouveau'} />; break;
+    case 'studio': el = s.isChild ? <ChildOnly /> : <StudioPage id={a} />; break;
     case 'stats': el = <StatSheet serie={+a} id={+b} />; break;
     case 'stats-saison': el = <StatsSeason teamId={+a} />; break;
     // Filmer (beta) : réservé au super admin tant que la fonction n'est pas aboutie
