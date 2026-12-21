@@ -3615,4 +3615,8 @@ export const NL: Record<string, string> = {
   "textes": "teksten",
   "replay": "replay",
   "zoom": "zoom",
+  "Zoom du cadre": "Kaderzoom",
+  "Agrandit l’image pour la recadrer ; touche la vidéo pour placer le cadre": "Vergroot het beeld om het bij te snijden; tik op de video om het kader te plaatsen",
+  "Touche la vidéo pour placer le cadre.": "Tik op de video om het kader te plaatsen.",
+  "recadré": "bijgesneden",
 };

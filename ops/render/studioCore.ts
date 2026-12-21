@@ -24,10 +24,12 @@ const fitBlur = (W: number, H: number, input: string, out: string) =>
   `[fg_]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos[f_];[b_][f_]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30,format=yuv420p${out}`;
 
 /** Passage d'une vidéo de match (source 16:9) : vertical recadré (pos 0 gauche → 1 droite) ou image entière sur fond flou ; horizontal plein cadre */
-export function clipPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; sound: boolean; output: string }): string[] {
-  const { W, H } = o;
+/** Taille paire agrandie du recadrage zoomé (zf 1 → 2) */
+const ev = (x: number) => 2 * Math.round(x / 2);
+export function clipPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; output: string }): string[] {
+  const { W, H } = o, z = Math.min(2, Math.max(1, o.zf ?? 1)), py = (o.py ?? 0.5).toFixed(3);
   const v = W > H ? `[0:v]setpts=PTS-STARTPTS,scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v]`
-    : o.fit === 'full' ? `[0:v]setpts=PTS-STARTPTS,scale=-2:${H}:flags=lanczos,crop=${W}:${H}:(iw-${W})*(${o.keys?.length ? cropPosExpr(o.keys) : o.pos.toFixed(3)}):0,setsar=1,fps=30,format=yuv420p[v]`
+    : o.fit === 'full' ? `[0:v]setpts=PTS-STARTPTS,scale=-2:${ev(H * z)}:flags=lanczos,crop=${W}:${H}:(iw-${W})*(${o.keys?.length ? cropPosExpr(o.keys) : o.pos.toFixed(3)}):(ih-${H})*${py},setsar=1,fps=30,format=yuv420p[v]`
     : fitBlur(W, H, '[0:v]setpts=PTS-STARTPTS,', '[v]');
   return ['-y', '-ss', o.start.toFixed(3), '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', o.len.toFixed(3),
     '-filter_complex', v, '-map', '[v]', '-map', o.sound ? '0:a?' : '1:a', ...ENC, o.output];
@@ -39,10 +41,10 @@ export function videoPartArgs(o: { input: string; len: number; W: number; H: num
 }
 /** Vidéo envoyée depuis l'appareil (tout format, souvent verticale ; HDR de l'iPhone converti en SDR) :
  *  image entière sur fond flou, ou plein cadre recadré (pos 0 gauche → 1 droite) ; silence si pas de son ou son coupé */
-export function devPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; sound: boolean; hasAudio: boolean; hdr: boolean; output: string }): string[] {
-  const { W, H } = o;
+export function devPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; hasAudio: boolean; hdr: boolean; output: string }): string[] {
+  const { W, H } = o, z = Math.min(2, Math.max(1, o.zf ?? 1)), py = (o.py ?? 0.5).toFixed(3);
   const pre = `[0:v]setpts=PTS-STARTPTS,${o.hdr ? `${TONEMAP},` : ''}`;
-  const v = o.fit === 'full' ? `${pre}scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H}:(iw-${W})*(${o.keys?.length ? cropPosExpr(o.keys) : o.pos.toFixed(3)}):(ih-${H})/2,setsar=1,fps=30,format=yuv420p[v]`
+  const v = o.fit === 'full' ? `${pre}scale=${ev(W * z)}:${ev(H * z)}:force_original_aspect_ratio=increase:force_divisible_by=2:flags=lanczos,crop=${W}:${H}:(iw-${W})*(${o.keys?.length ? cropPosExpr(o.keys) : o.pos.toFixed(3)}):(ih-${H})*${py},setsar=1,fps=30,format=yuv420p[v]`
     : fitBlur(W, H, pre, '[v]');
   return ['-y', '-ss', o.start.toFixed(3), '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', o.len.toFixed(3),
     '-filter_complex', v, '-map', '[v]', '-map', o.sound && o.hasAudio ? '0:a:0' : '1:a', ...ENC, o.output];
@@ -259,9 +261,9 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
 
 /** Bloc prêt à monter (fichiers locaux) */
 export type LocalBlock =
-  | ({ k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
+  | ({ k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
   | { k: 'video'; input: string; len: number; tr?: TrId; sfx?: string | null }
-  | ({ k: 'dev'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
+  | ({ k: 'dev'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
   | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
   | { k: 'text'; t: string; st: TextStyle; bg: TextBg; len: number; tr?: TrId; sfx?: string | null };
 
@@ -276,8 +278,8 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
       const p = b.k === 'dev' ? await probe(b.input) : null;
       const len = p ? Math.max(0.5, Math.min(b.len, p.duration - b.start || b.len)) : b.len;
       const cut = (start: number, l: number, keys: CropKey[] | undefined, output: string) => ff(b.k === 'clip'
-        ? clipPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, sound: b.sound, output })
-        : devPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, sound: b.sound, hasAudio: !!p?.hasAudio, hdr: !!p?.hdr, output }));
+        ? clipPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, output })
+        : devPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, hasAudio: !!p?.hasAudio, hdr: !!p?.hdr, output }));
       // Effets des Moments : zoom sur l'action, textes animés, replay au ralenti (ajouté après le passage)
       const fx = b.zoom != null || !!b.texts?.length || !!b.replay;
       let cur = fx ? join(o.work, `part_${i}_m.mp4`) : out;

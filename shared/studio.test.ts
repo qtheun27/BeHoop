@@ -75,6 +75,13 @@ describe('Studio : ligne de temps', () => {
     expect(starts).toEqual([0, 3 - TR_LEN, 3 - TR_LEN + 5]);
     expect(total).toBeCloseTo(3 + 5 + 4 - TR_LEN + STUDIO_END);
   });
+  it('garde le recadrage zoomé (plein écran seulement, zoom de 1 à 2)', () => {
+    const r = cleanStudio({ items: [{ k: 'vid', key: 'clips/u1/studio/abc123.mov', s: 0, e: 5, fit: 'full', zf: 3, py: 0.2 },
+      { k: 'vid', key: 'clips/u1/studio/abc123.mov', s: 0, e: 5, fit: 'fit', zf: 1.5, py: 0.2 },
+      { k: 'clip', v: 'abcdefgh', s: 0, e: 5, fit: 'full', zf: 1.25 }] });
+    if (!r.ok) throw new Error(r.err);
+    expect(r.s.items.map((x: any) => [x.zf, x.py])).toEqual([[2, 0.2], [undefined, undefined], [1.25, undefined]]);
+  });
   it('a des listes de bruitages et de transitions sans doublon', () => {
     expect(new Set(SFX.map((s) => s.id)).size).toBe(SFX.length);
     expect(new Set(TRANSITIONS.map((s) => s.id)).size).toBe(TRANSITIONS.length);
