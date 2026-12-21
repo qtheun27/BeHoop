@@ -82,6 +82,13 @@ describe('Studio : ligne de temps', () => {
     if (!r.ok) throw new Error(r.err);
     expect(r.s.items.map((x: any) => [x.zf, x.py])).toEqual([[2, 0.2], [undefined, undefined], [1.25, undefined]]);
   });
+  it('garde une carte de fin personnalisée valide', () => {
+    const r = cleanStudio({ title: 'T', items: [{ k: 'text', t: 'x', d: 3 }], end: { t: '  Merci\nà tous  ', st: 'band', bg: 'nope' } });
+    if (!r.ok) throw new Error(r.err);
+    expect(r.s.end).toEqual({ t: 'Merci\nà tous', st: 'band', bg: 'black' });
+    const r2 = cleanStudio({ title: 'T', items: [{ k: 'text', t: 'x', d: 3 }] });
+    expect(r2.ok && r2.s.end).toBeUndefined();
+  });
   it('a des listes de bruitages et de transitions sans doublon', () => {
     expect(new Set(SFX.map((s) => s.id)).size).toBe(SFX.length);
     expect(new Set(TRANSITIONS.map((s) => s.id)).size).toBe(TRANSITIONS.length);

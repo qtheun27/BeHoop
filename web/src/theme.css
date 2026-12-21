@@ -1289,10 +1289,10 @@ html.tv-mode body::before, html.tv-mode body::after, html.tv-mode .court-lines, 
 .st-switch { margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: var(--bg2); }
 .st-tprev { aspect-ratio: 16/9; border-radius: 14px; display: grid; place-items: center; padding: 16px; text-align: center; overflow: hidden; white-space: pre-line; font-size: 24px; line-height: 1.1; }
 .st-tprev.black { background: #0a0c12; color: #fff; } .st-tprev.orange { background: #f07a1a; color: #fff; } .st-tprev.blue { background: #1f4fd1; color: #fff; } .st-tprev.white { background: #fff; color: #0a0c12; box-shadow: inset 0 0 0 1px var(--sep); }
-.st-tprev.impact span { font-family: Anton, Oswald, sans-serif; text-transform: uppercase; font-size: 30px; }
-.st-tprev.clean span { font-family: Oswald, sans-serif; font-weight: 300; letter-spacing: .06em; }
-.st-tprev.neon span { font: 700 28px Oswald, sans-serif; text-transform: uppercase; color: #fff; text-shadow: 0 0 6px #f07a1a, 0 0 18px #f07a1a; }
-.st-tprev.stamp span { font: 700 26px Oswald, sans-serif; text-transform: uppercase; padding: 4px 12px; border: 3px solid currentColor; transform: rotate(-4deg); }
+.st-tprev.impact > span { font-family: Anton, Oswald, sans-serif; text-transform: uppercase; font-size: 30px; }
+.st-tprev.clean > span { font-family: Oswald, sans-serif; font-weight: 300; letter-spacing: .06em; }
+.st-tprev.neon > span { font: 700 28px Oswald, sans-serif; text-transform: uppercase; color: #fff; text-shadow: 0 0 6px #f07a1a, 0 0 18px #f07a1a; }
+.st-tprev.stamp > span { font: 700 26px Oswald, sans-serif; text-transform: uppercase; padding: 4px 12px; border: 3px solid currentColor; transform: rotate(-4deg); }
 .st-bgs { display: flex; gap: 12px; }
 .st-bg { width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px var(--sep); }
 .st-bg.black { background: #0a0c12; } .st-bg.orange { background: #f07a1a; } .st-bg.blue { background: #1f4fd1; } .st-bg.white { background: #fff; }
@@ -1369,9 +1369,9 @@ label.btn.disabled { opacity: .6; pointer-events: none; }
 .st-tt.red, .st-bg.red { background: #c8102e; } .st-tt.green, .st-bg.green { background: #138a4b; } .st-tt.grad, .st-bg.grad { background: linear-gradient(160deg, #f2c14e, #f26a1b 40%, #1c2233); }
 .st-tprev.red { background: linear-gradient(150deg, #e8414f, #a50d26 65%, #5c0715); color: #fff; } .st-tprev.green { background: linear-gradient(150deg, #2fb36b, #0f7a41 60%, #063d20); color: #fff; }
 .st-tprev.grad { background: linear-gradient(160deg, #f2c14e 0%, #f26a1b 35%, #1c2233 75%, #0a0c12); color: #fff; }
-.st-tprev.type span { font: 700 24px Oswald, sans-serif; text-align: left; }
-.st-tprev.band span { font: 26px Anton, Oswald, sans-serif; text-transform: uppercase; line-height: 1.35; background: #f26a1b; color: #fff; padding: 0 .3em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.st-tprev.orange.band span { background: #0a0c12; }
+.st-tprev.type > span { font: 700 24px Oswald, sans-serif; text-align: left; }
+.st-tprev.band > span { font: 26px Anton, Oswald, sans-serif; text-transform: uppercase; line-height: 1.35; background: #f26a1b; color: #fff; padding: 0 .3em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.st-tprev.orange.band > span { background: #0a0c12; }
 /* Mouvement des photos */
 @keyframes stMvIn { from { transform: scale(1) } to { transform: scale(1.06) } }
 @keyframes stMvOut { from { transform: scale(1.06) } to { transform: scale(1) } }
@@ -1407,3 +1407,17 @@ label.btn.disabled { opacity: .6; pointer-events: none; }
 .st-block { min-width: 0; }
 .st-block.note .st-open b { white-space: normal; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .st-pv { overflow: hidden; } .st-pv-top .st-pv-note { min-width: 0; }
+
+/* Carte de fin du Studio : bloc modifiable, aperçu avec le logo BeHoop en petit en bas */
+button.st-endc { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; gap: 10px; padding-right: 14px; }
+button.st-endc .grow { min-width: 0; } button.st-endc .chev { color: var(--text2); font-size: 20px; }
+.st-endprev { position: relative; padding-bottom: 24%; }
+.st-ptext.st-endprev { position: absolute; padding-bottom: 30%; }
+.st-endlogo { position: absolute; left: 0; right: 0; bottom: 7%; display: flex; flex-direction: column; align-items: center; gap: 2px; animation: stPt .6s .5s ease-out both; }
+.st-endlogo .logo { gap: 6px; } .st-endlogo .logo img { filter: none; }
+.st-endlogo .logo .em-light { display: none; } .st-endlogo .logo .em-dark { display: inline; } .st-endlogo .logo .wm b { color: #fff; }
+.st-endlogo.light .logo .em-light { display: inline; } .st-endlogo.light .logo .em-dark { display: none; } .st-endlogo.light .logo .wm b, .st-endlogo.light small { color: #0a0c12; }
+.st-endlogo.onorange .logo .wm i { background: none; color: #0a0c12; -webkit-text-fill-color: #0a0c12; }
+.st-endlogo small { font: 700 9px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .75; color: #fff; }
+.st-ghost { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.st-endlogo.solo { bottom: auto; top: calc(50% - 32px); animation-delay: .1s; } .st-endlogo.solo small { font-size: 12px; }

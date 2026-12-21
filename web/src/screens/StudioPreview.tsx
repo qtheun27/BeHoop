@@ -4,7 +4,8 @@ import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
 import { mediaUrl } from '../lib/api';
 import { keyPos } from '../lib/autoframe';
-import { timeline, blockLen, STUDIO_END, type Block, type Studio, type TrId } from '../../../shared/studio';
+import { EndLogo } from '../ui/EndLogo';
+import { timeline, blockLen, overlaps, STUDIO_END, type Block, type Studio, type TrId } from '../../../shared/studio';
 import type { SrcMoment, SrcVideo } from './Studio';
 
 type Step = { b: Block; len: number } | { end: true; len: number };
@@ -33,11 +34,24 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   const [i, setI] = useState(0), [run, setRun] = useState(0), [playing, setPlaying] = useState(true), [wait, setWait] = useState(false);
   // Effets du passage en cours : temps dans le passage (textes, zoom) et replay au ralenti en cours
   const [rel, setRel] = useState(0), [inReplay, setInReplay] = useState(false), replaying = useRef(false);
+  const ghost = useRef<HTMLCanvasElement>(null);
   const vRef = useRef<HTMLVideoElement>(null), layer = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null), wave = useRef<HTMLDivElement>(null);
   const hls = useRef<{ src: string; destroy?: () => void } | null>(null), stopAt = useRef<number | null>(null);
   const music = useRef<HTMLAudioElement | null>(null), sfx = useRef<HTMLAudioElement | null>(null);
   const done = i >= steps.length;
-  const next = () => { stopAt.current = null; replaying.current = false; setInReplay(false); setRel(0); if (vRef.current) vRef.current.playbackRate = 1; setI((x) => x + 1); };
+  /** Dernière image affichée (vidéo, avec son cadrage) gardée sous l'élément suivant : la transition se joue par-dessus ; noir sinon */
+  const snap = () => {
+    const c = ghost.current, el = vRef.current; if (!c) return;
+    const W = c.clientWidth, H = c.clientHeight; c.width = W; c.height = H; const g = c.getContext('2d'); if (!g) return;
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    if (!el || el.style.visibility === 'hidden' || el.readyState < 2 || !el.videoWidth) return;
+    const [ox, oy] = (el.style.objectPosition.match(/[\d.]+%/g) ?? ['50%', '50%']).map((x) => parseFloat(x) / 100);
+    const z = parseFloat(el.style.transform.match(/scale\(([\d.]+)\)/)?.[1] ?? '1');
+    const k = (el.style.objectFit === 'cover' ? Math.max : Math.min)(W / el.videoWidth, H / el.videoHeight), dw = el.videoWidth * k, dh = el.videoHeight * k;
+    const x = (W - dw) * (ox ?? 0.5), y = (H - dh) * (oy ?? 0.5), cx = W * (ox ?? 0.5), cy = H * (oy ?? 0.5);
+    try { g.drawImage(el, cx + (x - cx) * z, cy + (y - cy) * z, dw * z, dh * z); } catch { /* image indisponible : fond noir */ }
+  };
+  const next = () => { snap(); stopAt.current = null; replaying.current = false; setInReplay(false); setRel(0); if (vRef.current) vRef.current.playbackRate = 1; setI((x) => x + 1); };
 
   // Musique (si le lien d'écoute est connu)
   useEffect(() => {
@@ -70,7 +84,10 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
     // Chaque élément repart à vitesse normale, sans replay en cours (aussi après une pause ou « Recommencer »)
     replaying.current = false; setInReplay(false); el.playbackRate = 1;
     const tr = i > 0 && 'b' in steps[i - 1] ? (steps[i - 1] as { b: Block }).b.tr ?? 'cut' : 'cut';
+    // Transition à chevauchement : l'élément suivant reste caché (on voit la dernière image du précédent) jusqu'à sa première image
+    const lay = layer.current, ov = i > 0 && overlaps(tr);
     const enter = () => {
+      if (lay) lay.style.opacity = '';
       const kf = IN[tr]; if (kf) layer.current?.animate(kf, { duration: 450, easing: tr === 'smoothleft' ? 'cubic-bezier(.6,0,.2,1)' : 'ease-out' });
       if (tr === 'fadeblack' || tr === 'fadewhite') { veil.current!.style.background = tr === 'fadeblack' ? '#000' : '#fff'; veil.current!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450 }); }
       if (tr === 'wave') wave.current?.animate([{ transform: 'translateX(-120%) skewX(-12deg)' }, { transform: 'translateX(120%) skewX(-12deg)' }], { duration: 650, easing: 'ease-in-out' });
@@ -83,13 +100,15 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
       const v = b.k === 'clip' ? videos.get(b.v) : undefined, mo = b.k === 'moment' ? moments.get(b.id) : undefined;
       const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : b.k === 'vid' ? mediaUrl(b.key) : '';
       if (!src) { timer = window.setTimeout(next, 600); return () => clearTimeout(timer); }
-      setWait(true);
+      setWait(true); if (ov && lay) lay.style.opacity = '0';
       el.muted = (b.k === 'clip' || b.k === 'vid') && b.snd === false || (!!st.music && st.matchSound === false);
       el.volume = st.music ? 0.45 : 1;
       attach(src, b.k === 'clip').then(() => {
         if (gone) return;
+        let shown = false; const go = () => { if (shown || gone) return; shown = true; setWait(false); enter(); };
+        el.addEventListener('seeked', go, { once: true }); window.setTimeout(go, 1500);
         el.currentTime = b.k === 'clip' || b.k === 'vid' ? b.s : 0; stopAt.current = b.k === 'clip' || b.k === 'vid' ? b.e : step.len;
-        el.play().catch(() => {}); setWait(false); enter();
+        el.play().catch(() => {});
       });
       // Filet de sécurité : une source qui ne répond pas ne bloque pas l'aperçu
       timer = window.setTimeout(next, (step.len + 10) * 1000);
@@ -97,7 +116,7 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
       el.pause(); enter();
       timer = window.setTimeout(next, step.len * 1000);
     }
-    return () => { gone = true; clearTimeout(timer); };
+    return () => { gone = true; clearTimeout(timer); if (lay) lay.style.opacity = ''; };
   }, [i, run, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (done) { music.current?.pause(); setPlaying(false); } }, [done]);
 
@@ -131,6 +150,7 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
         <span className="muted st-pv-note">{t('Aperçu rapide : la vidéo finale sera plus fluide.')}</span>
       </div>
       <div className={`st-stage ${st.format}`}>
+        <canvas ref={ghost} className="st-ghost" aria-hidden />
         <div ref={layer} className="st-layer">
           <video ref={vRef} playsInline crossOrigin="use-credentials" style={{ ...fit, visibility: showVideo ? 'visible' : 'hidden', transition: 'transform .25s linear',
             transform: zf * zfx > 1.001 ? `scale(${zf * zfx})` : 'none' }}
@@ -150,7 +170,8 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
           {!done && b?.k === 'photo' && <div key={`p${i}-${run}`} className="st-pphoto" style={{ backgroundImage: `url(${mediaUrl(b.key)})` }}>
             <img src={mediaUrl(b.key)} alt="" className={`st-move-${b.m ?? 'in'}`} style={{ animationDuration: `${b.d}s` }} /></div>}
           {!done && b?.k === 'text' && <div key={`t${i}-${run}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><span>{b.t}</span></div>}
-          {!done && cur && 'end' in cur && <div key={`e${run}`} className="st-pend"><b>{st.title || t('Montage')}</b><span>BeHoop</span></div>}
+          {!done && cur && 'end' in cur && (() => { const e = st.end ?? { t: st.title, st: 'impact' as const, bg: 'black' as const };
+            return <div key={`e${run}`} className={`st-tprev st-ptext st-endprev ${e.st} ${e.bg}`}>{e.t.trim() && <span>{e.t}</span>}<EndLogo bg={e.bg} solo={!e.t.trim()} /></div>; })()}
           {done && <div className="st-pend"><button className="btn volt" onClick={() => restart()}><Ico n="play" />{t('Revoir')}</button></div>}
         </div>
         <div ref={veil} className="st-veil" aria-hidden />

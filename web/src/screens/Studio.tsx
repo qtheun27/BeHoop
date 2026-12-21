@@ -6,6 +6,7 @@ import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
 import { Screen, Sheet, Skeleton, ErrorBox, useAsync } from '../ui/kit';
+import { EndLogo } from '../ui/EndLogo';
 import { Ico } from '../ui/icons';
 import { t, tn } from '../lib/i18n';
 import { haptic } from '../lib/util';
@@ -15,7 +16,7 @@ import { followAction, trackPlayer, keyPos, type Key } from '../lib/autoframe';
 import { thumbKey } from '../../../shared/library';
 import { MusicTab, type Track } from './Watch';
 import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, VID_MAX_BYTES, FX_WORDS, timeline, parseTime, fmtTime,
-  type Block, type BClip, type BVid, type ClipText, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg, type PhotoMove } from '../../../shared/studio';
+  type Block, type BClip, type BVid, type ClipText, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg, type PhotoMove, type StudioEnd } from '../../../shared/studio';
 const ImportSheet = lazy(() => import('./StudioImport'));
 const Preview = lazy(() => import('./StudioPreview'));
 
@@ -55,7 +56,7 @@ export default function StudioPage({ id }: { id?: string }) {
   const [add, setAdd] = useState(false);
   const [pick, setPick] = useState<'clip' | 'moment' | 'photo' | 'device' | 'text' | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
-  const [trAt, setTrAt] = useState<number | null>(null);
+  const [trAt, setTrAt] = useState<number | null>(null), [endOpen, setEndOpen] = useState(false);
   const [rep, setRep] = useState<number | null>(null); // bloc « À compléter » en cours de remplacement
   const [imp, setImp] = useState(false), [prev, setPrev] = useState(false), [dupBusy, setDupBusy] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
@@ -181,8 +182,8 @@ export default function StudioPage({ id }: { id?: string }) {
               {(i < st.items.length - 1 || st.endCard !== false) && (
                 <button className="st-tr" onClick={() => setTrAt(i)} disabled={locked}><span className="st-tr-line" aria-hidden /><span className="st-tr-chip"><Ico n="transition" />{trLabel(b.tr)}</span><span className="st-tr-line" aria-hidden /></button>)}
             </Fragment>))}
-          {st.endCard !== false && <div className="st-block st-endc"><span className="st-thumb st-thumb-end" aria-hidden><Ico n="sparkles" /></span>
-            <div className="grow"><b>{t('Carte de fin BeHoop')}</b><div className="sub">{secs(2.5)}</div></div></div>}
+          {st.endCard !== false && <button className="st-block st-endc" disabled={locked} onClick={() => setEndOpen(true)}><span className="st-thumb st-thumb-end" aria-hidden><Ico n="sparkles" /></span>
+            <div className="grow"><b>{t('Carte de fin BeHoop')}</b><div className="sub ellipsis">{(st.end?.t ?? st.title) || t('Logo seul')} · {secs(2.5)}</div></div><span className="chev">›</span></button>}
         </div>
       )}
       <div className="st-actions mt">
@@ -199,7 +200,7 @@ export default function StudioPage({ id }: { id?: string }) {
           <Ico n="music" /><div className="grow">{t('Musique')}<div className="sub">{st.music ? [st.music.title, st.music.artist].filter(Boolean).join(' · ') || t('Morceau choisi') : t('Aucune : le son des vidéos est gardé')}</div></div><span className="chev">›</span></button>
         {st.music && <label className="row"><div className="grow">{t('Garder le son des vidéos')}<div className="sub">{t('Baissé sous la musique')}</div></div>
           <input type="checkbox" className="switch" checked={st.matchSound !== false} disabled={locked} onChange={(e) => upd((d) => ({ ...d, matchSound: e.target.checked }))} /></label>}
-        <label className="row"><div className="grow">{t('Carte de fin BeHoop')}<div className="sub">{t('Ton titre et le logo, 2,5 s')}</div></div>
+        <label className="row"><div className="grow">{t('Carte de fin BeHoop')}<div className="sub">{t('Ton texte et le logo, 2,5 s')}</div></div>
           <input type="checkbox" className="switch" checked={st.endCard !== false} disabled={locked} onChange={(e) => upd((d) => ({ ...d, endCard: e.target.checked }))} /></label>
         <label className="row"><div className="grow">{t('Publier dans Highlights')}<div className="sub">{t('Sinon, il reste dans Mes créations et par son lien.')}</div></div>
           <input type="checkbox" className="switch" checked={inFeed} disabled={locked} onChange={(e) => setInFeed(e.target.checked)} /></label>
@@ -234,6 +235,8 @@ export default function StudioPage({ id }: { id?: string }) {
       {imp && <Suspense fallback={null}><ImportSheet videos={src.data?.videos ?? []} hasItems={st.items.length > 0} onClose={() => setImp(false)}
         onImport={(bs, mode, title) => { haptic(); upd((d) => ({ ...d, title: d.title || title || '', items: [...(mode === 'replace' ? [] : d.items), ...bs.map((b) => ({ tr: 'fade' as TrId, ...b, u: uid() }) as Item)].slice(0, STUDIO_MAX_ITEMS) })); setImp(false); }} /></Suspense>}
       {prev && <Suspense fallback={null}><Preview st={strip(st)} videos={videos} moments={moments} onClose={() => setPrev(false)} /></Suspense>}
+      {endOpen && <EndSheet init={st.end ?? { t: st.title, st: 'impact', bg: 'black' }} onClose={() => setEndOpen(false)}
+        onSave={(end) => { upd((d) => ({ ...d, end })); setEndOpen(false); }} />}
       {trAt != null && st.items[trAt] && <TransitionSheet cur={st.items[trAt].tr ?? 'cut'} onClose={() => setTrAt(null)}
         onPick={(tr, all) => { upd((d) => ({ ...d, items: d.items.map((x, j) => (all || j === trAt ? { ...x, tr } : x)) })); setTrAt(null); }} />}
       {musicOpen && <Sheet title={t('Musique')} onClose={() => { audioRef.current?.pause(); setMusicOpen(false); }}>
@@ -534,6 +537,23 @@ function TextSheet({ init, onClose, onSave, foot }: { init?: BText; onClose: () 
       <SfxPick v={x.sfx} set={(sfx) => setX({ ...x, sfx })} />
       <button className="btn block mt" disabled={!x.t.trim()} onClick={() => onSave({ ...x, t: x.t.trim() })}>{init ? t('Valider') : t('Ajouter cet écran')}</button>
       {foot}
+    </Sheet>
+  );
+}
+
+/** Carte de fin : texte libre (sinon rien), style et fond comme un écran de texte, logo BeHoop en petit en bas */
+function EndSheet({ init, onClose, onSave }: { init: StudioEnd; onClose: () => void; onSave: (e: StudioEnd) => void }) {
+  const [x, setX] = useState<StudioEnd>(init);
+  return (
+    <Sheet title={t('Carte de fin')} onClose={onClose}>
+      <div className={`st-tprev st-endprev ${x.st} ${x.bg}`}>{x.t.trim() && <span>{x.t}</span>}<EndLogo bg={x.bg} solo={!x.t.trim()} /></div>
+      <textarea className="field mt" rows={3} maxLength={120} value={x.t} placeholder={t('Ex. MERCI POUR CETTE SAISON !')} onChange={(e) => setX({ ...x, t: e.target.value })} />
+      <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>{t('Passe à la ligne où tu veux couper le texte. Vide : le logo seul.')}</p>
+      <div className="group-title mt">{t('Style')}</div>
+      <div className="chips st-styles">{TEXT_STYLES.map((y) => <button key={y.id} className={`chip${x.st === y.id ? ' on' : ''}`} onClick={() => setX({ ...x, st: y.id })}>{t(STYLE_LABEL[y.id])}</button>)}</div>
+      <div className="group-title mt">{t('Fond')}</div>
+      <div className="st-bgs">{TEXT_BGS.map((y) => <button key={y.id} className={`st-bg ${y.id}${x.bg === y.id ? ' on' : ''}`} onClick={() => setX({ ...x, bg: y.id as TextBg })} aria-label={t(y.label)} aria-pressed={x.bg === y.id} />)}</div>
+      <button className="btn block mt" onClick={() => onSave({ ...x, t: x.t.trim() })}>{t('Valider')}</button>
     </Sheet>
   );
 }
