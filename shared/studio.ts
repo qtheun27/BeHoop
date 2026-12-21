@@ -32,9 +32,14 @@ const TR_IDS = new Set<string>(TRANSITIONS.map((x) => x.id));
 /** Transition à chevauchement (les deux blocs se superposent pendant TR_LEN) */
 export const overlaps = (tr: TrId | undefined) => !!tr && tr !== 'cut' && tr !== 'wave';
 
-export const TEXT_STYLES = [{ id: 'impact', label: 'Impact' }, { id: 'clean', label: 'Sobre' }, { id: 'neon', label: 'Néon' }, { id: 'stamp', label: 'Tampon' }] as const;
+export const TEXT_STYLES = [{ id: 'impact', label: 'Impact' }, { id: 'clean', label: 'Sobre' }, { id: 'neon', label: 'Néon' }, { id: 'stamp', label: 'Tampon' },
+  { id: 'type', label: 'Machine à écrire' }, { id: 'band', label: 'Bandeau' }] as const;
 export type TextStyle = (typeof TEXT_STYLES)[number]['id'];
-export const TEXT_BGS = [{ id: 'black', label: 'Noir' }, { id: 'orange', label: 'Orange' }, { id: 'blue', label: 'Bleu' }, { id: 'white', label: 'Blanc' }] as const;
+export const TEXT_BGS = [{ id: 'black', label: 'Noir' }, { id: 'orange', label: 'Orange' }, { id: 'blue', label: 'Bleu' }, { id: 'white', label: 'Blanc' },
+  { id: 'red', label: 'Rouge' }, { id: 'green', label: 'Vert' }, { id: 'grad', label: 'Dégradé BeHoop' }] as const;
+/** Mouvement d'une photo : zoom avant, zoom arrière, panoramique ou fixe */
+export const PHOTO_MOVES = [{ id: 'in', label: 'Zoom avant' }, { id: 'out', label: 'Zoom arrière' }, { id: 'pan', label: 'Panoramique' }, { id: 'none', label: 'Fixe' }] as const;
+export type PhotoMove = (typeof PHOTO_MOVES)[number]['id'];
 export type TextBg = (typeof TEXT_BGS)[number]['id'];
 
 interface Common { sfx?: SfxId | null; tr?: TrId }
@@ -43,11 +48,13 @@ export interface BClip extends Common { k: 'clip'; v: string; s: number; e: numb
 /** Un de ses Moments, tel qu'il a été monté */
 export interface BMoment extends Common { k: 'moment'; id: string }
 /** Photo : de sa bibliothèque (photos/…) ou envoyée depuis l'appareil (clips/{uid}/studio/…) */
-export interface BPhoto extends Common { k: 'photo'; key: string; d: number }
+export interface BPhoto extends Common { k: 'photo'; key: string; d: number; m?: PhotoMove }
 export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg: TextBg; d: number }
-export type Block = BClip | BMoment | BPhoto | BText;
+/** « À compléter » : repère venu d'un plan importé (ex. « affiche des demi-finales ») ; à remplacer avant le rendu */
+export interface BNote extends Common { k: 'note'; t: string }
+export type Block = BClip | BMoment | BPhoto | BText | BNote;
 /** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
-export interface StudioMusic { id: string; start: number; title?: string; artist?: string }
+export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string }
 export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean }
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
@@ -74,21 +81,25 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       items.push({ k: 'moment', id: b.id, ...c });
     } else if (b?.k === 'photo') {
       if (typeof b.key !== 'string' || b.key.includes('..') || !/^(photos\/(public|team-\d+)\/|clips\/[\w-]+\/studio\/)[\w./-]+\.(jpe?g|png|webp)$/.test(b.key)) return { ok: false, err: 'Photo invalide' };
-      items.push({ k: 'photo', key: b.key, d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
+      items.push({ k: 'photo', key: b.key, d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), m: PHOTO_MOVES.some((y) => y.id === b.m) ? b.m : 'in', ...c });
     } else if (b?.k === 'text') {
       const t = String(b.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120);
       if (!t) return { ok: false, err: 'Écran de texte vide' };
       items.push({ k: 'text', t, st: TEXT_STYLES.some((y) => y.id === b.st) ? b.st : 'impact', bg: TEXT_BGS.some((y) => y.id === b.bg) ? b.bg : 'black', d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
+    } else if (b?.k === 'note') {
+      items.push({ k: 'note', t: String(b.t ?? '').trim().slice(0, 200) || 'À compléter', ...c });
     } else return { ok: false, err: 'Élément inconnu' };
   }
   const music = x.music && typeof x.music.id === 'string' && /^\d{1,12}$/.test(x.music.id)
-    ? { id: x.music.id, start: Math.max(0, r1(num(x.music.start) || 0)), title: String(x.music.title ?? '').slice(0, 120), artist: String(x.music.artist ?? '').slice(0, 120) } : null;
+    ? { id: x.music.id, start: Math.max(0, r1(num(x.music.start) || 0)), title: String(x.music.title ?? '').slice(0, 120), artist: String(x.music.artist ?? '').slice(0, 120),
+      // Lien d'écoute (aperçu dans l'appli seulement : le serveur relit le morceau au rendu)
+      ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}) } : null;
   return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
     matchSound: x.matchSound !== false, endCard: x.endCard !== false } };
 }
 
 /** Durée d'un bloc (Moment : durée fournie, sans sa carte de fin) */
-export const blockLen = (b: Block, momentLen: (id: string) => number) => (b.k === 'clip' ? b.e - b.s : b.k === 'moment' ? momentLen(b.id) : b.d);
+export const blockLen = (b: Block, momentLen: (id: string) => number) => (b.k === 'clip' ? b.e - b.s : b.k === 'moment' ? momentLen(b.id) : b.k === 'note' ? 0 : b.d);
 
 /** Ligne de temps : début de chaque bloc dans la vidéo finale et durée totale (transitions à chevauchement déduites) */
 export function timeline(items: Block[], momentLen: (id: string) => number, endCard = true) {

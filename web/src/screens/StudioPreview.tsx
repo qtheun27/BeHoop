@@ -1,0 +1,137 @@
+// Studio : aperçu du montage dans l'appli, avant le rendu (lecture enchaînée des blocs, transitions et bruitages simplifiés).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Ico } from '../ui/icons';
+import { t } from '../lib/i18n';
+import { mediaUrl } from '../lib/api';
+import { timeline, blockLen, STUDIO_END, type Block, type Studio, type TrId } from '../../../shared/studio';
+import type { SrcMoment, SrcVideo } from './Studio';
+
+type Step = { b: Block; len: number } | { end: true; len: number };
+const sfxUrl = (id: string) => `${import.meta.env.BASE_URL}sfx/${id}.m4a`;
+
+/** Entrée du bloc suivant, selon la transition choisie (approximation de la vidéo finale) */
+const IN: Partial<Record<TrId, Keyframe[]>> = {
+  fade: [{ opacity: 0 }, { opacity: 1 }], dissolve: [{ opacity: 0, filter: 'contrast(2)' }, { opacity: 1, filter: 'none' }],
+  pixelize: [{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'none' }], hblur: [{ opacity: 0, filter: 'blur(10px)', transform: 'scaleX(1.2)' }, { opacity: 1, filter: 'none', transform: 'none' }],
+  slideleft: [{ transform: 'translateX(100%)' }, { transform: 'none' }], smoothleft: [{ transform: 'translateX(100%)' }, { transform: 'none' }],
+  slideright: [{ transform: 'translateX(-100%)' }, { transform: 'none' }], slideup: [{ transform: 'translateY(100%)' }, { transform: 'none' }],
+  wipeleft: [{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0)' }], circleopen: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(80% at 50% 50%)' }],
+  radial: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(80% at 50% 50%)' }], zoomin: [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none' }],
+  diagtl: [{ clipPath: 'polygon(0 0, 0 0, 0 0)' }, { clipPath: 'polygon(0 0, 220% 0, 0 220%)' }], horzopen: [{ clipPath: 'inset(50% 0 50% 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+  squeezeh: [{ transform: 'scaleX(0)' }, { transform: 'none' }],
+};
+
+export default function Preview({ st, videos, moments, onClose }: { st: Studio; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; onClose: () => void }) {
+  const steps: Step[] = useMemo(() => {
+    const ml = (id: string) => moments.get(id)?.net ?? 4;
+    const l: Step[] = st.items.filter((b) => b.k !== 'note').map((b) => ({ b, len: Math.max(0.5, blockLen(b, ml)) }));
+    if (st.endCard !== false && l.length) l.push({ end: true, len: STUDIO_END });
+    return l;
+  }, [st, moments]);
+  const starts = useMemo(() => timeline(st.items.filter((b) => b.k !== 'note'), (id) => moments.get(id)?.net ?? 4, st.endCard !== false).starts, [st, moments]);
+  const [i, setI] = useState(0), [run, setRun] = useState(0), [playing, setPlaying] = useState(true), [wait, setWait] = useState(false);
+  const vRef = useRef<HTMLVideoElement>(null), layer = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null), wave = useRef<HTMLDivElement>(null);
+  const hls = useRef<{ src: string; destroy?: () => void } | null>(null), stopAt = useRef<number | null>(null);
+  const music = useRef<HTMLAudioElement | null>(null), sfx = useRef<HTMLAudioElement | null>(null);
+  const done = i >= steps.length;
+  const next = () => { stopAt.current = null; setI((x) => x + 1); };
+
+  // Musique (si le lien d'écoute est connu)
+  useEffect(() => {
+    if (!st.music?.audio) return;
+    const a = new Audio(st.music.audio); a.volume = 0.8; music.current = a;
+    return () => { a.pause(); music.current = null; };
+  }, [st.music?.audio]);
+  useEffect(() => () => { hls.current?.destroy?.(); sfx.current?.pause(); }, []);
+
+  // Source vidéo : HLS des matchs (hls.js si le navigateur ne le lit pas seul), mp4 des Moments
+  const attach = (src: string, isHls: boolean) => new Promise<void>((ok) => {
+    const el = vRef.current!;
+    if (hls.current?.src === src && el.readyState >= 1) { ok(); return; }
+    hls.current?.destroy?.(); hls.current = { src };
+    el.addEventListener('loadedmetadata', () => ok(), { once: true });
+    if (!isHls || el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; return; }
+    import('hls.js').then(({ default: Hls }) => {
+      if (hls.current?.src !== src) return;
+      if (!Hls.isSupported()) { el.src = src; return; }
+      const h = new Hls({ xhrSetup: (r) => { r.withCredentials = true; }, capLevelToPlayerSize: true });
+      h.loadSource(src); h.attachMedia(el); hls.current = { src, destroy: () => h.destroy() };
+    });
+  });
+
+  useEffect(() => {
+    const el = vRef.current; if (!el) return;
+    const m = music.current;
+    if (!playing || done) { el.pause(); m?.pause(); return; }
+    const step = steps[i]; let gone = false;
+    const tr = i > 0 && 'b' in steps[i - 1] ? (steps[i - 1] as { b: Block }).b.tr ?? 'cut' : 'cut';
+    const enter = () => {
+      const kf = IN[tr]; if (kf) layer.current?.animate(kf, { duration: 450, easing: tr === 'smoothleft' ? 'cubic-bezier(.6,0,.2,1)' : 'ease-out' });
+      if (tr === 'fadeblack' || tr === 'fadewhite') { veil.current!.style.background = tr === 'fadeblack' ? '#000' : '#fff'; veil.current!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450 }); }
+      if (tr === 'wave') wave.current?.animate([{ transform: 'translateX(-120%) skewX(-12deg)' }, { transform: 'translateX(120%) skewX(-12deg)' }], { duration: 650, easing: 'ease-in-out' });
+    };
+    if (m && st.music) { if (Math.abs(m.currentTime - (st.music.start + (starts[i] ?? 0))) > 0.6) m.currentTime = st.music.start + (starts[i] ?? 0); m.play().catch(() => {}); }
+    if ('b' in step && step.b.sfx) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(step.b.sfx)); sfx.current.volume = 0.9; sfx.current.play().catch(() => {}); }
+    let timer = 0;
+    const b = 'b' in step ? step.b : null;
+    if (b && (b.k === 'clip' || b.k === 'moment')) {
+      const v = b.k === 'clip' ? videos.get(b.v) : undefined, mo = b.k === 'moment' ? moments.get(b.id) : undefined;
+      const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : '';
+      if (!src) { timer = window.setTimeout(next, 600); return () => clearTimeout(timer); }
+      setWait(true);
+      el.muted = b.k === 'clip' && b.snd === false || (!!st.music && st.matchSound === false);
+      el.volume = st.music ? 0.45 : 1;
+      attach(src, b.k === 'clip').then(() => {
+        if (gone) return;
+        el.currentTime = b.k === 'clip' ? b.s : 0; stopAt.current = b.k === 'clip' ? b.e : step.len;
+        el.play().catch(() => {}); setWait(false); enter();
+      });
+      // Filet de sécurité : une source qui ne répond pas ne bloque pas l'aperçu
+      timer = window.setTimeout(next, (step.len + 10) * 1000);
+    } else {
+      el.pause(); enter();
+      timer = window.setTimeout(next, step.len * 1000);
+    }
+    return () => { gone = true; clearTimeout(timer); };
+  }, [i, run, playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done) { music.current?.pause(); setPlaying(false); } }, [done]);
+
+  const restart = (k = 0) => { stopAt.current = null; setI(k); setRun((x) => x + 1); setPlaying(true); };
+  const cur = steps[Math.min(i, steps.length - 1)];
+  const b = cur && 'b' in cur ? cur.b : null;
+  const showVideo = !done && !!b && (b.k === 'clip' || b.k === 'moment');
+  const total = steps.reduce((a, x) => a + x.len, 0) || 1;
+  const fit = b?.k === 'clip' && st.format === 'v' ? (b.fit === 'full' ? { objectFit: 'cover' as const, objectPosition: `${(b.pos ?? 0.5) * 100}% 50%` } : { objectFit: 'contain' as const }) : { objectFit: 'contain' as const };
+
+  return (
+    <div className="st-pv" role="dialog" aria-label={t('Aperçu')}>
+      <div className="st-pv-top">
+        <button className="btn ghost small" onClick={onClose}><Ico n="close" />{t('Fermer')}</button>
+        <span className="muted st-pv-note">{t('Aperçu rapide : la vidéo finale sera plus fluide.')}</span>
+      </div>
+      <div className={`st-stage ${st.format}`}>
+        <div ref={layer} className="st-layer">
+          <video ref={vRef} playsInline crossOrigin="use-credentials" style={{ ...fit, visibility: showVideo ? 'visible' : 'hidden' }}
+            onTimeUpdate={(e) => { if (stopAt.current != null && e.currentTarget.currentTime >= stopAt.current - 0.05) next(); }} onEnded={() => showVideo && next()} />
+          {!done && b?.k === 'photo' && <div key={`p${i}-${run}`} className="st-pphoto" style={{ backgroundImage: `url(${mediaUrl(b.key)})` }}>
+            <img src={mediaUrl(b.key)} alt="" className={`st-move-${b.m ?? 'in'}`} style={{ animationDuration: `${b.d}s` }} /></div>}
+          {!done && b?.k === 'text' && <div key={`t${i}-${run}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><span>{b.t}</span></div>}
+          {!done && cur && 'end' in cur && <div key={`e${run}`} className="st-pend"><b>{st.title || t('Montage')}</b><span>BeHoop</span></div>}
+          {done && <div className="st-pend"><button className="btn volt" onClick={() => restart()}><Ico n="play" />{t('Revoir')}</button></div>}
+        </div>
+        <div ref={veil} className="st-veil" aria-hidden />
+        <div ref={wave} className="st-pwave" aria-hidden />
+        {wait && playing && !done && <span className="st-pwait" aria-hidden />}
+      </div>
+      <div className="st-pbar" role="group" aria-label={t('Éléments')}>
+        {steps.map((x, k) => <button key={k} className={`st-pseg${k < i ? ' past' : k === i ? ' on' : ''}`} style={{ flexGrow: x.len / total }} onClick={() => restart(k)} aria-label={t('Élément {n}', { n: k + 1 })} />)}
+      </div>
+      <div className="st-pctrl">
+        <button className="icon-btn" onClick={() => restart()} aria-label={t('Recommencer')}><Ico n="chevLeft" /></button>
+        <button className="btn volt st-pplay" onClick={() => (done ? restart() : setPlaying((p) => !p))} aria-label={playing ? t('Pause') : t('Lecture')}><Ico n={playing && !done ? 'pause' : 'play'} /></button>
+        <span className="st-pnum">{Math.min(i + 1, steps.length)}/{steps.length}</span>
+      </div>
+      {st.music && !st.music.audio && <p className="muted" style={{ textAlign: 'center', fontSize: 12.5, margin: '6px 0 0' }}>{t('La musique n’est pas jouée dans l’aperçu : choisis-la à nouveau pour l’entendre.')}</p>}
+    </div>
+  );
+}

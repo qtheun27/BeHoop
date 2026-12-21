@@ -123,7 +123,7 @@ export function App() {
     case 'camp': el = <Camp sub={a} arg={b} />; break;
     case 'video': el = <Watch id={a} t={b} />; break;
     case 'bestof': el = s.isChild ? <ChildOnly /> : <BestofPage id={a ?? 'nouveau'} />; break;
-    case 'studio': el = s.isChild ? <ChildOnly /> : <StudioPage id={a} />; break;
+    case 'studio': el = s.isChild ? <ChildOnly /> : <StudioPage key={a ?? 'nouveau'} id={a} />; break;
     case 'stats': el = <StatSheet serie={+a} id={+b} />; break;
     case 'stats-saison': el = <StatsSeason teamId={+a} />; break;
     // Filmer (beta) : réservé au super admin tant que la fonction n'est pas aboutie

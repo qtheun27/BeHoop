@@ -551,13 +551,21 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   /** Best-of supprimé : sa vidéo, son affiche, sa publication */
   const dropBestof = async (bid: string, b: any) => {
     // Montage du Studio : aussi ses anciennes versions et les images envoyées pour lui (jamais les photos de la bibliothèque)
-    const ups = b.kind === 'studio' ? studioUploads(b.studio, b.authorUid) : [];
+    const ups = b.kind === 'studio' ? await unshared(b.authorUid, bid, studioUploads(b.studio, b.authorUid)) : [];
     await env.BUCKET.delete([b.r2Key, b.posterKey, ...(Array.isArray(b.prevKeys) ? b.prevKeys : []), ...ups].filter((k) => typeof k === 'string' && k)).catch(() => {});
     { const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null); if (p) await dropPost(`bestof-${bid}`, p); }
     await fs.delete(`bestofs/${bid}`);
   };
   /** Images envoyées depuis l'appareil pour un montage du Studio (dossier privé de l'auteur) */
   const studioUploads = (st: Studio | undefined, uid: string) => (st?.items ?? []).flatMap((x) => (x.k === 'photo' && x.key.startsWith(`clips/${uid}/studio/`) ? [x.key] : []));
+  /** Parmi ces images, celles qu'aucun autre montage de l'auteur n'utilise (un montage dupliqué partage ses images) */
+  const unshared = async (uid: string, exceptId: string, keys: string[]) => {
+    if (!keys.length) return keys;
+    const others = (await fs.query('bestofs', [['authorUid', 'EQUAL', uid]]).catch(() => null));
+    if (!others) return []; // dans le doute, on garde les fichiers
+    const used = new Set(others.filter((x: any) => x.kind === 'studio' && String(x._path).split('/').pop() !== exceptId).flatMap((x: any) => studioUploads(x.studio, uid)));
+    return keys.filter((k) => !used.has(k));
+  };
   /** Vidéo de match supprimée : fiche marquée supprimée, publication, Moments, fichiers et carte de partage effacés */
   const dropVideo = async (id: string, v: any) => {
     await ytBehoopRemove(fs, `matchVideos/${id}`, v).catch(() => {});
@@ -1146,7 +1154,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     // Images de l'appareil : seulement les siennes ; celles retirées du montage sont effacées
     const owner = old?.authorUid ?? user.uid;
     if (c.s.items.some((x) => x.k === 'photo' && x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`))) throw new Error('FORBIDDEN');
-    if (old) { const keep = new Set(studioUploads(c.s, owner)); const gone = studioUploads(old.studio, owner).filter((k) => !keep.has(k)); if (gone.length) await env.BUCKET.delete(gone).catch(() => {}); }
+    if (old) { const keep = new Set(studioUploads(c.s, owner)); const gone = await unshared(owner, sid!, studioUploads(old.studio, owner).filter((k) => !keep.has(k))); if (gone.length) await env.BUCKET.delete(gone).catch(() => {}); }
     const id = old ? sid! : crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     if (old) await fs.set(`bestofs/${id}`, { studio: c.s as any, title: c.s.title, text: c.s.text ?? '', dirty: !!old.r2Key, updatedAt: new Date() } as any);
     else await fs.set(`bestofs/${id}`, { kind: 'studio', authorUid: user.uid, authorName: profile?.displayName ?? '', studio: c.s as any, title: c.s.title, text: c.s.text ?? '',
@@ -1160,7 +1168,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (['queued', 'running'].includes(b.status)) return fail('Montage déjà en préparation');
     const c = cleanStudio(b.studio); if (!c.ok) return fail(c.err);
     const st = c.s, owner = b.authorUid;
-    if (!st.items.some((x) => x.k !== 'text')) return fail('Ajoute au moins un passage, un Moment ou une photo');
+    if (!st.items.some((x) => x.k !== 'text' && x.k !== 'note')) return fail('Ajoute au moins un passage, un Moment ou une photo');
+    if (st.items.some((x) => x.k === 'note')) return fail('Complète ou retire les éléments « À compléter » avant de créer la vidéo');
     if ((await fs.query('bestofs', [['authorUid', 'EQUAL', owner]]).catch(() => [] as any[])).some((x) => String(x._path).split('/').pop() !== id && ['queued', 'running'].includes(x.status)))
       return fail('Un montage est déjà en préparation, patiente un instant');
     const teams = await memberTeams(user.uid);

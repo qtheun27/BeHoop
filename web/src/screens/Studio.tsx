@@ -1,23 +1,25 @@
 // Studio BeHoop : montage libre en story-board. On ajoute des blocs (passage d'un match, Moment, photo, écran de texte),
 // on choisit la transition entre chacun et un bruitage au début de chacun, une musique, puis le montage se fait sur nos serveurs.
 // #/studio : nouveau montage ; #/studio/{id} : montage enregistré (brouillon ou vidéo à mettre à jour).
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
 import * as D from '../lib/db';
 import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
 import { Screen, Sheet, Skeleton, ErrorBox, useAsync } from '../ui/kit';
 import { Ico } from '../ui/icons';
-import { t } from '../lib/i18n';
+import { t, tn } from '../lib/i18n';
 import { haptic } from '../lib/util';
 import { compressImage } from '../lib/media';
 import { uploadSmall } from '../lib/upload';
 import { thumbKey } from '../../../shared/library';
 import { MusicTab, type Track } from './Watch';
-import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, timeline, parseTime, fmtTime,
-  type Block, type BClip, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg } from '../../../shared/studio';
+import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, timeline, parseTime, fmtTime,
+  type Block, type BClip, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg, type PhotoMove } from '../../../shared/studio';
+const ImportSheet = lazy(() => import('./StudioImport'));
+const Preview = lazy(() => import('./StudioPreview'));
 
-interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; duration: number; home: string; away: string; chapters: { title: string; start: number; end: number }[] }
-interface SrcMoment { id: string; matchVideoId: string; title: string; poster: string | null; key: string; net: number }
+export interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; duration: number; home: string; away: string; chapters: { title: string; start: number; end: number }[] }
+export interface SrcMoment { id: string; matchVideoId: string; title: string; poster: string | null; key: string; net: number }
 interface Sources { videos: SrcVideo[]; moments: SrcMoment[]; photos: { key: string; at: number }[] }
 type Item = Block & { u: string };
 interface Draft extends Omit<StudioData, 'items'> { items: Item[] }
@@ -29,7 +31,7 @@ const secs = (x: number) => `${Number.isInteger(Math.round(x * 10) / 10) ? Math.
 const sfxUrl = (id: string) => `${import.meta.env.BASE_URL}sfx/${id}.m4a`;
 const sfxLabel = (id?: string | null) => (id ? t(SFX.find((x) => x.id === id)?.label ?? '') : '');
 const trLabel = (id?: TrId) => t(TRANSITIONS.find((x) => x.id === (id ?? 'cut'))?.label ?? 'Coupe nette');
-const vName = (v?: SrcVideo) => (v ? (v.home && v.away ? `${v.home} – ${v.away}` : v.title || t('Match')) : t('Vidéo supprimée'));
+export const vName = (v?: SrcVideo) => (v ? (v.home && v.away ? `${v.home} – ${v.away}` : v.title || t('Match')) : t('Vidéo supprimée'));
 const strip = (d: Draft): StudioData => ({ ...d, items: d.items.map(({ u: _u, ...b }) => b as Block) });
 const EMPTY: Draft = { title: '', text: '', format: 'v', items: [], music: null, matchSound: true, endCard: true };
 
@@ -53,6 +55,8 @@ export default function StudioPage({ id }: { id?: string }) {
   const [pick, setPick] = useState<'clip' | 'moment' | 'photo' | 'text' | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const [trAt, setTrAt] = useState<number | null>(null);
+  const [rep, setRep] = useState<number | null>(null); // bloc « À compléter » en cours de remplacement
+  const [imp, setImp] = useState(false), [prev, setPrev] = useState(false), [dupBusy, setDupBusy] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
   const [track, setTrack] = useState<{ tr: Track; start: number } | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -74,11 +78,16 @@ export default function StudioPage({ id }: { id?: string }) {
 
   // Enregistrement automatique (brouillon) peu après chaque modification
   const first = useRef(true), pending = useRef<Promise<string | null> | null>(null), timer = useRef<number>();
+  const sidRef = useRef(sid); sidRef.current = sid ?? sidRef.current;
   const save = async (d: Draft): Promise<string | null> => {
     setSaving('saving');
+    // Premier enregistrement encore en cours : on attend son numéro (sinon deux brouillons seraient créés)
+    if (!sidRef.current && pending.current) await pending.current.catch(() => null);
     try {
-      const r = await api<{ id: string }>('/studio/save', { id: sid, studio: strip(d) });
-      if (!sid) { setSid(r.id); history.replaceState(null, '', `#/studio/${r.id}`); dispatchEvent(new Event('behoop:lib-changed')); }
+      const r = await api<{ id: string }>('/studio/save', { id: sidRef.current, studio: strip(d) });
+      sidRef.current = r.id;
+      // Pas de changement d'adresse ici : l'appli recrée l'écran quand l'adresse change (le brouillon reste dans le Vestiaire)
+      if (!sid) { setSid(r.id); dispatchEvent(new Event('behoop:lib-changed')); }
       setSaving('saved'); return r.id;
     } catch (e) { setSaving('error'); s.toast(msg(e)); return null; }
   };
@@ -97,7 +106,25 @@ export default function StudioPage({ id }: { id?: string }) {
   const tooLong = tl.total > STUDIO_SECONDS + 0.5;
   const upd = (f: (d: Draft) => Draft) => { if (!locked) setSt(f); };
   const setItem = (i: number, b: Item) => upd((d) => ({ ...d, items: d.items.map((x, j) => (j === i ? b : x)) }));
-  const addItems = (bs: Block[]) => { haptic(); upd((d) => ({ ...d, items: [...d.items, ...bs.map((b) => ({ tr: 'fade' as TrId, ...b, u: uid() }) as Item)].slice(0, STUDIO_MAX_ITEMS) })); };
+  const addItems = (bs: Block[]) => {
+    haptic();
+    const at = rep; setRep(null);
+    upd((d) => {
+      const nw = bs.map((b) => ({ tr: 'fade' as TrId, ...b, u: uid() }) as Item);
+      // Remplacement d'un « À compléter » : les nouveaux blocs prennent sa place (et gardent sa transition)
+      if (at != null && d.items[at]) { const tr = d.items[at].tr; if (tr) nw[nw.length - 1].tr = tr; return { ...d, items: [...d.items.slice(0, at), ...nw, ...d.items.slice(at + 1)].slice(0, STUDIO_MAX_ITEMS) }; }
+      return { ...d, items: [...d.items, ...nw].slice(0, STUDIO_MAX_ITEMS) };
+    });
+  };
+  const duplicate = async () => {
+    if (dupBusy) return; setDupBusy(true);
+    try {
+      await pending.current;
+      const r = await api<{ id: string }>('/studio/save', { studio: { ...strip(st), title: `${st.title || t('Montage')} (${t('copie')})`.slice(0, 80) } });
+      dispatchEvent(new Event('behoop:lib-changed')); s.toast(t('Copie créée : tu peux la modifier.'));
+      location.hash = `/studio/${r.id}`;
+    } catch (e) { s.toast(msg(e)); } finally { setDupBusy(false); }
+  };
   const move = (i: number, k: -1 | 1) => upd((d) => { const n = [...d.items], j = i + k; if (j < 0 || j >= n.length) return d; [n[i], n[j]] = [n[j], n[i]]; return { ...d, items: n }; });
   const remove = (i: number) => upd((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }));
   const dup = (i: number) => upd((d) => ({ ...d, items: [...d.items.slice(0, i + 1), { ...d.items[i], u: uid() }, ...d.items.slice(i + 1)].slice(0, STUDIO_MAX_ITEMS) }));
@@ -116,7 +143,9 @@ export default function StudioPage({ id }: { id?: string }) {
 
   if (missing) return <Screen title={t('Studio')} back="#/vestiaire" narrow><ErrorBox msg={t('Montage introuvable.')} /></Screen>;
   if (!loaded) return <Screen title={t('Studio')} back="#/vestiaire" narrow><Skeleton h={300} n={1} /></Screen>;
-  const canRender = st.items.some((x) => x.k !== 'text') && !tooLong && !busy && !locked;
+  const notes = st.items.filter((x) => x.k === 'note').length;
+  const hasMedia = st.items.some((x) => x.k !== 'text' && x.k !== 'note');
+  const canRender = hasMedia && !notes && !tooLong && !busy && !locked;
   return (
     <Screen title={st.title || t('Nouveau montage')} back="#/vestiaire" narrow
       right={<span className={`st-saved ${saving}`}>{saving === 'saving' ? t('Enregistrement…') : saving === 'saved' ? t('Enregistré') : saving === 'error' ? t('Non enregistré') : ''}</span>}>
@@ -151,7 +180,14 @@ export default function StudioPage({ id }: { id?: string }) {
             <div className="grow"><b>{t('Carte de fin BeHoop')}</b><div className="sub">{secs(2.5)}</div></div></div>}
         </div>
       )}
-      {st.items.length < STUDIO_MAX_ITEMS && <button className="btn secondary block mt" disabled={locked} onClick={() => setAdd(true)}><Ico n="plus" />{t('Ajouter')}</button>}
+      <div className="st-actions mt">
+        {st.items.length < STUDIO_MAX_ITEMS && <button className="btn secondary" disabled={locked} onClick={() => { setRep(null); setAdd(true); }}><Ico n="plus" />{t('Ajouter')}</button>}
+        <button className="btn secondary" disabled={!st.items.length} onClick={() => { audioRef.current?.pause(); setPrev(true); }}><Ico n="play" />{t('Aperçu')}</button>
+      </div>
+      <div className="st-links">
+        <button className="btn ghost small" disabled={locked} onClick={() => setImp(true)}><Ico n="folder" />{t('Importer un plan (Excel)')}</button>
+        {sid && <button className="btn ghost small" disabled={dupBusy} onClick={duplicate}><Ico n="copy" />{t('Dupliquer ce montage')}</button>}
+      </div>
 
       <div className="group mt">
         <button className="row" onClick={() => setMusicOpen(true)} disabled={locked}>
@@ -169,30 +205,34 @@ export default function StudioPage({ id }: { id?: string }) {
         {tooLong && <div className="bo-warn">{t('Trop long : retire un élément ou raccourcis des passages.')}</div>}
       </div>
       <button className="btn volt block mt" disabled={!canRender} onClick={render}><Ico n="film" />
-        {busy ? t('Envoi…') : !st.items.some((x) => x.k !== 'text') ? t('Ajoute au moins un passage, un Moment ou une photo') : meta?.r2Key ? t('Mettre à jour la vidéo') : t('Créer la vidéo')}</button>
+        {busy ? t('Envoi…') : notes ? tn(notes, 'Complète d’abord {n} élément « À compléter »', 'Complète d’abord {n} éléments « À compléter »') : !hasMedia ? t('Ajoute au moins un passage, un Moment ou une photo') : meta?.r2Key ? t('Mettre à jour la vidéo') : t('Créer la vidéo')}</button>
       <p className="muted" style={{ textAlign: "center", fontSize: 13 }}>{t('Le montage se fait sur nos serveurs : tu peux fermer l’appli, on te prévient quand il est prêt.')}</p>
 
-      {add && <Sheet title={t('Ajouter')} onClose={() => setAdd(false)}>
+      {add && <Sheet title={rep != null ? t('Remplacer par…') : t('Ajouter')} onClose={() => { setAdd(false); setRep(null); }}>
         <div className="group">
           {([['clip', 'video', t('Passage d’un match'), t('Choisis le début et la fin dans une vidéo de match')], ['moment', 'bolt', t('Moment'), t('Un de tes Moments, tel quel')],
             ['photo', 'image', t('Photo'), t('De ta galerie BeHoop ou de ton appareil')], ['text', 'text', t('Écran de texte'), t('Un titre animé, sur fond de couleur')]] as const).map(([k, ic, a, b]) => (
             <button key={k} className="row" onClick={() => { setAdd(false); setPick(k); }}><Ico n={ic} /><div className="grow">{a}<div className="sub">{b}</div></div><span className="chev">›</span></button>))}
         </div>
       </Sheet>}
-      {pick === 'clip' && <ClipSheet videos={src.data?.videos ?? []} loading={src.loading} format={st.format} onClose={() => setPick(null)} onSave={(b) => { addItems([b]); setPick(null); }} />}
-      {pick === 'moment' && <MomentPicker list={src.data?.moments ?? []} loading={src.loading} onClose={() => setPick(null)} onPick={(ids) => { addItems(ids.map((x) => ({ k: 'moment', id: x }))); setPick(null); }} />}
-      {pick === 'photo' && <PhotoPicker list={src.data?.photos ?? []} onClose={() => setPick(null)} onPick={(keys) => { addItems(keys.map((key) => ({ k: 'photo', key, d: 3 }))); setPick(null); }} />}
-      {pick === 'text' && <TextSheet onClose={() => setPick(null)} onSave={(b) => { addItems([b]); setPick(null); }} />}
+      {pick === 'clip' && <ClipSheet videos={src.data?.videos ?? []} loading={src.loading} format={st.format} onClose={() => { setPick(null); setRep(null); }} onSave={(b) => { addItems([b]); setPick(null); }} />}
+      {pick === 'moment' && <MomentPicker list={src.data?.moments ?? []} loading={src.loading} onClose={() => { setPick(null); setRep(null); }} onPick={(ids) => { addItems(ids.map((x) => ({ k: 'moment', id: x }))); setPick(null); }} />}
+      {pick === 'photo' && <PhotoPicker list={src.data?.photos ?? []} onClose={() => { setPick(null); setRep(null); }} onPick={(keys) => { addItems(keys.map((key) => ({ k: 'photo', key, d: 3, m: 'in' }))); setPick(null); }} />}
+      {pick === 'text' && <TextSheet onClose={() => { setPick(null); setRep(null); }} onSave={(b) => { addItems([b]); setPick(null); }} />}
       {edit != null && st.items[edit] && <EditSheet b={st.items[edit]} format={st.format} videos={src.data?.videos ?? []} moments={moments}
         onClose={() => setEdit(null)} onSave={(b) => { setItem(edit, { ...b, u: st.items[edit].u } as Item); setEdit(null); }}
-        onDelete={() => { remove(edit); setEdit(null); }} onDup={() => { dup(edit); setEdit(null); }} />}
+        onDelete={() => { remove(edit); setEdit(null); }} onDup={() => { dup(edit); setEdit(null); }}
+        onReplace={() => { setRep(edit); setEdit(null); setAdd(true); }} />}
+      {imp && <Suspense fallback={null}><ImportSheet videos={src.data?.videos ?? []} hasItems={st.items.length > 0} onClose={() => setImp(false)}
+        onImport={(bs, mode, title) => { haptic(); upd((d) => ({ ...d, title: d.title || title || '', items: [...(mode === 'replace' ? [] : d.items), ...bs.map((b) => ({ tr: 'fade' as TrId, ...b, u: uid() }) as Item)].slice(0, STUDIO_MAX_ITEMS) })); setImp(false); }} /></Suspense>}
+      {prev && <Suspense fallback={null}><Preview st={strip(st)} videos={videos} moments={moments} onClose={() => setPrev(false)} /></Suspense>}
       {trAt != null && st.items[trAt] && <TransitionSheet cur={st.items[trAt].tr ?? 'cut'} onClose={() => setTrAt(null)}
         onPick={(tr, all) => { upd((d) => ({ ...d, items: d.items.map((x, j) => (all || j === trAt ? { ...x, tr } : x)) })); setTrAt(null); }} />}
       {musicOpen && <Sheet title={t('Musique')} onClose={() => { audioRef.current?.pause(); setMusicOpen(false); }}>
         {st.music && !track && <div className="group"><div className="row"><Ico n="music" /><div className="grow">{[st.music.title, st.music.artist].filter(Boolean).join(' · ') || t('Morceau choisi')}</div>
           <button className="btn ghost small" onClick={() => upd((d) => ({ ...d, music: null }))}>{t('Retirer')}</button></div></div>}
         <MusicTab music={track} total={tl.total} audio={audio} stopPreview={() => {}}
-          setMusic={(m) => { setTrack(m); upd((d) => ({ ...d, music: m ? { id: m.tr.id, start: m.start, title: m.tr.title, artist: m.tr.artist } : null })); }} />
+          setMusic={(m) => { setTrack(m); upd((d) => ({ ...d, music: m ? { id: m.tr.id, start: m.start, title: m.tr.title, artist: m.tr.artist, audio: m.tr.audio } : null })); }} />
       </Sheet>}
     </Screen>
   );
@@ -205,16 +245,17 @@ function BlockRow({ b, i, n, start, videos, moments, open, up, down }: { b: Item
   const pic = b.k === 'clip' ? v?.poster : b.k === 'moment' ? m?.poster : b.k === 'photo' ? thumbKey(b.key) : null;
   const [title, sub] = b.k === 'clip' ? [vName(v), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}`]
     : b.k === 'moment' ? [m?.title ?? t('Moment introuvable'), `${t('Moment')} · ${secs(m?.net ?? 0)}`]
-    : b.k === 'photo' ? [t('Photo'), secs(b.d)] : [b.t.replace(/\n/g, ' '), `${t('Texte')} · ${secs(b.d)}`];
+    : b.k === 'photo' ? [t('Photo'), secs(b.d)] : b.k === 'note' ? [b.t, t('À compléter : touche pour remplacer')] : [b.t.replace(/\n/g, ' '), `${t('Texte')} · ${secs(b.d)}`];
   const bad = (b.k === 'clip' && !v) || (b.k === 'moment' && !m);
   return (
-    <div className={`st-block${bad ? ' bad' : ''}`}>
+    <div className={`st-block${bad ? ' bad' : ''}${b.k === 'note' ? ' note' : ''}`}>
       <button className="st-open" onClick={open}>
-        {b.k === 'text' ? <span className={`st-thumb st-tt ${b.bg}`} aria-hidden><Ico n="text" /></span>
+        {b.k === 'note' ? <span className="st-thumb st-tnote" aria-hidden><Ico n="alert" /></span>
+          : b.k === 'text' ? <span className={`st-thumb st-tt ${b.bg}`} aria-hidden><Ico n="text" /></span>
           : <span className="st-thumb" style={pic ? { backgroundImage: `url(${mediaUrl(pic)})` } : undefined} aria-hidden>{!pic && <Ico n={b.k === 'photo' ? 'image' : 'video'} />}</span>}
         <span className="grow" style={{ minWidth: 0 }}>
           <b className="ellipsis" style={{ display: 'block' }}>{title}</b>
-          <span className="sub">{`${dur(start)} · ${sub}`}{b.sfx ? <> · <Ico n="volume" size={13} /> {sfxLabel(b.sfx)}</> : null}</span>
+          <span className="sub">{b.k === 'note' ? sub : `${dur(start)} · ${sub}`}{b.sfx ? <> · <Ico n="volume" size={13} /> {sfxLabel(b.sfx)}</> : null}</span>
         </span>
       </button>
       <button className="icon-btn" aria-label={t('Monter')} disabled={i === 0} onClick={up}><Ico n="up" /></button>
@@ -236,16 +277,23 @@ function SfxPick({ v, set }: { v?: SfxId | null; set: (x: SfxId | null) => void 
 function Dur({ v, set }: { v: number; set: (x: number) => void }) {
   return <>
     <div className="group-title mt">{t('Durée')}</div>
-    <div className="seg">{[2, 3, 4, 5, 6, 8].filter((x) => x >= CARD_MIN && x <= CARD_MAX).map((x) => <button key={x} className={v === x ? 'on' : ''} onClick={() => set(x)}>{x} s</button>)}</div>
+    <div className="seg">{[...new Set([2, 3, 4, 5, 6, 8, v])].sort((a, b) => a - b).filter((x) => x >= CARD_MIN && x <= CARD_MAX).map((x) => <button key={x} className={v === x ? 'on' : ''} onClick={() => set(x)}>{x} s</button>)}</div>
   </>;
 }
 
 /** Modifier un bloc du story-board */
-function EditSheet({ b, format, videos, moments, onClose, onSave, onDelete, onDup }: { b: Item; format: 'v' | 'h'; videos: SrcVideo[]; moments: Map<string, SrcMoment>;
-  onClose: () => void; onSave: (b: Block) => void; onDelete: () => void; onDup: () => void }) {
+function EditSheet({ b, format, videos, moments, onClose, onSave, onDelete, onDup, onReplace }: { b: Item; format: 'v' | 'h'; videos: SrcVideo[]; moments: Map<string, SrcMoment>;
+  onClose: () => void; onSave: (b: Block) => void; onDelete: () => void; onDup: () => void; onReplace: () => void }) {
   const foot = <div className="hstack mt" style={{ gap: 8, justifyContent: 'center' }}>
     <button className="btn ghost small" onClick={onDup}><Ico n="copy" />{t('Dupliquer')}</button>
     <button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={onDelete}><Ico n="trash" />{t('Supprimer')}</button></div>;
+  if (b.k === 'note') return (
+    <Sheet title={t('À compléter')} onClose={onClose}>
+      <div className="st-notebox"><Ico n="alert" /><p>{b.t}</p></div>
+      <p className="muted" style={{ fontSize: 14 }}>{t('Ce repère vient de ton plan. Remplace-le par un passage, un Moment, une photo (par exemple une affiche) ou un écran de texte.')}</p>
+      <button className="btn block mt" onClick={onReplace}><Ico n="plus" />{t('Remplacer par…')}</button>
+      <div className="hstack mt" style={{ gap: 8, justifyContent: 'center' }}><button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={onDelete}><Ico n="trash" />{t('Supprimer')}</button></div>
+    </Sheet>);
   if (b.k === 'clip') return <ClipSheet init={b} videos={videos} loading={false} format={format} onClose={onClose} onSave={onSave} foot={foot} />;
   if (b.k === 'text') return <TextSheet init={b} onClose={onClose} onSave={onSave} foot={foot} />;
   return <SimpleSheet b={b} moments={moments} onClose={onClose} onSave={onSave} foot={foot} />;
@@ -255,9 +303,13 @@ function SimpleSheet({ b, moments, onClose, onSave, foot }: { b: Item; moments: 
   const m = b.k === 'moment' ? moments.get(b.id) : undefined;
   return (
     <Sheet title={b.k === 'photo' ? t('Photo') : t('Moment')} onClose={onClose}>
-      <div className="st-preview">{b.k === 'photo' ? <img src={mediaUrl(b.key)} alt="" />
+      <div className="st-preview">{b.k === 'photo' ? <img src={mediaUrl(b.key)} alt="" className={`st-move-${x.k === 'photo' ? x.m ?? 'in' : 'in'}`} />
         : m ? <video src={mediaUrl(m.key)} poster={m.poster ? mediaUrl(m.poster) : undefined} controls playsInline crossOrigin="use-credentials" /> : <p className="muted">{t('Moment introuvable')}</p>}</div>
-      {x.k === 'photo' && <Dur v={x.d} set={(d) => setX({ ...x, d })} />}
+      {x.k === 'photo' && <>
+        <div className="group-title mt">{t('Mouvement')}</div>
+        <div className="seg">{PHOTO_MOVES.map((y) => <button key={y.id} className={(x.m ?? 'in') === y.id ? 'on' : ''} onClick={() => setX({ ...x, m: y.id as PhotoMove })}>{t(y.label)}</button>)}</div>
+        <Dur v={x.d} set={(d) => setX({ ...x, d })} />
+      </>}
       <SfxPick v={x.sfx} set={(sfx) => setX({ ...x, sfx })} />
       <button className="btn block mt" onClick={() => onSave(x)}>{t('Valider')}</button>
       {foot}
@@ -353,7 +405,7 @@ function TextSheet({ init, onClose, onSave, foot }: { init?: BText; onClose: () 
       <textarea className="field mt" rows={3} maxLength={120} value={x.t} placeholder={t('Ex. UNE SAISON. UN GROUPE. UN RÊVE.')} onChange={(e) => setX({ ...x, t: e.target.value })} />
       <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>{t('Passe à la ligne où tu veux couper le texte.')}</p>
       <div className="group-title mt">{t('Style')}</div>
-      <div className="seg">{TEXT_STYLES.map((y) => <button key={y.id} className={x.st === y.id ? 'on' : ''} onClick={() => setX({ ...x, st: y.id })}>{t(STYLE_LABEL[y.id])}</button>)}</div>
+      <div className="chips st-styles">{TEXT_STYLES.map((y) => <button key={y.id} className={`chip${x.st === y.id ? ' on' : ''}`} onClick={() => setX({ ...x, st: y.id })}>{t(STYLE_LABEL[y.id])}</button>)}</div>
       <div className="group-title mt">{t('Fond')}</div>
       <div className="st-bgs">{TEXT_BGS.map((y) => <button key={y.id} className={`st-bg ${y.id}${x.bg === y.id ? ' on' : ''}`} onClick={() => setX({ ...x, bg: y.id as TextBg })} aria-label={t(y.label)} aria-pressed={x.bg === y.id} />)}</div>
       <Dur v={x.d} set={(d) => setX({ ...x, d })} />
