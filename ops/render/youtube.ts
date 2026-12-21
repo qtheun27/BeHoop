@@ -8,15 +8,17 @@ import { admin, R2, notifyUsers } from '../lib/admin';
 import { buildMp4 } from './mp4';
 import { playlistDocId, ytPrivacy } from '../../shared/ytBehoop';
 
-const id = process.argv[2];
-if (!id || !/^[a-z0-9]{8,32}$/.test(id)) throw new Error('identifiant de vidéo invalide');
+// Montage du Studio ou best-of : 4e argument (la vidéo du match est alors vide)
+const bestofId = /^[a-f0-9]{16}$/.test(process.argv[4] ?? '') ? process.argv[4] : null;
+const id = process.argv[2] ?? '';
+if (!bestofId && !/^[a-z0-9]{8,32}$/.test(id)) throw new Error('identifiant de vidéo invalide');
 const ROOT = resolve(import.meta.dirname, '../..');
 const { db } = admin();
 const r2 = new R2();
 // Moment (2e argument) : envoyé en Short (vertical, < 60 s : YouTube le classe tout seul en Short)
 const momentId = /^[a-f0-9]{16}$/.test(process.argv[3] ?? '') ? process.argv[3] : null;
-const mvRef = db.doc(`matchVideos/${id}`);
-const ref = momentId ? db.doc(`moments/${momentId}`) : mvRef;
+const mvRef = bestofId ? null : db.doc(`matchVideos/${id}`);
+const ref = bestofId ? db.doc(`bestofs/${bestofId}`) : momentId ? db.doc(`moments/${momentId}`) : mvRef!;
 const CHUNK = 32 * 1024 * 1024; // multiple de 256 Ko (exigé par Google)
 const set = (p: Record<string, unknown>) => ref.update(Object.fromEntries(Object.entries(p).map(([k, v]) => [`youtube.${k}`, v])));
 
@@ -32,8 +34,9 @@ function explain(e: unknown): string {
 
 let tmp = '';
 try {
-  const mv = (await mvRef.get()).data()!;
-  const moment = momentId ? (await ref.get()).data()! : null;
+  const mv: any = mvRef ? (await mvRef.get()).data()! : null;
+  // Le montage se traite comme un Moment : fichier MP4 déjà prêt, musique citée
+  const moment: any = momentId || bestofId ? (await ref.get()).data()! : null;
   const yt = (moment ?? mv).youtube; if (!yt) throw new Error('aucune publication demandée');
   // Bande son libre de droits : l'auteur est cité dans la description (exigé par les licences CC BY / BY-SA)
   const mu = moment?.music;
@@ -75,7 +78,7 @@ try {
   // 1. Fichier : le Moment (MP4 vertical déjà prêt) ou le MP4 1080p du match (préparé maintenant s'il n'existe pas encore)
   let key = (moment ? moment.r2Key : mv.hls?.mp4Key1080) as string | undefined;
   if (!key) { await set({ status: 'preparing', progress: 0 }); console.log('préparation du fichier 1080p'); key = await buildMp4(id, '1080p', false); }
-  const work = join(ROOT, 'out', 'youtube', momentId ?? id); rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true });
+  const work = join(ROOT, 'out', 'youtube', bestofId ?? momentId ?? id); rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true });
   tmp = work;
   const file = join(work, 'film.mp4');
   await r2.download(key, file);
@@ -143,7 +146,9 @@ try {
   if (playlistId) await gapi('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', { method: 'POST',
     body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId: video.id } } }) }).catch((e) => console.warn('playlist :', e.message));
   // (Short : pas de vignette personnalisée, YouTube choisit une image du Moment)
-  const thumbKey = moment ? undefined : (mv.hls?.affiches as string[] | undefined)?.find((k) => k.endsWith('/fin.jpg')) ?? mv.hls?.posterKey;
+  // Montage horizontal : son affiche (première image) ; vertical : YouTube en fait un Short et choisit l'image
+  const vertical = bestofId && moment.studio?.format !== 'h';
+  const thumbKey = bestofId ? (vertical ? undefined : moment.posterKey) : moment ? undefined : (mv.hls?.affiches as string[] | undefined)?.find((k) => k.endsWith('/fin.jpg')) ?? mv.hls?.posterKey;
   if (thumbKey) {
     const th = join(work, 'thumb.jpg');
     await r2.download(thumbKey, th).then(async () => {
@@ -152,8 +157,8 @@ try {
       if (!r.ok) console.warn('vignette :', r.status, (await r.text()).slice(0, 200)); // chaîne non vérifiée : vignette refusée par YouTube
     }).catch(() => {});
   }
-  await set({ status: 'done', progress: 100, videoId: video.id, url: momentId ? `https://youtube.com/shorts/${video.id}` : `https://youtu.be/${video.id}`, playlistId, playlistUrl: playlistId ? `https://www.youtube.com/playlist?list=${playlistId}` : null, doneAt: Date.now(), error: null });
-  await notifyUsers([behoop ? yt.by : yt.uid], { title: { fr: '▶️ Vidéo publiée sur YouTube', nl: '▶️ Video gepubliceerd op YouTube', en: '▶️ Video published on YouTube' }, body: yt.title, url: momentId ? `/app/#/video/${id}/m-${momentId}` : `/app/#/video/${id}` }, 'videoReady', null).catch(() => 0);
+  await set({ status: 'done', progress: 100, videoId: video.id, url: momentId || vertical ? `https://youtube.com/shorts/${video.id}` : `https://youtu.be/${video.id}`, playlistId, playlistUrl: playlistId ? `https://www.youtube.com/playlist?list=${playlistId}` : null, doneAt: Date.now(), error: null });
+  await notifyUsers([behoop ? yt.by : yt.uid], { title: { fr: '▶️ Vidéo publiée sur YouTube', nl: '▶️ Video gepubliceerd op YouTube', en: '▶️ Video published on YouTube' }, body: yt.title, url: bestofId ? `/app/#/bestof/${bestofId}` : momentId ? `/app/#/video/${id}/m-${momentId}` : `/app/#/video/${id}` }, 'videoReady', null).catch(() => 0);
 } catch (e) {
   console.error(e);
   await set({ status: 'error', error: explain(e) }).catch(() => {});

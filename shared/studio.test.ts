@@ -94,6 +94,8 @@ describe('Studio : ligne de temps', () => {
     expect(ok.ok && ok.s.wave).toEqual(['#c8102e', '#ffd100']);
     const bad = cleanStudio({ title: 'T', items: [{ k: 'text', t: 'x', d: 3 }], wave: ['red', '#ffd100'] });
     expect(bad.ok && bad.s.wave).toBeUndefined();
+    const def = cleanStudio({ title: 'T', items: [{ k: 'text', t: 'x', d: 3 }], wave: null });
+    expect(def.ok && def.s.wave).toBeNull();
   });
   it('a des listes de bruitages et de transitions sans doublon', () => {
     expect(new Set(SFX.map((s) => s.id)).size).toBe(SFX.length);

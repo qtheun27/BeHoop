@@ -3,7 +3,7 @@
 // #/studio : nouveau montage ; #/studio/{id} : montage enregistré (brouillon ou vidéo à mettre à jour).
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../lib/session';
-import { loadIndex } from '../lib/data';
+import { loadIndex, type Club } from '../lib/data';
 import * as D from '../lib/db';
 import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
 import { Screen, Sheet, Skeleton, ErrorBox, useAsync } from '../ui/kit';
@@ -21,7 +21,7 @@ import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, S
 const ImportSheet = lazy(() => import('./StudioImport'));
 const Preview = lazy(() => import('./StudioPreview'));
 
-export interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; duration: number; home: string; away: string; chapters: { title: string; start: number; end: number }[] }
+export interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; duration: number; home: string; away: string; team?: number | null; teams?: number[]; chapters: { title: string; start: number; end: number }[] }
 export interface SrcMoment { id: string; matchVideoId: string; title: string; poster: string | null; key: string; net: number }
 interface Sources { videos: SrcVideo[]; moments: SrcMoment[]; photos: { key: string; at: number }[] }
 type Item = Block & { u: string };
@@ -107,7 +107,14 @@ export default function StudioPage({ id }: { id?: string }) {
   const videos = useMemo(() => new Map((src.data?.videos ?? []).map((v) => [v.id, v])), [src.data]);
   const tl = timeline(st.items, (m) => moments.get(m)?.net ?? 4, st.endCard !== false);
   const tooLong = tl.total > STUDIO_SECONDS + 0.5;
-  const upd = (f: (d: Draft) => Draft) => { if (!locked) setSt(f); };
+  // Vague aux couleurs du club du montage, d'office tant qu'aucune couleur n'a été choisie (« BeHoop » = choix gardé)
+  const idx = useAsync(() => loadIndex(), []);
+  const upd = (f: (d: Draft) => Draft) => { if (!locked) setSt((d) => {
+    const x = f(d);
+    if (x.wave !== undefined || x.items === d.items) return x;
+    const c = montageClub(x.items, src.data, idx.data?.clubs, s.followedClubs, [...s.privateTeams, ...s.followedTeams]);
+    return c ? { ...x, wave: clubWave(c) } : x;
+  }); };
   const setItem = (i: number, b: Item) => upd((d) => ({ ...d, items: d.items.map((x, j) => (j === i ? b : x)) }));
   const addItems = (bs: Block[]) => {
     haptic();
@@ -677,13 +684,33 @@ function DeviceSheet({ format, onClose, onAdd }: { format: 'v' | 'h'; onClose: (
 /** Bibliothèque de transitions : chaque vignette montre l'effet (deux images A → B qui se répètent) */
 /** Couleurs de la vague (gauche, droite) : celles d'un club suivi en un geste, ou au choix ; l'orange BeHoop reste au centre */
 const WAVE_DEF: [string, string] = ['#f26a1b', '#3d8fdb'];
+/** Couleurs de la vague d'un club : ses deux couleurs (la 2e remplacée par la 1re si elles sont trop proches) */
+const near = (a: string, b: string) => { const x = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), y = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16)); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 60; };
+const clubWave = (c: { c1: string; c2: string }): [string, string] => [c.c1.toLowerCase(), /^#[0-9a-f]{6}$/i.test(c.c2) && !near(c.c1, c.c2) ? c.c2.toLowerCase() : c.c1.toLowerCase()];
+/** Club du montage, deviné d'après ses passages de match et ses Moments : l'équipe de chaque vidéo, sinon parmi les deux
+ *  clubs du match celui qu'on suit ou dont on est membre ; le plus présent l'emporte */
+function montageClub(items: Block[], src: Sources | undefined, clubs: Club[] | undefined, mine: number[], myTeams: number[]): Club | null {
+  if (!src || !clubs) return null;
+  const byTeam = new Map<number, Club>();
+  for (const c of clubs) for (const x of c.teams ?? []) byTeam.set(x.id, c);
+  const own = new Set([...mine, ...myTeams.map((x) => byTeam.get(x)?.id ?? 0)]);
+  const n = new Map<Club, number>();
+  for (const b of items) {
+    const vid = b.k === 'clip' ? b.v : b.k === 'moment' ? src.moments.find((m) => m.id === b.id)?.matchVideoId : undefined;
+    const v = vid ? src.videos.find((x) => x.id === vid) : undefined;
+    if (!v) continue;
+    const c = v.team ? byTeam.get(v.team) : (() => { const l = [...new Set((v.teams ?? []).map((x) => byTeam.get(x)).filter((x): x is Club => !!x && own.has(x.id)))]; return l.length === 1 ? l[0] : undefined; })();
+    if (c && /^#[0-9a-f]{6}$/i.test(c.c1)) n.set(c, (n.get(c) ?? 0) + 1);
+  }
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
 function WaveColors({ v, set }: { v: [string, string] | null; set: (w: [string, string] | null) => void }) {
   const s = useSession();
   const idx = useAsync(() => loadIndex(), []);
   const clubs = (idx.data?.clubs ?? []).filter((c) => s.followedClubs.includes(c.id) && /^#[0-9a-f]{6}$/i.test(c.c1));
   const [c1, c2] = v ?? WAVE_DEF;
-  const near = (a: string, b: string) => { const x = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), y = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16)); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 60; };
-  const of = (c: { c1: string; c2: string }): [string, string] => [c.c1.toLowerCase(), /^#[0-9a-f]{6}$/i.test(c.c2) && !near(c.c1, c.c2) ? c.c2.toLowerCase() : c.c1.toLowerCase()];
+  const of = clubWave;
   const same = (w: [string, string]) => w[0] === c1 && w[1] === c2;
   return <>
     <div className="group-title mt">{t('Couleurs de la vague')}</div>
