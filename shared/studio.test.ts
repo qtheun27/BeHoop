@@ -55,6 +55,17 @@ describe('Studio : nettoyage du montage', () => {
     expect(cleanStudio({ items: [{ k: 'vid', key: 'clips/u1/studio/../a.mp4', s: 0, e: 3 }] }).ok).toBe(false);
     expect(cleanStudio({ items: [{ k: 'vid', key: 'clips/u1/studio/a.mp4', s: 0, e: 90 }] }).ok).toBe(false);
   });
+  it('garde le cadrage et les effets d’un passage (comme un Moment)', () => {
+    const r = cleanStudio({ items: [{ k: 'clip', v: 'abcd1234', s: 10, e: 18, fit: 'full', keys: [{ t: 3, pos: 0.8 }, { t: 0, pos: 0.2 }, { t: 40, pos: 0.5 }],
+      texts: [{ t: 2, w: ' SWISH ! ', k: 'hit', y: 'top' }, { t: 99, w: 'x' }, { t: 1, w: '' }], replay: 3, zoom: 5 }] });
+    expect(r.ok).toBe(true); if (!r.ok) return;
+    const c = r.s.items[0];
+    expect(c).toMatchObject({ keys: [{ t: 0, pos: 0.2 }, { t: 3, pos: 0.8 }], texts: [{ t: 2, w: 'SWISH !', k: 'hit', y: 'top' }], replay: 3, zoom: 5 });
+    expect(blockLen(c, () => 0)).toBe(14);
+    const f = cleanStudio({ items: [{ k: 'clip', v: 'abcd1234', s: 10, e: 18, fit: 'fit', keys: [{ t: 0, pos: 0.2 }], replay: 5, zoom: -1 }] });
+    expect(f.ok && f.s.items[0]).not.toHaveProperty('keys');
+    expect(f.ok && f.s.items[0]).not.toHaveProperty('replay');
+  });
 });
 
 describe('Studio : ligne de temps', () => {

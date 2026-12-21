@@ -3611,4 +3611,8 @@ export const NL: Record<string, string> = {
   "Ils restent privés : ils ne servent qu’à ce montage et sont effacés 48 h après la création de la vidéo. Vidéo : 1 Go au maximum.": "Ze blijven privé: ze dienen alleen voor deze montage en worden 48 u na het maken van de video verwijderd. Video: maximaal 1 GB.",
   "Remplace d’abord {n} fichier effacé": "Vervang eerst {n} verwijderd bestand",
   "Remplace d’abord {n} fichiers effacés": "Vervang eerst {n} verwijderde bestanden",
+  "cadre qui suit l’action": "kader volgt de actie",
+  "textes": "teksten",
+  "replay": "replay",
+  "zoom": "zoom",
 };

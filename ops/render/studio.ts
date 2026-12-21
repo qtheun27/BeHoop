@@ -54,7 +54,7 @@ try {
       for (const g of own) { const p = join(v.dir, g.name); if (!got.has(p)) { await r2.download(v.base.replace('index.m3u8', g.name), p); got.add(p); } }
       const pl = join(v.dir, `clip_${i}.m3u8`);
       writeFileSync(pl, [...v.head, ...own.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
-      blocks.push({ k: 'clip', input: pl, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, sound: x.snd !== false, ...common });
+      blocks.push({ k: 'clip', input: pl, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
     } else if (x.k === 'moment') {
       const m = (await db.doc(`moments/${x.id}`).get()).data();
       if (!m?.r2Key) throw new Error('Moment introuvable');
@@ -65,7 +65,7 @@ try {
       blocks.push({ k: 'photo', input: p, len: x.d, move: x.m ?? 'in', ...common });
     } else if (x.k === 'vid') {
       const p = join(work, `dv_${i}.${x.key.split('.').pop()}`); await r2.download(x.key, p);
-      blocks.push({ k: 'dev', input: p, start: x.s, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, sound: x.snd !== false, ...common });
+      blocks.push({ k: 'dev', input: p, start: x.s, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
     } else if (x.k === 'text') blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
     else throw new Error(`élément ${i + 1} à compléter`);
   }
