@@ -14,10 +14,11 @@ const list = (await db.collection('bestofs').where('kind', '==', 'studio').get()
   .filter((b) => b.status === 'ready' && b.studio?.items?.length).sort((a, b) => (b.readyAt?.toMillis?.() ?? 0) - (a.readyAt?.toMillis?.() ?? 0));
 const b = list[Number(process.env.NTH || 0)];
 if (!b) { console.log('Aucun montage prêt'); process.exit(0); }
-console.log(`format ${b.studio.format} · ${b.studio.items.length} éléments`);
+console.log(`format ${b.studio.format} · ${b.studio.items.length} éléments · modifié depuis la vidéo : ${b.dirty ? 'oui' : 'non'} · rendu il y a ${Math.round((Date.now() - (b.readyAt?.toMillis?.() ?? 0)) / 60000)} min`);
 const text = async (key: string) => { const f = join(tmp, 'x.m3u8'); await r2.download(key, f); return (await import('node:fs')).readFileSync(f, 'utf8'); };
 const segs = (m: string) => { const out: { name: string; t: number; dur: number }[] = []; let t = 0; const l = m.split('\n');
   for (let i = 0; i < l.length; i++) { const d = /#EXTINF:([\d.]+)/.exec(l[i]); if (d) { out.push({ name: l[i + 1], t, dur: Number(d[1]) }); t += Number(d[1]); } } return out; };
+const dims = (f: string) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,sample_aspect_ratio,display_aspect_ratio:stream_side_data=rotation', '-of', 'csv=p=0', f]).toString().trim().replace(/\n/g, ' ');
 const firstPts = async (key: string) => { const f = join(tmp, 's.ts'); await r2.download(key, f);
   return parseFloat(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-read_intervals', '%+#1', '-of', 'csv=p=0', f]).toString().trim().split('\n')[0]); };
 let n = 0;
@@ -34,8 +35,8 @@ for (const x of b.studio.items as any[]) {
     const key = master.replace('master.m3u8', r);
     const sg = segs(await text(key)); const i = sg.findIndex((g) => g.t + g.dur > x.s); if (i < 0) { row.push(`${r.split('/')[0]} hors`); continue; }
     const dir = key.replace(/[^/]+$/, '');
-    const p0 = await firstPts(dir + sg[0].name), pi = await firstPts(dir + sg[i].name);
-    row.push(`${r.split('/')[0]} : liste ${sg[i].t.toFixed(2)} s, réel ${(pi - p0).toFixed(2)} s, écart ${(pi - p0 - sg[i].t).toFixed(2)} s, total ${sg.reduce((a, g) => a + g.dur, 0).toFixed(1)} s`);
+    const p0 = await firstPts(dir + sg[0].name), pi = await firstPts(dir + sg[i].name), dm = dims(join(tmp, 's.ts'));
+    row.push(`${r.split('/')[0]} : liste ${sg[i].t.toFixed(2)} s, réel ${(pi - p0).toFixed(2)} s, écart ${(pi - p0 - sg[i].t).toFixed(2)} s, image ${dm}, total ${sg.reduce((a, g) => a + g.dur, 0).toFixed(1)} s`);
   }
   console.log(row.join(' | '));
 }
