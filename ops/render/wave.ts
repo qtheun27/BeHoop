@@ -23,7 +23,7 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:transpa
 .em{position:absolute;left:50%;top:50%;width:420px;margin:-243px 0 0 -210px;filter:drop-shadow(0 16px 40px rgba(0,0,0,.45))}
 .em svg{width:420px;height:auto;overflow:visible;color:#fff}
 </style></head><body>
-<div class="cur" id="cur"><i style="width:30%;background:${c1}"></i><i style="width:8%;background:#fff"></i><i style="width:24%;background:#f26a1b"></i><i style="width:8%;background:#fff"></i><i style="width:30%;background:${c2}"></i></div>
+<div class="cur" id="cur"><i style="width:30%;background:${c1}"></i><i style="width:8%;background:#fff"></i><i style="width:24%;background:${c1}"></i><i style="width:8%;background:#fff"></i><i style="width:30%;background:${c2}"></i></div>
 <div class="em" id="em">${svg}</div>
 <script>
 const D=${WAVE_LEN * 1000}, o={duration:D,fill:'both'};
