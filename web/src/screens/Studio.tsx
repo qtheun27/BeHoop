@@ -11,10 +11,11 @@ import { t, tn } from '../lib/i18n';
 import { haptic } from '../lib/util';
 import { compressImage } from '../lib/media';
 import { uploadSmall, uploadFile, keepAwake } from '../lib/upload';
+import { followAction, trackPlayer, keyPos, type Key } from '../lib/autoframe';
 import { thumbKey } from '../../../shared/library';
 import { MusicTab, type Track } from './Watch';
-import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, VID_MAX_BYTES, timeline, parseTime, fmtTime,
-  type Block, type BClip, type BVid, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg, type PhotoMove } from '../../../shared/studio';
+import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, VID_MAX_BYTES, FX_WORDS, timeline, parseTime, fmtTime,
+  type Block, type BClip, type BVid, type ClipText, type BText, type Studio as StudioData, type TrId, type SfxId, type TextStyle, type TextBg, type PhotoMove } from '../../../shared/studio';
 const ImportSheet = lazy(() => import('./StudioImport'));
 const Preview = lazy(() => import('./StudioPreview'));
 
@@ -246,13 +247,16 @@ export default function StudioPage({ id }: { id?: string }) {
 }
 const msg = (e: unknown) => ((e as Error)?.message && !/^\d/.test((e as Error).message) ? (e as Error).message : t('Action impossible. Réessaie.'));
 
+/** Réglages d'un passage rappelés dans le story-board */
+const fxLabel = (b: BClip | BVid) => [b.keys?.length ? t('cadre qui suit l’action') : '', b.texts?.length ? t('textes') : '', b.replay ? t('replay') : '', b.zoom != null ? t('zoom') : '']
+  .filter(Boolean).map((x) => ` · ${x}`).join('');
 /** Une ligne du story-board */
 function BlockRow({ b, i, n, start, videos, moments, gone, open, up, down }: { b: Item; i: number; n: number; start: number; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; gone: boolean; open: () => void; up: () => void; down: () => void }) {
   const v = b.k === 'clip' ? videos.get(b.v) : undefined, m = b.k === 'moment' ? moments.get(b.id) : undefined;
   const pic = b.k === 'clip' ? v?.poster : b.k === 'moment' ? m?.poster : b.k === 'photo' ? thumbKey(b.key) : null;
   const [title, sub] = gone ? [b.k === 'vid' ? t('Vidéo de ton appareil') : t('Photo'), t('Fichier effacé : touche pour le remplacer')]
-    : b.k === 'vid' ? [t('Vidéo de ton appareil'), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}`]
-    : b.k === 'clip' ? [vName(v), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}`]
+    : b.k === 'vid' ? [t('Vidéo de ton appareil'), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}${fxLabel(b)}`]
+    : b.k === 'clip' ? [vName(v), `${fmtTime(b.s)} → ${fmtTime(b.e)} · ${secs(b.e - b.s)}${fxLabel(b)}`]
     : b.k === 'moment' ? [m?.title ?? t('Moment introuvable'), `${t('Moment')} · ${secs(m?.net ?? 0)}`]
     : b.k === 'photo' ? [t('Photo'), secs(b.d)] : b.k === 'note' ? [b.t, t('À compléter : touche pour remplacer')] : [b.t.replace(/\n/g, ' '), `${t('Texte')} · ${secs(b.d)}`];
   const bad = gone || (b.k === 'clip' && !v) || (b.k === 'moment' && !m);
@@ -347,17 +351,25 @@ function ClipSheet({ init, videos, loading, format, onClose, onSave, foot }: { i
 }
 /** Vidéo de l'appareil présentée comme une source (pas de chapitres) */
 const devSrc = (duration: number): SrcVideo => ({ id: '', title: t('Vidéo de ton appareil'), date: '', poster: null, master: '', duration, home: '', away: '', chapters: [] });
-type Cut = Pick<BClip, 's' | 'e' | 'fit' | 'pos' | 'snd' | 'sfx' | 'tr'>;
+type Cut = Pick<BClip, 's' | 'e' | 'fit' | 'pos' | 'keys' | 'snd' | 'sfx' | 'tr' | 'texts' | 'replay' | 'zoom'>;
+const TEXT_LEN = { hit: 1.6, free: 2.6 } as const;
 /** Choix du début et de la fin : vidéo de match (HLS) ou vidéo de l'appareil (url : fichier local ou envoyé) ; wait : envoi en cours */
 function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: { v: SrcVideo; url?: string; wait?: string | null; init?: Partial<Cut>; format: 'v' | 'h'; onBack?: () => void; onClose: () => void; onSave: (b: Cut) => void; foot?: React.ReactNode }) {
-  const ref = useRef<HTMLVideoElement>(null);
+  const ref = useRef<HTMLVideoElement>(null), s0 = useSession();
   const q1 = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0, first = url ? Math.min(v.duration || 15, 15) : Math.min(v.duration || q1 + 5, q1 + 5);
   const [s, setS] = useState(init?.s ?? q1), [e, setE] = useState(init?.e ?? first);
   const [ts, setTs] = useState(fmtTime(init?.s ?? q1)), [te, setTe] = useState(fmtTime(init?.e ?? first));
   const [ar, setAr] = useState(16 / 9); // format de la source (vidéo de l'appareil : souvent verticale)
   const [cur, setCur] = useState(init?.s ?? q1), [playing, setPlaying] = useState(false), stopAt = useRef<number | null>(null);
-  const [fit, setFit] = useState<'fit' | 'full'>(init?.fit ?? 'fit'), [pos, setPos] = useState(init?.pos ?? 0.5), [snd, setSnd] = useState(init?.snd !== false);
+  // Vertical : plein écran recadré par défaut pour un passage de match (comme un Moment)
+  const [fit, setFit] = useState<'fit' | 'full'>(init?.fit ?? (format === 'v' && !url ? 'full' : 'fit')), [pos, setPos] = useState(init?.pos ?? 0.5), [snd, setSnd] = useState(init?.snd !== false);
   const [sfx, setSfx] = useState<SfxId | null>(init?.sfx ?? null);
+  // Points de cadrage (comme les Moments) : le cadre glisse de point en point pendant le passage
+  const [keys, setKeys] = useState<Key[]>(init?.keys ?? []), [selKey, setSelKey] = useState<number | null>(null);
+  const [scan, setScan] = useState<number | null>(null), [pick, setPick] = useState(false);
+  // Effets (comme les Moments) : textes animés, replay au ralenti, zoom sur l'action
+  const [texts, setTexts] = useState<ClipText[]>(init?.texts ?? []), [replay, setReplay] = useState(init?.replay ?? 0), [zoom, setZoom] = useState<number | null>(init?.zoom ?? null);
+  const [txtY, setTxtY] = useState<ClipText['y']>('mid'), [freeTxt, setFreeTxt] = useState('');
   useEffect(() => {
     const el = ref.current!; let h: { destroy(): void } | null = null, gone = false; const src = url ?? mediaUrl(v.master);
     const go = () => { el.currentTime = init?.s ?? q1; };
@@ -370,10 +382,36 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
   const setStart = (x: number) => { const a = Math.max(0, x); setS(a); setTs(fmtTime(a)); if (e <= a + CLIP_MIN || e - a > CLIP_MAX) { const b = Math.min(a + 5, v.duration || a + 5); setE(b); setTe(fmtTime(b)); } };
   const setEnd = (x: number) => { setE(x); setTe(fmtTime(x)); };
   const len = e - s, ok = len >= CLIP_MIN - 0.01 && len <= CLIP_MAX + 0.01 && (!v.duration || e <= v.duration + 0.5);
-  const replay = () => { const el = ref.current!; el.currentTime = s; stopAt.current = e; el.play().catch(() => {}); };
+  const replayCut = () => { const el = ref.current!; el.currentTime = s; stopAt.current = e; el.play().catch(() => {}); };
   // Cadre « plein écran » : largeur de la zone gardée par rapport à l'image source
   const cropW = Math.min(100, ((format === 'v' ? 9 / 16 : 16 / 9) / ar) * 100);
-  const full = fit === 'full' && (format === 'v' || !!url), slide = full && cropW < 99;
+  const full = fit === 'full' && (format === 'v' || !!url), slide = full && cropW < 99 && ar > 1;
+  // Cadre affiché : suit les points pendant la lecture
+  const rel = Math.round(Math.min(e - s, Math.max(0, cur - s)) * 10) / 10;
+  const shown = keys.length && cur >= s - 0.05 && cur <= e + 0.05 ? keyPos(keys, cur - s) : pos;
+  const upsert = (p: number) => { setKeys((k) => { const near = k.find((x) => Math.abs(x.t - rel) < 0.4); return [...k.filter((x) => x !== near), { t: near?.t ?? rel, pos: p }].sort((x, y) => x.t - y.t); }); setSelKey(null); };
+  const pause = () => { ref.current?.pause(); stopAt.current = null; };
+  const addText = (w: string, k: ClipText['k']) => { haptic(); setTexts((l) => [...l.filter((x) => Math.abs(x.t - rel) > 0.05), { t: rel, w, k, y: txtY }].sort((x, y) => x.t - y.t).slice(0, 8)); };
+  const liveTxt = cur >= s - 0.05 && cur <= e + 0.05 ? texts.find((x) => rel >= x.t && rel < x.t + TEXT_LEN[x.k]) : undefined;
+  const auto = async (f: (el: HTMLVideoElement) => Promise<Key[]>, done: string) => {
+    const el = ref.current; if (!el || scan != null) return;
+    pause(); haptic(); setScan(0);
+    try { const k = await f(el); if (k.length) { setKeys(k); setPos(k[0].pos); s0.toast(done); } }
+    catch { s0.toast(t('Analyse impossible sur cet appareil : place les points à la main.')); }
+    finally { setScan(null); el.currentTime = s; }
+  };
+  const drag = useRef<{ l: number; w: number; x0: number; moved?: boolean } | null>(null);
+  const frameAt = (x: number, d: { l: number; w: number }) => { const fw = (d.w * cropW) / 100; const p = Math.round(Math.min(1, Math.max(0, (x - d.l - fw / 2) / (d.w - fw))) * 100) / 100; setPos(p); upsert(p); };
+  const touchDown = (ev: React.PointerEvent<HTMLDivElement>) => {
+    ev.preventDefault(); const r = ev.currentTarget.getBoundingClientRect();
+    if (cur < s - 0.05 || cur > e + 0.05) seek(s);
+    if (pick) { setPick(false); const px = (ev.clientX - r.left) / r.width, py = (ev.clientY - r.top) / r.height;
+      auto((el) => trackPlayer(el, s, e, px, py, cropW, setScan), t('Joueur suivi : vérifie avec l’aperçu, corrige si besoin.')); return; }
+    pause(); haptic(); ev.currentTarget.setPointerCapture(ev.pointerId); const d = { l: r.left, w: r.width, x0: ev.clientX }; drag.current = d; frameAt(ev.clientX, d);
+  };
+  const touchMove = (ev: React.PointerEvent) => { const d = drag.current; if (!d) return; if (!d.moved && Math.abs(ev.clientX - d.x0) < 4) return; d.moved = true; frameAt(ev.clientX, d); };
+  const lineAt = (ev: React.PointerEvent<HTMLDivElement>) => { const r = ev.currentTarget.getBoundingClientRect(); seek(s + Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * (e - s)); };
+  const scrub = useRef(false);
   return (
     <Sheet title={url ? t('Vidéo de ton appareil') : t('Passage d’un match')} onClose={onClose}>
       {!url && <div className="hstack" style={{ gap: 8, marginBottom: 8, alignItems: 'center' }}>
@@ -384,7 +422,10 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
           onLoadedMetadata={(x) => { const el = x.currentTarget; if (el.videoWidth && el.videoHeight) setAr(el.videoWidth / el.videoHeight); }}
           onTimeUpdate={(x) => { const tt = x.currentTarget.currentTime; setCur(tt); if (stopAt.current != null && tt >= stopAt.current) { x.currentTarget.pause(); stopAt.current = null; } }}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-        {slide && ar > 1 && <span className="st-crop" style={{ left: `${pos * (100 - cropW)}%`, width: `${cropW}%` }} aria-hidden />}
+        {slide && <span className="st-crop" style={{ left: `${shown * (100 - cropW)}%`, width: `${cropW}%` }} aria-hidden />}
+        {liveTxt && <div className="fx-live" style={slide ? { left: `${shown * (100 - cropW)}%`, width: `${cropW}%` } : { left: 0, width: '100%' }} aria-hidden>
+          <div key={`${liveTxt.t}${liveTxt.w}`} className={`fx-t ${liveTxt.k} ${liveTxt.y}`}><span>{liveTxt.w}</span></div></div>}
+        {slide && <div className={`st-croptouch${pick ? ' pick' : ''}`} onPointerDown={touchDown} onPointerMove={touchMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />}
       </div>
       {v.chapters.length > 1 && <div className="chips st-chaps">{v.chapters.map((c, i) => <button key={i} className="chip" onClick={() => seek(c.start)}>{c.title}</button>)}</div>}
       <div className="st-ctrl">
@@ -402,15 +443,52 @@ function Trimmer({ v, url, wait, init, format, onBack, onClose, onSave, foot }: 
           <button className="btn secondary small" onClick={() => setEnd(Math.round(cur * 10) / 10)}>{t('Fin ici')}</button></label>
       </div>
       <p className={`muted st-len${ok ? '' : ' bad'}`}>{ok ? t('Passage de {n}', { n: secs(len) }) : t('Un passage dure de {a} à {b} secondes.', { a: CLIP_MIN, b: CLIP_MAX })}
-        {ok && <button className="btn ghost small" onClick={replay}><Ico n="play" />{t('Revoir le passage')}</button>}</p>
+        {ok && <button className="btn ghost small" onClick={replayCut}><Ico n="play" />{t('Revoir le passage')}</button>}</p>
       {(format === 'v' || url) && <>
         <div className="group-title mt">{format === 'v' ? t('Cadrage (vidéo verticale)') : t('Cadrage (vidéo horizontale)')}</div>
         <div className="seg"><button className={fit === 'fit' ? 'on' : ''} onClick={() => setFit('fit')}>{t('Image entière')}</button><button className={fit === 'full' ? 'on' : ''} onClick={() => setFit('full')}>{t('Plein écran')}</button></div>
-        {slide && ar > 1 && <input type="range" className="st-range" min={0} max={1} step={0.01} value={pos} onChange={(x) => setPos(Number(x.target.value))} aria-label={t('Position du cadre')} />}
+        {slide && <>
+          <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>{pick ? t('Touche le joueur sur la vidéo…')
+            : t('Glisse le doigt sur la frise pour choisir l’instant, puis touche la vidéo là où est l’action : un point est posé. Le cadre glisse de point en point.')}</p>
+          <div className="key-line" onPointerDown={(ev) => { pause(); scrub.current = true; ev.currentTarget.setPointerCapture(ev.pointerId); lineAt(ev); setSelKey(null); }}
+            onPointerMove={(ev) => scrub.current && lineAt(ev)} onPointerUp={() => { scrub.current = false; }} onPointerCancel={() => { scrub.current = false; }}>
+            <div className="ph" style={{ left: `${Math.min(100, Math.max(0, ((cur - s) / Math.max(0.1, e - s)) * 100))}%` }} />
+            {keys.map((k) => <button key={k.t} className={`kd${selKey === k.t ? ' on' : ''}`} style={{ left: `${(k.t / Math.max(0.1, e - s)) * 100}%` }} aria-label={t('Point de cadrage')}
+              onPointerDown={(ev) => { ev.stopPropagation(); haptic(); seek(s + k.t); setSelKey(k.t); setPos(k.pos); }} />)}
+          </div>
+          <div className="hstack" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn ghost small" onClick={() => { haptic(); upsert(shown); }}><Ico n="plus" />{t('Point ici')}</button>
+            <button className={`btn small${pick ? ' secondary' : ''}`} disabled={scan != null} onClick={() => { pause(); setPick((x) => !x); }}><Ico n="user" />{pick ? t('Touche le joueur sur la vidéo…') : t('Suivre un joueur')}</button>
+            <button className="btn small" disabled={scan != null} onClick={() => auto((el) => followAction(el, s, e, cropW, setScan), t('Cadrage calculé : vérifie avec l’aperçu, corrige si besoin.'))}>
+              <Ico n="bolt" />{scan != null ? t('Analyse… {n} %', { n: scan }) : t('Suivre l’action')}</button>
+            {selKey != null && <button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={() => { setKeys((k) => k.filter((x) => x.t !== selKey)); setSelKey(null); }}>{t('Supprimer ce point')}</button>}
+            {keys.length > 0 && selKey == null && <button className="btn ghost small" onClick={() => setKeys([])}>{t('Effacer les points')}</button>}
+          </div>
+        </>}
       </>}
+      <div className="group-title mt">{t('Effets')}</div>
+      <div className="fx-sec"><b>{t('Textes')}</b><span className="muted">{t('Place la vidéo à l’instant voulu puis touche un mot')}</span></div>
+      <div className="seg fx-pos">{(['top', 'mid', 'low'] as const).map((k) => <button key={k} className={txtY === k ? 'on' : ''} onClick={() => setTxtY(k)}>{t(k === 'top' ? 'Haut' : k === 'low' ? 'Bas' : 'Milieu')}</button>)}</div>
+      <div className="fx-words">{FX_WORDS.map((w) => <button key={w} className="fx-word" disabled={texts.length >= 8} onClick={() => addText(w, 'hit')}>{w}</button>)}</div>
+      <div className="hstack" style={{ gap: 8, marginTop: 8 }}>
+        <input className="field" style={{ flex: 1, margin: 0 }} value={freeTxt} maxLength={60} onChange={(x) => setFreeTxt(x.target.value)} placeholder={t('Texte libre — ex. : quelle passe de Hugo !')} aria-label={t('Texte libre')} />
+        <button className="btn small" disabled={!freeTxt.trim() || texts.length >= 8} onClick={() => { addText(freeTxt.trim(), 'free'); setFreeTxt(''); }}>{t('Ajouter')}</button>
+      </div>
+      {texts.length > 0 && <div className="clip-parts">{texts.map((x) => (
+        <div key={`${x.t}${x.w}`} className="clip-part"><button className="grow fx-item" onClick={() => seek(s + x.t)}>{fmtTime(x.t)} · <b>{x.w}</b> · {t(x.y === 'top' ? 'Haut' : x.y === 'low' ? 'Bas' : 'Milieu')}</button>
+          <button className="btn ghost small" aria-label={t('Retirer')} onClick={() => setTexts((l) => l.filter((y) => y !== x))}><Ico n="close" /></button></div>))}</div>}
+      <div className="fx-sec mt"><b>{t('Replay au ralenti')}</b><span className="muted">{t('Les dernières secondes du passage rejouées au ralenti')}</span></div>
+      <div className="seg">{[0, 2, 3].map((n) => <button key={n} className={replay === n ? 'on' : ''} disabled={n > len} onClick={() => { haptic(); setReplay(n); }}>{n ? t('{n} s', { n }) : t('Non')}</button>)}</div>
+      <div className="fx-sec mt"><b>{t('Zoom sur l’action')}</b><span className="muted">{zoom != null ? t('Zoom à {t}', { t: fmtTime(zoom) }) : t('Place la vidéo sur le tir puis touche « Zoomer ici »')}</span></div>
+      <div className="hstack" style={{ gap: 8 }}>
+        <button className="btn small" onClick={() => { haptic(); setZoom(rel); }}><Ico n="plus" />{t('Zoomer ici')}</button>
+        {zoom != null && <><button className="btn ghost small" onClick={() => seek(s + Math.max(0, zoom - 1))}>{t('Voir')}</button>
+          <button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={() => setZoom(null)}>{t('Retirer le zoom')}</button></>}
+      </div>
       <label className="row st-switch"><div className="grow">{url ? t('Son de la vidéo') : t('Son du match')}</div><input type="checkbox" className="switch" checked={snd} onChange={(x) => setSnd(x.target.checked)} /></label>
       <SfxPick v={sfx} set={setSfx} />
-      <button className="btn block mt" disabled={!ok || !!wait} onClick={() => onSave({ s: Math.round(s * 10) / 10, e: Math.round(e * 10) / 10, fit, pos, snd, sfx, tr: init?.tr ?? 'fade' })}>
+      <button className="btn block mt" disabled={!ok || !!wait} onClick={() => { const ks = slide ? keys.filter((k) => k.t <= e - s + 0.05) : []; onSave({ s: Math.round(s * 10) / 10, e: Math.round(e * 10) / 10, fit, pos: ks[0]?.pos ?? pos, keys: ks.length ? ks : undefined, snd, sfx, tr: init?.tr ?? 'fade',
+          texts: texts.filter((x) => x.t <= e - s).length ? texts.filter((x) => x.t <= e - s) : undefined, replay: replay && replay <= e - s ? replay : undefined, zoom: zoom != null && zoom <= e - s ? zoom : undefined }); }}>
         {wait ?? (init?.e != null ? t('Valider') : url ? t('Ajouter cette vidéo') : t('Ajouter ce passage'))}</button>
       {foot}
     </Sheet>

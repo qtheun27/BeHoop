@@ -3611,4 +3611,8 @@ export const EN: Record<string, string> = {
   "Ils restent privés : ils ne servent qu’à ce montage et sont effacés 48 h après la création de la vidéo. Vidéo : 1 Go au maximum.": "They stay private: they are only used for this edit and are deleted 48 h after the video is created. Video: 1 GB maximum.",
   "Remplace d’abord {n} fichier effacé": "First replace {n} deleted file",
   "Remplace d’abord {n} fichiers effacés": "First replace {n} deleted files",
+  "cadre qui suit l’action": "frame follows the action",
+  "textes": "texts",
+  "replay": "replay",
+  "zoom": "zoom",
 };

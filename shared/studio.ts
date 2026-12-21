@@ -44,7 +44,14 @@ export type TextBg = (typeof TEXT_BGS)[number]['id'];
 
 interface Common { sfx?: SfxId | null; tr?: TrId }
 /** Passage d'une vidéo de match (temps en secondes dans la vidéo) */
-export interface BClip extends Common { k: 'clip'; v: string; s: number; e: number; fit?: 'fit' | 'full'; pos?: number; snd?: boolean }
+export interface BClip extends Common, ClipFx { k: 'clip'; v: string; s: number; e: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean }
+/** Effets d'un passage, comme dans les Moments : textes animés (t s depuis le début du passage), replay au ralenti des
+ *  n dernières secondes (ajouté après le passage, dure 2n), zoom sur l'action à l'instant zoom */
+export interface ClipText { t: number; w: string; k: 'hit' | 'free'; y: 'top' | 'mid' | 'low' }
+export interface ClipFx { texts?: ClipText[]; replay?: number; zoom?: number }
+export const FX_WORDS = ['SWISH !', 'AND ONE', '3 POINTS', 'DUNK !', 'CONTRE !', 'BUZZER BEATER', 'CROSSOVER', 'ALLEY-OOP', 'CLUTCH', 'ON FIRE', 'STEAL !', 'GAME WINNER', 'QUELLE PASSE !', 'BOOM !', 'MVP'];
+/** Point de cadrage (plein écran vertical) : à t s du début du passage, cadre à pos (0 gauche → 1 droite) ; le cadre glisse de point en point */
+export interface CropPt { t: number; pos: number }
 /** Un de ses Moments, tel qu'il a été monté */
 export interface BMoment extends Common { k: 'moment'; id: string }
 /** Photo : de sa bibliothèque (photos/…) ou envoyée depuis l'appareil (clips/{uid}/studio/…) */
@@ -53,7 +60,7 @@ export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg:
 /** « À compléter » : repère venu d'un plan importé (ex. « affiche des demi-finales ») ; à remplacer avant le rendu */
 export interface BNote extends Common { k: 'note'; t: string }
 /** Vidéo envoyée depuis l'appareil (clips/{uid}/studio/…, privée) : passage s → e ; n = durée du fichier (affichage) */
-export interface BVid extends Common { k: 'vid'; key: string; s: number; e: number; n?: number; fit?: 'fit' | 'full'; pos?: number; snd?: boolean }
+export interface BVid extends Common, ClipFx { k: 'vid'; key: string; s: number; e: number; n?: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean }
 export type Block = BClip | BMoment | BPhoto | BText | BNote | BVid;
 /** Clé d'une vidéo de l'appareil (dossier privé de l'auteur) */
 export const VID_KEY = /^clips\/[\w-]+\/studio\/[\w-]+\.(mp4|mov|m4v|webm)$/;
@@ -69,6 +76,21 @@ export interface Studio { title: string; text?: string; format: 'v' | 'h'; items
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+/** Effets valides d'un passage de durée len */
+const cleanFx = (b: any, len: number): ClipFx => {
+  const texts = (Array.isArray(b?.texts) ? b.texts : []).slice(0, 8).map((x: any) => ({ t: r1(num(x?.t)), w: String(x?.w ?? '').replace(/\s+/g, ' ').trim().slice(0, 60),
+    k: x?.k === 'free' ? 'free' : 'hit', y: x?.y === 'top' || x?.y === 'low' ? x.y : 'mid' } as ClipText)).filter((x: ClipText) => x.w && x.t >= 0 && x.t <= len);
+  const rp = num(b?.replay), z = num(b?.zoom);
+  return { ...(texts.length ? { texts } : {}), ...(rp === 2 || rp === 3 ? { replay: Math.min(rp, Math.floor(len)) } : {}), ...(z >= 0 && z <= len ? { zoom: r1(z) } : {}) };
+};
+/** Points de cadrage valides (30 au plus, dans le passage), triés ; absents si aucun */
+const cleanKeys = (x: unknown, len: number): { keys?: CropPt[] } => {
+  if (!Array.isArray(x)) return {};
+  const k = x.slice(0, 30).map((p) => ({ t: r1(num(p?.t)), pos: Math.round(num(p?.pos) * 100) / 100 }))
+    .filter((p) => p.t >= 0 && p.t <= len + 0.05 && p.pos >= 0 && p.pos <= 1).sort((a, b) => a.t - b.t)
+    .filter((p, i, a) => i === 0 || p.t > a[i - 1].t);
+  return k.length ? { keys: k } : {};
+};
 
 /** Nettoie un montage reçu (appli → serveur) ; null si invalide. Les durées des Moments sont vérifiées par le serveur. */
 export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err: string } {
@@ -84,7 +106,8 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       const s = num(b.s), e = num(b.e);
       if (typeof b.v !== 'string' || !/^[a-z0-9]{8,32}$/.test(b.v) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Passage invalide' };
       if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
-      items.push({ k: 'clip', v: b.v, s: r1(s), e: r1(e), fit: b.fit === 'full' ? 'full' : 'fit', pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), snd: b.snd !== false, ...c });
+      items.push({ k: 'clip', v: b.v, s: r1(s), e: r1(e), fit: b.fit === 'full' ? 'full' : 'fit', pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1),
+        ...(b.fit === 'full' ? cleanKeys(b.keys, e - s) : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
     } else if (b?.k === 'moment') {
       if (typeof b.id !== 'string' || !/^[a-f0-9]{16}$/.test(b.id)) return { ok: false, err: 'Moment invalide' };
       items.push({ k: 'moment', id: b.id, ...c });
@@ -100,7 +123,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       if (typeof b.key !== 'string' || b.key.includes('..') || !VID_KEY.test(b.key) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Vidéo invalide' };
       if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
       items.push({ k: 'vid', key: b.key, s: r1(s), e: r1(e), ...(n > 0 ? { n: r1(n) } : {}), fit: b.fit === 'full' ? 'full' : 'fit',
-        pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), snd: b.snd !== false, ...c });
+        pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), ...(b.fit === 'full' ? cleanKeys(b.keys, e - s) : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
     } else if (b?.k === 'note') {
       items.push({ k: 'note', t: String(b.t ?? '').trim().slice(0, 200) || 'À compléter', ...c });
     } else return { ok: false, err: 'Élément inconnu' };
@@ -114,7 +137,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
 }
 
 /** Durée d'un bloc (Moment : durée fournie, sans sa carte de fin) */
-export const blockLen = (b: Block, momentLen: (id: string) => number) => (b.k === 'clip' || b.k === 'vid' ? b.e - b.s : b.k === 'moment' ? momentLen(b.id) : b.k === 'note' ? 0 : b.d);
+export const blockLen = (b: Block, momentLen: (id: string) => number) => (b.k === 'clip' || b.k === 'vid' ? b.e - b.s + 2 * (b.replay ?? 0) : b.k === 'moment' ? momentLen(b.id) : b.k === 'note' ? 0 : b.d);
 
 /** Ligne de temps : début de chaque bloc dans la vidéo finale et durée totale (transitions à chevauchement déduites) */
 export function timeline(items: Block[], momentLen: (id: string) => number, endCard = true) {

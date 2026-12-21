@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
 import { mediaUrl } from '../lib/api';
+import { keyPos } from '../lib/autoframe';
 import { timeline, blockLen, STUDIO_END, type Block, type Studio, type TrId } from '../../../shared/studio';
 import type { SrcMoment, SrcVideo } from './Studio';
 
@@ -30,11 +31,13 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   }, [st, moments]);
   const starts = useMemo(() => timeline(st.items.filter((b) => b.k !== 'note'), (id) => moments.get(id)?.net ?? 4, st.endCard !== false).starts, [st, moments]);
   const [i, setI] = useState(0), [run, setRun] = useState(0), [playing, setPlaying] = useState(true), [wait, setWait] = useState(false);
+  // Effets du passage en cours : temps dans le passage (textes, zoom) et replay au ralenti en cours
+  const [rel, setRel] = useState(0), [inReplay, setInReplay] = useState(false), replaying = useRef(false);
   const vRef = useRef<HTMLVideoElement>(null), layer = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null), wave = useRef<HTMLDivElement>(null);
   const hls = useRef<{ src: string; destroy?: () => void } | null>(null), stopAt = useRef<number | null>(null);
   const music = useRef<HTMLAudioElement | null>(null), sfx = useRef<HTMLAudioElement | null>(null);
   const done = i >= steps.length;
-  const next = () => { stopAt.current = null; setI((x) => x + 1); };
+  const next = () => { stopAt.current = null; replaying.current = false; setInReplay(false); setRel(0); if (vRef.current) vRef.current.playbackRate = 1; setI((x) => x + 1); };
 
   // Musique (si le lien d'écoute est connu)
   useEffect(() => {
@@ -64,6 +67,8 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
     const m = music.current;
     if (!playing || done) { el.pause(); m?.pause(); return; }
     const step = steps[i]; let gone = false;
+    // Chaque élément repart à vitesse normale, sans replay en cours (aussi après une pause ou « Recommencer »)
+    replaying.current = false; setInReplay(false); el.playbackRate = 1;
     const tr = i > 0 && 'b' in steps[i - 1] ? (steps[i - 1] as { b: Block }).b.tr ?? 'cut' : 'cut';
     const enter = () => {
       const kf = IN[tr]; if (kf) layer.current?.animate(kf, { duration: 450, easing: tr === 'smoothleft' ? 'cubic-bezier(.6,0,.2,1)' : 'ease-out' });
@@ -96,6 +101,11 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   }, [i, run, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (done) { music.current?.pause(); setPlaying(false); } }, [done]);
 
+  /** Fin d'un passage avec replay : ses dernières secondes rejouées au ralenti (×0,5) ; false s'il n'y en a pas */
+  const startReplay = (el: HTMLVideoElement) => {
+    if (!b || (b.k !== 'clip' && b.k !== 'vid') || !b.replay || replaying.current || stopAt.current == null) return false;
+    replaying.current = true; setInReplay(true); el.currentTime = Math.max(b.s, b.e - b.replay); el.playbackRate = 0.5; el.play().catch(() => {}); return true;
+  };
   const restart = (k = 0) => { stopAt.current = null; setI(k); setRun((x) => x + 1); setPlaying(true); };
   const cur = steps[Math.min(i, steps.length - 1)];
   const b = cur && 'b' in cur ? cur.b : null;
@@ -111,8 +121,23 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
       </div>
       <div className={`st-stage ${st.format}`}>
         <div ref={layer} className="st-layer">
-          <video ref={vRef} playsInline crossOrigin="use-credentials" style={{ ...fit, visibility: showVideo ? 'visible' : 'hidden' }}
-            onTimeUpdate={(e) => { if (stopAt.current != null && e.currentTarget.currentTime >= stopAt.current - 0.05) next(); }} onEnded={() => showVideo && next()} />
+          <video ref={vRef} playsInline crossOrigin="use-credentials" style={{ ...fit, visibility: showVideo ? 'visible' : 'hidden', transition: 'transform .25s linear',
+            transform: b && (b.k === 'clip' || b.k === 'vid') && b.zoom != null && !inReplay && rel > b.zoom - 0.5 && rel < b.zoom + 1.6 ? 'scale(1.3)' : 'none' }}
+            onTimeUpdate={(e) => { const el = e.currentTarget;
+              if (b && (b.k === 'clip' || b.k === 'vid') && !replaying.current) setRel(el.currentTime - b.s);
+              // Replay au ralenti : à la fin du passage, ses dernières secondes rejouées à vitesse ×0,5
+              if (stopAt.current != null && el.currentTime >= stopAt.current - 0.05 && startReplay(el)) return;
+              // Points de cadrage : le cadre suit l'action (plein écran)
+              if (b && (b.k === 'clip' || b.k === 'vid') && b.fit === 'full' && b.keys?.length) el.style.objectPosition = `${keyPos(b.keys, el.currentTime - b.s) * 100}% 50%`;
+              if (stopAt.current != null && el.currentTime >= stopAt.current - 0.05) next(); }} onEnded={(e) => { const el = e.currentTarget;
+              // Fin du fichier : ignorée si la vidéo a déjà été replacée (replay lancé juste avant) ou si l'élément a changé
+              if (showVideo && stopAt.current != null && el.currentTime >= stopAt.current - 0.05 && !startReplay(el)) next(); }} />
+          {!done && b && (b.k === 'clip' || b.k === 'vid') && (() => {
+            const tx = inReplay ? undefined : (b.texts ?? []).find((x) => rel >= x.t && rel < x.t + (x.k === 'hit' ? 1.6 : 2.6));
+            return <div className="fx-live" style={{ left: 0, width: '100%' }} aria-hidden>
+              {tx && <div key={`${i}-${tx.t}${tx.w}`} className={`fx-t ${tx.k} ${tx.y}`}><span>{tx.w}</span></div>}
+              {inReplay && <div className="fx-tag"><i />REPLAY</div>}</div>;
+          })()}
           {!done && b?.k === 'photo' && <div key={`p${i}-${run}`} className="st-pphoto" style={{ backgroundImage: `url(${mediaUrl(b.key)})` }}>
             <img src={mediaUrl(b.key)} alt="" className={`st-move-${b.m ?? 'in'}`} style={{ animationDuration: `${b.d}s` }} /></div>}
           {!done && b?.k === 'text' && <div key={`t${i}-${run}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><span>{b.t}</span></div>}
