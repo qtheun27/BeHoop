@@ -14,7 +14,7 @@ import { compressImage } from '../lib/media';
 import { uploadSmall, uploadFile, keepAwake } from '../lib/upload';
 import { thumbKey } from '../../../shared/library';
 import { bestofVisibility, rendering, type BestofVis } from '../../../shared/bestof';
-import { BEAT_OK, snapCuts } from '../../../shared/musicFit';
+import { BEAT_OK, peaksAt, snapCuts } from '../../../shared/musicFit';
 import { ownPlan, ownStyle, snapOwn, strongest, withHit, type OwnId, type OwnPlan } from '../../../shared/ownMusic';
 import { ownPeaks } from '../lib/ownMusic';
 import { AUTO_STYLES, autoEdit, fromHighlights, type AutoStyle } from '../../../shared/autoEdit';
@@ -177,7 +177,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   const maxOf = (b: Block) => (b.k === 'clip' ? videos.get(b.v)?.duration || 1e6 : b.k === 'vid' ? b.n || 1e6 : 1e6);
   const snap = async (d: Draft): Promise<{ items: Item[]; n: number } | null> => {
     const m = d.music, o = ownStyle(m?.id); if (o) return snapOwn(o.id, d.items, ml, d.endCard !== false, maxOf); if (!m?.audio) return null;
-    const { trackBeat } = await import('../lib/beat'), b = await trackBeat(m.audio, m.start, timeline(d.items, ml).total);
+    const { trackBeat } = await import('../lib/beat'), s0 = Math.max(0, m.start), b0 = await trackBeat(m.audio, s0, timeline(d.items, ml).total), b = b0 && { ...b0, offset: b0.offset + s0 - m.start };
     if (!b || b.conf < BEAT_OK) return null;
     const r = snapCuts(d.items, b, ml, maxOf); return { items: r.items as Item[], n: r.n };
   };
@@ -443,7 +443,7 @@ function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups,
             </div>; })}
           {end && <div className={`sx-cw${sel === 'end' ? ' on' : ''}`} style={{ left: endX, width: endW }}><button className="sx-c end" aria-label={t('Carte de fin')} disabled={locked} onClick={() => choose('end', tl.total - 0.4)}><Ico n="sparkles" /><span>{t('Fin')}</span></button></div>}
         </div>
-        {st.items.length > 0 && <button className={`sx-mu${st.music ? '' : ' no'}`} onClick={openMusic} disabled={locked}>{own ? <><Bars peaks={ownP} /><i className="sx-drop" style={{ left: `${(own.main / own.total) * 100}%` }} aria-hidden /></> : st.music && mD > 0 && <Bars peaks={wave.data?.peaks} a={st.music.start / mD} b={Math.min(1, (st.music.start + tl.total) / mD)} />}<span className="ellipsis"><Ico n="music" size={14} />{own ? t(ownStyle(own.id)!.label) : st.music ? st.music.title || t('Morceau choisi') : t('Ajouter une musique')}</span></button>}
+        {st.items.length > 0 && <button className={`sx-mu${st.music ? '' : ' no'}`} onClick={openMusic} disabled={locked}>{own ? <><Bars peaks={ownP} /><i className="sx-drop" style={{ left: `${(own.main / own.total) * 100}%` }} aria-hidden /></> : st.music && mD > 0 && <Bars peaks={wave.data && peaksAt(wave.data.peaks, mD, st.music.start, tl.total, st.music.loop)} />}<span className="ellipsis"><Ico n="music" size={14} />{own ? t(ownStyle(own.id)!.label) : st.music ? st.music.title || t('Morceau choisi') : t('Ajouter une musique')}</span></button>}
         {st.items.length > 0 && <i className="sx-ph" style={{ transform: `translateX(${px}px)` }} aria-hidden />}
       </div></div>
     </section>

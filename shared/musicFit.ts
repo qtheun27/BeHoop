@@ -27,6 +27,41 @@ export function findDrop(peaks: number[], duration: number): number | null {
     const r = after / Math.max(8, mean(t - 12, t)); if (r > br * 1.02) { br = r; best = t; } }
   return best ? Math.round(best * 10) / 10 : null;
 }
+/** Toutes les explosions d'un morceau (s), dans l'ordre : la principale et les reprises après une accalmie */
+export function findDrops(peaks: number[], duration: number): number[] {
+  const main = findDrop(peaks, duration); if (main == null) return [];
+  const n = peaks.length, dt = duration / n, mean = (a: number, b: number) => { const l = peaks.slice(Math.max(0, Math.round(a / dt)), Math.max(1, Math.round(b / dt))); return l.length ? l.reduce((x, y) => x + y, 0) / l.length : 0; };
+  const top = [...peaks].sort((a, b) => b - a)[Math.floor(n * 0.1)] || 1, c: { t: number; r: number }[] = [];
+  for (let t = 8; t < duration - 10; t += dt) { const after = mean(t, t + 6), r = after / Math.max(8, mean(t - 5, t)); if (after >= top * 0.75 && r >= 1.5) c.push({ t, r }); }
+  const out = [main]; for (const x of c.sort((a, b) => b.r - a.r)) if (out.every((o) => Math.abs(o - x.t) > 12)) out.push(Math.round(x.t * 10) / 10);
+  return out.sort((a, b) => a - b);
+}
+/** Départ du morceau pour que l'explosion tombe à l'instant at du montage. Négatif : le morceau explose trop tôt, son intro doit être
+ *  répétée (trackAt). null : il finirait avant la vidéo */
+export function startFor(drops: number[], at: number, duration: number, total: number): { drop: number; start: number } | null {
+  const l = drops.map((drop) => ({ drop, start: Math.round((drop - at) * 100) / 100 })).filter((x) => x.start + total <= duration + 0.05); if (!l.length) return null;
+  // Celle choisie doit être la première entendue ; sinon l'intro est répétée avant la première explosion du morceau
+  return l.find((x) => x.start >= 0 && !drops.some((d) => d < x.drop && d > x.start)) ?? l[0];
+}
+/** Partie de l'intro à répéter [début, longueur] : sans le silence du départ, nombre entier de mesures quand le rythme est net */
+export function introLoop(peaks: number[], duration: number, drop: number, beat: Beat | null): [number, number] {
+  const dt = duration / peaks.length, l = peaks.slice(0, Math.max(1, Math.floor(drop / dt))), avg = l.reduce((a, b) => a + b, 0) / l.length, r = (x: number) => Math.round(x * 1000) / 1000;
+  const a = Math.min(drop / 2, Math.max(0, l.findIndex((x) => x >= avg * 0.6)) * dt), room = Math.max(1, drop - 0.3 - a), m = beat && beat.conf >= BEAT_OK ? beat.period * 4 : 0;
+  return [r(a), r(m && m <= room ? Math.floor(room / m) * m : room)];
+}
+/** Musique du montage tirée du morceau décodé (canaux) : len secondes à partir de start ; tout ce qui précède le début de la boucle
+ *  est rempli en la répétant. Même code pour l'aperçu et la vidéo finale */
+export function trackAt(ch: Float32Array[], rate: number, start: number, len: number, loop: [number, number]): Float32Array[] {
+  const n = Math.round(len * rate), s0 = Math.round(start * rate), A = Math.round(loop[0] * rate), L = Math.max(1, Math.round(loop[1] * rate)), F = Math.min(L, Math.round(0.08 * rate));
+  return ch.map((x) => { const y = new Float32Array(n), at = (i: number) => x[i] ?? 0;
+    for (let i = 0; i < n; i++) { const p = s0 + i, k = p - A;
+      if (k >= F) { y[i] = at(p); continue; }
+      // Raccord : la suite naturelle du tour précédent s'efface pendant que le suivant commence
+      const q = ((k % L) + L) % L; y[i] = q < F ? at(A + q) * (q / F) + at(A + L + q) * (1 - q / F) : at(A + q); }
+    return y; });
+}
+/** Forme du son de ce que le montage joue (n niveaux) */
+export const peaksAt = (peaks: number[], duration: number, start: number, total: number, loop?: [number, number], n = 160) => Array.from({ length: n }, (_, i) => { let p = start + (i / n) * total; if (loop && p < loop[0]) p = loop[0] + ((((p - loop[0]) % loop[1]) + loop[1]) % loop[1]); return peaks[Math.floor((p / duration) * peaks.length)] ?? 0; });
 /** Moment du montage où l'explosion tombe d'office : l'enchaînement le plus proche du milieu (un peu avant) que le morceau permet.
  *  cuts : débuts des éléments (s). null : le morceau explose trop tôt ou trop tard pour ce montage */
 export function hitAt(drop: number, duration: number, total: number, cuts: number[]): number | null {
