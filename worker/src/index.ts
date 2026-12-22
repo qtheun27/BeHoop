@@ -1149,7 +1149,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       .filter((v) => !seen.has(v._id) && seen.add(v._id) && v.status === 'ready' && v.hls?.masterKey)
       .filter((v) => v.authorUid === user.uid || isAdmin || (v.momentsOpen !== false && (v.visibility !== 'team' || teams.includes(Number(v.teamIdPrivate)))))
       .map((v) => ({ id: v._id, title: String(v.title ?? ''), date: String(v.settings?.date ?? '') || new Date(Number(v.createdAt) || 0).toISOString().slice(0, 10),
-        poster: v.hls.posterKey ?? null, master: v.hls.masterKey, duration: Number(v.hls.duration ?? 0),
+        poster: v.hls.posterKey ?? null, master: v.hls.masterKey, look: !!v.hls.look, duration: Number(v.hls.duration ?? 0),
         home: String(v.settings?.home?.name ?? ''), away: String(v.settings?.away?.name ?? ''),
         // Équipe de la vidéo (Équipe 🔒, sinon celle choisie au montage) et les deux du match : couleurs du club pour la vague
         team: Number(v.teamIdPrivate ?? v.teamId ?? 0) || null, teams: (Array.isArray(v.teamIds) ? v.teamIds : []).map(Number).filter((n: number) => n > 0),

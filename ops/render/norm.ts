@@ -2,19 +2,10 @@
 // vidéos (répartie par durée, la plus longue d'abord), les prépare (1080p30, HDR → SDR, débruitage) et les dépose dans R2
 // (render-tmp/{id}/). Le montage (run.ts) les récupère ensuite ; une vidéo manquante (tâche en échec) y est préparée.
 import { mkdirSync, rmSync } from 'node:fs';
-import { join, resolve, extname } from 'node:path';
-import { normalizeFile, videoOrder, normKey } from './run';
+import { join, resolve } from 'node:path';
+import { prepare, videoOrder, normKey } from './run';
+import { spread, pieceLen } from '../../shared/pieces';
 import type { MediaItem } from '../../shared/types';
-
-/** Répartit les vidéos entre n tâches, la plus longue d'abord, chacune vers la tâche la moins chargée */
-export function shard(videos: MediaItem[], n: number): MediaItem[][] {
-  const out = Array.from({ length: n }, () => [] as MediaItem[]), load = Array(n).fill(0);
-  const len = (v: MediaItem) => (v.cut ? v.cut.end - v.cut.start : v.duration ?? 60); // morceau d'une vidéo coupée : sa propre durée
-  for (const v of [...videos].sort((a, b) => len(b) - len(a) || a.id.localeCompare(b.id))) {
-    const i = load.indexOf(Math.min(...load)); out[i].push(v); load[i] += len(v);
-  }
-  return out;
-}
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [id, k, n] = [process.argv[2], Number(process.argv[3]), Number(process.argv[4])];
@@ -25,7 +16,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const mv = (await db.doc(`matchVideos/${id}`).get()).data();
   if (!mv) throw new Error('Montage introuvable');
   const all = videoOrder(mv.media as MediaItem[]);
-  const mine = shard(all, n)[k];
+  const mine = spread(all, n, pieceLen, (v) => v.id)[k];
   const work = join(resolve(import.meta.dirname, '../..'), 'out', 'norm', id); mkdirSync(work, { recursive: true });
   const jobRef = db.doc(`renderJobs/${id}`);
   console.log(`tâche ${k + 1}/${n} : ${mine.length} vidéo(s) sur ${all.length}`);
@@ -34,13 +25,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!cur || cur.status === 'queued' || !(Number(cur.progress) > 5)) await jobRef.set({ status: 'running', progress: Math.max(5, Number(cur?.progress) || 0), step: `Préparation des vidéos (0/${all.length})` }, { merge: true });
   for (const m of mine) {
     const t0 = Date.now();
-    const src = join(work, `src_${m.id}${extname(m.name) || '.mov'}`), out = join(work, `norm_${m.id}.mp4`);
-    await r2.download(m.r2Key, src);
-    await normalizeFile(src, out, m.cut);
-    rmSync(src, { force: true });
+    const out = join(work, `norm_${m.id}.mp4`);
+    await prepare(m, work, out, { fetchMedia: (x, to) => r2.download(x.r2Key, to), sourceUrl: (x) => r2.signedUrl(x.r2Key) });
     await r2.upload(normKey(id, m.id), out, 'video/mp4', 'no-store');
     rmSync(out, { force: true });
-    console.log(`  vidéo de ${Math.round(m.duration ?? 0)} s prête en ${Math.round((Date.now() - t0) / 1000)} s`);
+    console.log(`  vidéo de ${Math.round(pieceLen(m))} s prête en ${Math.round((Date.now() - t0) / 1000)} s`);
     // Avancement commun à toutes les tâches (5 → 55 %) : vidéos déjà déposées, toutes tâches confondues
     const ready = new Set(all.map((v) => normKey(id, v.id)));
     const done = (await r2.list(`render-tmp/${id}/`).catch(() => [])).filter((x) => ready.has(x.key)).length;

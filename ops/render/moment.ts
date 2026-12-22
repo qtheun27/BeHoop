@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { ff, probe, firstVideoPts } from './run';
+import { measureLook } from './look';
 import { waveFrames, WAVE_CUT } from './wave';
 import { bugTrack } from './bug';
 import { shareCard, endCard } from './shareCard';
@@ -101,17 +102,19 @@ try {
     writeFileSync(pl, [...head, ...own.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
     const t0 = await firstVideoPts(join(work, own[0].name)).catch(() => undefined); // découpe exacte à l'image près
     const s0 = c.start - own[0].t, e0 = c.end - own[0].t, keys = c.keys?.length ? c.keys : pos;
+    // Lumière et volume : déjà réglés dans les vidéos de match récentes ; sinon mesurés sur le passage
+    const look = mv.hls.look ? undefined : await measureLook({ input: pl, start: s0, len: e0 - s0 });
     const zoomAt = typeof c.zoom === 'number' && c.zoom >= 0 && c.zoom <= c.end - c.start ? c.zoom : null;
     if (c.replay && c.replay > 0) {
       // Replay au ralenti des dernières secondes, juste après le passage (cadrage décalé d'autant)
       const n = Math.min(c.replay, c.end - c.start), off = c.end - c.start - n;
       const rk = typeof keys === 'number' ? keys : (() => { const ks = keys.map((k) => ({ t: k.t - off, pos: k.pos })); const before = ks.filter((k) => k.t <= 0).at(-1); return [...(before ? [{ t: 0, pos: before.pos }] : []), ...ks.filter((k) => k.t > 0)]; })();
       const fm = join(work, `clip_${i}_a.mp4`), fr = join(work, `clip_${i}_r.mp4`);
-      await ff(momentClipArgs(pl, s0, e0, layout, keys, fm, { zoomAt, t0 }));
-      await ff(momentClipArgs(pl, e0 - n, e0, layout, typeof rk === 'number' || rk.length ? rk : pos, fr, { slow: 0.5, t0 }));
+      await ff(momentClipArgs(pl, s0, e0, layout, keys, fm, { zoomAt, t0, look }));
+      await ff(momentClipArgs(pl, e0 - n, e0, layout, typeof rk === 'number' || rk.length ? rk : pos, fr, { slow: 0.5, t0, look }));
       await ff(joinPairArgs(fm, fr, f));
       mainLen.push((await probe(fm)).duration);
-    } else { await ff(momentClipArgs(pl, s0, e0, layout, keys, f, { zoomAt, t0 })); mainLen.push(c.end - c.start); }
+    } else { await ff(momentClipArgs(pl, s0, e0, layout, keys, f, { zoomAt, t0, look })); mainLen.push(c.end - c.start); }
     await step(30 + Math.round(((i + 1) / clips.length) * 50), `Passage ${i + 1}/${clips.length}`);
     const d = (await probe(f)).duration;
     if (!(d > 1)) throw new Error(`passage ${i + 1} vide (${c.start}–${c.end} s)`);

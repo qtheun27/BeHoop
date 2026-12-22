@@ -74,6 +74,8 @@ if (process.env.R2_ACCESS_KEY_ID) {
   const { FieldValue } = await import('firebase-admin/firestore');
   const r2 = new R2();
   const purge = async (id: string) => { const objs = await r2.list(`rushes/${id}/`); for (const o of objs) await r2.remove(o.key); return objs.length; };
+  // Vidéos préparées pour un montage qui n'a pas abouti (render-tmp/ ; après un montage réussi, elles sont déjà effacées) : 48 h aussi
+  for (const o of await r2.list('render-tmp/').catch(() => [])) if (Date.now() - Date.parse(o.lastModified) > 48 * 3600e3) await r2.remove(o.key);
   const due = await db.collection('matchVideos').where('purgeAfter', '<', new Date()).limit(50).get();
   for (const d of due.docs) {
     const n = d.data().rushesPurged ? 0 : await purge(d.id);

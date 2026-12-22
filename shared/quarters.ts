@@ -8,6 +8,7 @@ import type { MediaItem, VideoSeg } from './types';
  */
 export function assignQuarters<T extends MediaItem>(items: T[]): T[] {
   if (!items.length) return [];
+  const whole = longTakes(items); if (whole) return whole;
   // Dates aberrantes : une vidéo « préparée » par l'iPhone au moment de la sélection peut porter la date du jour au lieu
   // de celle du match. À plus de 3 h de la médiane, un média ne sert pas au découpage (il créerait une fausse coupure
   // et décalerait tout d'un quart) ; il est rangé à part : les longues vidéos (un quart entier) dans l'ordre de leur nom
@@ -21,6 +22,23 @@ export function assignQuarters<T extends MediaItem>(items: T[]): T[] {
   const long = undated.filter((m) => m.kind === 'video' && (m.duration ?? 0) >= 300);
   return [...dated, ...(long.length <= 4 ? long.map((m, i) => ({ ...m, quarter: (i + 1) as 1 | 2 | 3 | 4, order: items.length + i })) : spread(long)),
     ...spread(undated.filter((m) => !long.includes(m)))];
+}
+
+/** Match filmé d'une traite (une vidéo de 40 min ou plus) ou en deux mi-temps (deux vidéos de 22 min ou plus) : une seule
+ *  vidéo → tout en Q1 ; deux → Q1 et Q3 (le montage affiche alors le score de la mi-temps entre les deux). Les photos
+ *  suivent la vidéo pendant laquelle elles ont été prises. L'utilisateur peut toujours couper la vidéo quart par quart. */
+export function longTakes<T extends MediaItem>(items: T[]): T[] | null {
+  const v = items.filter((m) => m.kind === 'video' && !m.excluded).sort((a, b) => a.takenAt - b.takenAt || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const min = v.length === 1 ? 40 * 60 : v.length === 2 ? 22 * 60 : Infinity;
+  if (!v.length || v.some((m) => !((m.duration ?? 0) >= min))) return null;
+  const second = v[1];
+  /** Quart joué au moment t : celui du morceau en cours si la vidéo est coupée (pendant la mi-temps exclue : le quart d'avant) */
+  const at = (t: number): 1 | 2 | 3 | 4 => {
+    const cur = second && t >= second.takenAt ? second : v[0], own = cur === second ? 3 : 1;
+    const s = validSegs(cur)?.filter((x) => !x.off); if (!s?.length) return own;
+    return (s.filter((x) => x.start <= (t - cur.takenAt) / 1000).pop() ?? s[0]).quarter;
+  };
+  return [...items].sort((a, b) => a.takenAt - b.takenAt).map((m, i) => ({ ...m, order: i, quarter: m === second ? 3 : m === v[0] ? 1 : at(m.takenAt) }));
 }
 
 function byTime<T extends MediaItem>(items: T[]): T[] {
@@ -89,6 +107,13 @@ export function segsFromCuts(cuts: number[], duration: number, prev: VideoSeg[] 
     const end = bounds[i + 1], o = old((start + end) / 2);
     return { start, end, quarter: o?.quarter ?? fallback, ...(o?.off ? { off: true } : {}) };
   });
+}
+/** Vidéo d'une mi-temps ou d'un match entier : ses morceaux sont numérotés tout seuls */
+export const LONG_VIDEO = 22 * 60;
+/** Quarts à la suite depuis le premier (Q1, Q2, Q3, Q4), sans compter les morceaux exclus */
+export function numberSegs(segs: VideoSeg[], first: 1 | 2 | 3 | 4): VideoSeg[] {
+  let q: number = first;
+  return segs.map((s) => (s.off ? s : { ...s, quarter: Math.min(4, q++) as 1 | 2 | 3 | 4 }));
 }
 /** Morceaux valides d'une vidéo (au moins 2, dans l'ordre, sans chevauchement) ; sinon null (vidéo entière) */
 export function validSegs(m: { segs?: VideoSeg[] | null; duration?: number }): VideoSeg[] | null {

@@ -21,7 +21,7 @@ import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, PHOTO_MOVES, STUDIO_SECONDS, S
 const ImportSheet = lazy(() => import('./StudioImport'));
 const Preview = lazy(() => import('./StudioPreview'));
 
-export interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; duration: number; home: string; away: string; team?: number | null; teams?: number[]; chapters: { title: string; start: number; end: number }[] }
+export interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; /** lumière et couleurs déjà réglées */ look?: boolean; duration: number; home: string; away: string; team?: number | null; teams?: number[]; chapters: { title: string; start: number; end: number }[] }
 export interface SrcMoment { id: string; matchVideoId: string; title: string; poster: string | null; key: string; net: number }
 interface Sources { videos: SrcVideo[]; moments: SrcMoment[]; photos: { key: string; at: number }[] }
 type Item = Block & { u: string };

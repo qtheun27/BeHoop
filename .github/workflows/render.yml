@@ -13,14 +13,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 1. Préparation des vidéos en parallèle sur 4 machines (le plus long : 4K, HDR, débruitage) → R2 render-tmp/
+  # 1. Préparation des vidéos en parallèle sur 8 machines (le plus long : 4K, HDR, débruitage, lumière) → R2 render-tmp/
+  #    Une longue vidéo (match entier, mi-temps) est partagée en morceaux de 5 min entre les machines (shared/pieces.ts)
   norm:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,11 +32,13 @@ jobs:
             !/calendars/
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
-      - name: FFmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Outils (FFmpeg et dépendances en même temps)
+        run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) & apt=$!
+          npm ci --ignore-scripts --no-audit --no-fund
+          wait $apt
       - name: Préparation des vidéos (part ${{ matrix.shard }})
-        run: npx tsx ops/render/norm.ts "${{ inputs.matchVideoId }}" ${{ matrix.shard }} 4
+        run: npx tsx ops/render/norm.ts "${{ inputs.matchVideoId }}" ${{ matrix.shard }} 8
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -43,9 +46,51 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
 
-  # 2. Montage : récupère les vidéos préparées (une vidéo manquante, tâche en échec, est préparée ici)
-  render:
+  # 2. Assemblage des séquences filmées en parallèle sur 6 machines (fondus, vague, logo ; 1080p et 720p en une passe)
+  parts:
     needs: norm
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/data.json
+            !/calendars/
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - name: Outils (FFmpeg et dépendances en même temps)
+        run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) & apt=$!
+          npm ci --ignore-scripts --no-audit --no-fund
+          wait $apt
+      - name: Cache Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: Compiler la page des planches
+        run: npx vite build --config web/vite.config.ts
+      - name: Assemblage (part ${{ matrix.shard }})
+        run: npx tsx ops/render/run.ts --parts "${{ inputs.matchVideoId }}" ${{ matrix.shard }} 6
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+
+  # 3. Montage : planches, puis toutes les séquences mises bout à bout (une séquence manquante, tâche en échec, est refaite ici)
+  render:
+    needs: [norm, parts]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -59,9 +104,11 @@ jobs:
             !/calendars/
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
-      - name: FFmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Outils (FFmpeg et dépendances en même temps)
+        run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) & apt=$!
+          npm ci --ignore-scripts --no-audit --no-fund
+          wait $apt
       - name: Cache Playwright
         uses: actions/cache@v4
         with:
