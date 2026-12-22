@@ -101,8 +101,8 @@ describe('commandes FFmpeg', () => {
     expect(wipeJoinArgs('a', 6, 'b', 'w/%04d.png', 'o', 'whoosh.mp3').join(' ')).toContain('PTS-STARTPTS+5.700/TB');
   });
   it('HLS deux qualités, 1080p sans réencodage', () => {
-    const a = hlsArgs('in', 'out').join(' ');
-    expect(a).toContain('name:1080p'); expect(a).toContain('-hls_time 6'); expect(a).toContain('master.m3u8'); expect(a).toContain('-c:v:0 copy');
+    const a = hlsArgs('in', 'in720', 'out').join(' ');
+    expect(a).toContain('name:1080p'); expect(a).toContain('-hls_time 6'); expect(a).toContain('master.m3u8'); expect(a).toContain('-c:v copy');
   });
   it('segment : fondus + vague en tête/queue + whoosh', () => {
     const { args, duration } = segmentArgs([{ path: 'a', duration: 10 }, { path: 'b', duration: 5 }], 'o', { head: 'h/%03d.png', tail: 't/%03d.png', whoosh: 'w.mp3' });
@@ -111,7 +111,7 @@ describe('commandes FFmpeg', () => {
     expect(s).toContain('xfade=transition=fade:duration=0.25:offset=9.750');
     expect(s).toContain('PTS-STARTPTS+14.417/TB');
     expect(s).toContain('adelay=14417|14417');
-    expect(s).toContain('-g 60'); expect(s).toContain('-preset medium'); expect(s).toContain('-maxrate 8000k');
+    expect(s).toContain('-g 60'); expect(s).toContain('-preset faster'); expect(s).toContain('-maxrate 8000k');
   });
   it('logo BeHoop : piste en boucle, posée sous les vagues, absente sans option', () => {
     const { args } = segmentArgs([{ path: 'a', duration: 10 }], 'o', { head: 'h/%03d.png', tail: 't/%03d.png', bug: 'bug.mov' });

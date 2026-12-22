@@ -213,13 +213,15 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
           // Plein écran : recadré à pos (gauche → droite) et py (haut → bas), agrandi de zf (même calcul qu'au montage)
           const full = !!b && ((b.k === 'clip' && st.format === 'v') || b.k === 'vid') && b.fit === 'full';
           const zf = full && (b.k === 'clip' || b.k === 'vid') ? b.zf ?? 1 : 1;
+          // Lumière et couleurs réglées au montage (vidéo de l'appareil, ou match d'avant ce réglage) : effet approché ici
+          const graded = !!b && (b.k === 'vid' || (b.k === 'clip' && !videos.get(b.v)?.look));
           const at = full && (b.k === 'clip' || b.k === 'vid') ? `${(b.pos ?? 0.5) * 100}% ${(b.py ?? 0.5) * 100}%` : '50% 50%';
           const zfx = b && (b.k === 'clip' || b.k === 'vid') && b.zoom != null && !inReplay && rel > b.zoom - 0.5 && rel < b.zoom + 1.6 ? 1.3 : 1;
           const tx = b && (b.k === 'clip' || b.k === 'vid') && !inReplay ? (b.texts ?? []).find((x) => rel >= x.t && rel < x.t + (x.k === 'hit' ? 1.6 : 2.6)) : undefined;
           return (
             <div key={k} ref={lays[k]} className="st-layer" style={{ zIndex: top === k ? 2 : 1, visibility: sl.live ? 'visible' : 'hidden' }}>
               <video ref={vids[k]} playsInline crossOrigin="use-credentials" style={{ objectFit: full ? 'cover' : 'contain', objectPosition: at, transformOrigin: at, visibility: isMedia(b) ? 'visible' : 'hidden',
-                transition: 'transform .25s linear', transform: zf * zfx > 1.001 ? `scale(${zf * zfx})` : 'none' }} />
+                filter: graded ? 'saturate(1.18) contrast(1.05) brightness(1.03)' : undefined, transition: 'transform .25s linear', transform: zf * zfx > 1.001 ? `scale(${zf * zfx})` : 'none' }} />
               {sl.live && b && (b.k === 'clip' || b.k === 'vid') && <div className="fx-live" style={{ left: 0, width: '100%' }} aria-hidden>
                 {tx && <div key={`${sl.n}-${tx.t}${tx.w}`} className={`fx-t ${tx.k} ${tx.y}`}><span>{tx.w}</span></div>}
                 {inReplay && <div className="fx-tag"><i />REPLAY</div>}</div>}

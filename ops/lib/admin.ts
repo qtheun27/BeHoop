@@ -45,10 +45,19 @@ export class R2 {
   /** Téléchargement avec délai maximal et nouveaux essais : une connexion figée ne bloque plus toute la tâche */
   async download(key: string, to: string) {
     await retry(`R2 GET ${key}`, async () => {
-      const r = await this.c.fetch(this.url(key), { signal: AbortSignal.timeout(180_000) });
-      if (!r.ok || !r.body) throw new Error(`R2 GET ${key} → ${r.status}`);
-      await pipeline(Readable.fromWeb(r.body as any), createWriteStream(to));
+      // Délai de 60 s sans rien recevoir (et non sur la durée totale : un match entier en 4K pèse plusieurs dizaines de Go)
+      const stop = new AbortController(); let timer = setTimeout(() => stop.abort(), 60_000);
+      const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 60_000); };
+      try {
+        const r = await this.c.fetch(this.url(key), { signal: stop.signal });
+        if (!r.ok || !r.body) throw new Error(`R2 GET ${key} → ${r.status}`);
+        await pipeline(Readable.fromWeb(r.body as any), async function* (src: AsyncIterable<Buffer>) { for await (const c of src) { alive(); yield c; } }, createWriteStream(to), { signal: stop.signal });
+      } finally { clearTimeout(timer); }
     });
+  }
+  /** Adresse signée (quelques heures) : FFmpeg lit directement le passage utile d'une longue vidéo, sans la télécharger. À ne jamais journaliser. */
+  async signedUrl(key: string, seconds = 6 * 3600): Promise<string> {
+    return (await this.c.sign(`${this.url(key)}?X-Amz-Expires=${seconds}`, { aws: { signQuery: true } })).url;
   }
   /** Envoi : en une fois jusqu'à 64 Mo, au-delà en parties de 32 Mo (chacune avec délai et nouveaux essais) */
   async upload(key: string, from: string, type: string, cache = 'public, max-age=31536000, immutable') {

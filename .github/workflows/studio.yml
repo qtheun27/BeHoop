@@ -26,9 +26,11 @@ jobs:
             !/calendars/
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
-      - name: FFmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Outils (FFmpeg et dépendances en même temps)
+        run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) & apt=$!
+          npm ci --ignore-scripts --no-audit --no-fund
+          wait $apt
       - name: Cache Playwright
         uses: actions/cache@v4
         with:

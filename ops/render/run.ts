@@ -7,6 +7,7 @@ import { mkdirSync, rmSync, existsSync, readFileSync, writeFileSync, statSync, r
 import { join, resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { chromium, type Page, type Browser } from '@playwright/test';
@@ -15,21 +16,27 @@ import ffprobeStatic from 'ffprobe-static';
 import { normalizeArgs, framesToClipArgs, photoClipArgs, segmentArgs, concatListArgs, hlsArgs, type ProbeInfo } from '../../shared/ffmpeg';
 import { buildChapters, chaptersToVtt, type Segment } from '../../shared/chapters';
 import { mosaicPhotos, quarterItems, expandSegs } from '../../shared/quarters';
+import { splitLong, unitsOf, montageOrder, spread, type Piece, type Unit } from '../../shared/pieces';
 import { settingsFromStore, type MatchSettings, type MediaItem, type PlancheType } from '../../shared/types';
 import { N } from '../../shared/notifText';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const FFMPEG = process.env.FFMPEG ?? (existsSync('/usr/bin/ffmpeg') ? '/usr/bin/ffmpeg' : (ffmpegStatic as unknown as string));
+export const FFMPEG = process.env.FFMPEG ?? (existsSync('/usr/bin/ffmpeg') ? '/usr/bin/ffmpeg' : (ffmpegStatic as unknown as string));
 const FFPROBE = process.env.FFPROBE ?? (existsSync('/usr/bin/ffprobe') ? '/usr/bin/ffprobe' : ffprobeStatic.path);
 export const DUR: Record<PlancheType, number> = { pre: 6, q1: 5, q2: 5, q3: 5, fin: 8, wipe: 0.6 };
 const WHOOSH = join(ROOT, 'render/assets/whoosh.m4a');
+
+/** Adresses retirées des messages d'erreur : une adresse signée ne doit jamais finir dans un journal */
+const noUrl = (x: string) => x.replace(/https?:\/\/\S+/g, '[adresse]');
+/** Lecture directe d'une vidéo en ligne : reconnexion après une coupure passagère */
+export const inOpts = (input: string) => (/^https:/.test(input) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '20', '-rw_timeout', '60000000'] : []);
 
 export function run(bin: string, args: string[]): Promise<string> {
   return new Promise((ok, ko) => {
     const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err = (err + d).slice(-4000)));
-    p.on('close', (c) => (c === 0 ? ok(out) : ko(new Error(`${bin.split('/').pop()} a échoué (${c}) : ${err.slice(-800)}`))));
+    p.on('close', (c) => (c === 0 ? ok(out) : ko(new Error(`${bin.split('/').pop()} a échoué (${c}) : ${noUrl(err).slice(-800)}`))));
   });
 }
 export const ff = (args: string[]) => run(FFMPEG, ['-hide_banner', '-loglevel', 'error', ...args]);
@@ -59,6 +66,8 @@ export async function probe(file: string): Promise<ProbeInfo> {
 export async function firstVideoPts(file: string): Promise<number> {
   return parseFloat(await run(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'frame=pts_time', '-read_intervals', '%+#1', '-of', 'csv=p=0', file]));
 }
+/** Durée de l'image seule (le son peut dépasser de quelques millisecondes) */
+const videoLen = async (f: string) => parseFloat(await run(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', f]));
 const durationOf = async (f: string) => (await probe(f)).duration;
 
 /** Petit serveur statique : /app (build), /docs (démo), /work (fichiers du rendu). */
@@ -107,11 +116,78 @@ export interface Hooks {
   progress: (p: number, step: string, sub?: number) => Promise<void>; fetchMedia: (m: MediaItem, to: string) => Promise<void>;
   /** Vidéo déjà préparée en parallèle (render.yml, tâches « norm ») : récupérée telle quelle ; false → on la prépare ici */
   fetchNormalized?: (m: MediaItem, to: string) => Promise<boolean>;
+  /** Séquence déjà assemblée en parallèle (render.yml, tâches « parts ») : 1080p et 720p récupérés ; false → assemblée ici */
+  fetchUnit?: (u: Unit, to: string, to720: string) => Promise<boolean>;
+  /** Adresse où lire directement la vidéo d'origine (longue vidéo partagée en morceaux : jamais téléchargée en entier) */
+  sourceUrl?: (m: MediaItem) => Promise<string>;
 }
-/** Ordre des vidéos du montage (par quart, puis ordre choisi) ; une vidéo coupée compte pour un média par morceau */
-export const videoOrder = (media: MediaItem[]) => expandSegs(media).filter((m) => !m.excluded && m.kind === 'video').sort((a, b) => (a.quarter! - b.quarter!) || ((a.order ?? 0) - (b.order ?? 0)));
-/** Préparation d'une vidéo (1080p30, HDR → SDR, débruitage) */
-export async function normalizeFile(src: string, out: string, cut?: { start: number; end: number }) { await ff(normalizeArgs(src, out, await probe(src), cut)); }
+/** Ordre des vidéos du montage (par quart, puis ordre choisi) ; une vidéo coupée compte pour un média par morceau, et une
+ *  longue vidéo est partagée en morceaux de quelques minutes (shared/pieces.ts) */
+const TEST_MAX = Number(process.env.PIECE_MAX) || undefined; // essais : morceaux plus courts
+export const videoOrder = (media: MediaItem[]): Piece[] => splitLong(expandSegs(media).filter((m) => !m.excluded && m.kind === 'video').sort((a, b) => (a.quarter! - b.quarter!) || ((a.order ?? 0) - (b.order ?? 0))), TEST_MAX, TEST_MAX && TEST_MAX * 0.7);
+/** Préparation d'une vidéo (1080p30, HDR → SDR, débruitage, lumière, couleurs, netteté et volume réglés sur la vidéo elle-même) */
+export async function normalizeFile(src: string, out: string, m: Piece) {
+  const { measureLook } = await import('./look');
+  const p = await probe(src);
+  // Morceau d'une longue vidéo : mesuré sur toute la vidéo, pour garder exactement les mêmes réglages d'un morceau à l'autre
+  const w = m.whole ?? m.cut;
+  const look = await measureLook({ input: src, start: w?.start ?? 0, len: Math.max(0.5, w ? w.end - w.start : p.duration), hdr: p.hdr, sound: p.hasAudio });
+  await ff(normalizeArgs(src, out, p, m.cut, look, inOpts(src)));
+}
+/** Prépare une vidéo : morceau d'une longue vidéo lu directement en ligne (repli : téléchargement) ; les autres, téléchargées */
+export async function prepare(m: Piece, dir: string, out: string, hooks: Pick<Hooks, 'fetchMedia' | 'sourceUrl'>) {
+  if (m.whole && hooks.sourceUrl) {
+    try { return await normalizeFile(await hooks.sourceUrl(m), out, m); } catch (e) { console.warn(`lecture directe impossible, téléchargement : ${(e as Error).message}`); }
+  }
+  const src = join(dir, `src_${m.id}${extname(m.name) || '.mov'}`);
+  await hooks.fetchMedia(m, src);
+  await normalizeFile(src, out, m);
+  rmSync(src, { force: true });
+}
+type Norm = { path: string; duration: number; cont?: boolean; exact?: boolean };
+/** Vidéo préparée : récupérée (tâches « norm ») ou, à défaut, préparée ici ; une seule fois par vidéo */
+function normalizer(work: string, hooks: Pick<Hooks, 'fetchMedia' | 'fetchNormalized' | 'sourceUrl'>) {
+  const got = new Map<string, Promise<Norm>>();
+  return (m: Piece) => {
+    let p = got.get(m.id);
+    if (!p) got.set(m.id, p = (async () => {
+      const out = join(work, 'clips', `norm_${m.id}.mp4`);
+      if (!(await hooks.fetchNormalized?.(m, out).catch(() => false))) await prepare(m, work, out, hooks);
+      return { path: out, duration: m.exact ? m.cut!.end - m.cut!.start : await durationOf(out), cont: m.cont, exact: m.exact };
+    })());
+    return p;
+  };
+}
+/** Vague de transition (moitié « entrée » : images 0–9, couvre l'écran ; moitié « sortie » : 9–17, révèle la suite) et logo du coin */
+async function captureWipe(page: Page, base: string, st: MatchSettings, work: string) {
+  await captureFrames(page, base, st, 'wipe', join(work, 'wipe_in'), 0, 10);
+  await captureFrames(page, base, st, 'wipe', join(work, 'wipe_out'), 9, 18);
+}
+const wipeOpts = (work: string, head: boolean, tail: boolean) => ({
+  head: head ? join(work, 'wipe_out', '%04d.png') : undefined, tail: tail ? join(work, 'wipe_in', '%04d.png') : undefined,
+  whoosh: existsSync(WHOOSH) ? WHOOSH : undefined });
+type UnitFiles = { path: string; path720: string };
+const unitFiles = (dir: string, u: Unit): UnitFiles => ({ path: join(dir, `unit_${u.items[0].id}.mov`), path720: join(dir, `unit_${u.items[0].id}_720.mp4`) });
+/** Assemble une séquence : fondus, vague (au début et à la fin du quart seulement), logo ; 1080p et 720p en une passe */
+async function assembleUnit(u: Unit, f: UnitFiles, work: string, norm: (m: Piece) => Promise<Norm>, bug?: string) {
+  const inputs: Norm[] = [];
+  for (let i = 0; i < u.items.length; i += 4) inputs.push(...await Promise.all(u.items.slice(i, i + 4).map(norm)));
+  await ff(segmentArgs(inputs, f.path, { ...wipeOpts(work, u.head, u.tail), bug, bugAt: u.at, out720: f.path720 }).args);
+  inputs.forEach((x) => rmSync(x.path, { force: true }));
+}
+/** Tâche parallèle : assemble sa part des séquences, l'une après l'autre */
+export async function renderUnits(job: Job, units: Unit[], work: string, hooks: Pick<Hooks, 'fetchMedia' | 'fetchNormalized' | 'sourceUrl'>, done: (u: Unit, f: UnitFiles) => Promise<void>) {
+  rmSync(work, { recursive: true, force: true }); mkdirSync(join(work, 'clips'), { recursive: true });
+  const { server, base } = await serve(work);
+  const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
+  let bug: string | undefined;
+  try {
+    await captureWipe(await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage(), base, job.settings, work);
+    bug = await bugTrack(browser, work);
+  } finally { await browser.close(); server.close(); }
+  const norm = normalizer(work, hooks);
+  for (const u of units) { const f = unitFiles(work, u); await assembleUnit(u, f, work, norm, bug); await done(u, f); rmSync(f.path, { force: true }); rmSync(f.path720, { force: true }); }
+}
 
 /** Rendu complet ; renvoie le dossier HLS et les métadonnées. */
 export async function render(job: Job, work: string, hooks: Hooks) {
@@ -124,19 +200,15 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   await P(2, 'Préparation des photos');
   for (const m of media.filter((x) => x.kind === 'photo')) { m.local = join(work, 'photos', `${m.id}.jpg`); await hooks.fetchMedia(m, m.local); }
 
-  // 2. Vidéos : téléchargement → normalisation → suppression de l'original (disque du runner limité)
-  const videos = videoOrder(media);
-  const norm = new Map<string, { path: string; duration: number }>();
-  for (const [i, m] of videos.entries()) {
-    await P(5 + Math.round((i / Math.max(1, videos.length)) * 50), `Préparation des vidéos (${i + 1}/${videos.length})`);
-    const out = join(work, 'clips', `norm_${m.id}.mp4`);
-    if (!(await hooks.fetchNormalized?.(m, out).catch(() => false))) {
-      const src = join(work, `src_${m.id}${extname(m.name) || '.mov'}`);
-      await hooks.fetchMedia(m, src);
-      await normalizeFile(src, out, m.cut);
-      rmSync(src, { force: true });
-    }
-    norm.set(m.id, { path: out, duration: await durationOf(out) });
+  // 2. Vidéos : séquences déjà assemblées par les tâches parallèles ; sinon leurs vidéos sont préparées ici
+  const videos = videoOrder(job.media), units = unitsOf(videos, TEST_MAX);
+  const norm = normalizer(work, hooks);
+  const ready = new Set<Unit>();
+  for (const u of units) { const f = unitFiles(work, u); if (await hooks.fetchUnit?.(u, f.path, f.path720).catch(() => false)) ready.add(u); }
+  const todo = units.filter((u) => !ready.has(u)).flatMap((u) => u.items);
+  for (const [i, m] of todo.entries()) {
+    await P(5 + Math.round((i / todo.length) * 50), `Préparation des vidéos (${i + 1}/${todo.length})`);
+    await norm(m);
   }
 
   // 3. Photos des planches (fallback : images extraites des vidéos du quart)
@@ -144,12 +216,13 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   const grab = async (q: number) => {
     const out: string[] = [];
     for (const v of quarterItems(videos, q).slice(0, 4)) {
-      const n = norm.get(v.id)!; const f = join(work, 'photos', `grab_${v.id}.jpg`);
+      const n = await norm(v); const f = join(work, 'photos', `grab_${v.id}.jpg`);
       await ff(['-y', '-ss', String(n.duration / 2), '-i', n.path, '-frames:v', '1', '-q:v', '3', f]); out.push(url(f));
     }
     return out;
   };
-  const photosOf = async (q: number) => { const p = mosaicPhotos(media, q).map((m) => url(m.local!)); return p.length ? p : grab(q); };
+  // Quart sans rien (match filmé d'une traite, ou en deux mi-temps) : images du quart précédent
+  const photosOf = async (q: number): Promise<string[]> => { const p = mosaicPhotos(media, q).map((m) => url(m.local!)), l = p.length ? p : await grab(q); return l.length || q === 1 ? l : photosOf(q - 1); };
   const allPlay = media.filter((m) => m.kind === 'photo' && !m.offPlay && !m.scoreboardOfQuarter).map((m) => url(m.local!));
   const q1 = await photosOf(1), q2 = await photosOf(2), q3 = await photosOf(3);
   const fin = allPlay.length >= 4 ? allPlay.filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 8)) === 0).slice(0, 8) : [...q1, ...q2, ...q3].slice(0, 8);
@@ -159,24 +232,27 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   await P(58, 'Création des planches animées');
   const { server, base } = await serve(work);
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-  const page = await ctx.newPage();
+  const newPage = async () => (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
   const planche: Record<string, string> = {};
   let bug: string | undefined, card: string | undefined;
   try {
-    for (const t of ['pre', 'q1', 'q2', 'q3', 'fin'] as PlancheType[]) {
-      const dir = join(work, `frames_${t}`);
-      await captureFrames(page, base, st, t, dir);
-      planche[t] = join(work, 'clips', `planche_${t}.mp4`);
-      await ff(framesToClipArgs(join(dir, '%04d.jpg'), planche[t], DUR[t]));
-      if (t === 'fin') copyFileSync(join(dir, `${String(DUR.fin * 30 - 1).padStart(4, '0')}.jpg`), join(work, 'poster.jpg'));
-      rmSync(dir, { recursive: true, force: true });
-    }
+    // Trois planches à la fois (une page chacune)
+    const queue: PlancheType[] = ['fin', 'pre', 'q1', 'q2', 'q3'];
+    await Promise.all([0, 1, 2].map(async () => {
+      for (let t = queue.shift(); t; t = queue.shift()) {
+        const dir = join(work, `frames_${t}`), page = await newPage();
+        await captureFrames(page, base, st, t, dir);
+        await page.context().close();
+        const f = join(work, 'clips', `planche_${t}.mp4`);
+        await ff(framesToClipArgs(join(dir, '%04d.jpg'), f, DUR[t]));
+        planche[t] = f;
+        if (t === 'fin') copyFileSync(join(dir, `${String(DUR.fin * 30 - 1).padStart(4, '0')}.jpg`), join(work, 'poster.jpg'));
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }));
     // Affiches à télécharger : dernière image de chaque planche
     await captureAffiches(browser, base, st, join(work, 'affiches'));
-    // Vague : 0–9 couvre l'écran (fin du segment A), 9–17 révèle la suite (début du segment B)
-    await captureFrames(page, base, st, 'wipe', join(work, 'wipe_in'), 0, 10);
-    await captureFrames(page, base, st, 'wipe', join(work, 'wipe_out'), 9, 18);
+    await captureWipe(await newPage(), base, st, work);
     // Logo BeHoop animé du coin de l'image (séquences filmées uniquement ; les planches ont déjà le logo)
     bug = await bugTrack(browser, work);
     // Affiche de partage sans photo (aperçu des liens WhatsApp / Facebook pour les équipes Jeunes)
@@ -184,54 +260,43 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   } finally { await browser.close(); server.close(); }
 
   // 5. Segments (une seule passe d'encodage chacun) : fondus vidéo↔vidéo + vague planche↔vidéo
-  const order: { kind: 'planche' | 'quarter'; key: string; chapter: string }[] = [
-    { kind: 'planche', key: 'pre', chapter: 'Avant-match' }, { kind: 'quarter', key: '1', chapter: 'Q1' }, { kind: 'planche', key: 'q1', chapter: 'Q1' },
-    { kind: 'quarter', key: '2', chapter: 'Q2' }, { kind: 'planche', key: 'q2', chapter: 'Q2' }, { kind: 'quarter', key: '3', chapter: 'Q3' },
-    { kind: 'planche', key: 'q3', chapter: 'Q3' }, { kind: 'quarter', key: '4', chapter: 'Q4' }, { kind: 'planche', key: 'fin', chapter: 'Fin' }];
-  const parts: { path: string; duration: number; chapter: string }[] = [];
-  const pieces = await Promise.all(order.map(async (o) => {
-    if (o.kind === 'planche') return [{ path: planche[o.key], duration: DUR[o.key as PlancheType] }];
-    const q = Number(o.key);
-    const vids = quarterItems(videos, q).map((v) => norm.get(v.id)!).filter(Boolean);
-    if (vids.length) return vids;
-    // quart sans vidéo : quelques photos en Ken Burns
-    const ph = mosaicPhotos(media, q, 4);
-    const out = [];
-    for (const m of ph) { const f = join(work, 'clips', `photo_${m.id}.mp4`); await ff(photoClipArgs(m.local!, f, 3)); out.push({ path: f, duration: 3 }); }
-    return out;
-  }));
-  const kept = order.map((o, i) => ({ ...o, inputs: pieces[i] })).filter((x) => x.inputs.length);
-  for (const [i, s] of kept.entries()) {
-    await P(62 + Math.round((i / kept.length) * 20), `Assemblage (${i + 1}/${kept.length})`);
-    const out = join(work, `seg_${i}.mp4`);
-    const r = segmentArgs(s.inputs, out, {
-      head: i > 0 ? join(work, 'wipe_out', '%04d.png') : undefined,
-      tail: i < kept.length - 1 ? join(work, 'wipe_in', '%04d.png') : undefined,
-      whoosh: existsSync(WHOOSH) ? WHOOSH : undefined,
-      bug: s.kind === 'quarter' ? bug : undefined,
-    });
-    await ff(r.args);
-    parts.push({ path: out, duration: await durationOf(out), chapter: s.chapter });
+  const order = montageOrder((q) => quarterItems(videos, q).length > 0 || mosaicPhotos(media, q, 4).length > 0);
+  const parts: (UnitFiles & { duration: number; chapter: string })[] = [];
+  for (const [i, o] of order.entries()) {
+    await P(82, `Assemblage (${i + 1}/${order.length})`);
+    const add = async (f: UnitFiles) => { parts.push({ ...f, duration: await videoLen(f.path), chapter: o.chapter }); };
+    const mine = o.kind === 'quarter' ? units.filter((u) => u.q === Number(o.key)) : [];
+    for (const u of mine) { const f = unitFiles(work, u); if (!ready.has(u)) await assembleUnit(u, f, work, norm, bug); await add(f); }
+    if (mine.length) continue;
+    const f = { path: join(work, `seg_${i}.mov`), path720: join(work, `seg_${i}_720.mp4`) };
+    let inputs: Norm[] = [];
+    if (o.kind === 'planche') inputs = [{ path: planche[o.key], duration: DUR[o.key as PlancheType] }];
+    // Quart sans vidéo : quelques photos en Ken Burns
+    else for (const m of mosaicPhotos(media, Number(o.key), 4)) { const c = join(work, 'clips', `photo_${m.id}.mp4`); await ff(photoClipArgs(m.local!, c, 3)); inputs.push({ path: c, duration: 3 }); }
+    await ff(segmentArgs(inputs, f.path, { ...wipeOpts(work, i > 0, i < order.length - 1), bug: o.kind === 'quarter' ? bug : undefined, out720: f.path720 }).args);
+    await add(f);
   }
   for (const f of readdirSync(join(work, 'clips'))) rmSync(join(work, 'clips', f), { force: true });
 
   // 6. Concaténation sans réencodage, chapitres, HLS, affiche
   await P(84, 'Finalisation de la vidéo');
-  writeFileSync(join(work, 'list.txt'), parts.map((p) => `file '${p.path}'`).join('\n'));
-  const film = join(work, 'film.mp4');
-  await ff(concatListArgs(join(work, 'list.txt'), film));
-  parts.forEach((p) => rmSync(p.path, { force: true }));
+  const film = join(work, 'film.mov'), film720 = join(work, 'film_720.mp4');
+  await Promise.all(([[film, 'path'], [film720, 'path720']] as const).map(async ([to, k]) => {
+    writeFileSync(`${to}.txt`, parts.map((p) => `file '${p[k]}'\nduration ${p.duration.toFixed(6)}`).join('\n'));
+    await ff(concatListArgs(`${to}.txt`, to));
+    parts.forEach((p) => rmSync(p[k], { force: true }));
+  }));
   const chapters = buildChapters(parts.map<Segment>((p) => ({ label: p.chapter, chapter: p.chapter, duration: p.duration })));
   const hls = join(work, 'hls');
   const affichesDir = join(work, 'affiches');
   mkdirSync(join(hls, '1080p'), { recursive: true }); mkdirSync(join(hls, '720p'), { recursive: true });
   writeFileSync(join(hls, 'chapters.vtt'), chaptersToVtt(chapters));
   await P(88, 'Préparation de la lecture en streaming');
-  // Étape longue (réencodage 720p de tout le film) : avancement réel, de 88 à 91 %, et % de l'étape
+  // Images déjà encodées dans les deux qualités : seul le son est refait d'un bloc ; avancement réel, de 88 à 91 %
   {
     const total = await durationOf(film);
     let busy = false;
-    await ffProgress(hlsArgs(film, hls), total, (f) => {
+    await ffProgress(hlsArgs(film, film720, hls), total, (f) => {
       if (busy) return; busy = true;
       P(88 + Math.floor(f * 3.99), 'Préparation de la lecture en streaming', Math.floor(f * 100)).catch(() => {}).finally(() => (busy = false));
     });
@@ -243,14 +308,19 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   let mp4: string | undefined;
   { mp4 = join(hls, 'film_720p.mp4'); await ff(['-y', '-i', join(hls, '720p', 'index.m3u8'), '-c', 'copy', '-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart', mp4]); }
   const duration = await durationOf(film);
-  rmSync(film, { force: true });
+  rmSync(film, { force: true }); rmSync(film720, { force: true });
   return { hls, chapters, duration, mp4, card };
 }
 
 /* ---------------- Mode GitHub Actions (Firestore + R2) ---------------- */
 /** Vidéo préparée par une tâche parallèle (render.yml, « norm »), en attente du montage */
-// v2 : version du traitement des vidéos (à augmenter s'il change : une vidéo préparée par un ancien traitement n'est pas reprise)
-export const normKey = (id: string, mediaId: string) => `render-tmp/${id}/v2_${mediaId}.mp4`;
+// v3 : version du traitement des vidéos (à augmenter s'il change : une vidéo préparée par un ancien traitement n'est pas reprise)
+export const normKey = (id: string, mediaId: string) => `render-tmp/${id}/v3_${mediaId}.mp4`;
+/** Séquence assemblée par une tâche parallèle : le nom contient une empreinte du montage (réglages + médias), une séquence
+ *  assemblée avant une modification n'est donc jamais reprise. u1 : version de l'assemblage (à augmenter s'il change) */
+const stable = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+export const unitKey = (id: string, mv: { settings?: unknown; media?: unknown }, u: Unit, h: 1080 | 720) =>
+  `render-tmp/${id}/u1_${createHash('sha256').update(stable([mv.settings, mv.media])).digest('hex').slice(0, 16)}_${u.items[0].id}_${h}.${h === 1080 ? 'mov' : 'mp4'}`;
 async function remote(id: string) {
   const { admin, R2, notifyUsers, followers } = await import('../lib/admin');
   const { db, FieldValue } = admin();
@@ -266,6 +336,7 @@ async function remote(id: string) {
     if (!mv) throw new Error('Montage introuvable');
     const version = (mv.version ?? 0) + 1;
     const job: Job = { id, version, settings: settingsFromStore(mv.settings), media: mv.media, visibility: mv.visibility, teamIdPrivate: mv.teamIdPrivate ?? null };
+    const there = new Set((await r2.list(`render-tmp/${id}/`).catch(() => [])).map((x) => x.key));
     let last = from, lastSub = -5;
     const res = await render(job, join(ROOT, 'out', 'render', id), {
       // Toutes les 2 % ; dans une étape longue, aussi tous les 5 % de l'étape (sub)
@@ -277,6 +348,8 @@ async function remote(id: string) {
       },
       fetchMedia: (m, to) => r2.download(m.r2Key, to),
       fetchNormalized: async (m, to) => { try { await r2.download(normKey(id, m.id), to); return true; } catch { return false; } },
+      fetchUnit: async (u, to, to720) => { if (!there.has(unitKey(id, mv, u, 1080)) || !there.has(unitKey(id, mv, u, 720))) return false; await r2.download(unitKey(id, mv, u, 1080), to); await r2.download(unitKey(id, mv, u, 720), to720); return true; },
+      sourceUrl: (m) => r2.signedUrl(m.r2Key),
     });
     await jobRef.update({ progress: 92, step: 'Mise en ligne', sub: FieldValue.delete() });
     const prefix = `videos/${job.visibility === 'team' ? `team-${job.teamIdPrivate}` : 'public'}/${id}/v${version}`;
@@ -296,7 +369,7 @@ async function remote(id: string) {
       rmSync(dir, { recursive: true, force: true }); }
     const [fh, fa] = job.settings.scores[3];
     if (res.card) await r2.upload(`share/v/${id}.jpg`, res.card, 'image/jpeg').catch(() => {});
-    const hls = { masterKey: `${prefix}/master.m3u8`, logo: true /* logo BeHoop incrusté (Moments : pas de second logo) */, chapters: res.chapters, duration: Math.round(res.duration), posterKey: `${prefix}/poster.jpg`, affiches: ['pre', 'q1', 'q2', 'q3', 'fin'].filter((x) => existsSync(join(res.hls, 'affiches', `${x}.jpg`))).map((x) => `${prefix}/affiches/${x}.jpg`), ...(res.mp4 ? { mp4Key: `${prefix}/film_720p.mp4` } : {}) };
+    const hls = { masterKey: `${prefix}/master.m3u8`, look: 1 /* lumière, couleurs et volume déjà réglés (Moments, Studio : pas une seconde fois) */, logo: true /* logo BeHoop incrusté (Moments : pas de second logo) */, chapters: res.chapters, duration: Math.round(res.duration), posterKey: `${prefix}/poster.jpg`, affiches: ['pre', 'q1', 'q2', 'q3', 'fin'].filter((x) => existsSync(join(res.hls, 'affiches', `${x}.jpg`))).map((x) => `${prefix}/affiches/${x}.jpg`), ...(res.mp4 ? { mp4Key: `${prefix}/film_720p.mp4` } : {}) };
     await mvRef.update({ status: 'ready', version, hls, purgeAfter: new Date(Date.now() + 48 * 3600e3), voteUntil: new Date(Date.now() + 48 * 3600e3) });
     const teamIds: number[] = mv.teamIds.filter(Boolean);
     await db.doc(`posts/video-${id}`).set({
@@ -321,6 +394,36 @@ async function remote(id: string) {
   }
 }
 
+/** Tâche « parts » k/n de render.yml : assemble sa part des séquences et les dépose dans R2 ; un échec n'arrête rien (refait au montage) */
+async function parts(id: string, k: number, n: number) {
+  const { admin, R2 } = await import('../lib/admin');
+  const { db } = admin(); const r2 = new R2();
+  const mv = (await db.doc(`matchVideos/${id}`).get()).data();
+  if (!mv) throw new Error('Montage introuvable');
+  const job: Job = { id, version: 0, settings: settingsFromStore(mv.settings), media: mv.media, visibility: mv.visibility, teamIdPrivate: mv.teamIdPrivate ?? null };
+  const units = unitsOf(videoOrder(job.media), TEST_MAX), keys = units.map((u) => unitKey(id, mv, u, 720));
+  const mine = spread(units, n, (u) => u.len, (u) => u.items[0].id)[k];
+  console.log(`tâche ${k + 1}/${n} : ${mine.length} séquence(s) sur ${units.length}`);
+  if (!mine.length) return;
+  const jobRef = db.doc(`renderJobs/${id}`);
+  // Avancement commun à toutes les tâches (55 → 82 %) : séquences déjà déposées, toutes tâches confondues
+  const tell = async () => {
+    const done = (await r2.list(`render-tmp/${id}/`).catch(() => [])).filter((x) => keys.includes(x.key)).length;
+    await jobRef.set({ status: 'running', progress: 55 + Math.round((done / keys.length) * 27), step: `Assemblage (${done}/${keys.length})` }, { merge: true }).catch(() => {});
+  };
+  await tell();
+  let t0 = Date.now();
+  await renderUnits(job, mine, join(ROOT, 'out', 'parts', `${id}_${k}`), {
+    fetchMedia: (m, to) => r2.download(m.r2Key, to), sourceUrl: (m) => r2.signedUrl(m.r2Key),
+    fetchNormalized: async (m, to) => { try { await r2.download(normKey(id, m.id), to); return true; } catch { return false; } },
+  }, async (u, f) => {
+    await r2.upload(unitKey(id, mv, u, 1080), f.path, 'video/quicktime', 'no-store');
+    await r2.upload(unitKey(id, mv, u, 720), f.path720, 'video/mp4', 'no-store');
+    console.log(`  séquence de ${Math.round(u.len)} s prête en ${Math.round((Date.now() - t0) / 1000)} s`); t0 = Date.now();
+    await tell();
+  });
+}
+
 /* ---------------- Mode local (tests de bout en bout) ---------------- */
 async function local(dir: string) {
   const job = JSON.parse(readFileSync(join(dir, 'job.json'), 'utf8')) as Job;
@@ -328,6 +431,12 @@ async function local(dir: string) {
   const res = await render(job, join(ROOT, 'out', 'render', job.id), {
     progress: async (p, s) => console.log(`${String(p).padStart(3)} % · ${s}`),
     fetchMedia: async (m, to) => copyFileSync(resolve(dir, m.r2Key), to),
+    // --parts : séquences assemblées à part, comme les tâches parallèles de render.yml
+    fetchUnit: async (u, to, to720) => {
+      if (!process.argv.includes('--parts')) return false;
+      await renderUnits(job, [u], join(ROOT, 'out', 'parts', job.id), { fetchMedia: async (m, f) => copyFileSync(resolve(dir, m.r2Key), f) }, async (_, f) => { copyFileSync(f.path, to); copyFileSync(f.path720, to720); });
+      return true;
+    },
   });
   console.log(`✅ ${res.duration.toFixed(1)} s de vidéo en ${((Date.now() - t0) / 1000).toFixed(0)} s → ${res.hls}`);
   console.log(res.chapters.map((c) => `${c.title} ${c.start.toFixed(1)}–${c.end.toFixed(1)}`).join(' · '));
@@ -336,5 +445,6 @@ async function local(dir: string) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [a, b] = process.argv.slice(2);
   if (a === '--local') local(b);
+  else if (a === '--parts') { const [k, n] = [Number(process.argv[4]), Number(process.argv[5])]; if (!/^[a-z0-9]{8,32}$/.test(b) || !(k >= 0 && k < n)) throw new Error('paramètres invalides'); parts(b, k, n).catch((e) => { console.error(e); process.exitCode = 1; }); }
   else if (a) remote(a);
 }
