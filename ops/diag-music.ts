@@ -1,7 +1,7 @@
 // Musique « calme puis à fond » : combien de morceaux du catalogue libre (Jamendo) ont vraiment cette forme. Aucune écriture ;
 // l'identifiant Jamendo n'est jamais affiché. Journal public : titres du catalogue public et nombres seulement.
 import { admin } from './lib/admin';
-import { jamendo, jamendoWave, type MusicTrack } from '../worker/src/music';
+import { licenseOf, reducePeaks } from '../worker/src/music';
 
 const { db } = admin(), id = (await db.doc('config/jamendo').get()).data()?.clientId;
 if (!id) { console.log('Catalogue non activé'); process.exit(0); }
@@ -16,12 +16,15 @@ const Q: Record<string, Record<string, string>> = {
   sport: { fuzzytags: 'sport energetic' }, motivation: { fuzzytags: 'motivational uplifting' }, trap: { fuzzytags: 'trap hiphop' }, epichiphop: { fuzzytags: 'epic hiphop' },
   stomp: { fuzzytags: 'stomp clap' }, indie: { fuzzytags: 'indiepop happy' }, gospel: { fuzzytags: 'gospel soul' }, buildup: { fuzzytags: 'buildup drop' }, trailer: { fuzzytags: 'trailer powerful' }, dubstep: { fuzzytags: 'dubstep edm' },
 };
+const seen = new Set<string>();
 for (const [k, q] of Object.entries(Q)) {
-  const r = await jamendo(id, { ...q, boost: 'popularity_total', groupby: 'artist_id', limit: '60', durationbetween: '45_420' });
-  if (!r.ok) { console.log(k, r.error); continue; }
-  const l: { x: MusicTrack; t: number; r: number }[] = [];
-  for (let i = 0; i < r.tracks.length; i += 10) await Promise.all(r.tracks.slice(i, i + 10).map(async (x) => { const w = await jamendoWave(id, x.id); if (w) l.push({ x, ...rise(w.peaks, x.duration) }); }));
-  l.sort((a, b) => b.r - a.r);
-  console.log(`\n== ${k} : ${r.tracks.length} morceaux utilisables, montée nette (x1,6) : ${l.filter((y) => y.r >= 1.6).length}`);
-  for (const y of l.slice(0, 7)) console.log(`  x${y.r.toFixed(1)} à ${Math.round(y.t)} s / ${y.x.duration} s · ${y.x.title} — ${y.x.artist} · ${y.x.genre ?? '?'} · ${y.x.speed ?? '?'} · ${y.x.voice ? 'chanté' : 'instrumental'} · ${y.x.license}`);
+  // Les formes d'onde arrivent avec la liste : une seule demande par style
+  const p = new URLSearchParams({ client_id: id, format: 'json', ccnc: 'false', ccnd: 'false', include: 'licenses musicinfo', ...q, boost: 'popularity_total', groupby: 'artist_id', limit: '100', durationbetween: '45_420' });
+  const j: any = await fetch(`https://api.jamendo.com/v3.0/tracks/?${p}`).then((r) => r.json()).catch(() => null);
+  if (!j?.results) { console.log(k, 'injoignable'); continue; }
+  const l = j.results.flatMap((x: any) => { try { const w = reducePeaks(JSON.parse(x.waveform).peaks); if (!w || seen.has(x.id) || !licenseOf(x.license_ccurl)) return []; seen.add(x.id); return [{ x, ...rise(w, Number(x.duration)) }]; } catch { return []; } });
+  l.sort((a: any, b: any) => b.r - a.r);
+  console.log(`\n== ${k} : ${l.length} morceaux nouveaux utilisables, montée nette (x1,6) : ${l.filter((y: any) => y.r >= 1.6).length}`);
+  for (const y of l.slice(0, 7)) console.log(`  x${y.r.toFixed(1)} à ${Math.round(y.t)} s / ${y.x.duration} s · ${y.x.name} — ${y.x.artist_name} · ${y.x.musicinfo?.tags?.genres?.[0] ?? '?'} · ${y.x.musicinfo?.speed ?? '?'} · ${y.x.musicinfo?.vocalinstrumental ?? '?'}`);
+  await new Promise((r) => setTimeout(r, 1500));
 }
