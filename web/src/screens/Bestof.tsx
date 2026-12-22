@@ -8,7 +8,7 @@ import { EditSheet } from '../ui/EditSheet';
 import { Ico } from '../ui/icons';
 import { t, tn } from '../lib/i18n';
 import { teamIndex, teamLabel } from '../lib/data';
-import type { BestofVis } from '../../../shared/bestof';
+import { rendering, type BestofVis } from '../../../shared/bestof';
 import { SaveToPhotos, BehoopYt } from './Watch';
 import { ytStatus } from '../ui/YtBehoop';
 
@@ -41,6 +41,8 @@ function Viewer({ id }: { id: string }) {
   const ytOn = useAsync(() => ytStatus().then((x) => !!x.behoop).catch(() => false), []);
   if (b === undefined) return <Screen title={t('Best-of')} back="#/vestiaire"><Skeleton h={400} n={1} /></Screen>;
   if (b === null) return <Screen title={t('Best-of')} back="#/vestiaire"><Empty ill="bolt" title={t('Best-of introuvable')} text={t('Il a peut-être été supprimé, ou tu n’y as pas accès.')} /></Screen>;
+  // Rendu en échec, ou perdu depuis plus d'une heure : on le dit, et on peut relancer
+  const failed = b.status === 'error' || ((b.status === 'queued' || b.status === 'running') && !rendering(b as { status: string; queuedAt?: unknown }));
   const mine = b.authorUid === s.user?.uid || s.isAdmin;
   const del = async () => {
     if (!confirm(b.kind === 'studio' ? t('Supprimer ce montage ?') : t('Supprimer ce best-of ?'))) return;
@@ -53,13 +55,14 @@ function Viewer({ id }: { id: string }) {
     <Screen title={b.title || label} back="#/vestiaire" narrow>
       {b.status === 'draft' && !b.r2Key ? <a className="banner" href={`#/studio/${id}`} style={{ color: 'inherit', textDecoration: 'none' }}><Ico n="edit" /><div style={{ flex: 1 }}><b>{t('Brouillon')}</b>
         <div className="muted" style={{ fontSize: 13 }}>{t('Pas encore de vidéo : continue le montage dans le Studio.')}</div></div><Ico n="chevRight" /></a>
-      : (b.status !== 'ready' && !(b.status === 'error' && b.r2Key)) || !b.r2Key ? (
-        b.status === 'error' ? <div className="banner"><Ico n="alert" /><div style={{ flex: 1 }}>{studio ? t('Le montage a échoué. Vérifie tes éléments dans le Studio et relance.') : t('Le montage du best-of a échoué.')}</div></div>
+      : (b.status !== 'ready' && !(failed && b.r2Key)) || !b.r2Key ? (
+        failed ? <div className="banner"><Ico n="alert" /><div style={{ flex: 1 }}>{studio ? t('Le montage a échoué. Vérifie tes éléments dans le Studio et relance.') : t('Le montage du best-of a échoué.')}</div></div>
           : <div className="banner"><Ico n="sparkles" /><div style={{ flex: 1 }}><b>{studio ? t('Montage en préparation : {n} %', { n: b.progress ?? 0 }) : t('Best-of en préparation : {n} %', { n: b.progress ?? 0 })}</b>
             <div className="muted" style={{ fontSize: 13 }}>{b.status === 'queued' ? t('En attente du serveur…') : t(b.step ?? 'Préparation')} · {t('tu peux fermer l’appli')}</div>
             <div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${b.progress ?? 0}%` }} /></div></div></div>
       ) : (
         <div className="center">
+          {mine && studio && (failed || !!(b as { error?: string }).error) && <div className="banner" style={{ textAlign: 'left' }}><Ico n="alert" /><div style={{ flex: 1 }}>{t('La mise à jour a échoué : c’est encore l’ancienne vidéo. Ouvre le Studio et relance.')}</div></div>}
           {cookie && <video src={mediaUrl(b.r2Key)} poster={b.posterKey ? mediaUrl(b.posterKey) : undefined} controls playsInline
             style={{ maxHeight: '70dvh', borderRadius: 16, background: '#000', maxWidth: '100%' }} controlsList={mine ? undefined : 'nodownload'} />}
           {b.music && <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>♪ {t('Musique')} : <a href={b.music.url} target="_blank" rel="noreferrer">{b.music.title} — {b.music.artist}</a> ({b.music.license})</p>}
@@ -75,7 +78,7 @@ function Viewer({ id }: { id: string }) {
       {/* YouTube BeHoop : l'auteur propose (un responsable valide pour une équipe Jeunes) ; jamais un montage « visible par toi seul » */}
       {b.status === 'ready' && b.r2Key && ytOn.data && b.visibility !== 'private' && <div style={{ maxWidth: 420, margin: '0 auto' }}>
         <BehoopYt id={id} mv={{ title: b.title || label, authorUid: b.authorUid }} youth={b.visibility === 'team'} bestof={{ text: b.text, vertical: b.studio?.format !== 'h', team: b.visibility === 'team' }} /></div>}
-      {mine && studio && b.r2Key && <a className="btn volt block mt" href={`#/studio/${id}`}><Ico n="film" />{b.dirty ? t('Reprendre le montage (modifications pas encore dans la vidéo)') : t('Modifier le montage')}</a>}
+      {mine && studio && (b.r2Key || failed) && <a className="btn volt block mt" href={`#/studio/${id}`}><Ico n="film" />{b.dirty ? t('Reprendre le montage (modifications pas encore dans la vidéo)') : t('Modifier le montage')}</a>}
       {mine && <div className="hstack mt" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn secondary" onClick={async () => {
           const url = `${location.origin}/app/#/bestof/${id}`;

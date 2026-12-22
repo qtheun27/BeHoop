@@ -1,5 +1,5 @@
 // Caler une musique sur un montage : meilleur moment du morceau, rythme, équilibre avec le son des vidéos.
-import { blockLen, overlaps, TR_LEN, type Block } from './studio';
+import { blockLen, overlaps, SLOW_SRC, TR_LEN, type Block } from './studio';
 
 /** Équilibre musique / vidéos (0 → 1). 0,64 par défaut : musique à 0,8, son des vidéos à 0,45 */
 export const MIX_DEF = 0.64;
@@ -47,7 +47,7 @@ export function snapCuts(items: Block[], beat: Beat, momentLen: (id: string) => 
     if (b.k !== 'moment' && b.k !== 'note') {
       const cut = t + len - ov / 2, d = Math.round((cut - beat.offset) / P) * P + beat.offset - cut;
       for (const e of Math.abs(d) < 0.005 ? [] : [d, d > 0 ? d - P : d + P]) {
-        if (b.k === 'clip' || b.k === 'vid') { const z = r2(b.e + e), l = z - b.s; if (l < Math.max(1, b.replay ?? 0) || l > 60 || z > max(b)) continue; x = { ...b, e: z }; }
+        if (b.k === 'clip' || b.k === 'vid') { const z = r2(b.e + e), l = z - b.s; if (l < Math.max(1, b.replay ?? 0, b.slow != null ? SLOW_SRC : 0, b.freeze ? b.freeze.t + 0.2 : 0) || l > 60 || z > max(b)) continue; x = { ...b, e: z }; }
         else { const l = r2(b.d + e); if (l < 1 || l > 10) continue; x = { ...b, d: l }; }
         break;
       }

@@ -7,7 +7,7 @@ import { haptic } from '../lib/util';
 import { mediaUrl } from '../lib/api';
 import { useSession } from '../lib/session';
 import { followAction, trackPlayer, keyPos, type Key } from '../lib/autoframe';
-import { CLIP_MIN, CLIP_MAX, FX_WORDS, fmtTime, parseTime, retime, type BClip, type BVid, type ClipText } from '../../../shared/studio';
+import { CLIP_MIN, CLIP_MAX, FX_WORDS, SLOW_SRC, fmtTime, parseTime, passLen, retime, toOut, toSrc, type ClipScore, type BClip, type BVid, type ClipText } from '../../../shared/studio';
 import { secs, SfxPick, type SrcVideo } from './studioLib';
 import type { StageCtl } from './StudioPreview';
 
@@ -24,10 +24,10 @@ export function Passage({ b, v, format, start, now, tab, setTab, set, head, foot
   const s0 = useSession(), ref = useRef<HTMLVideoElement>(null);
   const url = b.k === 'vid' ? mediaUrl(b.key) : undefined, len = b.e - b.s;
   const [dur0, setDur0] = useState(v?.duration || (b.k === 'vid' ? b.n : 0) || 0);
-  const [ar, setAr] = useState(C), [cur0, setCur] = useState(b.s + clamp(now - start, 0, len)), [playing, setPlaying] = useState(false);
+  const [ar, setAr] = useState(C), [cur0, setCur] = useState(() => b.s + toSrc(b, clamp(now - start, 0, passLen(b)))), [playing, setPlaying] = useState(false);
   const stopAt = useRef<number | null>(null), bRef = useRef(b); bRef.current = b;
   const view = tab === 'cut' || tab === 'frame', used = useRef(false); if (view) used.current = true;
-  const cur = view ? cur0 : b.s + clamp(now - start, 0, len), curRef = useRef(cur); curRef.current = cur;
+  const cur = view ? cur0 : b.s + toSrc(b, clamp(now - start, 0, passLen(b))), curRef = useRef(cur); curRef.current = cur;
   const [scan, setScan] = useState<number | null>(null), [pick, setPick] = useState(false), [selKey, setSelKey] = useState<number | null>(null);
   const [txtY, setTxtY] = useState<ClipText['y']>('mid'), [free, setFree] = useState('');
 
@@ -47,14 +47,14 @@ export function Passage({ b, v, format, start, now, tab, setTab, set, head, foot
   const was = useRef(view);
   useEffect(() => {
     if (was.current === view) return; was.current = view;
-    if (view) { stage.current?.pause(); const x = b.s + clamp(now - start, 0, len); setCur(x); if (ref.current) ref.current.currentTime = x; }
-    else { ref.current?.pause(); stage.current?.seek(start + clamp(cur0 - b.s, 0, Math.max(0, len - 0.05))); }
+    if (view) { stage.current?.pause(); const x = b.s + toSrc(b, clamp(now - start, 0, passLen(b))); setCur(x); if (ref.current) ref.current.currentTime = x; }
+    else { ref.current?.pause(); stage.current?.seek(start + toOut(b, clamp(cur0 - b.s, 0, Math.max(0, len - 0.05)))); }
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const seek = (x: number) => {
-    if (!view) { stage.current?.pause(); stage.current?.seek(start + clamp(x - bRef.current.s, 0, Math.max(0, len - 0.05))); return; }
+    if (!view) { stage.current?.pause(); stage.current?.seek(start + toOut(bRef.current, clamp(x - bRef.current.s, 0, Math.max(0, len - 0.05)))); return; }
     const z = clamp(x, 0, dur0 || 1e6); if (ref.current) ref.current.currentTime = z; setCur(z); report(z);
   };
-  const report = (x: number) => { const p = bRef.current; if (x >= p.s - 0.05 && x <= p.e + 0.05) onTime(start + clamp(x - p.s, 0, p.e - p.s)); };
+  const report = (x: number) => { const p = bRef.current; if (x >= p.s - 0.05 && x <= p.e + 0.05) onTime(start + toOut(p, clamp(x - p.s, 0, p.e - p.s))); };
   const pause = () => { ref.current?.pause(); stopAt.current = null; if (!view) stage.current?.pause(); };
   const play = (from?: number) => { const el = ref.current; if (!el) return; const p = bRef.current; if (from != null) el.currentTime = from;
     const at = from ?? el.currentTime; stopAt.current = at >= p.s - 0.1 && at < p.e - 0.1 ? p.e : null; el.play().catch(() => {}); };
@@ -117,6 +117,19 @@ export function Passage({ b, v, format, start, now, tab, setTab, set, head, foot
   // ---- Effets
   const texts = b.texts ?? [], replay = b.replay ?? 0, zoom = b.zoom;
   const addText = (w: string, k: ClipText['k']) => { haptic(); const T = Math.min(rel, r1(len) - 0.1); set((x) => ({ ...x, texts: [...(x.texts ?? []).filter((y) => Math.abs(y.t - T) > 0.05), { t: T, w, k, y: txtY }].sort((p, q) => p.t - q.t).slice(0, 8) })); };
+  const here = () => Math.max(0, Math.min(rel, r1(len) - 0.1)), see = (r: number) => stage.current?.seek(start + Math.max(0, toOut(b, r) - 1), true);
+  /** Effet posé à un instant du passage : « ici », puis voir ou retirer */
+  const spot = (title: string, hint: string, at: number | undefined, add: string, put: (r: number) => void, clear: () => void, ok = true) => <>
+    <div className="fx-sec"><b>{title}</b><span className="muted">{at != null ? t('À {t} dans le passage', { t: fmtTime(at) }) : hint}</span></div>
+    <div className="hstack" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <button className={`btn small${at != null ? ' secondary' : ''}`} disabled={!ok} onClick={() => { haptic(); put(here()); }}>{at == null && <Ico n="plus" />}{at != null ? t('Déplacer ici') : add}</button>
+      {at != null && <><button className="btn ghost small" onClick={() => see(at)}>{t('Voir')}</button><button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={clear}>{t('Retirer')}</button></>}
+    </div></>;
+  // Score proposé : celui du début du quart joué (fin du quart d'avant, seulement s'il a été renseigné), à ajuster
+  const quarter = Number(/^Q([1-4])$/.exec(v?.chapters.find((c) => b.s >= c.start && b.s < c.end)?.title ?? '')?.[1] ?? 0) || undefined;
+  const known = (n: number): [number, number] | null => { const x = v?.scores?.[n]; return x && (x[0] || x[1]) ? x : null; }, base = quarter && quarter > 1 ? known(quarter - 2) : null, final = known(3);
+  const score = b.score, setScore = (p: Partial<ClipScore>, tag?: string) => set((x) => (x.score ? { ...x, score: { ...x.score, ...p } } : x), tag);
+  const [nm, setNm] = useState(b.freeze?.n ?? ''); useEffect(() => { setNm((x) => (x.trim() === (b.freeze?.n ?? '') ? x : b.freeze?.n ?? '')); }, [b.freeze?.n]);
   const scrub = useRef(false), lineAt = (ev: PE<HTMLDivElement>) => { const r = ev.currentTarget.getBoundingClientRect(); seek(b.s + clamp((ev.clientX - r.left) / r.width, 0, 1) * len); };
   const line = (kids: ReactNode) => <div className="key-line" onPointerDown={(ev) => { pause(); scrub.current = true; ev.currentTarget.setPointerCapture(ev.pointerId); lineAt(ev); setSelKey(null); }}
     onPointerMove={(ev) => scrub.current && lineAt(ev)} onPointerUp={() => { scrub.current = false; }} onPointerCancel={() => { scrub.current = false; }}>
@@ -211,12 +224,22 @@ export function Passage({ b, v, format, start, now, tab, setTab, set, head, foot
         <div>
           <div className="fx-sec"><b>{t('Replay au ralenti')}</b><span className="muted">{t('Les dernières secondes du passage rejouées au ralenti')}</span></div>
           <div className="seg">{[0, 2, 3].map((n) => <button key={n} className={replay === n ? 'on' : ''} disabled={n > len} onClick={() => { haptic(); set((x) => ({ ...x, replay: n || undefined })); }}>{n ? t('{n} s', { n }) : t('Non')}</button>)}</div>
-          <div className="fx-sec"><b>{t('Zoom sur l’action')}</b><span className="muted">{zoom != null ? t('Zoom à {t}', { t: fmtTime(zoom) }) : t('Place la vidéo sur le tir puis touche « Zoomer ici »')}</span></div>
-          <div className="hstack" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn small" onClick={() => { haptic(); set((x) => ({ ...x, zoom: Math.min(rel, r1(len) - 0.1) })); }}><Ico n="plus" />{t('Zoomer ici')}</button>
-            {zoom != null && <><button className="btn ghost small" onClick={() => stage.current?.seek(start + Math.max(0, zoom - 1), true)}>{t('Voir')}</button>
-              <button className="btn ghost small" style={{ color: 'var(--red)' }} onClick={() => set((x) => ({ ...x, zoom: undefined }))}>{t('Retirer le zoom')}</button></>}
-          </div>
+          {spot(t('Zoom sur l’action'), t('Place la vidéo sur le tir puis touche « Zoomer ici »'), zoom, t('Zoomer ici'), (r) => set((x) => ({ ...x, zoom: r })), () => set((x) => ({ ...x, zoom: undefined })))}
+          {spot(t('Ralenti progressif'), len < SLOW_SRC ? t('Passage trop court pour un ralenti (2 s au moins)') : t('L’action freine, puis repart à vitesse normale'), b.slow, t('Ralentir ici'), (r) => set((x) => ({ ...x, slow: r })), () => set((x) => ({ ...x, slow: undefined })), len >= SLOW_SRC)}
+          {spot(t('Arrêt sur image'), t('L’image se fige un instant, avec le prénom du joueur si tu veux'), b.freeze?.t, t('Figer ici'), (r) => set((x) => ({ ...x, freeze: { ...x.freeze, t: r } })), () => set((x) => ({ ...x, freeze: undefined })))}
+          {b.freeze && <input className="field mt" value={nm} maxLength={20} placeholder={t('Prénom (facultatif)')} aria-label={t('Prénom (facultatif)')} onChange={(x) => { const n = x.target.value; setNm(n); set((q) => (q.freeze ? { ...q, freeze: { t: q.freeze.t, ...(n.trim() ? { n: n.trim() } : {}) } } : q), 'name'); }} />}
+          <label className="fx-sec sx-swi"><span className="grow"><b>{t('Bandeau du score')}</b><span className="muted">{t('Affiché en haut pendant tout le passage')}</span></span>
+            <input type="checkbox" className="switch" checked={!!score} onChange={(x) => { haptic(); const on1 = x.target.checked; set((q) => ({ ...q, score: on1 ? { h: (v?.home || t('Domicile')).slice(0, 24), a: (v?.away || t('Visiteurs')).slice(0, 24), hs: base?.[0] ?? 0, as: base?.[1] ?? 0, ...(quarter ? { q: quarter } : {}), ...(v?.colors?.[0] ? { hc: v.colors[0] } : {}), ...(v?.colors?.[1] ? { ac: v.colors[1] } : {}) } : undefined })); }} /></label>
+          {score && <>
+            <p className="sx-hint">{base ? t('Score du début du Q{q} : mets celui du moment.', { q: quarter! }) : t('Mets le score du moment.')}</p>
+            {([{ n: 'h', p: 'hs' }, { n: 'a', p: 'as' }] as const).map(({ n, p }) => <div key={n} className="sx-score">
+              <input className="field" value={score[n]} maxLength={24} aria-label={t('Nom affiché')} onFocus={(x) => x.target.select()} onChange={(x) => setScore({ [n]: x.target.value }, `sc${n}`)} onBlur={(x) => { if (!x.target.value.trim()) setScore({ [n]: n === 'h' ? v?.home || t('Domicile') : v?.away || t('Visiteurs') }); }} />
+              <div className="stepper"><button onClick={() => setScore({ [p]: Math.max(0, score[p] - 1) }, `sc${p}`)} aria-label={t('Moins')}>−</button>
+                <input inputMode="numeric" value={score[p]} onChange={(x) => setScore({ [p]: Math.min(250, Number(x.target.value.replace(/\D/g, '')) || 0) }, `sc${p}`)} aria-label={`${t('Score')} ${score[n]}`} />
+                <button onClick={() => setScore({ [p]: Math.min(250, score[p] + 1) }, `sc${p}`)} aria-label={t('Plus')}>+</button></div></div>)}
+            <div className="seg mt">{[0, 1, 2, 3, 4, 5].map((n) => <button key={n} className={(score.q ?? 0) === n ? 'on' : ''} onClick={() => { haptic(); setScore({ q: n || undefined }); }}>{n === 0 ? t('Sans') : n === 5 ? t('Prol.') : `Q${n}`}</button>)}</div>
+            {final && (score.hs !== final[0] || score.as !== final[1]) && <button className="btn ghost small" onClick={() => { haptic(); setScore({ hs: final[0], as: final[1], q: undefined }); }}>{t('Mettre le score final ({h} – {a})', { h: final[0], a: final[1] })}</button>}
+          </>}
         </div></div>}
 
       {tab === 'snd' && <>

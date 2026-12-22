@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanStudio, timeline, parseTime, parseRange, fmtTime, TR_LEN, STUDIO_END, SFX, TRANSITIONS, deviceKeys, blockLen } from './studio';
+import { cleanStudio, timeline, parseTime, parseRange, fmtTime, TR_LEN, STUDIO_END, SFX, TRANSITIONS, deviceKeys, blockLen, retime, toOut, toSrc, paceAt, passLen, SLOW_ADD, FREEZE_LEN } from './studio';
 
 describe('Studio : temps tapés comme dans un tableur', () => {
   it('lit 39\'19, 39:19, 1:02:03, 125 et les plages', () => {
@@ -100,5 +100,22 @@ describe('Studio : ligne de temps', () => {
   it('a des listes de bruitages et de transitions sans doublon', () => {
     expect(new Set(SFX.map((s) => s.id)).size).toBe(SFX.length);
     expect(new Set(TRANSITIONS.map((s) => s.id)).size).toBe(TRANSITIONS.length);
+  });
+});
+
+describe('ralenti progressif, arrêt sur image, score', () => {
+  const b = { k: 'clip' as const, v: 'abcdefgh1', s: 10, e: 16, slow: 3, freeze: { t: 4.5, n: 'Alex' } };
+  it('temps monté : durée exacte, aller-retour, jamais en arrière', () => {
+    expect(blockLen(b, () => 0)).toBeCloseTo(6 + SLOW_ADD + FREEZE_LEN); expect(toOut(b, 6)).toBeCloseTo(passLen(b)); expect(toOut(b, 1)).toBe(1);
+    let p = -1; for (let r = 0; r <= 6; r += 0.05) { const o = toOut(b, r); expect(o).toBeGreaterThan(p); p = o; expect(toSrc(b, o)).toBeCloseTo(r, 3); }
+    expect(toSrc(b, toOut(b, 4.5) + 1)).toBe(4.5); expect(paceAt(b, 3)).toBeCloseTo(0.5); expect(paceAt(b, 0.5)).toBe(1);
+  });
+  it('ralenti gardé entier au bord du passage, ignoré si le passage est trop court', () => {
+    expect(passLen({ s: 0, e: 4, slow: 3.9 })).toBeCloseTo(4 + SLOW_ADD); expect(toOut({ s: 0, e: 4, slow: 3.9 }, 4)).toBeCloseTo(4 + SLOW_ADD); expect(passLen({ s: 0, e: 1.5, slow: 1 })).toBe(1.5);
+  });
+  it('coupe déplacée : effets sur la même image ; nettoyage des valeurs reçues', () => {
+    const r = retime(b, 11, 16); expect(r.slow).toBe(2); expect(r.freeze).toEqual({ t: 3.5, n: 'Alex' }); expect(retime(b, 15, 18).freeze).toBeUndefined();
+    const c = cleanStudio({ title: 'x', items: [{ ...b, score: { h: ' A ', a: 'B', hs: 12.4, as: -3, q: 9, hc: 'red', ac: '#AABBCC' } }] }); if (!c.ok) throw new Error(c.err);
+    expect(c.s.items[0]).toMatchObject({ slow: 3, freeze: { t: 4.5, n: 'Alex' }, score: { h: 'A', a: 'B', hs: 12, as: 0, ac: '#aabbcc' } }); expect((c.s.items[0] as { score: object }).score).not.toHaveProperty('q');
   });
 });

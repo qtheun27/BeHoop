@@ -192,7 +192,7 @@ export default function Montage({ id }: { id: string }) {
 
 const normHex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map((x) => x + x).join('') : '#3d8fdb');
 const Steps = ({ n }: { n: number }) => (
-  <div className="hstack" style={{ gap: 6, marginBottom: 16 }} aria-label={t('Étape {n} sur 4', { n: n + 1 })}>{['Match', 'Médias', 'Vérifier', 'Envoi'].map((l, i) => (
+  <div className="hstack mo-steps" aria-label={t('Étape {n} sur 4', { n: n + 1 })}>{['Match', 'Médias', 'Vérifier', 'Envoi'].map((l, i) => (
     <div key={l} style={{ flex: 1 }}><div style={{ height: 4, borderRadius: 2, background: i <= n ? 'var(--accent)' : 'var(--bg3)' }} /><div className="muted" style={{ fontSize: 11, marginTop: 4, fontWeight: i === n ? 700 : 400 }}>{t(l)}</div></div>))}</div>
 );
 
@@ -249,7 +249,7 @@ function PickMatch({ onPick }: { onPick: (d: Draft) => void }) {
     <button className="row" onClick={() => pick(g)}><div className="grow"><div className="ellipsis">{g.hn} – {g.an}</div><div className="sub">{dotted(g.d)} · {g.sn}{isPlayed(g) ? ` · ${g.hs}–${g.as}` : ''}</div></div><span className="chev">›</span></button>
   );
   return (
-    <Screen title={t('Quel match ?')} back="publier">
+    <Screen title={t('Quel match ?')} back="publier" cls="mo-page">
       <Steps n={0} />
       {/* Les montages déjà faits sont dans le Vestiaire (Mes créations) : ici, seulement le choix du match */}
       {drafts.length > 0 && <>
@@ -261,9 +261,9 @@ function PickMatch({ onPick }: { onPick: (d: Draft) => void }) {
       </>}
       <div className="search"><input className="field" placeholder={t('Chercher un autre club…')} value={q} onChange={(e) => { setQ(e.target.value); setClubGames(null); }} /></div>
       {results.length > 0 && !clubGames && <div className="group">{results.map((c) => <button key={c.id} className="row" onClick={async () => setClubGames((await loadClub(c.id)).games.filter((g) => g.d <= today).reverse().slice(0, 40))}><Disc src={c.logo} name={c.name} size={32} ring={c.c1} /><div className="grow">{c.name}</div></button>)}</div>}
-      {clubGames && <div className="group">{clubGames.map((g) => <Row key={g.id} g={g} />)}</div>}
+      {clubGames && <div className="group mo-games">{clubGames.map((g) => <Row key={g.id} g={g} />)}</div>}
       {data.error && <ErrorBox msg={data.error} retry={data.reload} />}
-      {!data.data ? <Skeleton h={56} n={6} /> : !clubGames && (data.data.mine.length ? <><div className="group-title">{t('Matchs récents de tes équipes')}</div><MoreList items={data.data.mine} step={30} render={(g) => <Row key={g.id} g={g} />} /></>
+      {!data.data ? <Skeleton h={56} n={6} /> : !clubGames && (data.data.mine.length ? <><div className="group-title">{t('Matchs récents de tes équipes')}</div><MoreList items={data.data.mine} step={30} className="group mo-games" render={(g) => <Row key={g.id} g={g} />} /></>
         : <Empty ill="calendar" title={t('Aucun match récent')} text={t('Suis une équipe ou cherche un club ci-dessus.')} />)}
     </Screen>
   );
@@ -325,18 +325,20 @@ function Wizard({ draft, setDraft }: { draft: Draft; setDraft: React.Dispatch<Re
     kick(draft);
   };
   if (draft.step === 1) return (
-    <Screen title={t('Vidéos et photos')} back="publier">
+    <Screen title={t('Vidéos et photos')} back="publier" cls="mo-page">
       <Steps n={1} />
-      <p className="muted">{t('Sélectionne toutes les vidéos et photos du match depuis ta galerie. BeHoop les classe par quart-temps grâce à l\'heure de prise de vue.')}</p>
+      <div className="mo two"><div className="mo-a">
+      <p className="muted" style={{ marginTop: 0 }}>{t('Sélectionne toutes les vidéos et photos du match depuis ta galerie. BeHoop les classe par quart-temps grâce à l\'heure de prise de vue.')}</p>
       {draft.youth && <NoImageNotice teamId={draft.teamId} />}
       <PickMedia label={t('＋ Ajouter depuis la galerie')} className="btn" onFiles={addFiles} />
       {busy && <p className="muted center">{busy}</p>}
       <BgProgress draft={draft} />
-      {draft.media.length > 0 && <>
-        <p className="mt"><b>{draft.media.filter((m) => m.kind === 'video').length}</b> {t('vidéo(s)')} · <b>{draft.media.filter((m) => m.kind === 'photo').length}</b> {t('photo(s)')}</p>
-        <MoreList items={draft.media} step={30} className="grid3" render={(m) => <Thumb key={m.id} m={m} />} />
-        <button className="btn mt" onClick={() => upd({ step: 2 })}>{t('Continuer')}</button>
-      </>}
+      </div>
+      {draft.media.length > 0 && <div className="mo-b">
+        <p className="mo-count"><b>{draft.media.filter((m) => m.kind === 'video').length}</b> {t('vidéo(s)')} · <b>{draft.media.filter((m) => m.kind === 'photo').length}</b> {t('photo(s)')}</p>
+        <MoreList items={draft.media} step={30} className="grid3 mo-grid" render={(m) => <Thumb key={m.id} m={m} />} />
+      </div>}</div>
+      {draft.media.length > 0 && <div className="mo-go"><button className="btn" onClick={() => upd({ step: 2 })}>{t('Continuer')}</button></div>}
     </Screen>
   );
   return <Verify draft={draft} upd={upd} addFiles={addFiles} busy={busy} />;
@@ -432,15 +434,33 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
   const Field = ({ label, v, on, type = 'text' }: { label: string; v: string; on: (x: string) => void; type?: string }) =>
     <><label className="label">{label}</label><input className="field" type={type} defaultValue={v} onBlur={(e) => on(e.target.value)} /></>;
   return (
-    <Screen title={t('Vérifier')} back="publier">
+    <Screen title={t('Vérifier')} back="publier" cls="mo-page">
       <Steps n={2} />
       <BgProgress draft={draft} />
+      <div className="mo two ver">
+      <div className="mo-a">
+      <section className="mo-pv">
       <PlanchePreview type={pl} st={preview} />
       <div className="chips mt">{(['pre', 'q1', 'q2', 'q3', 'fin', 'wipe'] as PlancheType[]).map((pt) => <button key={pt} className={`chip${pl === pt ? ' on' : ''}`} onClick={() => setPl(pt)}>{t(({ pre: 'Avant-match', q1: 'Fin Q1', q2: 'Fin Q2', q3: 'Fin Q3', fin: 'Fin de match', wipe: 'Transition' } as Record<string, string>)[pt])}</button>)}</div>
-
+      </section>
+      <section className="mo-me">
+      <div className="group-title">{t('Médias par quart-temps')}</div>
+      <div className="seg">{([1, 2, 3, 4] as const).map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>Q{n} ({media.filter((m) => quartersOf(m).includes(n)).length})</button>)}</div>
+      <div className="grid3 mo-grid">{items.map((m) => <Thumb key={m.id} m={m} sel={sel?.id === m.id} onClick={() => setSel(m)} />)}</div>
+      {toCut.length > 0 && <div className="group mt">{toCut.map((m) => (
+        <button key={m.id} className="row" onClick={() => openCut(m)}><Ico n="scissors" />
+          <div className="grow"><b>{toCut.length > 1 || takes!.length > 1 ? t('Couper en quarts-temps : {m}', { m: m.quarter === 3 ? t('2e mi-temps') : t('1re mi-temps') }) : t('Couper en 4 quarts-temps')}</b>
+            <div className="sub" style={{ whiteSpace: 'normal' }}>{t('Conseillé : le score s’affiche à chaque fin de quart.')}</div></div><span className="chev">›</span></button>))}</div>}
+      <PickMedia label={t('＋ Ajouter des médias')} className="btn secondary mt" onFiles={addFiles} />
+      <button className="btn ghost small" onClick={() => upd({ media: assignQuarters(media) })}>{t('Reclasser automatiquement')}</button>
+      {busy && <p className="muted center">{busy}</p>}
+      </section>
+      </div>
+      <div className="mo-b">
+      <section className="mo-te">
       <div className="group-title">{t('Équipes')}</div>
       {(['home', 'away'] as const).map((side) => (
-        <div key={side} className="group" style={{ padding: 14 }}>
+        <div key={side} className="group mo-team">
           <div className="hstack"><Disc src={st[side].logo} name={st[side].name} size={52} ring={st[side].color} />
             <input className="field" defaultValue={st[side].name} onBlur={(e) => setSide(side, { name: e.target.value })} aria-label={t('Nom affiché')} /></div>
           <div className="hstack mt"><label className="btn small secondary">{t('Changer le logo')}<input type="file" accept="image/*" hidden onChange={(e) => setLogo(side, e.target.files?.[0])} /></label>
@@ -448,37 +468,31 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
             <span className="muted" style={{ fontSize: 13 }}>{side === 'home' ? t('Domicile') : t('Visiteurs')}</span></div>
         </div>))}
       <label className="check"><input type="checkbox" checked={draft.remember} onChange={(e) => upd({ remember: e.target.checked })} />{t('Toujours utiliser ces noms, logos et couleurs pour ces équipes')}</label>
-
+      </section>
+      <section className="mo-sco">
       <div className="group-title">{t('Scores cumulés')}</div>
       <div className="group" style={{ padding: 12 }}>
+        <div className="mo-sc mo-sch" aria-hidden><span />{(['home', 'away'] as const).map((x) => <span key={x} className="mo-tn"><Disc src={st[x].logo} name={st[x].name} size={22} ring={st[x].color} /><span className="ellipsis">{st[x].name}</span></span>)}</div>
         {['Fin Q1', 'Fin Q2', 'Fin Q3', 'Final'].map((l, i) => (
-          <div key={l} className="hstack" style={{ justifyContent: 'space-between', padding: '6px 0' }}>
-            <b style={{ width: 60 }}>{t(l)}</b>
+          <div key={l} className="mo-sc">
+            <b>{t(l)}</b>
             {[0, 1].map((side) => <div key={side} className="stepper"><button onClick={() => setScore(i, side, st.scores[i][side] - 1)} aria-label={t('Moins')}>−</button>
               <input inputMode="numeric" value={st.scores[i][side]} onChange={(e) => setScore(i, side, +e.target.value.replace(/\D/g, '') || 0)} aria-label={`${l} ${side ? st.away.name : st.home.name}`} />
               <button onClick={() => setScore(i, side, st.scores[i][side] + 1)} aria-label={t('Plus')}>+</button></div>)}
           </div>))}
       </div>
-
+      </section>
+      <section className="mo-ma">
       <div className="group-title">{t('Match')}</div>
       <div className="group" style={{ padding: '0 14px 14px' }}>
         <Field label={t('Titre de la vidéo')} v={st.title} on={(v) => setSt({ title: v })} />
-        <div className="hstack"><div style={{ flex: 1 }}><Field label={t('Date')} type="date" v={st.date} on={(v) => setSt({ date: v })} /></div><div style={{ flex: 1 }}><Field label={t('Heure')} type="time" v={st.time} on={(v) => setSt({ time: v })} /></div></div>
+        <div className="hstack mo-dt"><div style={{ flex: 1 }}><Field label={t('Date')} type="date" v={st.date} on={(v) => setSt({ date: v })} /></div><div style={{ flex: 1 }}><Field label={t('Heure')} type="time" v={st.time} on={(v) => setSt({ time: v })} /></div></div>
         <Field label={t('Lieu')} v={st.venue} on={(v) => setSt({ venue: v })} />
       </div>
-
-      <div className="group-title">{t('Médias par quart-temps')}</div>
-      <div className="seg">{([1, 2, 3, 4] as const).map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>Q{n} ({media.filter((m) => quartersOf(m).includes(n)).length})</button>)}</div>
-      <div className="grid3">{items.map((m) => <Thumb key={m.id} m={m} sel={sel?.id === m.id} onClick={() => setSel(m)} />)}</div>
-      {toCut.length > 0 && <div className="group mt">{toCut.map((m) => (
-        <button key={m.id} className="row" onClick={() => openCut(m)}><Ico n="scissors" />
-          <div className="grow"><b>{toCut.length > 1 || takes!.length > 1 ? t('Couper en quarts-temps : {m}', { m: m.quarter === 3 ? t('2e mi-temps') : t('1re mi-temps') }) : t('Couper en 4 quarts-temps')}</b>
-            <div className="sub" style={{ whiteSpace: 'normal' }}>{t('Conseillé : le score s’affiche à chaque fin de quart.')}</div></div><span className="chev">›</span></button>))}</div>}
-      <PickMedia label={t('＋ Ajouter des médias')} className="btn secondary mt" onFiles={addFiles} />
-      <button className="btn ghost" onClick={() => upd({ media: assignQuarters(media) })}>{t('Reclasser automatiquement')}</button>
-      {busy && <p className="muted center">{busy}</p>}
-      {err && <div className="err mt">{err}</div>}
-      <button className="btn mt" onClick={go}>{t('Générer la vidéo')}</button>
+      </section>
+      </div></div>
+      {/* Toujours visible en bas de l'écran : pas besoin de tout parcourir pour lancer */}
+      <div className="mo-go">{err && <div className="err">{err}</div>}<button className="btn" onClick={go}>{t('Générer la vidéo')}</button></div>
 
       {sel && <Sheet title={sel.name} onClose={() => setSel(null)}>
         {validSegs(sel) ? <p className="hint" style={{ margin: 0 }}>{t('Vidéo coupée en {n} morceaux : chaque morceau a son quart-temps.', { n: validSegs(sel)!.length })}</p>
@@ -556,11 +570,11 @@ function SendStep({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => v
   useEffect(() => { if (!missing.length && state === 'idle') start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (draft.step === 4) return <RenderStatus id={draft.id} />;
   return (
-    <Screen title={t('Envoi')} back="publier">
+    <Screen title={t('Envoi')} back="publier" cls="mo-page">
       <Steps n={3} />
       {missing.length > 0 ? (
         <div className="banner"><Ico n="folder" /><div style={{ flex: 1 }}>{t('L’appli a été fermée : resélectionne les {n} fichier(s) pour reprendre l’envoi là où il s’était arrêté.', { n: missing.length })}
-          <label className="btn small mt">{t('Resélectionner')}<input type="file" accept={ACCEPT} multiple hidden onChange={(e) => {
+          <label className="btn small mt mo-re">{t('Resélectionner')}<input type="file" accept={ACCEPT} multiple hidden onChange={(e) => {
             Array.from(e.target.files ?? []).forEach((f) => { const m = draft.media.find((x) => sameFile(x, f)); if (m) FILES.set(m.id, f); });
             setDraft({ ...draft });
           }} /></label></div></div>
@@ -574,7 +588,7 @@ function SendStep({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => v
           {state === 'idle' && !missing.length && <label className="check mt"><input type="checkbox" checked={inFeed} onChange={(e) => setInFeed(e.target.checked)} />{t('Publier dans le fil BeHoop (sinon : accessible seulement par sa page et ses liens)')}</label>}
           {state === 'idle' && !missing.length && ytCh.data === true && <label className="check mt"><input type="checkbox" checked={yt} onChange={(e) => setYt(e.target.checked)} />{t('Publier aussi sur la chaîne YouTube BeHoop')}</label>}
           {state === 'idle' && !missing.length && <button className="btn mt" onClick={start}>{t('Envoyer et générer')}</button>}
-          <div className="group mt">{media.map((m) => { const p = size(m) ? (prog[m.id] ?? 0) / size(m) : 0; return (
+          <div className="group mt mo-games">{media.map((m) => { const p = size(m) ? (prog[m.id] ?? 0) / size(m) : 0; return (
             <div key={m.id} className="row"><div className="grow"><div className="ellipsis" style={{ fontSize: 14 }}><Ico n={m.kind === 'video' ? 'video' : 'image'} /> {m.name}</div><div className="progress" style={{ marginTop: 6 }}><i style={{ width: `${p * 100}%` }} /></div></div>
               <span className="muted" style={{ fontSize: 13, width: 40, textAlign: 'right' }}>{Math.round(p * 100)}%</span></div>); })}</div>
         </>

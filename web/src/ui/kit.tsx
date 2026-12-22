@@ -45,13 +45,13 @@ export function LangSwitch({ seg }: { seg?: boolean }) {
  *  - sous-écrans : bouton Retour + titre. Le grand titre en lettres de match suit en dessous.
  */
 /** aside : colonne de droite sur ordinateur (masquée sur téléphone) */
-export function Screen({ title, children, left, right, tabs = true, back, home, hideTitle, aside, narrow }: { title: string; children: ReactNode; left?: ReactNode; right?: ReactNode; tabs?: boolean; back?: string; home?: boolean; hideTitle?: boolean; aside?: ReactNode; narrow?: boolean }) {
+export function Screen({ title, children, left, right, tabs = true, back, home, hideTitle, aside, narrow, cls }: { title: string; children: ReactNode; left?: ReactNode; right?: ReactNode; tabs?: boolean; back?: string; home?: boolean; hideTitle?: boolean; aside?: ReactNode; narrow?: boolean; cls?: string }) {
   const s = useSession();
   const wide = useWide();
   if (!wide) aside = undefined;
   useEffect(() => { document.title = `${title} · BeHoop`; }, [title]);
   return (
-    <main className={`screen${tabs ? '' : ' no-tabs'}${aside ? ' has-aside' : ''}${narrow ? ' narrow' : ''}`}>
+    <main className={`screen${tabs ? '' : ' no-tabs'}${aside ? ' has-aside' : ''}${narrow ? ' narrow' : ''}${cls ? ` ${cls}` : ''}`}>
       <div className="col-main">
       <div className="navbar">
         <div className="bar">
