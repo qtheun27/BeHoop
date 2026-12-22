@@ -27,16 +27,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: 'npm' }
       - name: Outils (FFmpeg et dépendances en même temps)
-        run: |
-          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) & apt=$!
-          npm ci --ignore-scripts --no-audit --no-fund
-          wait $apt
+        timeout-minutes: 8
+        run: bash ops/ci-tools.sh
       - name: Cache Playwright
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: pw-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      - name: Navigateur
+        timeout-minutes: 8
+        run: bash ops/ci-tools.sh navigateur
       - name: Rendu du Moment
         run: npx tsx ops/render/moment.ts "${{ inputs.momentId }}"
         env:
