@@ -8,7 +8,7 @@ import { useSession } from '../lib/session';
 import { readXlsx, readCsv, type Sheet as XSheet } from '../lib/xlsx';
 import { parsePaste, analyse, guessVideo, normName, type PlanItem } from '../../../shared/studioPlan';
 import { CLIP_MIN, CLIP_MAX, STUDIO_MAX_ITEMS, fmtTime, type Block } from '../../../shared/studio';
-import { vName, type SrcVideo } from './Studio';
+import { vName, type SrcVideo } from './studioLib';
 
 const MEM = 'bh-studio-matchs';
 const memGet = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(MEM) ?? '{}'); } catch { return {}; } };
