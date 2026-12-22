@@ -22,7 +22,7 @@ it('ambiance : genre principal respecté, tous gardés si le catalogue est trop 
 });
 it('« Ça monte » : seulement les morceaux qui explosent, instrumentaux devant ; reprises et titres crus écartés', () => {
   const x = (id: number, o: object) => ({ id: String(id), title: 'Titre', artist: 'Artiste', genre: 'rap', ...o }) as MusicTrack;
-  expect(moodTracks('monte', [x(1, { drop: 20, voice: true }), x(2, {}), x(3, { drop: 30, voice: false }), x(4, { drop: 9, title: 'Drake - Truc (reprod.)' }), x(5, { drop: 9, title: 'Fuck it' }), x(6, { drop: 9, title: 'Class Act', voice: false })]).map((y) => y.id)).toEqual(['3', '6', '1']);
+  expect(moodTracks('monte', [x(1, { drop: 20, voice: true }), x(2, {}), x(3, { drop: 30, voice: false }), x(4, { drop: 9, title: 'Drake - Truc (reprod.)' }), x(5, { drop: 9, title: 'Fuck it' }), x(6, { drop: 9, title: 'Class Act', voice: false }), x(7, { drop: 9, title: 'Christmas Jingle Bell', voice: false })]).map((y) => y.id)).toEqual(['3', '6', '1']);
   expect(['energie', 'rock', 'epique', 'trap', undefined].map(moodOf)).toEqual(['monte', 'edm', 'trap', 'trap', 'monte']);
 });
 it('recherche : par pertinence, jamais triée par popularité seule', () => {

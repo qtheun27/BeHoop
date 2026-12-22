@@ -888,7 +888,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const c = await fs.get<any>('config/jamendo');
     if (!c?.clientId) return json({ available: false, tracks: [] });
     const mood = moodOf(body.mood);
-    const key = new Request(`https://media.behoop.be/__music/4/${mood}`);
+    const key = new Request(`https://media.behoop.be/__music/5/${mood}`);
     const hit = await caches.default.match(key);
     if (hit) return json({ available: true, tracks: await hit.json() });
     const r = await jamendo(c.clientId, moodQuery(mood));
