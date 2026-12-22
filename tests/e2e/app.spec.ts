@@ -635,6 +635,36 @@ test('studio : texte ajouté, dupliqué, annulé, enregistré ; ancien lien du b
   await expect(page.locator('.sheet')).toContainText('Moment');
 });
 
+test('studio : affiche animée — match choisi, aller et retour, texte à effet, rien ne déborde', async ({ page }) => {
+  let saved: { items: { k: string; fx?: string; p?: { o: string; s: string; leg?: string; h?: { n: string }; a?: { n: string }; dt?: string } }[] } | null = null;
+  await page.route(/\/api\/studio\/(sources|save)$/, (r) => {
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+    if (r.request().url().endsWith('/save')) { saved = r.request().postDataJSON().studio; return r.fulfill({ json: { id: 'a'.repeat(16) }, headers }); }
+    return r.fulfill({ json: { videos: [], moments: [], photos: [] }, headers });
+  });
+  await login(page, 'joueur');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/#/studio');
+  await page.locator('.sx-bar').getByRole('button', { name: 'Ajouter' }).click();
+  const pan = page.locator('.sx-pan'); await pan.getByRole('button', { name: 'Affiche animée' }).click();
+  await expect(page.locator('.sx-drawn > div > div').first()).toContainText('JOUR DE', { ignoreCase: true });
+  await pan.getByRole('button', { name: 'Choisir le match' }).click();
+  await page.locator('.sheet').getByRole('button', { name: 'Autre club' }).click();
+  await page.getByPlaceholder('Nom ou ville du club').fill('stambruges'); await page.locator('.sheet .row').first().click();
+  await page.locator('.sheet').getByRole('button', { name: 'Joués' }).click(); await page.locator('.sheet .row').first().click();
+  await pan.getByRole('button', { name: 'Aller et retour' }).click(); await pan.locator('.sx-psts button', { hasText: 'Duel' }).click();
+  await expect.poll(() => { const p = saved?.items[0]?.p; return p && [p.o, p.s, p.leg, !!p.h?.n && !!p.a?.n, !!p.dt]; }).toEqual(['match', 'duel', 'deux', true, true]);
+  for (const [w, h] of [[360, 640], [820, 1180], [1280, 720]]) {
+    await page.setViewportSize({ width: w, height: h });
+    expect(await pan.evaluate((p) => p.scrollWidth - p.clientWidth), `${w} px`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 }); await pan.locator('.sx-head').getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.sx-bar').getByRole('button', { name: 'Ajouter' }).click(); await pan.getByRole('button', { name: 'Écran de texte' }).click();
+  await pan.getByRole('button', { name: 'Lettres qui montent' }).click();
+  await expect.poll(() => saved?.items[1]?.fx).toBe('rise');
+});
+
 test('alley-oop : l’écran « Vérifier » tient sur petit téléphone, tablette et grand écran', async ({ page }) => {
   await login(page, 'joueur');
   const id = 'abcdefabcdefabcd', side = (name: string, color: string) => ({ name, logo: '', color, awbbTeamId: 1 });

@@ -4,6 +4,8 @@
 import { mkdirSync, readFileSync, rmSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Browser } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { posterHit, type PosterData, type TextFx } from '../../shared/poster';
 import { ff, probe } from './run';
 import { measureLook } from './look';
 import { waveFrames, WAVE_CUT } from './wave';
@@ -114,7 +116,7 @@ export function framesPartArgs(pattern: string, len: number, output: string): st
     '-map', '0:v', '-map', '1:a', ...ENC, output];
 }
 
-const BG: Record<TextBg, { bg: string; fg: string; accent: string }> = {
+const BG: Partial<Record<TextBg, { bg: string; fg: string; accent: string }>> = {
   black: { bg: 'radial-gradient(80% 60% at 50% 45%,#1b2233,#05070b 70%)', fg: '#fff', accent: '#f26a1b' },
   orange: { bg: 'linear-gradient(150deg,#f5a623,#f26a1b 55%,#c94c0c)', fg: '#fff', accent: '#0a0c12' },
   blue: { bg: 'linear-gradient(150deg,#3d8fdb,#163a6b 70%)', fg: '#fff', accent: '#f5a623' },
@@ -126,7 +128,7 @@ const BG: Record<TextBg, { bg: string; fg: string; accent: string }> = {
 /** Page d'un écran de texte animé (W×H, durée len), contrôlée image par image par window.seek(ms) */
 export function textCardHtml(text: string, st: TextStyle, bg: TextBg, W: number, H: number, len: number, logo = false): string {
   // Ponctuation française : espace insécable avant ? ! : ; (jamais seule en début de ligne)
-  const c = BG[bg] ?? BG.black, small = Math.min(W, H), lines = text.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').split('\n').map((l) => (st === 'type' ? [...l].map((ch) => `<span class="c">${esc(ch)}</span>`).join('') : st === 'band' ? `<span class="l">${esc(l)}</span>` : esc(l))).join('<br>');
+  const c = BG[bg] ?? BG.black!, small = Math.min(W, H), lines = text.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').split('\n').map((l) => (st === 'type' ? [...l].map((ch) => `<span class="c">${esc(ch)}</span>`).join('') : st === 'band' ? `<span class="l">${esc(l)}</span>` : esc(l))).join('<br>');
   const base = Math.round(small * (st === 'clean' ? 0.085 : st === 'type' || st === 'band' ? 0.11 : 0.13));
   // Carte de fin : logo BeHoop discret en bas (emblème + lettrage), le texte remonte au-dessus
   const em = logo ? `data:image/png;base64,${readFileSync(join(ROOT, `icons/emblem-${bg === 'white' ? 'light' : 'dark'}.png`)).toString('base64')}` : '';
@@ -203,21 +205,45 @@ async function capture(browser: Browser, html: string, W: number, H: number, len
   return join(dir, '%04d.jpg');
 }
 
-export async function textPart(browser: Browser, work: string, i: number, b: { t: string; st: TextStyle; bg: TextBg; d: number }, W: number, H: number) {
+// Affiches et textes à effet : même dessin que l'aperçu de l'appli (shared/posterDraw.ts), préparé une fois pour la page de capture
+let drawJs: Promise<string> | null = null;
+const drawCode = () => (drawJs ??= import('esbuild').then(async (e) => (await e.build({ entryPoints: [join(ROOT, 'shared/posterDraw.ts')], bundle: true, format: 'iife', globalName: 'PD', target: 'chrome110', write: false })).outputFiles[0].text));
+type Drawn = { p: PosterData } | { t: string; st: TextStyle; bg: TextBg; fx: TextFx; logo?: boolean };
+export async function drawnPart(browser: Browser, work: string, name: string, b: Drawn, W: number, H: number, len: number): Promise<string> {
+  const dir = join(work, `drw_${name}`), out = join(work, `part_${name}.mp4`), js = await drawCode();
+  rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), pg = await ctx.newPage();
+  try {
+    // Matières, polices et logos lus sur place (dépôt), sans réseau
+    await pg.route('**/*', (r) => { const u = decodeURIComponent(new URL(r.request().url()).pathname), f = u.startsWith('/poster/') ? join(ROOT, 'web/public', u) : /^\/(logos|icons)\//.test(u) ? join(ROOT, u) : '';
+      if (u === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0;background:#000"><div id="r"></div>' });
+      return f.startsWith(ROOT) && existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
+    await pg.goto('http://affiche.local/'); await pg.addScriptTag({ content: js });
+    await pg.evaluate(async (x) => { const g = window as any, el = document.getElementById('r')!, o = { format: x.H > x.W ? 'v' : 'h', d: x.len, base: '/poster/' };
+      g.m = 'p' in x.b ? g.PD.mountPoster(el, x.b.p, o) : g.PD.mountText(el, x.b, { ...o, logo: x.b.logo ? '/icons/' : undefined }); await g.m.ready; }, { b, W, H, len });
+    for (let i = 0, n = Math.round(len * 30); i < n; i++) { await pg.evaluate((t) => (window as any).m.at(t), (i + 0.5) / 30); await pg.screenshot({ path: join(dir, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 92 }); }
+  } finally { await ctx.close(); }
+  await ff(framesPartArgs(join(dir, '%04d.jpg'), len, out)); rmSync(dir, { recursive: true, force: true });
+  return out;
+}
+
+export async function textPart(browser: Browser, work: string, i: number, b: { t: string; st: TextStyle; bg: TextBg; fx?: TextFx; d: number }, W: number, H: number) {
+  if (b.fx) return drawnPart(browser, work, String(i), { t: b.t, st: b.st, bg: b.bg, fx: b.fx }, W, H, b.d);
   const pat = await capture(browser, textCardHtml(b.t, b.st, b.bg, W, H, b.d), W, H, b.d, join(work, `txt_${i}`));
   const out = join(work, `part_${i}.mp4`); await ff(framesPartArgs(pat, b.d, out));
   rmSync(join(work, `txt_${i}`), { recursive: true, force: true });
   return out;
 }
 /** Carte de fin : ton texte (style et fond au choix, comme un écran de texte) et le logo BeHoop en petit */
-export async function endPart(browser: Browser, work: string, end: { t: string; st: TextStyle; bg: TextBg }, W: number, H: number) {
+export async function endPart(browser: Browser, work: string, end: StudioEnd, W: number, H: number) {
+  if (end.fx) return drawnPart(browser, work, 'end', { t: end.t, st: end.st, bg: end.bg, fx: end.fx, logo: true }, W, H, STUDIO_END);
   const pat = await capture(browser, textCardHtml(end.t, end.st, end.bg, W, H, STUDIO_END, true), W, H, STUDIO_END, join(work, 'endc'));
   const out = join(work, 'part_end.mp4'); await ff(framesPartArgs(pat, STUDIO_END, out));
   return out;
 }
 
 export interface JoinIn {
-  parts: { path: string; duration: number; tr?: TrId; sfx?: string | null; /** logo BeHoop posé pendant cet élément (passage, vidéo ou photo ; un Moment a déjà le sien) */ logo?: boolean }[];
+  parts: { path: string; duration: number; tr?: TrId; sfx?: string | null; /** bruitage décalé (s) : premier impact d'une affiche */ sfxAt?: number; /** logo BeHoop posé pendant cet élément (passage, vidéo ou photo ; un Moment a déjà le sien) */ logo?: boolean }[];
   /** Piste du logo animé (bug.ts) */
   bug?: string;
   output: string; W: number; H: number;
@@ -287,7 +313,7 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
   }
   o.parts.forEach((p, i) => {
     if (!p.sfx) return;
-    args.push('-i', p.sfx); const s = k++, ms = Math.round(starts[i] * 1000);
+    args.push('-i', p.sfx); const s = k++, ms = Math.round((starts[i] + (p.sfxAt ?? 0)) * 1000);
     f.push(`[${s}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms},volume=0.9[s${i}]`); mixes.push(`[s${i}]`);
   });
   f.push(mixes.length > 1 ? `${mixes.join('')}amix=inputs=${mixes.length}:duration=first:normalize=0,alimiter=limit=0.95,apad[a]` : `${mixes[0]}alimiter=limit=0.95,apad[a]`);
@@ -303,7 +329,8 @@ export type LocalBlock =
   | { k: 'video'; input: string; len: number; tr?: TrId; sfx?: string | null }
   | ({ k: 'dev'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
   | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
-  | { k: 'text'; t: string; st: TextStyle; bg: TextBg; len: number; tr?: TrId; sfx?: string | null };
+  | { k: 'text'; t: string; st: TextStyle; bg: TextBg; fx?: TextFx; len: number; tr?: TrId; sfx?: string | null }
+  | { k: 'poster'; p: PosterData; len: number; tr?: TrId; sfx?: string | null };
 
 export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
   music?: JoinIn['music']; matchSound: boolean; step?: (p: number, label: string) => void }): Promise<{ out: string; poster: string; duration: number }> {
@@ -356,10 +383,11 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
     }
     else if (b.k === 'video') await ff(videoPartArgs({ input: b.input, len: b.len, W, H, output: out, sound: true }));
     else if (b.k === 'photo') await ff(photoPartArgs({ input: b.input, len: b.len, W, H, output: out, move: b.move }));
-    else await textPart(o.browser, o.work, i, { t: b.t, st: b.st, bg: b.bg, d: b.len }, W, H);
+    else if (b.k === 'poster') await drawnPart(o.browser, o.work, String(i), { p: b.p }, W, H, b.len);
+    else await textPart(o.browser, o.work, i, { t: b.t, st: b.st, bg: b.bg, fx: b.fx, d: b.len }, W, H);
     const d = (await probe(out)).duration;
     if (!(d > 0.5)) throw new Error(`élément ${i + 1} vide`);
-    parts.push({ path: out, duration: d, tr: b.tr, sfx: b.sfx ?? null, logo });
+    parts.push({ path: out, duration: d, tr: b.tr, sfx: b.sfx ?? null, logo, ...(b.k === 'poster' ? { sfxAt: posterHit(b.p.s, b.len) } : {}) });
   }
   if (o.endCard) { o.step?.(78, 'Carte de fin'); const e = await endPart(o.browser, o.work, o.end ?? { t: o.title, st: 'impact', bg: 'black' }, W, H); parts.push({ path: e, duration: (await probe(e)).duration }); }
   // La dernière jonction (vers la carte de fin) reprend la transition du dernier bloc ; aucune après le dernier élément
@@ -372,7 +400,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
   await ff(j.args);
   // Affiche : la première image de la vidéo ; si elle commence par un écran de texte (vide au tout début, le texte
   // apparaît en animation), le milieu de cet écran, texte bien affiché
-  const at = o.blocks[0]?.k === 'text' ? parts[0].duration / 2 : 0.04;
+  const k0 = o.blocks[0], at = k0?.k === 'poster' ? parts[0].duration * 0.8 : k0?.k === 'text' ? parts[0].duration * (k0.fx ? 0.75 : 0.5) : 0.04;
   const poster = join(o.work, 'poster.jpg');
   await ff(['-y', '-ss', at.toFixed(2), '-i', out, '-frames:v', '1', '-vf', `scale=${W > H ? 1280 : 720}:-2`, '-q:v', '3', poster]);
   return { out, poster, duration: j.duration };

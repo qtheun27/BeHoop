@@ -7,7 +7,8 @@ import { useAsync } from '../ui/kit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
 import type { Highlight } from '../../../shared/highlights';
-import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, CARD_MIN, CARD_MAX, type Block, type SfxId, type Studio as StudioData, type TextBg, type TextStyle, type TrId } from '../../../shared/studio';
+import { TEXT_FX, type TextFx } from '../../../shared/poster';
+import { classicText, SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, CARD_MIN, CARD_MAX, type Block, type SfxId, type Studio as StudioData, type TextBg, type TextStyle, type TrId } from '../../../shared/studio';
 
 export interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; /** lumière et couleurs déjà réglées */ look?: boolean; /** logo BeHoop incrusté dans l'image */ logo?: boolean; duration: number; home: string; away: string; team?: number | null; teams?: number[];
   visibility?: string; teamIdPrivate?: number | null; chapters: { title: string; start: number; end: number }[]; highlights?: Highlight[]; /** couleurs des deux équipes et scores connus à chaque fin de quart (0–0 : pas renseigné) */ colors?: [string, string]; scores?: [number, number][] }
@@ -50,18 +51,23 @@ export function Dur({ v, set }: { v: number; set: (x: number) => void }) {
 
 const STYLE_LABEL: Record<TextStyle, string> = Object.fromEntries(TEXT_STYLES.map((x) => [x.id, x.label])) as Record<TextStyle, string>;
 /** Texte, style et fond d'un écran de texte ou de la carte de fin (appliqués tout de suite, visibles dans l'aperçu) */
-export function TextFields({ x, set, empty, hint, placeholder }: { x: { t: string; st: TextStyle; bg: TextBg }; set: (p: Partial<{ t: string; st: TextStyle; bg: TextBg }>, tag?: string) => void; /** texte vide permis (carte de fin : logo seul) */ empty?: boolean; hint: string; placeholder: string }) {
+export function TextFields({ x, set, empty, hint, placeholder }: { x: { t: string; st: TextStyle; bg: TextBg; fx?: TextFx }; set: (p: Partial<{ t: string; st: TextStyle; bg: TextBg; fx?: TextFx }>, tag?: string) => void; /** texte vide permis (carte de fin : logo seul) */ empty?: boolean; hint: string; placeholder: string }) {
   const [v, setV] = useState(x.t), [last, setLast] = useState(x.t);
   if (x.t !== last) { setLast(x.t); if (x.t !== v.trim()) setV(x.t); } // annulé ou rétabli
-  return <div className="sx-cols">
+  // Un nouveau style ou un nouveau fond a toujours un effet (« Classique » = l'animation d'origine, réservée aux premiers styles)
+  const look = (p: { st?: TextStyle; bg?: TextBg }) => set({ ...p, ...(!x.fx && !classicText({ ...x, ...p }) ? { fx: 'slam' as TextFx } : {}) });
+  return <><div className="sx-cols">
     <div><textarea className="field sx-area" rows={2} maxLength={120} value={v} aria-label={t('Texte')} placeholder={placeholder} onBlur={() => !empty && !v.trim() && setV(x.t)}
       onChange={(e) => { setV(e.target.value); if (empty || e.target.value.trim()) set({ t: e.target.value.trim() }, 'txt'); }} />
       <p className="sx-hint">{hint}</p></div>
     <div><div className="group-title mt">{t('Style')}</div>
-      <div className="chips st-styles">{TEXT_STYLES.map((y) => <button key={y.id} className={`chip${x.st === y.id ? ' on' : ''}`} onClick={() => set({ st: y.id })}>{t(STYLE_LABEL[y.id])}</button>)}</div>
+      <div className="chips st-styles">{TEXT_STYLES.map((y) => <button key={y.id} className={`chip${x.st === y.id ? ' on' : ''}`} onClick={() => look({ st: y.id })}>{t(STYLE_LABEL[y.id])}</button>)}</div>
       <div className="group-title">{t('Fond')}</div>
-      <div className="st-bgs">{TEXT_BGS.map((y) => <button key={y.id} className={`st-bg ${y.id}${x.bg === y.id ? ' on' : ''}`} onClick={() => set({ bg: y.id as TextBg })} aria-label={t(y.label)} aria-pressed={x.bg === y.id} />)}</div></div>
-  </div>;
+      <div className="st-bgs">{TEXT_BGS.map((y) => <button key={y.id} className={`st-bg ${y.id}${x.bg === y.id ? ' on' : ''}`} onClick={() => look({ bg: y.id as TextBg })} aria-label={t(y.label)} aria-pressed={x.bg === y.id} />)}</div></div>
+  </div>
+  <div className="group-title">{t('Effet')}</div>
+  <div className="chips st-styles sx-fxs">{classicText(x) && <button className={`chip${!x.fx ? ' on' : ''}`} onClick={() => set({ fx: undefined })}>{t('Classique')}</button>}
+    {TEXT_FX.map((y) => <button key={y.id} className={`chip${x.fx === y.id ? ' on' : ''}`} aria-pressed={x.fx === y.id} onClick={() => set({ fx: y.id })}>{t(y.label)}</button>)}</div></>;
 }
 
 /** Couleurs de la vague (gauche, droite) : celles d'un club suivi en un geste, ou au choix ; l'orange BeHoop reste au centre */

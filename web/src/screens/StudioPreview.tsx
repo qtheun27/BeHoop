@@ -8,6 +8,8 @@ import { mediaUrl } from '../lib/api';
 import { keyPos } from '../lib/autoframe';
 import { EndLogo } from '../ui/EndLogo';
 import { scoreHtml, SCORE_BOX } from '../../../shared/scoreBug';
+import { posterHit } from '../../../shared/poster';
+import { Drawn, type DrawnSpec } from './Drawn';
 import { FREEZE_LEN, freezeAt, paceAt, passLen, toOut, toSrc, timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TextStyle, type TrId } from '../../../shared/studio';
 import type { SrcMoment, SrcVideo } from './studioLib';
 
@@ -35,7 +37,7 @@ const OUT: Partial<Record<TrId, Keyframe[]>> = {
 };
 
 /** État d'un des deux lecteurs : élément chargé (idx), en cours (live), prêt (première image), replay en cours */
-type Info = { idx: number | null; live: boolean; start: number; ready: Promise<void>; isReady: boolean; replaying: boolean; /** arrêt sur image : heure de début, puis déjà passé */ hold: number | null; held: boolean; fired: boolean; broken: boolean; src: string; hls: { destroy(): void } | null };
+type Info = { idx: number | null; live: boolean; start: number; ready: Promise<void>; isReady: boolean; replaying: boolean; /** arrêt sur image : heure de début, puis déjà passé */ hold: number | null; held: boolean; fired: boolean; broken: boolean; src: string; /** affiche ou texte à effet : prévenu quand le dessin est prêt */ drawn?: () => void; hls: { destroy(): void } | null };
 const mk = (): Info => ({ idx: null, live: false, start: 0, ready: Promise.resolve(), isReady: true, replaying: false, hold: null, held: false, fired: false, broken: false, src: '', hls: null });
 type Slot = { idx: number | null; live: boolean; n: number };
 
@@ -66,6 +68,8 @@ function Fit({ t: txt, st, low }: { t: string; st: TextStyle; low?: boolean }) {
 }
 
 export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: { st: Studio; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ctl: MutableRefObject<StageCtl | null>; onTime: (t: number) => void; onPlaying: (p: boolean) => void }) {
+  const end = st.end ?? { t: st.title, st: 'impact' as const, bg: 'black' as const };
+  const draws = useRef<((t: number) => void)[]>([]);
   const steps: Step[] = useMemo(() => {
     const ml = (id: string) => moments.get(id)?.net ?? 4;
     const l: Step[] = st.items.filter((b) => b.k !== 'note').map((b) => ({ b, len: Math.max(0.5, blockLen(b, ml)) }));
@@ -90,6 +94,9 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   const music = useRef<HTMLAudioElement | null>(null), sfx = useRef<HTMLAudioElement | null>(null);
 
   const blockAt = (idx: number | null) => { const s = idx != null ? steps[idx] : null; return s && 'b' in s ? s.b : null; };
+  /** Élément dessiné image par image (affiche, texte ou carte de fin à effet) */
+  const specOf = (idx: number | null): DrawnSpec | null => { const s = idx != null ? steps[idx] : null; if (!s) return null; const b = 'b' in s ? s.b : null, e = b?.k === 'text' ? b : !b ? end : null;
+    return b?.k === 'poster' ? { p: b.p, d: s.len } : e?.fx ? { t: e.t, st: e.st, bg: e.bg, fx: e.fx, d: s.len, logo: !b } : null; };
   const isMedia = (b: Block | null) => !!b && (b.k === 'clip' || b.k === 'vid' || b.k === 'moment');
   const range = (idx: number) => { const b = blockAt(idx)!; return b.k === 'clip' || b.k === 'vid' ? { a: b.s, z: b.e } : { a: 0, z: steps[idx].len }; };
   const pass = (b: Block | null) => (b && (b.k === 'clip' || b.k === 'vid') ? b : null);
@@ -138,6 +145,8 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     Object.assign(inf, { idx, live: false, replaying: false, hold: null, held: false, fired: false, broken: false });
     setSlot(k, { idx, live: false, n: ++nSlot.current }); relsRef.current[k] = 0;
     setTags((x) => x.map((y, j) => (j === k ? false : y)));
+    inf.drawn = undefined;
+    if (specOf(idx)) { const g = gen.current; inf.isReady = false; inf.ready = new Promise<void>((ok) => { inf.drawn = ok; setTimeout(ok, 5000); }).then(() => { if (gen.current === g && info.current[k].idx === idx) inf.isReady = true; }); return; }
     if (!b || !isMedia(b)) { inf.ready = Promise.resolve(); inf.isReady = true; return; }
     const v = b.k === 'clip' ? videos.get(b.v) : undefined, mo = b.k === 'moment' ? moments.get(b.id) : undefined;
     const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : b.k === 'vid' ? mediaUrl(b.key) : '';
@@ -165,7 +174,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     const p = pass(b), f = p ? freezeAt(p) : null, zf = p && f != null ? toOut(p, f) : null;
     if (zf != null && off > zf && off < zf + FREEZE_LEN) inf.hold = clock.current - (off - zf); // départ pendant l'arrêt sur image
     if (isMedia(b) && !inf.broken && run.current && inf.hold == null) play(vids[k].current!);
-    if (b?.sfx && off < 0.1 && run.current) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(b.sfx)); sfx.current.volume = 0.9; sfx.current.play().catch(() => {}); }
+    if (b?.sfx && off < 0.1 && run.current) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(b.sfx)); sfx.current.volume = 0.9; const a = sfx.current, g = gen.current, go = () => { if (gen.current === g && run.current && sfx.current === a) a.play().catch(() => {}); }; if (b.k === 'poster') setTimeout(go, posterHit(b.p.s, b.d) * 1000); else go(); }
     const m = music.current;
     if (m && st.music) { const want = st.music.start + (starts[idx] ?? 0) + off; if (Math.abs(m.currentTime - want) > 0.6) m.currentTime = want; if (run.current) m.play().catch(() => {}); }
   };
@@ -218,6 +227,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
           now.current = (starts[inf.idx] ?? endAt) + Math.min(steps[inf.idx].len, Math.max(0, loc));
           if (run.current && Math.abs(now.current - sent.current) > 0.02) { sent.current = now.current; onTimeRef.current(now.current); }
         } }
+      for (const k of [0, 1]) if (info.current[k].live) draws.current[k]?.(clock.current - info.current[k].start);
       for (const k of [0, 1]) {
         const inf = info.current[k]; if (!inf.live || inf.idx == null || inf.fired) continue;
         const idx = inf.idx, step = steps[idx], b = blockAt(idx), el = vids[k].current!;
@@ -266,7 +276,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   };
   ctl.current = { toggle: () => { if (done || now.current >= total1 - 0.1) seek(0, true); else if (!info.current.some((x) => x.live) && !waiting.current) seek(now.current, true); else setPlaying((p) => !p); }, pause: () => setPlaying(false), seek };
   // Montage modifié (durées, ordre, sources) : l'aperçu reste au même instant, en pause
-  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
+  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0, fx: 0 } : b.k === 'poster' ? { ...x, p: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
   const sig0 = useRef(sig);
   useEffect(() => { if (sig0.current === sig) return; const x = setTimeout(() => { sig0.current = sig; seek(Math.min(now.current, total1 - 0.1), false); }, 160); return () => clearTimeout(x); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (st.music && music.current && !music.current.paused) music.current.currentTime = st.music.start + now.current; }, [st.music?.start]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -282,11 +292,10 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     if (run.current) music.current?.play().catch(() => {}); else music.current?.pause();
   }, [playing, done]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const end = st.end ?? { t: st.title, st: 'impact' as const, bg: 'black' as const };
   return (
     <div className={`st-stage sx-stage ${st.format}${playing && !done ? '' : ' paused'}`} style={{ '--w1': st.wave?.[0] ?? '#f26a1b', '--w2': st.wave?.[1] ?? '#3d8fdb' } as React.CSSProperties}>
         {[0, 1].map((k) => {
-          const sl = slots[k], step = sl.idx != null ? steps[sl.idx] : null, b = blockAt(sl.idx), rel = rels[k], inReplay = tags[k];
+          const sl = slots[k], step = sl.idx != null ? steps[sl.idx] : null, b = blockAt(sl.idx), rel = rels[k], inReplay = tags[k], spec = specOf(sl.idx);
           // Plein écran : recadré à pos (gauche → droite) et py (haut → bas), agrandi de zf (même calcul qu'au montage)
           const full = !!b && ((b.k === 'clip' && st.format === 'v') || b.k === 'vid') && b.fit === 'full';
           const zf = full && (b.k === 'clip' || b.k === 'vid') ? b.zf ?? 1 : 1;
@@ -310,8 +319,9 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
                 {inReplay && <div className={`fx-tag${p?.score ? ' sc' : ''}`}><i />REPLAY</div>}</div>}
               {sl.live && b?.k === 'photo' && <div key={`p${sl.n}`} className="st-pphoto" style={{ backgroundImage: `url(${mediaUrl(b.key)})` }}>
                 <img src={mediaUrl(b.key)} alt="" className={`st-move-${b.m ?? 'in'}`} style={{ animationDuration: `${b.d}s` }} /></div>}
-              {sl.live && b?.k === 'text' && <div key={`t${sl.n}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><Fit t={b.t} st={b.st} /></div>}
-              {sl.live && step && 'end' in step && <div key={`e${sl.n}`} className={`st-tprev st-ptext st-endprev ${end.st} ${end.bg}`}>{end.t.trim() && <Fit t={end.t} st={end.st} low />}<EndLogo bg={end.bg} solo={!end.t.trim()} /></div>}
+              {spec && <Drawn key={`d${sl.n}`} spec={spec} format={st.format} draw={(f) => { draws.current[k] = f; }} onReady={() => info.current[k].drawn?.()} />}
+              {sl.live && b?.k === 'text' && !spec && <div key={`t${sl.n}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><Fit t={b.t} st={b.st} /></div>}
+              {sl.live && step && 'end' in step && !spec && <div key={`e${sl.n}`} className={`st-tprev st-ptext st-endprev ${end.st} ${end.bg}`}>{end.t.trim() && <Fit t={end.t} st={end.st} low />}<EndLogo bg={end.bg} solo={!end.t.trim()} /></div>}
             </div>);
         })}
         <div ref={veil} className="st-veil" aria-hidden />
