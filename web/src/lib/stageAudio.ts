@@ -2,10 +2,14 @@
 // avec du son met en pause les autres lecteurs de la page : la musique dans un <audio> se coupait à chaque passage. Ici elle continue,
 // et son volume se règle aussi sur les téléphones qui refusent le réglage du volume d'un lecteur.
 
+import type { OwnPlan } from '../../../shared/ownMusic';
+import { buildOwn, decodeBank } from './ownMusic';
+
 type Session = { type: string };
 const session = () => (navigator as unknown as { audioSession?: Session }).audioSession;
 
 export class StageAudio {
+  private static n = 0;
   private ctx: AudioContext | null = null;
   private raw = new Map<string, Promise<ArrayBuffer | null>>();
   private url = ''; private from = 0; private len = 0; private vol = 1; private token = 0;
@@ -15,7 +19,9 @@ export class StageAudio {
   private alt: HTMLAudioElement | null = null; // secours : morceau illisible par Web Audio
   private fx: AudioBufferSourceNode | null = null; private fxN = 0;
 
-  constructor() { const s = session(); if (s) try { s.type = 'playback'; } catch { /* refusé : son normal */ } }
+  private bank: { id: string; b: AudioBuffer } | null = null; // musique sur mesure : style décodé
+
+  constructor() { StageAudio.n++; const s = session(); if (s) try { s.type = 'playback'; } catch { /* refusé : son normal */ } }
   private get c() { return (this.ctx ??= new AudioContext()); }
   /** À appeler pendant un toucher : le son est permis ensuite */
   unlock() { if (this.c.state !== 'running') void this.c.resume().catch(() => {}); }
@@ -35,6 +41,15 @@ export class StageAudio {
     const r = full.sampleRate, i = Math.min(full.length - 1, Math.floor(this.from * r)), n = Math.max(1, Math.min(full.length - i, Math.ceil(this.len * r))), cut = this.c.createBuffer(full.numberOfChannels, n, r);
     for (let ch = 0; ch < full.numberOfChannels; ch++) cut.copyToChannel(full.getChannelData(ch).subarray(i, i + n), ch);
     this.halt(); this.buf = cut; if (this.want) this.play(was != null ? this.pos() : this.want.pos);
+  }
+  /** Musique sur mesure : refaite à chaque changement du montage ; l'ancienne joue jusqu'à ce que la nouvelle soit prête */
+  async setOwn(p: OwnPlan, vol: number) {
+    this.vol = vol; if (this.gain) this.gain.gain.value = vol; const key = JSON.stringify(p); if (key === this.url) return;
+    const k = ++this.token; if (!this.url.startsWith(`{"id":"${p.id}"`)) { this.halt(); this.buf = null; } this.alt?.pause(); this.alt = null; this.url = key;
+    try {
+      if (this.bank?.id !== p.id) { const b = await decodeBank(this.c, p); if (k !== this.token) return; this.bank = { id: p.id, b }; }
+      const b = buildOwn(this.c, this.bank!.b, p); this.halt(); this.buf = b; this.from = 0; this.len = p.total; if (this.want) this.play(this.pos());
+    } catch { if (k === this.token) this.url = ''; }
   }
   private halt() { if (this.src) { try { this.src.stop(); } catch { /* déjà fini */ } this.src.disconnect(); this.src = null; } }
   private pos() { return this.want ? this.want.pos + (performance.now() - this.want.at) / 1000 : 0; }
@@ -58,7 +73,7 @@ export class StageAudio {
   /** Bruitage à venir préparé d'avance */
   warm(url: string) { void this.bytes(url); }
   stopSfx() { this.fxN++; if (this.fx) { try { this.fx.stop(); } catch { /* fini */ } this.fx = null; } }
-  close() { this.token++; this.stopMusic(); this.stopSfx(); void this.ctx?.close().catch(() => {}); this.ctx = null; const s = session(); if (s) try { s.type = 'auto'; } catch { /* rien */ } }
+  close() { this.token++; this.stopMusic(); this.stopSfx(); void this.ctx?.close().catch(() => {}); this.ctx = null; StageAudio.n--; const s = session(); if (s && !StageAudio.n) try { s.type = 'auto'; } catch { /* rien */ } }
   /** État pour les tests : musique qui joue, et où */
   get state() { return { on: !!this.src && this.ctx?.state === 'running', pos: this.src && this.ctx ? this.t0 + this.ctx.currentTime : null }; }
 }

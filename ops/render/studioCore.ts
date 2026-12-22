@@ -249,7 +249,7 @@ export interface JoinIn {
   output: string; W: number; H: number;
   /** Séquence de la vague (si au moins une jonction « wave ») et son whoosh */
   wave?: string; whoosh?: string;
-  music?: { path: string; start: number; /** équilibre avec le son des vidéos, et musique qui baisse quand elles montent */ mix?: number; duck?: boolean } | null;
+  music?: { path: string; start: number; /** équilibre avec le son des vidéos, et musique qui baisse quand elles montent */ mix?: number; duck?: boolean; /** sur mesure : début et fin déjà faits */ own?: boolean } | null;
   /** Garder le son des vidéos sous la musique (baissé) ; sans musique, il est toujours gardé */
   matchSound?: boolean;
 }
@@ -302,7 +302,7 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
   if (o.music) {
     const g = mixGains(o.music.mix);
     args.push('-ss', Math.max(0, o.music.start).toFixed(2), '-i', o.music.path); const m = k++;
-    f.push(`[${m}:a]atrim=0:${T.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.15,afade=t=out:st=${Math.max(0, T - 1.5).toFixed(3)}:d=1.5,volume=${g.music}[mu]`);
+    f.push(`[${m}:a]atrim=0:${T.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${o.music.own ? '' : `afade=t=in:d=0.15,afade=t=out:st=${Math.max(0, T - 1.5).toFixed(3)}:d=1.5,`}volume=${g.music}[mu]`);
     if (o.matchSound && o.music.duck) { f.push(`${a}asplit[ma0][mk]`, `[ma0]volume=${g.video}[ma]`, `[mk]aresample=48000,aformat=channel_layouts=stereo[mk1]`, `[mu][mk1]sidechaincompress=threshold=${DUCK_AT}:ratio=6:attack=60:release=700:knee=4[mud]`); mixes.push('[mud]', '[ma]'); }
     else if (o.matchSound) { f.push(`${a}volume=${g.video}[ma]`); mixes.push('[mu]', '[ma]'); } else { mixes.push('[mu]'); f.push(`${a}anullsink`); } // son des vidéos coupé
   } else { f.push(`${a}anull[ma]`); mixes.push('[ma]'); }

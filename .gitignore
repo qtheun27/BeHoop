@@ -10,3 +10,4 @@ test-results/
 playwright-report/
 *-debug.log
 service-account*.json
+__pycache__/

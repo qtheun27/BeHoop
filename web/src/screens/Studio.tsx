@@ -15,13 +15,15 @@ import { uploadSmall, uploadFile, keepAwake } from '../lib/upload';
 import { thumbKey } from '../../../shared/library';
 import { bestofVisibility, rendering, type BestofVis } from '../../../shared/bestof';
 import { BEAT_OK, snapCuts } from '../../../shared/musicFit';
+import { ownPlan, ownStyle, snapOwn, strongest, withHit, type OwnId, type OwnPlan } from '../../../shared/ownMusic';
+import { ownPeaks } from '../lib/ownMusic';
 import { AUTO_STYLES, autoEdit, fromHighlights, type AutoStyle } from '../../../shared/autoEdit';
 import { PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, STUDIO_END, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, timeline, blockLen, retime, fmtTime,
   type Block, type BClip, type BVid, type PhotoMove, type Studio as StudioData, type TrId } from '../../../shared/studio';
 import { clubWave, dur, isLocal, montageClub, msg, posterStyle, secs, SfxPick, Dur, stopSfx, TextFields, TransitionPick, trLabel, uid, vName, type Draft, type Item, type Sources, type SrcMoment, type SrcVideo } from './studioLib';
 import { DeviceSheet, fileDuration, MatchPicker, MatchRows, MomentPicker, PhotoPicker, Pic } from './StudioSheets';
 import { Passage, type PassTab, type SrcCtl } from './StudioPassage';
-import { Bars, MusicPanel, placeTrack, tracksOf, waveOfTrack } from './StudioMusic';
+import { Bars, MusicPanel, ownPick, placeTrack, tracksOf, waveOfTrack } from './StudioMusic';
 import { lang } from '../lib/i18n';
 import { PosterPanel, newPoster, posterTile } from './StudioPoster';
 import Stage, { type StageCtl } from './StudioPreview';
@@ -72,6 +74,8 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   const videos = useMemo(() => new Map((src.data?.videos ?? []).map((v) => [v.id, v])), [src.data]);
   const ml = (m: string) => moments.get(m)?.net ?? 4;
   const tl = timeline(st.items, ml, st.endCard !== false), tooLong = tl.total > STUDIO_SECONDS + 0.5;
+  // Musique sur mesure : refaite toute seule à chaque modification du montage
+  const planOf = (m: OwnId) => ownPlan(m, st.items, ml, st.endCard !== false), ownId = ownStyle(st.music?.id)?.id, own = ownId && st.items.length ? planOf(ownId) : null;
   // Vague aux couleurs du club du montage, d'office tant qu'aucune couleur n'a été choisie (« BeHoop » = choix gardé)
   const idx = useAsync(() => loadIndex(), []), myTeams = [...s.privateTeams, ...s.followedTeams];
   const clubOf = (items: Block[]) => montageClub(items, src.data, idx.data?.clubs, s.followedClubs, myTeams), autoClub = clubOf(st.items);
@@ -170,7 +174,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   // ---- Caler les coupes sur le rythme : jamais appliqué si le rythme n'est pas net
   const maxOf = (b: Block) => (b.k === 'clip' ? videos.get(b.v)?.duration || 1e6 : b.k === 'vid' ? b.n || 1e6 : 1e6);
   const snap = async (d: Draft): Promise<{ items: Item[]; n: number } | null> => {
-    const m = d.music; if (!m?.audio) return null;
+    const m = d.music, o = ownStyle(m?.id); if (o) return snapOwn(o.id, d.items, ml, d.endCard !== false, maxOf); if (!m?.audio) return null;
     const { trackBeat } = await import('../lib/beat'), b = await trackBeat(m.audio, m.start, timeline(d.items, ml).total);
     if (!b || b.conf < BEAT_OK) return null;
     const r = snapCuts(d.items, b, ml, maxOf); return { items: r.items as Item[], n: r.n };
@@ -189,7 +193,10 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       const r = autoEdit(strip(d).items, style, { title: d.title, videos: [...videos.values()] });
       d = { ...d, items: r.items.map((b) => ({ ...b, u: uid() }) as Item), end: d.end ?? r.end };
       const { total, starts } = timeline(d.items, ml);
-      if (!d.music) { const l = await tracksOf(S.mood).catch(() => null), fit = (l?.tracks ?? []).filter((x) => x.duration >= total && x.voice !== true).slice(0, 12), tr = fit[Math.floor(Math.random() * fit.length)]; if (tr) d = { ...d, music: await placeTrack(tr, total, starts) }; }
+      if (!d.music && S.own.length) {
+        const h = d.items.some((b) => b.hit != null) ? null : strongest(d.items, [...videos.values()], ml);
+        d = { ...d, music: ownPick(S.own[Math.floor(Math.random() * S.own.length)]), items: h ? withHit(d.items, h.i, h.hit) : d.items };
+      } else if (!d.music) { const l = await tracksOf(S.mood).catch(() => null), fit = (l?.tracks ?? []).filter((x) => x.duration >= total && x.voice !== true).slice(0, 12), tr = fit[Math.floor(Math.random() * fit.length)]; if (tr) d = { ...d, music: await placeTrack(tr, total, starts) }; }
       if (d.music) d = { ...d, music: { ...d.music, mix: S.mix } };
       if (S.snap && d.music) { const k = await snap(d).catch(() => null); if (k) d = { ...d, items: k.items }; }
       upd(() => d); open({}); setNow(0); s.toast(t('Montage proposé : tout reste modifiable, « Annuler » revient en arrière.')); setTimeout(() => stage.current?.seek(0), 300);
@@ -289,7 +296,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
         <button key={k} disabled={!rep && st.items.length >= STUDIO_MAX_ITEMS} onClick={() => (k === 'text' ? addItems([{ k: 'text', t: t('Ton texte'), st: 'impact', bg: 'black', fx: 'slam', d: 3 }]) : k === 'poster' ? addItems([{ k: 'poster', p: newPoster(st.items, src.data, idx.data?.clubs ?? [], autoClub, myTeams, s.followedClubs, lang()), d: 5, sfx: 'impact' }]) : setPick(k))}><Ico n={ic} />{l}</button>)}
       <button onClick={() => setImp(true)}><Ico n="folder" />{t('Importer un plan (Excel)')}</button></div>}
     {panelTool === 'auto' && <AutoPanel has={hasMedia} videos={src.data?.videos ?? []} busy={auto} run={runAuto} />}
-    {panelTool === 'mus' && <MusicPanel music={st.music ?? null} total={tl.total} now={now} cuts={st.items.map((b, i) => ({ at: tl.starts[i], name: nameOf(b, videos, moments) }))} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
+    {panelTool === 'mus' && <MusicPanel music={st.music ?? null} total={tl.total} now={now} own={own} planOf={planOf} onHit={(i, hit) => upd((d) => ({ ...d, items: withHit(d.items, i, hit) }))} cuts={st.items.map((b, i) => ({ at: tl.starts[i], len: blockLen(b, ml), hit: b.hit, name: nameOf(b, videos, moments) }))} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
       set={(f, tag) => upd((d) => ({ ...d, music: f(d.music ?? null) }), tag)} setMatchSound={(x) => upd((d) => ({ ...d, matchSound: x }))} />}
     {panelTool === 'set' && <div className="sx-cols"><div className="st-form">
         <label>{t('Titre')}<TitleField v={st.title} set={(x) => upd((d) => ({ ...d, title: x }), 'title')} /></label>
@@ -312,14 +319,14 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       </Top>
       {big && <Library src={src.data} disabled={locked || st.items.length >= STUDIO_MAX_ITEMS} onMatch={addMatch} onMoment={(m) => addItems([{ k: 'moment', id: m }])} onPhoto={(key) => addItems([{ k: 'photo', key, d: 3, m: 'in' }])} />}
       <div className={`sx-pre${passage && (tab === 'cut' || tab === 'frame') ? ' off' : ''}`}>
-        {st.items.length ? <Stage st={{ ...strip(st), wave: waveOf(st) }} videos={videos} moments={moments} ctl={stage} onTime={onStage} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
+        {st.items.length ? <Stage st={{ ...strip(st), wave: waveOf(st) }} own={own} videos={videos} moments={moments} ctl={stage} onTime={onStage} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
           : <div className="sx-empty"><Ico n="film" /><b>{t('Ton montage commence ici')}</b><p>{t('Laisse BeHoop proposer un montage, ou choisis toi-même tes passages.')}</p>
             {src.error ? <ErrorBox msg={src.error} retry={src.reload} /> : <><button className="btn" onClick={() => open({ tool: 'auto' })}><Ico n="sparkles" />{t('Monte pour moi')}</button><button className="btn secondary" onClick={() => open({ tool: 'add' })}><Ico n="plus" />{t('Ajouter')}</button></>}</div>}
       </div>
       {passage && <Passage key={passage.u} b={passage} v={passage.k === 'clip' ? videos.get(passage.v) : undefined} format={st.format} start={tl.starts[iSel]} now={now} tab={tab} setTab={setTab}
         set={(f, tag) => setItem(passage.u, (x) => ({ ...f(x as unknown as BClip), u: x.u }) as Item, tag)} head={head(nameOf(passage, videos, moments), passage.u)} foot={acts(passage)} stage={stage} ctl={srcCtl} onTime={setNow} onPlaying={setPlaying} />}
       {panel}
-      <Strip st={st} tl={tl} ml={ml} now={now} playing={playing} sel={sel} trOf={trOf} videos={videos} moments={moments} ups={ups} isGone={isGone} locked={locked} maxOf={maxOf} toggle={toggle} choose={choose} scrubTo={scrubTo} pause={() => { stage.current?.pause(); srcCtl.current?.pause(); }}
+      <Strip st={st} own={own} tl={tl} ml={ml} now={now} playing={playing} sel={sel} trOf={trOf} videos={videos} moments={moments} ups={ups} isGone={isGone} locked={locked} maxOf={maxOf} toggle={toggle} choose={choose} scrubTo={scrubTo} pause={() => { stage.current?.pause(); srcCtl.current?.pause(); }}
         openTr={(u) => { haptic(); open({ tr: u }); }} openMusic={() => { haptic(); open({ tool: 'mus' }); }} resize={(u, f, tag) => setItem(u, f, tag)} />
       <nav className="sx-bar" aria-label={t('Outils')}>{tools.map(([k, ic, l]) => <button key={k} className={`${k === 'auto' ? 'au' : ''}${panelTool === k ? ' on' : ''}`} disabled={locked} onClick={() => { haptic(); setRep(null); open({ tool: k }); }}><Ico n={ic} /><span>{l}</span></button>)}</nav>
 
@@ -389,7 +396,7 @@ function Library({ src, disabled, onMatch, onMoment, onPhoto }: { src?: Sources;
 }
 
 /** La frise : éléments à l'échelle, transitions entre eux, musique dessous, tête de lecture. Poignée de l'élément choisi : sa durée. */
-function Strip({ st, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGone, locked, maxOf, toggle, choose, scrubTo, pause, openTr, openMusic, resize }: { st: Draft; tl: { starts: number[]; total: number }; ml: (m: string) => number; now: number; playing: boolean; sel: string | null; trOf: string | null;
+function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGone, locked, maxOf, toggle, choose, scrubTo, pause, openTr, openMusic, resize }: { st: Draft; own: OwnPlan | null; tl: { starts: number[]; total: number }; ml: (m: string) => number; now: number; playing: boolean; sel: string | null; trOf: string | null;
   videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ups: Record<string, { p: number; err?: boolean }>; isGone: (b: Block) => boolean; locked: boolean; maxOf: (b: Block) => number; toggle: () => void; choose: (u: string, at?: number) => void; scrubTo: (t: number) => void; pause: () => void;
   openTr: (u: string) => void; openMusic: () => void; resize: (u: string, f: (b: Item) => Item, tag: string) => void }) {
   const box = useRef<HTMLDivElement>(null), [W, setW] = useState(360);
@@ -408,7 +415,9 @@ function Strip({ st, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGo
     if (b0.k === 'clip' || b0.k === 'vid') { const z = Math.min(maxOf(b0), b0.s + CLIP_MAX, Math.max(b0.s + CLIP_MIN, Math.round((b0.e + dt) * 100) / 100)); setGrab(z - b0.s); resize(b0.u, (x) => ({ ...retime(b0, b0.s, z), tr: x.tr, u: x.u }) as Item, d.tag); }
     else if (b0.k === 'photo' || b0.k === 'text' || b0.k === 'poster') { const l = Math.min(CARD_MAX, Math.max(CARD_MIN, Math.round((b0.d + dt) * 10) / 10)); setGrab(l); resize(b0.u, (x) => ({ ...x, d: l }) as Item, d.tag); } };
   const pps0 = useRef(pps), drop = () => { drag.current = null; setGrab(null); };
-  const wave = useAsync(() => (st.music ? waveOfTrack(st.music.id).catch(() => null) : Promise.resolve(null)), [st.music?.id]), mD = st.music?.dur || wave.data?.dur || 0;
+  const wave = useAsync(() => (st.music && !own ? waveOfTrack(st.music.id).catch(() => null) : Promise.resolve(null)), [st.music?.id]), mD = st.music?.dur || wave.data?.dur || 0;
+  const ownK = own ? JSON.stringify(own) : '', [ownP, setOwnP] = useState<number[] | null>(null);
+  useEffect(() => { if (!own) { setOwnP(null); return; } let ok = true; const x = setTimeout(() => { ownPeaks(own).then((p) => ok && setOwnP(p)).catch(() => {}); }, 150); return () => { ok = false; clearTimeout(x); }; }, [ownK]); // eslint-disable-line react-hooks/exhaustive-deps
   const scrub = useRef(false), at = (e: PE<HTMLElement>) => tOf(e.clientX - e.currentTarget.getBoundingClientRect().left);
   return (
     <section className={`sx-tl${locked ? ' off' : ''}`} aria-label={t('Frise du montage')}>
@@ -432,7 +441,7 @@ function Strip({ st, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGo
             </div>; })}
           {end && <div className={`sx-cw${sel === 'end' ? ' on' : ''}`} style={{ left: endX, width: endW }}><button className="sx-c end" aria-label={t('Carte de fin')} disabled={locked} onClick={() => choose('end', tl.total - 0.4)}><Ico n="sparkles" /><span>{t('Fin')}</span></button></div>}
         </div>
-        {st.items.length > 0 && <button className={`sx-mu${st.music ? '' : ' no'}`} onClick={openMusic} disabled={locked}>{st.music && mD > 0 && <Bars peaks={wave.data?.peaks} a={st.music.start / mD} b={Math.min(1, (st.music.start + tl.total) / mD)} />}<span className="ellipsis"><Ico n="music" size={14} />{st.music ? st.music.title || t('Morceau choisi') : t('Ajouter une musique')}</span></button>}
+        {st.items.length > 0 && <button className={`sx-mu${st.music ? '' : ' no'}`} onClick={openMusic} disabled={locked}>{own ? <><Bars peaks={ownP} /><i className="sx-drop" style={{ left: `${(own.main / own.total) * 100}%` }} aria-hidden /></> : st.music && mD > 0 && <Bars peaks={wave.data?.peaks} a={st.music.start / mD} b={Math.min(1, (st.music.start + tl.total) / mD)} />}<span className="ellipsis"><Ico n="music" size={14} />{own ? t(ownStyle(own.id)!.label) : st.music ? st.music.title || t('Morceau choisi') : t('Ajouter une musique')}</span></button>}
         {st.items.length > 0 && <i className="sx-ph" style={{ transform: `translateX(${px}px)` }} aria-hidden />}
       </div></div>
     </section>

@@ -65,7 +65,7 @@ function Viewer({ id }: { id: string }) {
           {mine && studio && (failed || !!(b as { error?: string }).error) && <div className="banner" style={{ textAlign: 'left' }}><Ico n="alert" /><div style={{ flex: 1 }}>{t('La mise à jour a échoué : c’est encore l’ancienne vidéo. Ouvre le Studio et relance.')}</div></div>}
           {cookie && <video src={mediaUrl(b.r2Key)} poster={b.posterKey ? mediaUrl(b.posterKey) : undefined} controls playsInline
             style={{ maxHeight: '70dvh', borderRadius: 16, background: '#000', maxWidth: '100%' }} controlsList={mine ? undefined : 'nodownload'} />}
-          {b.music && <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>♪ {t('Musique')} : <a href={b.music.url} target="_blank" rel="noreferrer">{b.music.title} — {b.music.artist}</a> ({b.music.license})</p>}
+          {b.music?.url && <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>♪ {t('Musique')} : <a href={b.music.url} target="_blank" rel="noreferrer">{b.music.title} — {b.music.artist}</a> ({b.music.license})</p>}
         </div>
       )}
       <div className="bo-meta">
