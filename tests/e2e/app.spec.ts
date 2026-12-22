@@ -764,5 +764,6 @@ test('studio : musique sur mesure, écoute, explosion sur l’action choisie, re
   await expect(page.locator('.sx-mu .sx-bars')).toHaveCount(1); if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/own2.png` });
   await pan.getByRole('button', { name: 'Caler les coupes' }).click(); await expect(page.getByText(/coupes? calées? sur le rythme/)).toBeVisible();
   // Lecture : la musique suit le montage, sans se couper
-  await page.locator('.sx-play').click(); await expect.poll(async () => (await st()).on).toBe(true); const a = (await st()).pos!; await page.waitForTimeout(1500); expect((await st()).pos! - a).toBeGreaterThan(1.2);
+  await expect(pan.locator('.mus-sel').getByRole('button', { name: 'Pause' })).toHaveCount(1); await page.waitForTimeout(400); await expect(page.locator('.sx-play.go')).toHaveCount(0);
+  await page.locator('.sx-play').click(); await expect(pan.locator('.mus-sel').getByRole('button', { name: 'Pause' })).toHaveCount(0); await expect.poll(async () => (await st()).on).toBe(true); const a = (await st()).pos!; await page.waitForTimeout(1500); expect((await st()).pos! - a).toBeGreaterThan(1.2);
 });

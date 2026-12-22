@@ -29,7 +29,7 @@ export async function placeTrack(tr: Track, total: number, cuts: number[] = []):
 /** Musique sur mesure choisie, avec l'équilibre déjà réglé */
 export const ownPick = (id: OwnId, o?: StudioMusic | null): StudioMusic => ({ id, title: ownStyle(id)!.label, artist: 'BeHoop', start: 0, ...(o?.mix != null ? { mix: o.mix } : {}), ...(o?.duck ? { duck: true } : {}) });
 
-export function MusicPanel({ music, own, planOf, onHit, total, cuts, now, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; /** musique sur mesure en place */ own: OwnPlan | null; planOf: (id: OwnId) => OwnPlan; /** l'explosion tombe à hit s de l'élément i */ onHit: (i: number, hit: number) => void;
+export function MusicPanel({ music, playing, own, planOf, onHit, total, cuts, now, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; /** aperçu en lecture : l'écoute s'arrête */ playing: boolean; /** musique sur mesure en place */ own: OwnPlan | null; planOf: (id: OwnId) => OwnPlan; /** l'explosion tombe à hit s de l'élément i */ onHit: (i: number, hit: number) => void;
   total: number; /** début, durée et nom de chaque élément */ cuts: { at: number; len: number; hit?: number; name: string }[]; /** curseur de lecture */ now: number; matchSound: boolean; set: (f: (m: StudioMusic | null) => StudioMusic | null, tag?: string) => void;
   setMatchSound: (x: boolean) => void; /** cale les coupes sur le rythme */ onBeat: () => void; beat: 'idle' | 'busy'; pauseStage: () => void }) {
   const s = useSession();
@@ -42,6 +42,7 @@ export function MusicPanel({ music, own, planOf, onHit, total, cuts, now, matchS
   useEffect(() => () => { hush(); oa.current?.close(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const playOwn = (p: OwnPlan, again = false) => { if (on === p.id && !again) { hush(); setOn(null); return; } pauseStage(); hush(); const a = (oa.current ??= new StageAudio()), from = Math.max(0, p.main - 4); a.unlock(); setOn(p.id);
     void a.setOwn(p, 1).then(() => { a.play(from); ot.current = window.setTimeout(() => { hush(); setOn(null); }, (p.total - from) * 1000); }); };
+  useEffect(() => { if (playing) { hush(); setOn(null); } }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
   // Explosion déplacée pendant l'écoute : rejouée au nouvel endroit
   const relisten = useRef(false), ownK = own ? JSON.stringify(own) : ''; useEffect(() => { if (relisten.current && own) { relisten.current = false; playOwn(own, true); } }, [ownK]); // eslint-disable-line react-hooks/exhaustive-deps
   const moveHit = (i: number, hit: number) => { haptic(); relisten.current = true; onHit(i, hit); }, ci = cuts.findIndex((c) => now >= c.at && now < c.at + c.len - 0.2), hi = cuts.findIndex((c) => c.hit != null);
