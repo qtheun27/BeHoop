@@ -131,8 +131,9 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   };
   // Élément ajouté : l'aperçu va dessus dès qu'il le connaît
   const goTo = useRef<number | null>(null);
+  const selNow = useRef(sel); selNow.current = sel;
   useEffect(() => { const x = goTo.current; if (x == null) return; goTo.current = null; setNow(x); stage.current?.seek(x);
-    const b = stRef.current.items.find((y) => y.u === sel); if (b && holdOf(b) > 0.1) setTimeout(() => demo(b.u), 300); }, [st]);
+    const b = stRef.current.items.find((y) => y.u === sel); if (b && holdOf(b) > 0.1) setTimeout(() => { if (selNow.current === b.u) demo(b.u); }, 300); }, [st]);
   const addMatch = (v: SrcVideo) => { const q1 = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0; addItems([{ k: 'clip', v: v.id, s: q1, e: Math.min(v.duration || q1 + 5, q1 + 5), fit: stRef.current.format === 'v' ? 'full' : 'fit', pos: 0.5, snd: true }]); };
   const move = (u: string, k: -1 | 1) => upd((d) => { const n = [...d.items], i = n.findIndex((x) => x.u === u), j = i + k; if (i < 0 || j < 0 || j >= n.length) return d; [n[i], n[j]] = [n[j], n[i]]; return { ...d, items: n }; });
   const remove = (u: string) => { haptic(); upd((d) => ({ ...d, items: d.items.filter((x) => x.u !== u) })); open({}); };
@@ -296,7 +297,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
         <button key={k} disabled={!rep && st.items.length >= STUDIO_MAX_ITEMS} onClick={() => (k === 'text' ? addItems([{ k: 'text', t: t('Ton texte'), st: 'impact', bg: 'black', fx: 'slam', d: 3 }]) : k === 'poster' ? addItems([{ k: 'poster', p: newPoster(st.items, src.data, idx.data?.clubs ?? [], autoClub, myTeams, s.followedClubs, lang()), d: 5, sfx: 'impact' }]) : setPick(k))}><Ico n={ic} />{l}</button>)}
       <button onClick={() => setImp(true)}><Ico n="folder" />{t('Importer un plan (Excel)')}</button></div>}
     {panelTool === 'auto' && <AutoPanel has={hasMedia} videos={src.data?.videos ?? []} busy={auto} run={runAuto} />}
-    {panelTool === 'mus' && <MusicPanel music={st.music ?? null} total={tl.total} now={now} own={own} planOf={planOf} onHit={(i, hit) => upd((d) => ({ ...d, items: withHit(d.items, i, hit) }))} cuts={st.items.map((b, i) => ({ at: tl.starts[i], len: blockLen(b, ml), hit: b.hit, name: nameOf(b, videos, moments) }))} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
+    {panelTool === 'mus' && <MusicPanel music={st.music ?? null} playing={playing} total={tl.total} now={now} own={own} planOf={planOf} onHit={(i, hit) => upd((d) => ({ ...d, items: withHit(d.items, i, hit) }))} cuts={st.items.map((b, i) => ({ at: tl.starts[i], len: blockLen(b, ml), hit: b.hit, name: nameOf(b, videos, moments) }))} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
       set={(f, tag) => upd((d) => ({ ...d, music: f(d.music ?? null) }), tag)} setMatchSound={(x) => upd((d) => ({ ...d, matchSound: x }))} />}
     {panelTool === 'set' && <div className="sx-cols"><div className="st-form">
         <label>{t('Titre')}<TitleField v={st.title} set={(x) => upd((d) => ({ ...d, title: x }), 'title')} /></label>
