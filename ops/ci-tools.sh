@@ -10,8 +10,8 @@ again() { # again <secondes> <commande…> : 3 essais au plus
   for i in 1 2 3; do timeout -k 5 "$s" "$@" && return 0; echo "Essai $i interrompu ou en échec : $1 $2 $3"; ailleurs; sleep 1; done
   return 1
 }
-# Miroir figé : essai suivant sur le serveur principal d'Ubuntu
-ailleurs() { sudo sed -i 's#http://azure\.archive\.ubuntu\.com#http://archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null; return 0; }
+# Miroir figé : l'installation coupée est vraiment arrêtée (sinon elle garde le verrou), puis essai suivant sur le serveur principal d'Ubuntu
+ailleurs() { sudo pkill -9 -x apt-get; sudo pkill -9 -x dpkg; sudo dpkg --configure -a >/dev/null 2>&1; sudo sed -i 's#http://azure\.archive\.ubuntu\.com#http://archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null; return 0; }
 # Paquets de la réserve, sans réseau ; échec si elle manque ou ne va plus avec cette machine
 reserve() {
   [ -f "$R/$1/ok" ] || return 1
@@ -19,12 +19,20 @@ reserve() {
   # dpkg, pas apt : apt voudrait retélécharger la même version. Déjà installé ou plus récent sur la machine : laissé tel quel
   sudo timeout -k 5 90 dpkg -i -E -G "$R/$1"/*.deb >/dev/null && echo "Réserve utilisée : $1"
 }
+# Le navigateur démarre-t-il vraiment ?
+marche() { timeout -k 5 40 node -e "require('playwright').chromium.launch().then((b) => b.close()).catch((e) => { console.error(String(e).slice(0, 300)); process.exit(1); })"; }
 if [ "${1:-}" = garder ]; then
+  dpkg -s "$([ "$2" = nav ] && echo fonts-wqy-zenhei || echo ffmpeg)" >/dev/null || exit 1 # jamais une réserve incomplète
   mkdir -p "$R/$2" && { cp /var/cache/apt/archives/*.deb "$R/$2/" 2>/dev/null; sudo rm -f /var/cache/apt/archives/*.deb; touch "$R/$2/ok"; ls "$R/$2" | wc -l; }; exit $?
 fi
 APT='-qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=60'
 if [ "${1:-}" = navigateur ]; then
-  if reserve nav; then again 90 npx playwright install chromium; else again 100 npx playwright install --with-deps chromium; fi; exit $?
+  again 90 npx playwright install chromium || exit 1
+  reserve nav && marche && exit 0
+  # Il manque surtout des polices de secours (écritures rares) : un essai court, et le montage part quand même si le navigateur marche
+  timeout -k 5 60 npx playwright install-deps chromium || ailleurs
+  marche && exit 0
+  again 90 npx playwright install-deps chromium && marche; exit $?
 fi
 # Seulement les dépôts d'Ubuntu : les autres (inutiles ici) peuvent aussi se figer
 U=/etc/apt/sources.list.d/ubuntu.sources; [ -f $U ] && APT="$APT -o Dir::Etc::sourcelist=$U -o Dir::Etc::sourceparts=-"
