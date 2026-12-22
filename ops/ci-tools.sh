@@ -16,7 +16,8 @@ ailleurs() { sudo sed -i 's#http://azure\.archive\.ubuntu\.com#http://archive.ub
 reserve() {
   [ -f "$R/$1/ok" ] || return 1
   ls "$R/$1"/*.deb >/dev/null 2>&1 || return 0
-  sudo timeout -k 5 90 apt-get install -y -qq --no-download --no-install-recommends -o DPkg::Lock::Timeout=60 "$R/$1"/*.deb >/dev/null && echo "Réserve utilisée : $1"
+  # dpkg, pas apt : apt voudrait retélécharger la même version. Déjà installé ou plus récent sur la machine : laissé tel quel
+  sudo timeout -k 5 90 dpkg -i -E -G "$R/$1"/*.deb >/dev/null && echo "Réserve utilisée : $1"
 }
 if [ "${1:-}" = garder ]; then
   mkdir -p "$R/$2" && { cp /var/cache/apt/archives/*.deb "$R/$2/" 2>/dev/null; sudo rm -f /var/cache/apt/archives/*.deb; touch "$R/$2/ok"; ls "$R/$2" | wc -l; }; exit $?
