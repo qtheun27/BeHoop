@@ -22,6 +22,8 @@ import { clubWave, dur, isLocal, montageClub, msg, posterStyle, secs, SfxPick, D
 import { DeviceSheet, fileDuration, MatchPicker, MatchRows, MomentPicker, PhotoPicker, Pic } from './StudioSheets';
 import { Passage, type PassTab, type SrcCtl } from './StudioPassage';
 import { Bars, MusicPanel, placeTrack, tracksOf, waveOfTrack } from './StudioMusic';
+import { lang } from '../lib/i18n';
+import { PosterPanel, newPoster, posterTile } from './StudioPoster';
 import Stage, { type StageCtl } from './StudioPreview';
 const ImportSheet = lazy(() => import('./StudioImport'));
 
@@ -122,7 +124,8 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   };
   // Élément ajouté : l'aperçu va dessus dès qu'il le connaît
   const goTo = useRef<number | null>(null);
-  useEffect(() => { const x = goTo.current; if (x == null) return; goTo.current = null; setNow(x); stage.current?.seek(x); }, [st]);
+  useEffect(() => { const x = goTo.current; if (x == null) return; goTo.current = null; setNow(x); stage.current?.seek(x);
+    const b = stRef.current.items.find((y) => y.u === sel); if (b && holdOf(b) > 0.1) setTimeout(() => demo(b.u), 300); }, [st]);
   const addMatch = (v: SrcVideo) => { const q1 = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0; addItems([{ k: 'clip', v: v.id, s: q1, e: Math.min(v.duration || q1 + 5, q1 + 5), fit: stRef.current.format === 'v' ? 'full' : 'fit', pos: 0.5, snd: true }]); };
   const move = (u: string, k: -1 | 1) => upd((d) => { const n = [...d.items], i = n.findIndex((x) => x.u === u), j = i + k; if (i < 0 || j < 0 || j >= n.length) return d; [n[i], n[j]] = [n[j], n[i]]; return { ...d, items: n }; });
   const remove = (u: string) => { haptic(); upd((d) => ({ ...d, items: d.items.filter((x) => x.u !== u) })); open({}); };
@@ -213,10 +216,10 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   const vis = whoSees(st.items, videos, moments);
   const teamName = useAsync(async () => { if (vis?.visibility !== 'team' || !vis.teamIdPrivate) return ''; const e = (await teamIndex()).get(vis.teamIdPrivate); return e ? `${e.club.short || e.club.name} · ${teamLabel(e.team)}` : ''; }, [vis?.visibility, vis?.teamIdPrivate]);
   const why = upErr ? t('Un fichier n’a pas pu être envoyé : touche-le sur la frise') : upN ? tn(upN, 'Envoi de {n} fichier en cours…', 'Envoi de {n} fichiers en cours…') : gone ? tn(gone, 'Remplace d’abord {n} fichier effacé', 'Remplace d’abord {n} fichiers effacés')
-    : notes ? tn(notes, 'Complète d’abord {n} élément « À compléter »', 'Complète d’abord {n} éléments « À compléter »') : !hasMedia ? t('Ajoute au moins un passage, un Moment ou une photo') : tooLong ? t('Trop long : retire un élément ou raccourcis des passages.') : '';
+    : notes ? tn(notes, 'Complète d’abord {n} élément « À compléter »', 'Complète d’abord {n} éléments « À compléter »') : !hasMedia ? t('Ajoute au moins un passage, un Moment, une photo ou une affiche') : tooLong ? t('Trop long : retire un élément ou raccourcis des passages.') : '';
 
   // ---- Clavier (ordinateur) : espace, flèches, Ctrl+Z / Ctrl+Maj+Z, Suppr, Échap
-  const toggle = () => (srcCtl.current ?? stage.current)?.toggle();
+  const toggle = () => { demoTo.current = null; (srcCtl.current ?? stage.current)?.toggle(); };
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     if (document.querySelector('.sheet') || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
@@ -229,10 +232,14 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   // Espace : géré au clavier seulement ici (un bouton gardant le focus ne doit pas se déclencher en plus)
   useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e), u = (e: KeyboardEvent) => { if (e.code === 'Space' && (e.target as HTMLElement).tagName === 'BUTTON' && !document.querySelector('.sheet')) e.preventDefault(); }; addEventListener('keydown', h); addEventListener('keyup', u); return () => { removeEventListener('keydown', h); removeEventListener('keyup', u); }; }, []);
 
+  /** Montre l'animation de l'élément depuis son début, puis s'arrête quand tout est en place (à cet instant, on voit ce qu'on modifie) */
+  const demoTo = useRef<number | null>(null), holdOf = (b: Block) => ((b.k === 'poster' || (b.k === 'text' && b.fx)) ? b.d * 0.75 : 0.01);
+  const demo = (u: string) => setTimeout(() => { const l = stRef.current, i = l.items.findIndex((x) => x.u === u), a = u === 'end' ? timeline(l.items, ml).total - STUDIO_END : timeline(l.items, ml).starts[i], b = l.items[i]; if (a == null || (!b && u !== 'end')) return; demoTo.current = a + (b ? holdOf(b) : STUDIO_END - 0.4); stage.current?.seek(a, true); }, 60);
+  const onStage = (x: number) => { setNow(x); const z = demoTo.current; if (z != null && x >= z) { demoTo.current = null; stage.current?.pause(); } };
   const startOf = (u: string) => (u === 'end' ? Math.max(0, tl.total - STUDIO_END) : tl.starts[st.items.findIndex((x) => x.u === u)] ?? 0);
   /** Choisir un élément de la frise (at : instant touché) */
-  const choose = (u: string, at?: number) => { const a = at ?? startOf(u) + 0.01; stage.current?.pause(); srcCtl.current?.pause(); setNow(a); stage.current?.seek(a); if (u !== sel || trOf || tool) { haptic(); open({ sel: u }); } };
-  const scrubTo = (x: number) => { setNow(x); stage.current?.seek(x); if (sel) open({}); };
+  const choose = (u: string, at?: number) => { const b0 = st.items.find((x) => x.u === u), a = b0 && holdOf(b0) > 0.1 ? startOf(u) + holdOf(b0) : at ?? startOf(u) + 0.01; demoTo.current = null; stage.current?.pause(); srcCtl.current?.pause(); setNow(a); stage.current?.seek(a); if (u !== sel || trOf || tool) { haptic(); open({ sel: u }); } };
+  const scrubTo = (x: number) => { demoTo.current = null; setNow(x); stage.current?.seek(x); if (sel) open({}); };
 
   if (missing) return <Screen title={t('Studio')} back="#/vestiaire" narrow><ErrorBox msg={t('Montage introuvable.')} /></Screen>;
   if (!loaded || (src.loading && !src.data)) return <div className="sx"><Top title={t('Studio')} /><div className="sx-wait"><Skeleton h={300} n={1} /></div></div>;
@@ -257,24 +264,26 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   else if (trItem) panel = <div className="sx-pan">{head(t('Transition'))}<TransitionPick cur={trItem.tr ?? 'cut'} wave={waveOf(st) ?? null} club={autoClub} myTeams={myTeams} setWave={(wave) => upd((d) => ({ ...d, wave }), 'wave')}
     onPick={(tr, all) => { haptic(); const at = startOf(trItem.u) + blockLen(trItem, ml); upd((d) => ({ ...d, items: d.items.map((x) => (all || x.u === trItem.u ? { ...x, tr } : x)) })); if (all) s.toast(t('Même transition partout')); else setTimeout(() => stage.current?.seek(Math.max(0, at - 1.3), true), 350); }} /></div>;
   else if (sel === 'end') panel = <div className="sx-pan"><div className="sx-head"><b className="ellipsis">{t('Carte de fin')}</b><button className="icon-btn sx-del" aria-label={t('Supprimer')} onClick={() => { upd((d) => ({ ...d, endCard: false })); open({}); }}><Ico n="trash" /></button>{close}</div>
-    <TextFields empty x={st.end ?? { t: st.title, st: 'impact', bg: 'black' }} set={(p, tag) => upd((d) => ({ ...d, end: { ...(d.end ?? { t: d.title, st: 'impact', bg: 'black' }), ...p } }), tag && `end-${tag}`)}
+    <TextFields empty x={st.end ?? { t: st.title, st: 'impact', bg: 'black' }} set={(p, tag) => { upd((d) => ({ ...d, end: { ...(d.end ?? { t: d.title, st: 'impact', bg: 'black' }), ...p } }), tag && `end-${tag}`); if (!tag) demo('end'); }}
       hint={t('Passe à la ligne où tu veux couper le texte. Vide : le logo seul.')} placeholder={t('Ex. MERCI POUR CETTE SAISON !')} /></div>;
   else if (item && !passage) panel = <div className="sx-pan">{head(nameOf(item, videos, moments), item.u)}
     {item.k === 'note' || isGone(item) || (item.k === 'clip' && !videos.has(item.v)) || (item.k === 'moment' && !moments.has(item.id)) ? <>
       {item.k === 'note' && <div className="st-notebox"><Ico n="alert" /><p>{item.t}</p></div>}
-      <p className="sx-hint">{item.k === 'note' ? t('Ce repère vient de ton plan. Remplace-le par un passage, un Moment, une photo ou une vidéo de ton appareil, ou un écran de texte.') : isGone(item) ? t('Les fichiers envoyés depuis ton appareil sont effacés 48 h après la création de la vidéo. Envoie-le à nouveau ou choisis autre chose.') : t('Cette source n’existe plus. Remplace-la ou retire-la.')}</p>
+      <p className="sx-hint">{item.k === 'note' ? t('Ce repère vient de ton plan. Remplace-le par un passage, un Moment, une photo ou une vidéo de ton appareil, une affiche animée ou un écran de texte.') : isGone(item) ? t('Les fichiers envoyés depuis ton appareil sont effacés 48 h après la création de la vidéo. Envoie-le à nouveau ou choisis autre chose.') : t('Cette source n’existe plus. Remplace-la ou retire-la.')}</p>
       <button className="btn block" onClick={() => { setRep(item.u); open({ tool: 'add' }); }}><Ico n="plus" />{t('Remplacer par…')}</button></>
     : item.k === 'photo' ? <><div className="sx-cols"><div><div className="group-title">{t('Mouvement')}</div>
         <div className="seg">{PHOTO_MOVES.map((y) => <button key={y.id} className={(item.m ?? 'in') === y.id ? 'on' : ''} onClick={() => setItem(item.u, (x) => ({ ...x, m: y.id as PhotoMove }) as Item)}>{t(y.label)}</button>)}</div></div>
         <div><Dur v={item.d} set={(d) => setItem(item.u, (x) => ({ ...x, d }) as Item)} /></div></div><SfxPick v={item.sfx} set={(sfx) => setItem(item.u, (x) => ({ ...x, sfx }) as Item)} />{acts(item)}</>
-    : item.k === 'text' ? <><TextFields key={item.u} x={item} set={(p, tag) => setItem(item.u, (x) => ({ ...x, ...p }) as Item, tag)} hint={t('Passe à la ligne où tu veux couper le texte.')} placeholder={t('Ex. UNE SAISON. UN GROUPE. UN RÊVE.')} />
+    : item.k === 'poster' ? <><PosterPanel key={item.u} x={item.p} src={src.data} clubs={idx.data?.clubs ?? []} myTeams={myTeams} set={(f, tag) => { setItem(item.u, (x) => (x.k === 'poster' ? { ...x, p: f(x.p) } : x) as Item, tag); if (tag === 'look') demo(item.u); }} />
+        <Dur v={item.d} set={(d) => setItem(item.u, (x) => ({ ...x, d }) as Item)} /><SfxPick v={item.sfx} set={(sfx) => setItem(item.u, (x) => ({ ...x, sfx }) as Item)} />{acts(item)}</>
+    : item.k === 'text' ? <><TextFields key={item.u} x={item} set={(p, tag) => { setItem(item.u, (x) => ({ ...x, ...p }) as Item, tag); if (!tag) demo(item.u); }} hint={t('Passe à la ligne où tu veux couper le texte.')} placeholder={t('Ex. UNE SAISON. UN GROUPE. UN RÊVE.')} />
         <Dur v={item.d} set={(d) => setItem(item.u, (x) => ({ ...x, d }) as Item)} /><SfxPick v={item.sfx} set={(sfx) => setItem(item.u, (x) => ({ ...x, sfx }) as Item)} />{acts(item)}</>
     : <><p className="sx-hint">{t('Ce Moment est repris tel que tu l’as monté.')} {item.k === 'moment' && <a href={`#/video/${moments.get(item.id)!.matchVideoId}/m-${item.id}`}>{t('Ouvrir le Moment')}</a>}</p><SfxPick v={item.sfx} set={(sfx) => setItem(item.u, (x) => ({ ...x, sfx }) as Item)} />{acts(item)}</>}
   </div>;
   else if (!passage && panelTool) panel = <div className="sx-pan">{head(panelTool === 'auto' ? t('Monte pour moi') : panelTool === 'add' ? (rep ? t('Remplacer par…') : t('Ajouter')) : panelTool === 'mus' ? t('Musique') : t('Réglages'))}
     {panelTool === 'add' && <div className="sx-add">
-      {([['clip', 'video', t('Passage d’un match')], ['moment', 'bolt', t('Moment')], ['device', 'device', t('Photo ou vidéo de ton appareil')], ['photo', 'image', t('Photo de ta galerie BeHoop')], ['text', 'text', t('Écran de texte')]] as const).map(([k, ic, l]) =>
-        <button key={k} disabled={!rep && st.items.length >= STUDIO_MAX_ITEMS} onClick={() => (k === 'text' ? addItems([{ k: 'text', t: t('Ton texte'), st: 'impact', bg: 'black', d: 3 }]) : setPick(k))}><Ico n={ic} />{l}</button>)}
+      {([['clip', 'video', t('Passage d’un match')], ['moment', 'bolt', t('Moment')], ['device', 'device', t('Photo ou vidéo de ton appareil')], ['photo', 'image', t('Photo de ta galerie BeHoop')], ['poster', 'sparkles', t('Affiche animée')], ['text', 'text', t('Écran de texte')]] as const).map(([k, ic, l]) =>
+        <button key={k} disabled={!rep && st.items.length >= STUDIO_MAX_ITEMS} onClick={() => (k === 'text' ? addItems([{ k: 'text', t: t('Ton texte'), st: 'impact', bg: 'black', fx: 'slam', d: 3 }]) : k === 'poster' ? addItems([{ k: 'poster', p: newPoster(st.items, src.data, idx.data?.clubs ?? [], autoClub, myTeams, s.followedClubs, lang()), d: 5, sfx: 'impact' }]) : setPick(k))}><Ico n={ic} />{l}</button>)}
       <button onClick={() => setImp(true)}><Ico n="folder" />{t('Importer un plan (Excel)')}</button></div>}
     {panelTool === 'auto' && <AutoPanel has={hasMedia} videos={src.data?.videos ?? []} busy={auto} run={runAuto} />}
     {panelTool === 'mus' && <MusicPanel music={st.music ?? null} total={tl.total} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
@@ -300,7 +309,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       </Top>
       {big && <Library src={src.data} disabled={locked || st.items.length >= STUDIO_MAX_ITEMS} onMatch={addMatch} onMoment={(m) => addItems([{ k: 'moment', id: m }])} onPhoto={(key) => addItems([{ k: 'photo', key, d: 3, m: 'in' }])} />}
       <div className={`sx-pre${passage && (tab === 'cut' || tab === 'frame') ? ' off' : ''}`}>
-        {st.items.length ? <Stage st={{ ...strip(st), wave: waveOf(st) }} videos={videos} moments={moments} ctl={stage} onTime={setNow} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
+        {st.items.length ? <Stage st={{ ...strip(st), wave: waveOf(st) }} videos={videos} moments={moments} ctl={stage} onTime={onStage} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
           : <div className="sx-empty"><Ico n="film" /><b>{t('Ton montage commence ici')}</b><p>{t('Laisse BeHoop proposer un montage, ou choisis toi-même tes passages.')}</p>
             {src.error ? <ErrorBox msg={src.error} retry={src.reload} /> : <><button className="btn" onClick={() => open({ tool: 'auto' })}><Ico n="sparkles" />{t('Monte pour moi')}</button><button className="btn secondary" onClick={() => open({ tool: 'add' })}><Ico n="plus" />{t('Ajouter')}</button></>}</div>}
       </div>
@@ -323,7 +332,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
         {vis?.visibility !== 'private' && <div className="group mt"><label className="row"><div className="grow">{t('Publier dans Highlights')}<div className="sub">{t('Sinon, il reste dans Mes créations et par son lien.')}</div></div>
           <input type="checkbox" className="switch" checked={inFeed} onChange={(e) => setInFeed(e.target.checked)} /></label></div>}
         <div className={`bo-sum${tooLong ? ' bad' : ''}`}><div><Ico n="clock" /> <b>{dur(tl.total)}</b> <span className="muted">/ {dur(STUDIO_SECONDS)} {t('max')} · {tn(st.items.length, '{n} élément', '{n} éléments')}</span></div>
-          {vis && <div className={`bo-vis ${vis.visibility}`}><Ico n={vis.visibility === 'public' ? 'globe' : 'lock'} />{vis.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : vis.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: teamName.data || t('de ces vidéos') })
+          {vis && <div className={`bo-vis ${vis.visibility}`}><Ico n={vis.visibility === 'public' ? 'globe' : 'lock'} />{vis.why === 'poster' ? t('Qui le verra : toi seul. Tu peux enregistrer la vidéo sur ton appareil et la partager toi-même.') : vis.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : vis.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: teamName.data || t('de ces vidéos') })
             : vis.why === 'device' ? t('Qui le verra : toi seul (le montage ne contient que des fichiers de ton appareil). Ajoute un passage de match ou un Moment pour le partager avec son équipe.') : t('Visible par toi seul : ce montage mélange des sources de plusieurs équipes privées.')}</div>}
           {why && <div className="bo-warn">{why}</div>}</div>
         {meta?.r2Key && <a className="st-current mt" href={`#/bestof/${sid}`}><Ico n="play" />{meta.dirty ? t('Voir la vidéo actuelle (sans tes dernières modifications)') : t('Voir la vidéo montée')}<Ico n="chevRight" /></a>}
@@ -335,16 +344,17 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
 }
 
 /** Qui verra la vidéo : même règle que le serveur (la source la plus privée) ; null si le montage n'a encore aucune source */
-function whoSees(items: Block[], videos: Map<string, SrcVideo>, moments: Map<string, SrcMoment>): (BestofVis & { why?: 'device' }) | null {
+function whoSees(items: Block[], videos: Map<string, SrcVideo>, moments: Map<string, SrcMoment>): (BestofVis & { why?: 'device' | 'poster' }) | null {
   const l: { visibility?: string; teamIdPrivate?: number | null }[] = []; let dev = 0;
   for (const b of items) {
     if (b.k === 'clip') { const v = videos.get(b.v); if (v) l.push(v); } else if (b.k === 'moment') { const m = moments.get(b.id); if (m) l.push(m); }
     else if (b.k === 'vid') dev++; else if (b.k === 'photo') { const x = /^photos\/(?:team-(\d+)|public)\//.exec(b.key); if (x) l.push(x[1] ? { visibility: 'team', teamIdPrivate: Number(x[1]) } : { visibility: 'public' }); else dev++; }
   }
+  if (!l.length && !dev && items.some((b) => b.k === 'poster')) return { visibility: 'private', teamIdPrivate: null, why: 'poster' };
   return l.length ? bestofVisibility(l) : dev ? { visibility: 'private', teamIdPrivate: null, why: 'device' } : null;
 }
 const nameOf = (b: Block, videos: Map<string, SrcVideo>, moments: Map<string, SrcMoment>) => b.k === 'clip' ? vName(videos.get(b.v)) : b.k === 'vid' ? t('Vidéo de ton appareil') : b.k === 'moment' ? moments.get(b.id)?.title ?? t('Moment introuvable')
-  : b.k === 'photo' ? t('Photo') : b.k === 'note' ? t('À compléter') : t('Écran de texte');
+  : b.k === 'photo' ? t('Photo') : b.k === 'note' ? t('À compléter') : b.k === 'poster' ? t('Affiche animée') : t('Écran de texte');
 
 function Top({ title, saved, onTitle, children }: { title: string; saved?: string; onTitle?: () => void; children?: ReactNode }) {
   return <header className="sx-top"><button className="icon-btn" onClick={() => (history.length > 1 ? history.back() : (location.hash = '/vestiaire'))} aria-label={t('Retour')}><Ico n="chevLeft" /></button>
@@ -391,9 +401,9 @@ function Strip({ st, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGo
   const px = xOf(now);
   useEffect(() => { const el = box.current; if (!el || drag.current) return; const x = px + pad; if (x < el.scrollLeft + 30 || x > el.scrollLeft + el.clientWidth - 60) el.scrollTo({ left: Math.max(0, x - (playing ? 60 : el.clientWidth / 3)), behavior: playing ? 'auto' : 'smooth' }); }, [px, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const drag = useRef<{ x: number; b: Item; w: number; tag: string } | null>(null), [grab, setGrab] = useState<number | null>(null);
-  const move = (e: PE) => { const d = drag.current; if (!d) return; const b0 = d.b, dt = (e.clientX - d.x) / (b0.k === 'clip' || b0.k === 'vid' || b0.k === 'photo' || b0.k === 'text' ? pps0.current : 1);
+  const move = (e: PE) => { const d = drag.current; if (!d) return; const b0 = d.b, dt = (e.clientX - d.x) / (b0.k === 'clip' || b0.k === 'vid' || b0.k === 'photo' || b0.k === 'text' || b0.k === 'poster' ? pps0.current : 1);
     if (b0.k === 'clip' || b0.k === 'vid') { const z = Math.min(maxOf(b0), b0.s + CLIP_MAX, Math.max(b0.s + CLIP_MIN, Math.round((b0.e + dt) * 100) / 100)); setGrab(z - b0.s); resize(b0.u, (x) => ({ ...retime(b0, b0.s, z), tr: x.tr, u: x.u }) as Item, d.tag); }
-    else if (b0.k === 'photo' || b0.k === 'text') { const l = Math.min(CARD_MAX, Math.max(CARD_MIN, Math.round((b0.d + dt) * 10) / 10)); setGrab(l); resize(b0.u, (x) => ({ ...x, d: l }) as Item, d.tag); } };
+    else if (b0.k === 'photo' || b0.k === 'text' || b0.k === 'poster') { const l = Math.min(CARD_MAX, Math.max(CARD_MIN, Math.round((b0.d + dt) * 10) / 10)); setGrab(l); resize(b0.u, (x) => ({ ...x, d: l }) as Item, d.tag); } };
   const pps0 = useRef(pps), drop = () => { drag.current = null; setGrab(null); };
   const wave = useAsync(() => (st.music ? waveOfTrack(st.music.id).catch(() => null) : Promise.resolve(null)), [st.music?.id]), mD = st.music?.dur || wave.data?.dur || 0;
   const scrub = useRef(false), at = (e: PE<HTMLElement>) => tOf(e.clientX - e.currentTarget.getBoundingClientRect().left);
@@ -407,12 +417,12 @@ function Strip({ st, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGo
           {tiles.map(({ b, w }, i) => { const on = sel === b.u, g = isGone(b), bad = g || (b.k === 'clip' && !videos.has(b.v)) || (b.k === 'moment' && !moments.has(b.id)), up = isLocal(b) ? ups[(b as BVid).key] : undefined;
             const pic = b.k === 'clip' ? videos.get(b.v)?.poster : b.k === 'moment' ? moments.get(b.id)?.poster : b.k === 'photo' && !g ? (isLocal(b) ? b.key : thumbKey(b.key)) : null, l = blockLen(b, ml);
             return <div key={b.u} className={`sx-cw${on ? ' on' : ''}`} style={{ left: xs[i], width: w }}>
-              <button className={`sx-c ${b.k}${bad || up?.err ? ' bad' : ''}${b.k === 'text' ? ` st-tt ${b.bg}` : ''}`} style={pic ? { backgroundImage: `url(${mediaUrl(pic)})` } : undefined} aria-pressed={on} disabled={locked}
+              <button className={`sx-c ${b.k}${bad || up?.err ? ' bad' : ''}${b.k === 'text' ? ` st-tt ${b.bg}` : ''}`} style={pic ? { backgroundImage: `url(${mediaUrl(pic)})` } : b.k === 'poster' ? posterTile(b.p) : undefined} aria-pressed={on} disabled={locked}
                 aria-label={`${i + 1}. ${nameOf(b, videos, moments)}, ${secs(l)}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); choose(b.u, e.detail ? tOf(xs[i] + e.clientX - r.left) : undefined); }}>
                 {b.k === 'vid' && !g && <video src={`${mediaUrl(b.key)}#t=${b.s + 0.1}`} muted playsInline preload="metadata" crossOrigin={isLocal(b) ? undefined : 'use-credentials'} />}
-                {(b.k === 'note' || bad) && <Ico n="alert" />}{b.k === 'text' && <em>{b.t}</em>}{b.sfx && <i className="sx-snd"><Ico n="volume" size={12} /></i>}
+                {(b.k === 'note' || bad) && <Ico n="alert" />}{(b.k === 'text' || (b.k === 'poster' && !b.p.h?.l)) && <em>{b.k === 'text' ? b.t : b.p.title || b.p.cat}</em>}{b.sfx && <i className="sx-snd"><Ico n="volume" size={12} /></i>}
                 <span>{up && !up.err ? `${up.p} %` : b.k === 'clip' ? fmtTime(Math.round(b.s)) : secs(l)}</span></button>
-              {on && !locked && (b.k === 'clip' || b.k === 'vid' || b.k === 'photo' || b.k === 'text') && !bad && <i className="sx-h" role="slider" aria-label={t('Durée')} aria-valuenow={Math.round(l * 10) / 10}
+              {on && !locked && (b.k === 'clip' || b.k === 'vid' || b.k === 'photo' || b.k === 'text' || b.k === 'poster') && !bad && <i className="sx-h" role="slider" aria-label={t('Durée')} aria-valuenow={Math.round(l * 10) / 10}
                 onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); pause(); e.currentTarget.setPointerCapture(e.pointerId); pps0.current = pps; drag.current = { x: e.clientX, b, w, tag: `len${Date.now()}` }; haptic(); }} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} />}
               {on && grab != null && <b className="sx-grab">{secs(grab)}</b>}
               {!on && !locked && (i < tiles.length - 1 || end) && <button className={`sx-t${trOf === b.u ? ' on' : ''}${(b.tr ?? 'cut') === 'cut' ? ' cut' : ''}`} onClick={() => openTr(b.u)} aria-label={`${t('Transition')} : ${trLabel(b.tr)}`}><Ico n="transition" size={13} /></button>}

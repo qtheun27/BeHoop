@@ -1207,7 +1207,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (rendering(b)) return fail('Montage déjà en préparation');
     const c = cleanStudio(b.studio); if (!c.ok) return fail(c.err);
     const st = c.s, owner = b.authorUid;
-    if (!st.items.some((x) => x.k !== 'text' && x.k !== 'note')) return fail('Ajoute au moins un passage, un Moment ou une photo');
+    if (!st.items.some((x) => x.k !== 'text' && x.k !== 'note')) return fail('Ajoute au moins un passage, un Moment, une photo ou une affiche');
     if (st.items.some((x) => x.k === 'note')) return fail('Complète ou retire les éléments « À compléter » avant de créer la vidéo');
     if ((await fs.query('bestofs', [['authorUid', 'EQUAL', owner]]).catch(() => [] as any[])).some((x) => String(x._path).split('/').pop() !== id && rendering(x)))
       return fail('Un montage est déjà en préparation, patiente un instant');
@@ -1243,9 +1243,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     }
     const { total } = timeline(st.items, (mid) => mlen.get(mid) ?? 1, st.endCard !== false);
     if (total > STUDIO_SECONDS + 0.5) return fail('3 minutes au maximum au total');
-    // Seulement des fichiers de l'appareil (aucun match, Moment ni photo de la galerie) : on ne sait pas qui y figure → montage privé (son auteur)
+    // Seulement des fichiers de l'appareil ou des affiches (aucun match, Moment ni photo de la galerie) : on ne sait pas qui y figure → montage privé (son auteur)
     const dev = (x: (typeof st.items)[number]) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/');
-    const v = st.items.some(dev) && !st.items.some((x) => x.k === 'clip' || x.k === 'moment' || (x.k === 'photo' && !dev(x))) ? { visibility: 'private' as const, teamIdPrivate: null } : bestofVisibility(vis);
+    const v = !st.items.some((x) => x.k === 'clip' || x.k === 'moment' || (x.k === 'photo' && !dev(x))) ? { visibility: 'private' as const, teamIdPrivate: null } : bestofVisibility(vis);
     let music: any = null;
     if (st.music?.id) {
       const cf = await fs.get<any>('config/jamendo');

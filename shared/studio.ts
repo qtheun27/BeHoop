@@ -1,6 +1,8 @@
 // Studio BeHoop : montage libre en story-board (passages de matchs, Moments, photos, écrans de texte),
 // avec transitions, bruitages et musique. Rendu par ops/render/studio.ts ; rangé dans bestofs/{id} (kind « studio »).
 
+import { cleanPoster, TEXT_FX, type PosterData, type TextFx } from './poster';
+
 export const STUDIO_MAX_ITEMS = 40, STUDIO_SECONDS = 180;
 export const CLIP_MIN = 1, CLIP_MAX = 60, CARD_MIN = 1, CARD_MAX = 10;
 /** Durée d'une transition (s) : les deux blocs se chevauchent pendant ce temps */
@@ -33,10 +35,18 @@ const TR_IDS = new Set<string>(TRANSITIONS.map((x) => x.id));
 export const overlaps = (tr: TrId | undefined) => !!tr && tr !== 'cut' && tr !== 'wave';
 
 export const TEXT_STYLES = [{ id: 'impact', label: 'Impact' }, { id: 'clean', label: 'Sobre' }, { id: 'neon', label: 'Néon' }, { id: 'stamp', label: 'Tampon' },
-  { id: 'type', label: 'Machine à écrire' }, { id: 'band', label: 'Bandeau' }] as const;
+  { id: 'type', label: 'Machine à écrire' }, { id: 'band', label: 'Bandeau' },
+  { id: 'brush', label: 'Pinceau' }, { id: 'torn', label: 'Papier déchiré' }, { id: 'college', label: 'College' }, { id: 'retro', label: 'Rétro' }, { id: 'comics', label: 'Comics' }, { id: 'chalk', label: 'Craie' },
+  { id: 'gold', label: 'Or' }, { id: 'marker', label: 'Feutre' }, { id: 'outline', label: 'Contour' }] as const;
 export type TextStyle = (typeof TEXT_STYLES)[number]['id'];
 export const TEXT_BGS = [{ id: 'black', label: 'Noir' }, { id: 'orange', label: 'Orange' }, { id: 'blue', label: 'Bleu' }, { id: 'white', label: 'Blanc' },
-  { id: 'red', label: 'Rouge' }, { id: 'green', label: 'Vert' }, { id: 'grad', label: 'Dégradé BeHoop' }] as const;
+  { id: 'red', label: 'Rouge' }, { id: 'green', label: 'Vert' }, { id: 'grad', label: 'Dégradé BeHoop' },
+  { id: 'wood', label: 'Parquet' }, { id: 'brick', label: 'Briques' }, { id: 'slate', label: 'Ardoise' }, { id: 'paper', label: 'Papier' }, { id: 'ink', label: 'Encre' }, { id: 'arena', label: 'Aréna' }, { id: 'party', label: 'Fête' }] as const;
+/** Styles et fonds d'avant la bibliothèque d'effets : sans effet choisi (fx), leur animation d'origine est gardée */
+const OLD_ST = new Set<string>(TEXT_STYLES.slice(0, 6).map((x) => x.id)), OLD_BG = new Set<string>(TEXT_BGS.slice(0, 7).map((x) => x.id));
+export const classicText = (x: { st: string; bg: string }) => OLD_ST.has(x.st) && OLD_BG.has(x.bg);
+/** Effet gardé s'il est connu ; un nouveau style ou un nouveau fond en a toujours un */
+const cleanTextFx = (fx: unknown, x: { st: string; bg: string }): { fx?: TextFx } => (TEXT_FX.some((y) => y.id === fx) ? { fx: fx as TextFx } : classicText(x) ? {} : { fx: 'slam' });
 /** Mouvement d'une photo : zoom avant, zoom arrière, panoramique ou fixe */
 export const PHOTO_MOVES = [{ id: 'in', label: 'Zoom avant' }, { id: 'out', label: 'Zoom arrière' }, { id: 'pan', label: 'Panoramique' }, { id: 'none', label: 'Fixe' }] as const;
 export type PhotoMove = (typeof PHOTO_MOVES)[number]['id'];
@@ -89,12 +99,14 @@ export interface CropPt { t: number; pos: number }
 export interface BMoment extends Common { k: 'moment'; id: string }
 /** Photo : de sa bibliothèque (photos/…) ou envoyée depuis l'appareil (clips/{uid}/studio/…) */
 export interface BPhoto extends Common { k: 'photo'; key: string; d: number; m?: PhotoMove }
-export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg: TextBg; d: number }
+export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg: TextBg; d: number; /** effet d'apparition (posterDraw.ts) ; absent = animation d'origine du style */ fx?: TextFx }
+/** Affiche animée (match, score, tournoi, fête…) : voir poster.ts */
+export interface BPoster extends Common { k: 'poster'; p: PosterData; d: number }
 /** « À compléter » : repère venu d'un plan importé (ex. « affiche des demi-finales ») ; à remplacer avant le rendu */
 export interface BNote extends Common { k: 'note'; t: string }
 /** Vidéo envoyée depuis l'appareil (clips/{uid}/studio/…, privée) : passage s → e ; n = durée du fichier (affichage) */
 export interface BVid extends Common, ClipFx { k: 'vid'; key: string; s: number; e: number; n?: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean; zf?: number; py?: number }
-export type Block = BClip | BMoment | BPhoto | BText | BNote | BVid;
+export type Block = BClip | BMoment | BPhoto | BText | BNote | BVid | BPoster;
 /** Clé d'une vidéo de l'appareil (dossier privé de l'auteur) */
 export const VID_KEY = /^clips\/[\w-]+\/studio\/[\w-]+\.(mp4|mov|m4v|webm)$/;
 /** Taille maximale d'une vidéo envoyée depuis l'appareil (1 Go) */
@@ -105,7 +117,7 @@ export const deviceKeys = (items: Block[] | undefined, uid: string) =>
 /** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
 export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string; /** durée du morceau (s) */ dur?: number; /** équilibre musique (1) / vidéos (0), voir mixGains */ mix?: number; /** la musique baisse quand le son des vidéos monte (public, cris) */ duck?: boolean }
 /** Carte de fin personnalisée : texte (sinon le titre), style et fond comme un écran de texte */
-export interface StudioEnd { t: string; st: TextStyle; bg: TextBg }
+export interface StudioEnd { t: string; st: TextStyle; bg: TextBg; fx?: TextFx }
 export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite) ; null = celles de BeHoop (choisi) ; absent = d'office celles du club du montage dans le Studio */ wave?: [string, string] | null }
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
@@ -162,7 +174,11 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
     } else if (b?.k === 'text') {
       const t = String(b.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120);
       if (!t) return { ok: false, err: 'Écran de texte vide' };
-      items.push({ k: 'text', t, st: TEXT_STYLES.some((y) => y.id === b.st) ? b.st : 'impact', bg: TEXT_BGS.some((y) => y.id === b.bg) ? b.bg : 'black', d: r2(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
+      const st = TEXT_STYLES.find((y) => y.id === b.st)?.id ?? 'impact', bg = TEXT_BGS.find((y) => y.id === b.bg)?.id ?? 'black';
+      items.push({ k: 'text', t, st, bg, d: r2(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...cleanTextFx(b.fx, { st, bg }), ...c });
+    } else if (b?.k === 'poster') {
+      const p = cleanPoster(b.p); if (!p) return { ok: false, err: 'Affiche vide : ajoute un titre ou un club' };
+      items.push({ k: 'poster', p, d: r2(clamp(num(b.d) || 5, CARD_MIN, CARD_MAX)), ...c });
     } else if (b?.k === 'vid') {
       const s = num(b.s), e = num(b.e), n = num(b.n);
       if (typeof b.key !== 'string' || b.key.includes('..') || !VID_KEY.test(b.key) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Vidéo invalide' };
@@ -181,7 +197,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
   return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
     matchSound: x.matchSound !== false, endCard: x.endCard !== false,
     ...(Array.isArray(x.wave) && x.wave.length === 2 && x.wave.every((c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? { wave: [x.wave[0].toLowerCase(), x.wave[1].toLowerCase()] as [string, string] } : x.wave === null ? { wave: null } : {}),
-    ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' } } : {}) } };
+    ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black', ...cleanTextFx(x.end.fx, { st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' }) } } : {}) } };
 }
 
 /** Nouveau début ou fin d'un passage : textes, zoom et points de cadrage restent sur la même image de la vidéo */

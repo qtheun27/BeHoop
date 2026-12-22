@@ -69,7 +69,8 @@ try {
     } else if (x.k === 'vid') {
       const p = join(work, `dv_${i}.${x.key.split('.').pop()}`); await r2.download(x.key, p);
       blocks.push({ k: 'dev', input: p, start: x.s, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, slow: x.slow, freeze: x.freeze, score: x.score, ...common });
-    } else if (x.k === 'text') blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
+    } else if (x.k === 'text') blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, fx: x.fx, len: x.d, ...common });
+    else if (x.k === 'poster') blocks.push({ k: 'poster', p: x.p, len: x.d, ...common });
     else throw new Error(`élément ${i + 1} à compléter`);
   }
   let music: { path: string; start: number; mix?: number; duck?: boolean } | null = null;
