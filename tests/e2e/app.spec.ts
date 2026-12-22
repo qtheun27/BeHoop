@@ -767,3 +767,17 @@ test('studio : musique sur mesure, écoute, explosion sur l’action choisie, re
   await expect(pan.locator('.mus-sel').getByRole('button', { name: 'Pause' })).toHaveCount(1); await page.waitForTimeout(400); await expect(page.locator('.sx-play.go')).toHaveCount(0);
   await page.locator('.sx-play').click(); await expect(pan.locator('.mus-sel').getByRole('button', { name: 'Pause' })).toHaveCount(0); await expect.poll(async () => (await st()).on).toBe(true); const a = (await st()).pos!; await page.waitForTimeout(1500); expect((await st()).pos! - a).toBeGreaterThan(1.2);
 });
+test('studio : appli installée, la barre du bas est entière et au bord, page raccourcie par le système ou non', async ({ page, context }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(screen, 'width', { value: 430 }); Object.defineProperty(screen, 'height', { value: 932 }); });
+  // Règles de l'appli installée appliquées telles quelles (le navigateur de test ne sait pas se dire « installé »)
+  await page.route(/\.css(\?|$)/, async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace(/\(display-mode: ?standalone\)( and \(pointer: ?coarse\))?/g, '(min-width: 1px)') }); });
+  await page.route(/\/api\/studio\/(sources|save)$/, (r) => { const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' }; return r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers }) : r.fulfill({ json: { id: 'c'.repeat(16), videos: [], photos: [], moments: [] }, headers }); });
+  const cdp = await context.newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 59, bottom: 34 } } as never);
+  await page.setViewportSize({ width: 430, height: 873 }); await login(page, 'joueur'); await page.goto('/app/#/studio');
+  for (const h of [873, 932, 873]) {
+    await page.setViewportSize({ width: 430, height: h }); await page.waitForTimeout(700);
+    const m = await page.evaluate(() => { const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), l = [...document.querySelectorAll('.sx-bar button span')].map((e) => e.getBoundingClientRect().bottom); return { bar: r('.sx-bar').bottom, txt: Math.max(...l), top: r('.sx-top').top }; });
+    expect(m.bar, `${h}`).toBeCloseTo(h, 0); expect(m.txt).toBeLessThan(h - 2); expect(932 - m.txt).toBeGreaterThan(h === 932 ? 24 : 59); expect(h - m.txt).toBeLessThan(h === 932 ? 48 : 22); expect(m.top).toBeGreaterThanOrEqual(80);
+    if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/bar${h}.png`, scale: 'css' });
+  }
+});

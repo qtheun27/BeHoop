@@ -52,9 +52,10 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
 
   // Plein écran : barre d'onglets et menu de côté cachés, page figée
   useEffect(() => { document.documentElement.classList.add('sx-on'); return () => { document.documentElement.classList.remove('sx-on'); stopSfx(); }; }, []);
-  // Appli installée sur un téléphone : certains systèmes raccourcissent la page après une fenêtre (bande vide sous la barre du bas) → hauteur réelle de l'écran
-  useEffect(() => { const h = document.documentElement, set = () => { const p = innerHeight > innerWidth && Math.min(screen.width, screen.height) < 500 && (navigator as { standalone?: boolean }).standalone; if (p) h.style.setProperty('--sx-h', `${Math.max(screen.width, screen.height)}px`); else h.style.removeProperty('--sx-h'); };
-    set(); addEventListener('resize', set); return () => { removeEventListener('resize', set); h.style.removeProperty('--sx-h'); }; }, []);
+  // Appli installée sur un téléphone : la page peut s'arrêter au-dessus du bord de l'écran. Rien ne peut s'afficher plus bas → on mesure, sans jamais dépasser
+  useEffect(() => { const h = document.documentElement, set = () => { const x = document.querySelector<HTMLElement>('.sx'), y = innerHeight > innerWidth ? Math.max(screen.width, screen.height) : 0;
+      h.classList.toggle('sx-short', !!x && !!(navigator as { standalone?: boolean }).standalone && Math.min(screen.width, screen.height) < 500 && y - x.offsetHeight > 20); };
+    set(); const o = new ResizeObserver(set); o.observe(h); addEventListener('resize', set); const k = setTimeout(set, 600); return () => { clearTimeout(k); o.disconnect(); removeEventListener('resize', set); h.classList.remove('sx-short'); }; }, []);
   useEffect(() => { document.title = `${st.title || t('Studio')} · BeHoop`; }, [st.title]);
 
   // Montage enregistré : chargé une fois ; avancement suivi en direct
