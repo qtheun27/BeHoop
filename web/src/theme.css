@@ -1429,10 +1429,14 @@ button.st-endc .grow { min-width: 0; } button.st-endc .chev { color: var(--text2
 :root.sx-on { --side-w: 0px; overflow: hidden; } :root.sx-on body { overflow: hidden; }
 :root.sx-on .tabbar, :root.sx-on .sidenav, :root.sx-on .legal-update { display: none; }
 :root.sx-on .toast { bottom: auto; top: calc(var(--hdr-t) + 60px); width: max-content; max-width: min(520px, calc(100vw - 28px)); font-size: 14.5px; }
-.sx { position: fixed; inset: 0; bottom: auto; height: var(--sx-h, 100%); --sx-t: var(--safe-t); --sx-b: var(--safe-b); z-index: 45; background: var(--bg); color: var(--text); padding: var(--sx-t) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+.sx { position: fixed; inset: 0; --sx-t: var(--safe-t); --sx-b: var(--safe-b); z-index: 45; background: var(--bg); color: var(--text); padding: var(--sx-t) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   display: grid; grid-template: "top" 54px "pre" minmax(0, 1fr) "tl" auto "pan" auto "bar" auto / minmax(0, 1fr); overscroll-behavior: none; }
 /* Appli installée : même marge du haut que les autres écrans (sous la zone floutée par le système) */
-@media (display-mode: standalone) and (pointer: coarse) { .sx { --sx-t: var(--hdr-t); } }
+@media (display-mode: standalone) and (pointer: coarse) { .sx { --sx-t: var(--hdr-t); }
+  /* Appli installée : une page qui ne défile pas est raccourcie par le système. Même hauteur que les autres écrans ; le Studio, fixe, ne bouge pas */
+  :root.sx-on, :root.sx-on body { overflow: visible; overscroll-behavior: none; } :root.sx-on body { min-height: calc(100vh + var(--safe-t)); } }
+/* Page quand même raccourcie : elle s'arrête au-dessus du bord de l'écran, sa marge du bas est déjà là ; la bande dessous prend la couleur de la barre */
+:root.sx-short .sx { --sx-b: 8px; } :root.sx-short, :root.sx-short body::before { background: var(--bg2); }
 .sx-wait { grid-area: pre; padding: 14px; }
 .sx-top { grid-area: top; display: flex; align-items: center; gap: 2px; padding: 0 10px 0 6px; min-width: 0; }
 .sx-top .icon-btn { flex: none; color: var(--text); } .sx-top .icon-btn:disabled { opacity: .28; }
@@ -1485,7 +1489,7 @@ button.st-endc .grow { min-width: 0; } button.st-endc .chev { color: var(--text2
 .sx-bars { position: absolute; inset: 0; width: 100%; height: 100%; fill: #3d7fd0; opacity: .75; }
 .sx-ph { position: absolute; z-index: 6; left: -1px; top: 6px; bottom: -3px; width: 3px; border-radius: 2px; background: var(--text); pointer-events: none; } .sx-ph::before { content: ""; position: absolute; left: -4px; top: 0; width: 11px; height: 11px; border-radius: 50% 50% 50% 0; background: inherit; transform: rotate(-45deg); }
 /* Réglages */
-.sx-pan { grid-area: pan; min-width: 0; background: var(--bg2); border-radius: 24px 24px 0 0; padding: 8px 14px calc(14px + var(--safe-b)); overflow-y: auto; max-height: 44dvh; box-shadow: 0 -8px 26px rgba(40,20,0,.09); overscroll-behavior: contain; }
+.sx-pan { grid-area: pan; min-width: 0; background: var(--bg2); border-radius: 24px 24px 0 0; padding: 8px 14px calc(14px + var(--sx-b)); overflow-y: auto; max-height: 44dvh; box-shadow: 0 -8px 26px rgba(40,20,0,.09); overscroll-behavior: contain; }
 .sx-head { display: flex; align-items: center; min-height: 44px; } .sx-head b { flex: 1; min-width: 0; font-size: 16px; } .sx-head .icon-btn { flex: none; color: var(--text2); } .sx-head .sx-del { color: var(--red); }
 .sx-pan .seg { margin-bottom: 10px; } .sx-pan .seg button { min-height: 40px; } .sx-tabs { position: sticky; top: -8px; z-index: 9; background: linear-gradient(var(--fill), var(--fill)), var(--bg2); }
 .sx-pan .group-title { margin: 8px 2px 6px; } .sx-pan .group { background: var(--fill); margin-bottom: 10px; } .sx-pan .fx-sec { margin-top: 10px; } .sx-pan .chip { background: var(--fill); min-height: 38px; } .sx-pan .chip.on { background: var(--accent); }
