@@ -7,8 +7,10 @@ import type { Browser } from '@playwright/test';
 import { ff, probe } from './run';
 import { measureLook } from './look';
 import { waveFrames, WAVE_CUT } from './wave';
+import { bugTrack } from './bug';
+import { cleanCorner, logoTrack } from './unlogo';
 import type { Look } from '../../shared/look';
-import { TONEMAP, VSHARP, cropPosExpr, zoomExpr, joinPairArgs, type CropKey } from '../../shared/ffmpeg';
+import { PATCH_POS, TONEMAP, VSHARP, cropPosExpr, zoomExpr, joinPairArgs, type CropKey } from '../../shared/ffmpeg';
 import { textFrames, TEXT_Y } from './textFx';
 import type { ClipFx, StudioEnd } from '../../shared/studio';
 import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg, type PhotoMove } from '../../shared/studio';
@@ -31,15 +33,16 @@ const ev = (x: number) => 2 * Math.round(x / 2);
 /** Passage d'une vidéo de match. t0 : horodatage de la 1re image de la liste HLS ; le passage est alors découpé à l'image
  *  près dans le flux vidéo (la recherche rapide « -ss » de FFmpeg sur une liste HLS peut tomber jusqu'à près d'une
  *  seconde à côté quand le son et l'image d'un segment ne commencent pas au même instant → cadrage en décalage). */
-export function clipPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; output: string; t0?: number; look?: Look }): string[] {
+export function clipPartArgs(o: { input: string; start: number; len: number; W: number; H: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; output: string; t0?: number; look?: Look; /** coin sans le logo incrusté (unlogo.ts) */ patch?: string }): string[] {
   const { W, H } = o, z = Math.min(2, Math.max(1, o.zf ?? 1)), py = (o.py ?? 0.5).toFixed(3);
   const exact = o.t0 != null && Number.isFinite(o.t0), a = exact ? (o.t0! + o.start).toFixed(3) : '', d = o.len.toFixed(3);
   const lk = o.look?.vf ? `${o.look.vf},` : '', af = o.look?.af ? `,${o.look.af}` : '';
-  const pre = `${exact ? `[0:v]trim=start=${a}:duration=${d},` : '[0:v]'}setpts=PTS-STARTPTS,${lk}`;
+  const pt = exact ? o.patch : undefined;
+  const pre = `${exact ? `[0:v]trim=start=${a}:duration=${d},` : '[0:v]'}setpts=PTS-STARTPTS${pt ? `[m0];[m0][2:v]overlay=${PATCH_POS}:eof_action=pass` : ''},${lk}`;
   const v = W > H ? `${pre}scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v]`
     : o.fit === 'full' ? `${pre}scale=-2:${ev(H * z)}:flags=lanczos,crop=${W}:${H}:(iw-${W})*(${o.keys?.length ? cropPosExpr(o.keys) : o.pos.toFixed(3)}):(ih-${H})*${py}${VSHARP},setsar=1,fps=30,format=yuv420p[v]`
     : fitBlur(W, H, pre, '[v]');
-  if (exact) return ['-y', '-copyts', '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', d,
+  if (exact) return ['-y', '-copyts', '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', ...(pt ? ['-i', pt] : []), '-t', d,
     '-filter_complex', o.sound ? `${v};[0:a]atrim=start=${a}:duration=${d},asetpts=PTS-STARTPTS${af}[a]` : v, '-map', '[v]', '-map', o.sound ? '[a]' : '1:a', ...ENC, o.output];
   return ['-y', '-ss', o.start.toFixed(3), '-i', o.input, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', d,
     '-filter_complex', v, '-map', '[v]', '-map', o.sound ? '0:a?' : '1:a', ...(o.sound && o.look?.af ? ['-filter:a', o.look.af] : []), ...ENC, o.output];
@@ -195,7 +198,9 @@ export async function endPart(browser: Browser, work: string, end: { t: string; 
 }
 
 export interface JoinIn {
-  parts: { path: string; duration: number; tr?: TrId; sfx?: string | null }[];
+  parts: { path: string; duration: number; tr?: TrId; sfx?: string | null; /** logo BeHoop posé pendant cet élément (passage, vidéo ou photo ; un Moment a déjà le sien) */ logo?: boolean }[];
+  /** Piste du logo animé (bug.ts) */
+  bug?: string;
   output: string; W: number; H: number;
   /** Séquence de la vague (si au moins une jonction « wave ») et son whoosh */
   wave?: string; whoosh?: string;
@@ -230,6 +235,17 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
     v = `[x${i}]`; a = `[y${i}]`;
   }
   const T = L;
+  // Logo BeHoop dans le coin (sous le bandeau d'un Moment en vertical, comme les vidéos de match en horizontal), d'un seul
+  // tenant sur les éléments qui se suivent ; sous la vague
+  const on: [number, number][] = [];
+  o.parts.forEach((p, i) => { if (!p.logo) return;
+    const a0 = i && overlaps(o.parts[i - 1].tr) ? starts[i] + TR_LEN / 2 : starts[i], z0 = starts[i] + p.duration - (i < n - 1 && overlaps(p.tr) ? TR_LEN / 2 : 0), l = on.at(-1);
+    if (l && a0 - l[1] < 0.05) l[1] = z0; else on.push([a0, z0]); });
+  if (o.bug && on.length) {
+    args.push('-stream_loop', '-1', '-i', o.bug); const g = k++;
+    f.push(`[${g}:v]setpts=PTS-STARTPTS+${(on[0][0] + 0.6).toFixed(3)}/TB[bug]`,
+      `${v}[bug]overlay=${o.H > o.W ? 'W-w-24:300' : 'W-w-36:20'}:shortest=1:enable='${on.map(([x, y]) => `between(t,${x.toFixed(3)},${(y - 0.001).toFixed(3)})`).join('+')}'[vl]`); v = '[vl]';
+  }
   // Vague BeHoop sur les coupures « wave »
   if (o.wave && cuts.length) {
     cuts.forEach((c, j) => { args.push('-framerate', '30', '-i', o.wave!); const w = k++;
@@ -263,7 +279,7 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
 
 /** Bloc prêt à monter (fichiers locaux) */
 export type LocalBlock =
-  | ({ k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null; t0?: number; /** vidéo de match déjà réglée (lumière, son) */ done?: boolean } & ClipFx)
+  | ({ k: 'clip'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null; t0?: number; /** vidéo de match déjà réglée (lumière, son) */ done?: boolean; /** logo BeHoop incrusté dans la vidéo de match */ logo?: boolean } & ClipFx)
   | { k: 'video'; input: string; len: number; tr?: TrId; sfx?: string | null }
   | ({ k: 'dev'; input: string; start: number; len: number; fit: 'fit' | 'full'; pos: number; keys?: CropKey[]; zf?: number; py?: number; sound: boolean; tr?: TrId; sfx?: string | null } & ClipFx)
   | { k: 'photo'; input: string; len: number; move?: PhotoMove; tr?: TrId; sfx?: string | null }
@@ -273,17 +289,26 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
   music?: { path: string; start: number } | null; matchSound: boolean; step?: (p: number, label: string) => void }): Promise<{ out: string; poster: string; duration: number }> {
   const { W, H } = dims(o.format);
   const parts: JoinIn['parts'] = [];
+  // Un seul logo, jamais coupé : celui incrusté dans les vidéos de match est retiré, puis il est posé sur le montage
+  const bug = o.blocks.some((b) => b.k === 'clip' || b.k === 'dev' || b.k === 'photo') ? await bugTrack(o.browser, o.work) : undefined;
+  const tk = bug && o.blocks.some((b) => b.k === 'clip' && b.logo) ? await logoTrack(bug) : undefined;
   for (const [i, b] of o.blocks.entries()) {
     o.step?.(10 + Math.round((i / o.blocks.length) * 65), `Élément ${i + 1}/${o.blocks.length}`);
-    const out = join(o.work, `part_${i}.mp4`);
+    const out = join(o.work, `part_${i}.mp4`); let logo = b.k === 'photo';
     if (b.k === 'clip' || b.k === 'dev') {
       const p = b.k === 'dev' ? await probe(b.input) : null;
       const len = p ? Math.max(0.5, Math.min(b.len, p.duration - b.start || b.len)) : b.len;
       // Lumière et volume mesurés sur le passage (une vidéo de match récente est déjà réglée)
       const look = b.k === 'clip' && b.done ? undefined : await measureLook({ input: b.input, start: b.start, len, hdr: !!p?.hdr, sound: b.sound && (!p || p.hasAudio) });
-      const cut = (start: number, l: number, keys: CropKey[] | undefined, output: string) => ff(b.k === 'clip'
-        ? clipPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, output, t0: b.t0, look })
+      let film = false; // logo du match resté dans l'image (retrait impossible) : pas de second logo sur ce passage
+      const cut = async (start: number, l: number, keys: CropKey[] | undefined, output: string) => {
+        const patch = tk && b.k === 'clip' && b.logo && b.t0 != null
+          ? await cleanCorner({ input: b.input, from: b.t0 + start, len: l, output: `${output}.logo.mp4` }, tk).catch((e) => { console.error('logo', e); film = true; return null; }) : null;
+        if (b.k === 'clip' && b.logo && b.t0 == null) film = true;
+        await ff(b.k === 'clip'
+        ? clipPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, output, t0: b.t0, look, patch: patch ?? undefined })
         : devPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, hasAudio: !!p?.hasAudio, hdr: !!p?.hdr, output, look }));
+      };
       // Effets des Moments : zoom sur l'action, textes animés, replay au ralenti (ajouté après le passage)
       const fx = b.zoom != null || !!b.texts?.length || !!b.replay;
       let cur = fx ? join(o.work, `part_${i}_m.mp4`) : out;
@@ -305,13 +330,14 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
         await ff(overlayPartArgs(slow, tag, W, [{ frames: await textFrames(o.browser, join(o.work, `tag_${i}`), 'REPLAY', 'tag', n * 2), at: 0, x: 40, y: H > 1080 ? 320 : 60 }]));
         await ff(joinPairArgs(cur, tag, out));
       } else if (cur !== out) renameSync(cur, out);
+      logo = !film;
     }
     else if (b.k === 'video') await ff(videoPartArgs({ input: b.input, len: b.len, W, H, output: out, sound: true }));
     else if (b.k === 'photo') await ff(photoPartArgs({ input: b.input, len: b.len, W, H, output: out, move: b.move }));
     else await textPart(o.browser, o.work, i, { t: b.t, st: b.st, bg: b.bg, d: b.len }, W, H);
     const d = (await probe(out)).duration;
     if (!(d > 0.5)) throw new Error(`élément ${i + 1} vide`);
-    parts.push({ path: out, duration: d, tr: b.tr, sfx: b.sfx ?? null });
+    parts.push({ path: out, duration: d, tr: b.tr, sfx: b.sfx ?? null, logo });
   }
   if (o.endCard) { o.step?.(78, 'Carte de fin'); const e = await endPart(o.browser, o.work, o.end ?? { t: o.title, st: 'impact', bg: 'black' }, W, H); parts.push({ path: e, duration: (await probe(e)).duration }); }
   // La dernière jonction (vers la carte de fin) reprend la transition du dernier bloc ; aucune après le dernier élément
@@ -320,7 +346,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
   const wave = needWave ? await waveFrames(o.browser, o.work, o.wave ?? ['#f26a1b', '#3d8fdb'], W, H) : undefined;
   o.step?.(85, 'Assemblage');
   const out = join(o.work, 'studio.mp4');
-  const j = studioJoinArgs({ parts, output: out, W, H, wave, whoosh: join(SFX_DIR, 'whoosh.m4a'), music: o.music, matchSound: o.matchSound });
+  const j = studioJoinArgs({ parts, bug, output: out, W, H, wave, whoosh: join(SFX_DIR, 'whoosh.m4a'), music: o.music, matchSound: o.matchSound });
   await ff(j.args);
   // Affiche : la première image de la vidéo ; si elle commence par un écran de texte (vide au tout début, le texte
   // apparaît en animation), le milieu de cet écran, texte bien affiché

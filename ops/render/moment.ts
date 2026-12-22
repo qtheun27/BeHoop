@@ -7,6 +7,7 @@ import { ff, probe, firstVideoPts } from './run';
 import { measureLook } from './look';
 import { waveFrames, WAVE_CUT } from './wave';
 import { bugTrack } from './bug';
+import { cleanCorner, logoTrack } from './unlogo';
 import { shareCard, endCard } from './shareCard';
 import { momentClipArgs, momentJoinArgs, joinPairArgs, endCardArgs, END_LEN, type MomentLayout, type CropKey } from '../../shared/ffmpeg';
 import { textFrames, TEXT_Y, type TextKind } from './textFx';
@@ -80,10 +81,9 @@ try {
     }
     await p.close();
     if (withEnd) endPng = await endCard(b, st, join(work, 'end.png'), m.title || st.title).catch((e) => { console.error('carte de fin', e); return undefined; });
-    // Logo BeHoop animé sous le bandeau — sauf si le logo incrusté dans la vidéo du match reste visible
-    // (image entière, ou cadrage poussé tout à droite, là où il se trouve) : jamais deux logos à l'écran
-    const filmLogoVisible = !!mv.hls?.logo && (layout === 'fit' || pos > 0.85);
-    if (!filmLogoVisible) bug = await bugTrack(b, work);
+    // Logo BeHoop animé sous le bandeau ; celui incrusté dans la vidéo du match est retiré de chaque passage (il serait
+    // coupé par le recadrage) : un seul logo à l'écran, entier
+    bug = await bugTrack(b, work);
     if (clips.length > 1 || withEnd) wave = await waveFrames(b, work, [st.home.color, st.away.color]);
     card = await shareCard(b, st, join(work, 'share.jpg'), m.title || 'Moment').catch(() => undefined);
     // Textes animés (une séquence par mot différent) et étiquette « REPLAY » des ralentis
@@ -95,6 +95,13 @@ try {
   } finally { await b.close(); }
   // Chaque passage au format vertical, puis assemblage (une seule passe finale)
   const parts: { path: string; duration: number }[] = [], mainLen: number[] = [];
+  const tk = mv.hls.logo && bug ? await logoTrack(bug) : undefined;
+  let filmLogo = false; // logo du match resté dans l'image (retrait impossible)
+  const noLogo = async (pl: string, t0: number | undefined, a0: number, z0: number, output: string) => {
+    if (!tk) return undefined;
+    if (t0 == null) { filmLogo = true; return undefined; }
+    return (await cleanCorner({ input: pl, from: t0 + a0, len: z0 - a0, output }, tk).catch((e) => { console.error('logo', e); filmLogo = true; return null; })) ?? undefined;
+  };
   for (const [i, c] of clips.entries()) {
     const f = join(work, `clip_${i}.mp4`);
     const own = segsOf(c); if (!own.length) throw new Error(`passage ${i + 1} hors de la vidéo`);
@@ -104,22 +111,25 @@ try {
     const s0 = c.start - own[0].t, e0 = c.end - own[0].t, keys = c.keys?.length ? c.keys : pos;
     // Lumière et volume : déjà réglés dans les vidéos de match récentes ; sinon mesurés sur le passage
     const look = mv.hls.look ? undefined : await measureLook({ input: pl, start: s0, len: e0 - s0 });
+    const patch = await noLogo(pl, t0, s0, e0, join(work, `clip_${i}_l.mp4`));
     const zoomAt = typeof c.zoom === 'number' && c.zoom >= 0 && c.zoom <= c.end - c.start ? c.zoom : null;
     if (c.replay && c.replay > 0) {
       // Replay au ralenti des dernières secondes, juste après le passage (cadrage décalé d'autant)
       const n = Math.min(c.replay, c.end - c.start), off = c.end - c.start - n;
       const rk = typeof keys === 'number' ? keys : (() => { const ks = keys.map((k) => ({ t: k.t - off, pos: k.pos })); const before = ks.filter((k) => k.t <= 0).at(-1); return [...(before ? [{ t: 0, pos: before.pos }] : []), ...ks.filter((k) => k.t > 0)]; })();
       const fm = join(work, `clip_${i}_a.mp4`), fr = join(work, `clip_${i}_r.mp4`);
-      await ff(momentClipArgs(pl, s0, e0, layout, keys, fm, { zoomAt, t0, look }));
-      await ff(momentClipArgs(pl, e0 - n, e0, layout, typeof rk === 'number' || rk.length ? rk : pos, fr, { slow: 0.5, t0, look }));
+      await ff(momentClipArgs(pl, s0, e0, layout, keys, fm, { zoomAt, t0, look, patch }));
+      await ff(momentClipArgs(pl, e0 - n, e0, layout, typeof rk === 'number' || rk.length ? rk : pos, fr, { slow: 0.5, t0, look, patch: await noLogo(pl, t0, e0 - n, e0, join(work, `clip_${i}_lr.mp4`)) }));
       await ff(joinPairArgs(fm, fr, f));
       mainLen.push((await probe(fm)).duration);
-    } else { await ff(momentClipArgs(pl, s0, e0, layout, keys, f, { zoomAt, t0, look })); mainLen.push(c.end - c.start); }
+    } else { await ff(momentClipArgs(pl, s0, e0, layout, keys, f, { zoomAt, t0, look, patch })); mainLen.push(c.end - c.start); }
     await step(30 + Math.round(((i + 1) / clips.length) * 50), `Passage ${i + 1}/${clips.length}`);
     const d = (await probe(f)).duration;
     if (!(d > 1)) throw new Error(`passage ${i + 1} vide (${c.start}–${c.end} s)`);
     parts.push({ path: f, duration: d });
   }
+  // Retrait impossible et logo du match visible (image entière, ou cadrage tout à droite) : jamais deux logos à l'écran
+  if (filmLogo && (layout === 'fit' || pos > 0.85)) bug = undefined;
   await step(85, 'Assemblage');
   const out = join(work, 'moment.mp4');
   const whoosh = join(ROOT, 'render/assets/whoosh.m4a');
