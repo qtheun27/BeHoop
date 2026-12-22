@@ -72,12 +72,12 @@ try {
     } else if (x.k === 'text') blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
     else throw new Error(`élément ${i + 1} à compléter`);
   }
-  let music: { path: string; start: number } | null = null;
+  let music: { path: string; start: number; mix?: number; duck?: boolean } | null = null;
   if (b.music?.audio) {
     const r = await fetch(b.music.audio);
     if (!r.ok) throw new Error(`bande son introuvable (${r.status})`);
     const mp = join(work, 'music.mp3'); writeFileSync(mp, Buffer.from(await r.arrayBuffer()));
-    music = { path: mp, start: Number(b.music.start) || 0 };
+    music = { path: mp, start: Number(b.music.start) || 0, mix: st.music?.mix, duck: st.music?.duck };
   }
   const title = st.title || 'Montage';
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});

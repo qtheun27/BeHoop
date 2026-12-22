@@ -611,3 +611,26 @@ test('Jouer : le ballon ouvre Passe, Alley-oop et le Vestiaire ; le Vestiaire ra
   await expect(page).toHaveURL(/#\/matchs$/);
   await expect(page.locator('.tiles').getByRole('link', { name: /Matchs/ })).toBeVisible();
 });
+
+test('studio : texte ajouté, dupliqué, annulé, enregistré ; ancien lien du best-of', async ({ page }) => {
+  let saved: { title: string; items: { k: string; t?: string }[] } | null = null;
+  await page.route(/\/api\/studio\/(sources|save)$/, (r) => {
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+    if (r.request().url().endsWith('/save')) { saved = r.request().postDataJSON().studio; return r.fulfill({ json: { id: 'a'.repeat(16) }, headers }); }
+    return r.fulfill({ json: { videos: [], moments: [], photos: [] }, headers });
+  });
+  await login(page, 'joueur');
+  await page.goto('/app/#/studio');
+  await page.locator('.sx-bar').getByRole('button', { name: 'Ajouter' }).click();
+  await page.locator('.sx-pan').getByRole('button', { name: 'Écran de texte' }).click();
+  await page.locator('.sx-pan textarea').fill('FINALE');
+  await expect(page.locator('.sx-c')).toHaveCount(2); // texte et carte de fin
+  await page.locator('.sx-pan').getByRole('button', { name: 'Dupliquer' }).click();
+  await expect(page.locator('.sx-c')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(page.locator('.sx-c')).toHaveCount(2);
+  await expect.poll(() => saved?.items.map((b) => `${b.k}:${b.t}`)).toEqual(['text:FINALE']);
+  await page.goto('/app/#/bestof/nouveau');
+  await expect(page.locator('.sheet')).toContainText('Moment');
+});

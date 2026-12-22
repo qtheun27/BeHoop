@@ -47,8 +47,8 @@ describe('Studio : nettoyage du montage', () => {
     const r = cleanStudio({ items: [{ k: 'vid', key: 'clips/u1/studio/abc123.mov', s: 1.23, e: 7, n: 12, fit: 'full', pos: 2 }, { k: 'photo', key: 'clips/u1/studio/x.jpg', d: 3 }] });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.s.items[0]).toEqual({ k: 'vid', key: 'clips/u1/studio/abc123.mov', s: 1.2, e: 7, n: 12, fit: 'full', pos: 1, snd: true });
-    expect(blockLen(r.s.items[0], () => 0)).toBeCloseTo(5.8);
+    expect(r.s.items[0]).toEqual({ k: 'vid', key: 'clips/u1/studio/abc123.mov', s: 1.23, e: 7, n: 12, fit: 'full', pos: 1, snd: true });
+    expect(blockLen(r.s.items[0], () => 0)).toBeCloseTo(5.77);
     expect(deviceKeys(r.s.items, 'u1')).toEqual(['clips/u1/studio/abc123.mov', 'clips/u1/studio/x.jpg']);
     expect(deviceKeys(r.s.items, 'u2')).toEqual([]);
     expect(cleanStudio({ items: [{ k: 'vid', key: 'rushes/x/a.mp4', s: 0, e: 3 }] }).ok).toBe(false);

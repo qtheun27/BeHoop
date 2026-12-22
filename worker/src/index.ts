@@ -21,7 +21,7 @@ import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
 import { contactsOf, newDiscussion, shortName } from './talk';
-import { jamendo, moodQuery, moodTracks, MUSIC_MOODS } from './music';
+import { jamendo, jamendoWave, moodQuery, moodTracks, MUSIC_MOODS } from './music';
 import { googleConfig, ytAccess, ytCallback, YT_SCOPE, YT_CALLBACK, behoopChannel, behoopDelete, BEHOOP_CHANNEL } from './youtube';
 import { seasonOf, playlistTitle, ytPrivacy, ytMustRemove } from '../../shared/ytBehoop';
 import { teamLabel } from '../../shared/teamLabel';
@@ -888,7 +888,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const c = await fs.get<any>('config/jamendo');
     if (!c?.clientId) return json({ available: false, tracks: [] });
     const mood = MUSIC_MOODS[String(body.mood)] ? String(body.mood) : 'energie';
-    const key = new Request(`https://media.behoop.be/__music/2/${mood}`);
+    const key = new Request(`https://media.behoop.be/__music/3/${mood}`);
     const hit = await caches.default.match(key);
     if (hit) return json({ available: true, tracks: await hit.json() });
     const r = await jamendo(c.clientId, moodQuery(mood));
@@ -896,6 +896,16 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const tracks = moodTracks(mood, r.tracks);
     await caches.default.put(key, new Response(JSON.stringify(tracks), { headers: { 'Cache-Control': 'public, max-age=21600' } })).catch(() => {});
     return json({ available: true, tracks });
+  }
+  // Forme du son d'un morceau (240 points), pour choisir l'extrait
+  if (path === '/music/wave') {
+    const c = await fs.get<any>('config/jamendo'), id = String(body.id ?? '');
+    if (!c?.clientId || !/^\d{1,12}$/.test(id)) return fail('Morceau indisponible', 404);
+    const key = new Request(`https://media.behoop.be/__music/wave/${id}`), hit = await caches.default.match(key);
+    if (hit) return json(await hit.json());
+    const w = await jamendoWave(c.clientId, id); if (!w) return fail('Morceau indisponible', 502);
+    await caches.default.put(key, new Response(JSON.stringify(w), { headers: { 'Cache-Control': 'public, max-age=2592000' } })).catch(() => {});
+    return json(w);
   }
   if (path === '/youtube/status') {
     const c = await googleConfig(fs), tk = await fs.get<any>(`ytTokens/${user.uid}`);
@@ -1149,16 +1159,17 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       .filter((v) => !seen.has(v._id) && seen.add(v._id) && v.status === 'ready' && v.hls?.masterKey)
       .filter((v) => v.authorUid === user.uid || isAdmin || (v.momentsOpen !== false && (v.visibility !== 'team' || teams.includes(Number(v.teamIdPrivate)))))
       .map((v) => ({ id: v._id, title: String(v.title ?? ''), date: String(v.settings?.date ?? '') || new Date(Number(v.createdAt) || 0).toISOString().slice(0, 10),
-        poster: v.hls.posterKey ?? null, master: v.hls.masterKey, look: !!v.hls.look, duration: Number(v.hls.duration ?? 0),
+        poster: v.hls.posterKey ?? null, master: v.hls.masterKey, look: !!v.hls.look, logo: !!v.hls.logo, visibility: v.visibility ?? 'team', teamIdPrivate: v.teamIdPrivate ?? null, duration: Number(v.hls.duration ?? 0),
         home: String(v.settings?.home?.name ?? ''), away: String(v.settings?.away?.name ?? ''),
         // Équipe de la vidéo (Équipe 🔒, sinon celle choisie au montage) et les deux du match : couleurs du club pour la vague
         team: Number(v.teamIdPrivate ?? v.teamId ?? 0) || null, teams: (Array.isArray(v.teamIds) ? v.teamIds : []).map(Number).filter((n: number) => n > 0),
-        chapters: (v.hls.chapters ?? []).map((c: any) => ({ title: String(c.title ?? ''), start: Number(c.start ?? 0), end: Number(c.end ?? 0) })) }))
+        chapters: (v.hls.chapters ?? []).map((c: any) => ({ title: String(c.title ?? ''), start: Number(c.start ?? 0), end: Number(c.end ?? 0) })),
+        highlights: (Array.isArray(v.highlights) ? v.highlights : []).slice(0, 40).map((h: any) => ({ t: Number(h.t), a: Number(h.a), b: Number(h.b), s: Number(h.s) })) }))
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 200);
     const moments: any[] = [];
     for (const m of await fs.query('moments', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])) {
       if (m.status !== 'ready' || !m.r2Key) continue;
-      moments.push({ id: String(m._path).split('/').pop(), matchVideoId: String(m.matchVideoId), title: String(m.title || 'Moment'), poster: m.posterKey ?? null, key: m.r2Key,
+      moments.push({ id: String(m._path).split('/').pop(), matchVideoId: String(m.matchVideoId), title: String(m.title || 'Moment'), poster: m.posterKey ?? null, key: m.r2Key, visibility: m.visibility ?? 'team', teamIdPrivate: m.teamIdPrivate ?? null,
         net: Math.max(1, Number(m.duration ?? 0) - (m.endCard !== false ? 2.5 : 0)), at: Number(m.readyAt ?? m.createdAt ?? 0) || 0 });
     }
     const lib = await fs.get<any>(`libraries/${user.uid}`).catch(() => null);
@@ -1179,10 +1190,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const old = sid ? await ownStudio(sid) : null;
     if (sid && !old) return fail('Montage introuvable', 404);
     if (old && ['queued', 'running'].includes(old.status)) return fail('Montage en cours : attends qu’il soit prêt pour le modifier');
-    // Images de l'appareil : seulement les siennes ; celles retirées du montage sont effacées
+    // Images de l'appareil : seulement les siennes. Celles retirées restent récupérables (« Annuler ») : ops/purge-studio.ts les efface après 2 jours
     const owner = old?.authorUid ?? user.uid;
     if (c.s.items.some((x) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`))) throw new Error('FORBIDDEN');
-    if (old) { const keep = new Set(studioUploads(c.s, owner)); const gone = await unshared(owner, sid!, studioUploads(old.studio, owner).filter((k) => !keep.has(k))); if (gone.length) await env.BUCKET.delete(gone).catch(() => {}); }
     const id = old ? sid! : crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     if (old) await fs.set(`bestofs/${id}`, { studio: c.s as any, title: c.s.title, text: c.s.text ?? '', dirty: !!old.r2Key, updatedAt: new Date() } as any);
     else await fs.set(`bestofs/${id}`, { kind: 'studio', authorUid: user.uid, authorName: profile?.displayName ?? '', studio: c.s as any, title: c.s.title, text: c.s.text ?? '',

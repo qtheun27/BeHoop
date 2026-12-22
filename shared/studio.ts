@@ -70,13 +70,15 @@ export const VID_MAX_BYTES = 1_000_000_000;
 export const deviceKeys = (items: Block[] | undefined, uid: string) =>
   (items ?? []).flatMap((x) => ((x.k === 'photo' || x.k === 'vid') && x.key.startsWith(`clips/${uid}/studio/`) ? [x.key] : []));
 /** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
-export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string }
+export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string; /** durée du morceau (s) */ dur?: number; /** équilibre musique (1) / vidéos (0), voir mixGains */ mix?: number; /** la musique baisse quand le son des vidéos monte (public, cris) */ duck?: boolean }
 /** Carte de fin personnalisée : texte (sinon le titre), style et fond comme un écran de texte */
 export interface StudioEnd { t: string; st: TextStyle; bg: TextBg }
 export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite) ; null = celles de BeHoop (choisi) ; absent = d'office celles du club du montage dans le Studio */ wave?: [string, string] | null }
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
 const r1 = (x: number) => Math.round(x * 10) / 10;
+/** Début, fin et durées : au centième (coupes calées sur le rythme) */
+const r2 = (x: number) => Math.round(x * 100) / 100;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** Effets valides d'un passage de durée len */
 const cleanFx = (b: any, len: number): ClipFx => {
@@ -113,23 +115,23 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       const s = num(b.s), e = num(b.e);
       if (typeof b.v !== 'string' || !/^[a-z0-9]{8,32}$/.test(b.v) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Passage invalide' };
       if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
-      items.push({ k: 'clip', v: b.v, s: r1(s), e: r1(e), fit: b.fit === 'full' ? 'full' : 'fit', pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1),
+      items.push({ k: 'clip', v: b.v, s: r2(s), e: r2(e), fit: b.fit === 'full' ? 'full' : 'fit', pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1),
         ...(b.fit === 'full' ? { ...cleanKeys(b.keys, e - s), ...cleanFrame(b) } : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
     } else if (b?.k === 'moment') {
       if (typeof b.id !== 'string' || !/^[a-f0-9]{16}$/.test(b.id)) return { ok: false, err: 'Moment invalide' };
       items.push({ k: 'moment', id: b.id, ...c });
     } else if (b?.k === 'photo') {
       if (typeof b.key !== 'string' || b.key.includes('..') || !/^(photos\/(public|team-\d+)\/|clips\/[\w-]+\/studio\/)[\w./-]+\.(jpe?g|png|webp)$/.test(b.key)) return { ok: false, err: 'Photo invalide' };
-      items.push({ k: 'photo', key: b.key, d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), m: PHOTO_MOVES.some((y) => y.id === b.m) ? b.m : 'in', ...c });
+      items.push({ k: 'photo', key: b.key, d: r2(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), m: PHOTO_MOVES.some((y) => y.id === b.m) ? b.m : 'in', ...c });
     } else if (b?.k === 'text') {
       const t = String(b.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120);
       if (!t) return { ok: false, err: 'Écran de texte vide' };
-      items.push({ k: 'text', t, st: TEXT_STYLES.some((y) => y.id === b.st) ? b.st : 'impact', bg: TEXT_BGS.some((y) => y.id === b.bg) ? b.bg : 'black', d: r1(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
+      items.push({ k: 'text', t, st: TEXT_STYLES.some((y) => y.id === b.st) ? b.st : 'impact', bg: TEXT_BGS.some((y) => y.id === b.bg) ? b.bg : 'black', d: r2(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...c });
     } else if (b?.k === 'vid') {
       const s = num(b.s), e = num(b.e), n = num(b.n);
       if (typeof b.key !== 'string' || b.key.includes('..') || !VID_KEY.test(b.key) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Vidéo invalide' };
       if (e - s < CLIP_MIN - 0.01 || e - s > CLIP_MAX + 0.01) return { ok: false, err: `Un passage dure de ${CLIP_MIN} à ${CLIP_MAX} s` };
-      items.push({ k: 'vid', key: b.key, s: r1(s), e: r1(e), ...(n > 0 ? { n: r1(n) } : {}), fit: b.fit === 'full' ? 'full' : 'fit',
+      items.push({ k: 'vid', key: b.key, s: r2(s), e: r2(e), ...(n > 0 ? { n: r1(n) } : {}), fit: b.fit === 'full' ? 'full' : 'fit',
         pos: clamp(Number.isFinite(num(b.pos)) ? num(b.pos) : 0.5, 0, 1), ...(b.fit === 'full' ? { ...cleanKeys(b.keys, e - s), ...cleanFrame(b) } : {}), snd: b.snd !== false, ...cleanFx(b, e - s), ...c });
     } else if (b?.k === 'note') {
       items.push({ k: 'note', t: String(b.t ?? '').trim().slice(0, 200) || 'À compléter', ...c });
@@ -138,11 +140,23 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
   const music = x.music && typeof x.music.id === 'string' && /^\d{1,12}$/.test(x.music.id)
     ? { id: x.music.id, start: Math.max(0, r1(num(x.music.start) || 0)), title: String(x.music.title ?? '').slice(0, 120), artist: String(x.music.artist ?? '').slice(0, 120),
       // Lien d'écoute (aperçu dans l'appli seulement : le serveur relit le morceau au rendu)
-      ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}) } : null;
+      ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}),
+      ...(num(x.music.dur) > 0 ? { dur: Math.round(num(x.music.dur)) } : {}), ...(num(x.music.mix) >= 0 ? { mix: Math.min(1, r2(num(x.music.mix))) } : {}), ...(x.music.duck === true ? { duck: true } : {}) } : null;
   return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
     matchSound: x.matchSound !== false, endCard: x.endCard !== false,
     ...(Array.isArray(x.wave) && x.wave.length === 2 && x.wave.every((c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? { wave: [x.wave[0].toLowerCase(), x.wave[1].toLowerCase()] as [string, string] } : x.wave === null ? { wave: null } : {}),
     ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' } } : {}) } };
+}
+
+/** Nouveau début ou fin d'un passage : textes, zoom et points de cadrage restent sur la même image de la vidéo */
+export function retime<T extends BClip | BVid>(b: T, s: number, e: number): T {
+  const d = b.s - s, len = e - s, r = (x: number) => Math.round((x + d) * 10) / 10;
+  const texts = b.texts?.map((x) => ({ ...x, t: r(x.t) })).filter((x) => x.t >= 0 && x.t < len), z = b.zoom != null ? r(b.zoom) : undefined;
+  let keys = b.keys?.map((x) => ({ ...x, t: r(x.t) }));
+  if (keys?.length) { const before = keys.filter((x) => x.t < 0), inside = keys.filter((x) => x.t >= 0 && x.t <= len);
+    // Le cadre garde la position d'avant la coupe
+    keys = before.length && inside[0]?.t !== 0 ? [{ t: 0, pos: before[before.length - 1].pos }, ...inside] : inside.length ? inside : [{ t: 0, pos: keys[0].pos }]; }
+  return { ...b, s, e, texts: texts?.length ? texts : undefined, keys: keys?.length ? keys : undefined, zoom: z != null && z >= 0 && z < len ? z : undefined, replay: b.replay && b.replay <= len ? b.replay : undefined };
 }
 
 /** Durée d'un bloc (Moment : durée fournie, sans sa carte de fin) */

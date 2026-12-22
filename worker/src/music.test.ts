@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { licenseOf, moodQuery, moodTracks, type MusicTrack } from './music';
+import { licenseOf, moodQuery, moodTracks, reducePeaks, type MusicTrack } from './music';
 describe('licences de musique', () => {
   it('garde BY, BY-SA et CC0', () => {
     expect(licenseOf('http://creativecommons.org/licenses/by/3.0/')).toBe('CC BY 3.0');
@@ -24,4 +24,9 @@ it('recherche : par pertinence, jamais triée par popularité seule', () => {
   expect(moodQuery('hiphop')).toMatchObject({ tags: 'hiphop', boost: 'popularity_month' });
   expect(moodQuery('epique')).toMatchObject({ fuzzytags: 'epic cinematic' });
   expect(moodQuery('rock')).not.toHaveProperty('order');
+});
+it('forme du son : 240 points au plus, les pics sont gardés, donnée illisible refusée', () => {
+  const l = Array.from({ length: 960 }, (_, i) => (i === 500 ? 100 : 10)), r = reducePeaks(l)!;
+  expect(r).toHaveLength(240); expect(Math.max(...r)).toBe(r[125]); expect(r[125]).toBeGreaterThan(r[0]);
+  expect(reducePeaks([1, 2])).toBeNull(); expect(reducePeaks('x')).toBeNull();
 });

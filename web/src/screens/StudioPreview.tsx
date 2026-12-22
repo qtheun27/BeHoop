@@ -1,13 +1,14 @@
-// Studio : aperçu du montage dans l'appli, avant le rendu. Mêmes enchaînements que la vidéo finale :
+// Studio : la vidéo montée, toujours visible dans l'éditeur, avant le rendu. Se cale où on veut et suit chaque modification. Mêmes enchaînements que la vidéo finale :
 // deux lecteurs qui se chevauchent pendant chaque transition (TR_LEN), cadrage, effets, bruitages, carte de fin.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
+import { mixGains } from '../../../shared/musicFit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
 import { mediaUrl } from '../lib/api';
 import { keyPos } from '../lib/autoframe';
 import { EndLogo } from '../ui/EndLogo';
-import { timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TrId } from '../../../shared/studio';
-import type { SrcMoment, SrcVideo } from './Studio';
+import { timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TextStyle, type TrId } from '../../../shared/studio';
+import type { SrcMoment, SrcVideo } from './studioLib';
 
 type Step = { b: Block; len: number } | { end: true; len: number };
 const sfxUrl = (id: string) => `${import.meta.env.BASE_URL}sfx/${id}.m4a`;
@@ -37,7 +38,33 @@ type Info = { idx: number | null; live: boolean; start: number; ready: Promise<v
 const mk = (): Info => ({ idx: null, live: false, start: 0, ready: Promise.resolve(), isReady: true, replaying: false, fired: false, broken: false, src: '', hls: null });
 type Slot = { idx: number | null; live: boolean; n: number };
 
-export default function Preview({ st, videos, moments, onClose }: { st: Studio; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; onClose: () => void }) {
+/** Commandes de l'aperçu : lecture, pause, aller à t secondes de la vidéo montée */
+export interface StageCtl { toggle(): void; pause(): void; seek(t: number, play?: boolean): void }
+/** Coin du logo incrusté dans une vidéo de match, en % du cadre affiché (il est retiré au montage) */
+const logoBox = (format: 'v' | 'h', full: boolean, pos: number, zf: number, py: number): CSSProperties => {
+  const w = format === 'v' && full ? 316.05 * zf : 100, h = format === 'v' ? (full ? 100 * zf : 31.64) : 100;
+  const x = full && format === 'v' ? -(w - 100) * pos : 0, y = format === 'v' ? (full ? -(h - 100) * py : 34.18) : 0;
+  return { left: `${x + w * 0.915}%`, width: `${w * 0.07}%`, top: `${y + h * 0.022}%`, height: `${h * 0.115}%` };
+};
+
+/** Texte à la taille de la vidéo finale : même calcul qu'au montage (ops/render/studioCore.ts), réduit s'il dépasse */
+function Fit({ t: txt, st, low }: { t: string; st: TextStyle; low?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const w = ref.current, box = w?.parentElement; if (!w || !box) return;
+    const go = () => {
+      const W = box.clientWidth, H = box.clientHeight, base = Math.min(W, H) * (st === 'clean' ? 0.085 : st === 'type' || st === 'band' ? 0.11 : 0.13); if (!W) return;
+      let fs = base; const put = () => { w.style.fontSize = `${fs}px`; }; put();
+      w.style.whiteSpace = 'pre'; while (w.scrollWidth > W * 0.86 && fs > base * 0.55) { fs *= 0.96; put(); }
+      if (w.scrollWidth > W * 0.86) { w.style.whiteSpace = 'pre-line'; fs = base; put(); }
+      while ((w.scrollWidth > W * 0.86 || w.scrollHeight > H * (low ? 0.55 : 0.7)) && fs > base * 0.15) { fs *= 0.96; put(); }
+    };
+    go(); const o = new ResizeObserver(go); o.observe(box); return () => o.disconnect();
+  }, [txt, st, low]);
+  return <span ref={ref}>{txt.replace(/ ([?!:;»])/g, '\u00a0$1')}</span>;
+}
+
+export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: { st: Studio; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ctl: MutableRefObject<StageCtl | null>; onTime: (t: number) => void; onPlaying: (p: boolean) => void }) {
   const steps: Step[] = useMemo(() => {
     const ml = (id: string) => moments.get(id)?.net ?? 4;
     const l: Step[] = st.items.filter((b) => b.k !== 'note').map((b) => ({ b, len: Math.max(0.5, blockLen(b, ml)) }));
@@ -45,8 +72,11 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
     return l;
   }, [st, moments]);
   const starts = useMemo(() => timeline(st.items.filter((b) => b.k !== 'note'), (id) => moments.get(id)?.net ?? 4, st.endCard !== false).starts, [st, moments]);
+  const endAt = Math.max(0, (starts.at(-1) ?? 0) + (steps[starts.length - 1]?.len ?? 0) - (overlaps((steps[starts.length - 1] as { b?: Block } | undefined)?.b?.tr) ? TR_LEN : 0)), total1 = starts.length < steps.length ? endAt + STUDIO_END : endAt;
+  const onTimeRef = useRef(onTime); onTimeRef.current = onTime;
+  const u0 = useRef<HTMLSpanElement>(null), u1 = useRef<HTMLSpanElement>(null), unl = [u0, u1];
   const [slots, setSlots] = useState<Slot[]>([{ idx: null, live: false, n: 0 }, { idx: null, live: false, n: 0 }]);
-  const [top, setTop] = useState(0), [i, setI] = useState(0), [playing, setPlaying] = useState(true), [wait, setWait] = useState(true), [done, setDone] = useState(false);
+  const [top, setTop] = useState(0), [playing, setPlaying] = useState(false), [wait, setWait] = useState(false), [done, setDone] = useState(false);
   // Temps dans le passage (textes, zoom) et replay en cours, par lecteur
   const [rels, setRels] = useState([0, 0]), [tags, setTags] = useState([false, false]);
   const v0 = useRef<HTMLVideoElement>(null), v1 = useRef<HTMLVideoElement>(null), l0 = useRef<HTMLDivElement>(null), l1 = useRef<HTMLDivElement>(null);
@@ -54,6 +84,7 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   const veil = useRef<HTMLDivElement>(null), wave = useRef<HTMLDivElement>(null);
   const info = useRef<Info[]>([mk(), mk()]), relsRef = useRef([0, 0]);
   // Horloge de l'aperçu (s) : avance seulement en lecture ; gen : invalide les enchaînements en cours après « Recommencer »
+  const lead0 = useRef(0), now = useRef(0), sent = useRef(-1); // élément en cours : son décalage de départ ; temps affiché dans la vidéo montée
   const clock = useRef(0), run = useRef(false), waiting = useRef(false), gen = useRef(0), nSlot = useRef(0), anims = useRef<Animation[]>([]);
   const music = useRef<HTMLAudioElement | null>(null), sfx = useRef<HTMLAudioElement | null>(null);
 
@@ -64,19 +95,23 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   const play = (el: HTMLVideoElement) => el.play().catch(() => { el.muted = true; el.play().catch(() => {}); }); // lecture refusée avec le son : sans le son
   const track = (a: Animation) => { anims.current.push(a); a.finished.catch(() => {}).finally(() => { anims.current = anims.current.filter((x) => x !== a); }); if (!run.current) a.pause(); return a; };
 
+  const gain = mixGains(st.music?.mix);
   // Musique (si le lien d'écoute est connu)
   useEffect(() => {
     if (!st.music?.audio) return;
-    const a = new Audio(st.music.audio); a.volume = 0.8; music.current = a;
+    const a = new Audio(st.music.audio); a.preload = 'auto'; a.volume = gain.music; music.current = a;
     return () => { a.pause(); music.current = null; };
-  }, [st.music?.audio]);
+  }, [st.music?.audio]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (music.current) music.current.volume = gain.music; vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Source vidéo d'un lecteur : HLS des matchs (hls.js si le navigateur ne le lit pas seul), mp4 des Moments et des vidéos de l'appareil
   const attach = (k: number, src: string, isHls: boolean) => new Promise<void>((ok) => {
     const el = vids[k].current!, inf = info.current[k];
     if (inf.src === src && el.readyState >= 1) { ok(); return; }
     inf.hls?.destroy(); inf.hls = null; inf.src = src;
+    el.crossOrigin = src.startsWith('blob:') ? null : 'use-credentials';
     el.addEventListener('loadedmetadata', () => ok(), { once: true });
+    el.addEventListener('error', () => ok(), { once: true });
     if (!isHls || el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; return; }
     import('hls.js').then(({ default: Hls }) => {
       if (inf.src !== src) return;
@@ -87,7 +122,7 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   });
 
   /** Prépare l'élément idx dans le lecteur k (vidéo chargée et placée au début, en pause, cachée) */
-  const load = (k: number, idx: number) => {
+  const load = (k: number, idx: number, off = 0) => {
     const inf = info.current[k], b = blockAt(idx), el = vids[k].current!;
     Object.assign(inf, { idx, live: false, replaying: false, fired: false, broken: false });
     setSlot(k, { idx, live: false, n: ++nSlot.current }); relsRef.current[k] = 0;
@@ -96,11 +131,14 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
     const v = b.k === 'clip' ? videos.get(b.v) : undefined, mo = b.k === 'moment' ? moments.get(b.id) : undefined;
     const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : b.k === 'vid' ? mediaUrl(b.key) : '';
     if (!src) { inf.broken = true; inf.ready = Promise.resolve(); inf.isReady = true; return; }
-    el.pause(); el.playbackRate = 1;
+    // Départ au milieu de l'élément : dans le passage, ou déjà dans son replay au ralenti
+    const { a: a0, z: z0 } = range(idx), rp = (b.k === 'clip' || b.k === 'vid') && b.replay && off >= z0 - a0 ? b.replay : 0;
+    el.pause(); el.playbackRate = rp ? 0.5 : 1; inf.replaying = !!rp; if (rp) setTags((x) => x.map((y, j) => (j === k ? true : y)));
+    relsRef.current[k] = rp ? 0 : off; setRels([...relsRef.current]);
     el.muted = ((b.k === 'clip' || b.k === 'vid') && b.snd === false) || (!!st.music && st.matchSound === false);
-    el.volume = st.music ? 0.45 : 1;
+    el.volume = st.music ? gain.video : 1;
     inf.isReady = false;
-    const g = gen.current, at = range(idx).a;
+    const g = gen.current, at = rp ? z0 - rp + (off - (z0 - a0)) * 0.5 : a0 + Math.min(off, Math.max(0, z0 - a0 - 0.05));
     inf.ready = attach(k, src, b.k === 'clip').then(() => new Promise<void>((ok) => {
       if (Math.abs(el.currentTime - at) < 0.02 && el.readyState >= 2) { ok(); return; }
       let d = false; const f = () => { if (!d) { d = true; ok(); } };
@@ -109,20 +147,20 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   };
 
   /** Lance l'élément préparé dans le lecteur k */
-  const begin = (k: number) => {
+  const begin = (k: number, off = 0) => {
     const inf = info.current[k], idx = inf.idx!, b = blockAt(idx);
-    inf.live = true; inf.start = clock.current; setSlot(k, { live: true }); setI(idx);
+    inf.live = true; inf.start = clock.current - off; lead0.current = k; setSlot(k, { live: true });
     if (isMedia(b) && !inf.broken && run.current) play(vids[k].current!);
-    if (b?.sfx) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(b.sfx)); sfx.current.volume = 0.9; if (run.current) sfx.current.play().catch(() => {}); }
+    if (b?.sfx && off < 0.1 && run.current) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(b.sfx)); sfx.current.volume = 0.9; sfx.current.play().catch(() => {}); }
     const m = music.current;
-    if (m && st.music) { const want = st.music.start + (starts[idx] ?? 0); if (Math.abs(m.currentTime - want) > 0.6) m.currentTime = want; if (run.current) m.play().catch(() => {}); }
+    if (m && st.music) { const want = st.music.start + (starts[idx] ?? 0) + off; if (Math.abs(m.currentTime - want) > 0.6) m.currentTime = want; if (run.current) m.play().catch(() => {}); }
   };
   const retire = (k: number) => { const inf = info.current[k]; vids[k].current?.pause(); Object.assign(inf, { idx: null, live: false, replaying: false }); setSlot(k, { idx: null, live: false }); };
 
   /** Fin (ou début de la transition de sortie) de l'élément du lecteur k : enchaîne sur le suivant dans l'autre lecteur */
   const advance = async (k: number) => {
     const g = gen.current, idx = info.current[k].idx!, nx = idx + 1;
-    if (nx >= steps.length) { setDone(true); setI(steps.length); music.current?.pause(); return; }
+    if (nx >= steps.length) { setDone(true); setPlaying(false); music.current?.pause(); return; }
     const o = 1 - k, oi = info.current[o];
     if (oi.idx !== nx) load(o, nx);
     if (!oi.isReady) { waiting.current = true; setWait(true); vids[k].current?.pause(); await oi.ready; if (gen.current !== g) return; waiting.current = false; setWait(false); if (run.current && info.current[k].live && isMedia(blockAt(idx))) play(vids[k].current!); }
@@ -150,16 +188,24 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   // Boucle d'image : horloge, cadrage qui suit les points, fin de chaque élément (en avance de la durée de la transition)
   useEffect(() => {
     let id = 0, last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    const tick = (ms: number) => {
+      const dt = Math.min(0.25, (ms - last) / 1000); last = ms;
       if (run.current && !waiting.current) clock.current += dt;
+      // Temps dans la vidéo montée (tête de lecture de la frise)
+      { const inf = info.current[lead0.current], b = blockAt(inf.idx), el = vids[lead0.current].current;
+        if (inf.live && inf.idx != null && el && steps[inf.idx]) {
+          const r = b && isMedia(b) && !inf.broken ? range(inf.idx) : null, rp = b && (b.k === 'clip' || b.k === 'vid') ? b.replay ?? 0 : 0;
+          const loc = r ? (inf.replaying ? r.z - r.a + (el.currentTime - (r.z - rp)) * 2 : el.currentTime - r.a) : clock.current - inf.start;
+          now.current = (starts[inf.idx] ?? endAt) + Math.min(steps[inf.idx].len, Math.max(0, loc));
+          if (run.current && Math.abs(now.current - sent.current) > 0.02) { sent.current = now.current; onTimeRef.current(now.current); }
+        } }
       for (const k of [0, 1]) {
         const inf = info.current[k]; if (!inf.live || inf.idx == null || inf.fired) continue;
         const idx = inf.idx, step = steps[idx], b = blockAt(idx), el = vids[k].current!;
         const lead = idx + 1 < steps.length && overlaps(b?.tr) ? TR_LEN : 0;
         if (b && isMedia(b) && !inf.broken) {
           const { a, z } = range(idx), m = el.currentTime;
-          if ((b.k === 'clip' || b.k === 'vid') && b.keys?.length && el.style.objectFit === 'cover') el.style.objectPosition = el.style.transformOrigin = `${keyPos(b.keys, m - b.s) * 100}% ${(b.py ?? 0.5) * 100}%`;
+          if ((b.k === 'clip' || b.k === 'vid') && b.keys?.length && el.style.objectFit === 'cover') { const p = keyPos(b.keys, m - b.s); el.style.objectPosition = el.style.transformOrigin = `${p * 100}% ${(b.py ?? 0.5) * 100}%`; const u = unl[k].current; if (u) u.style.left = String(logoBox(st.format, true, p, b.zf ?? 1, b.py ?? 0.5).left); }
           if (!inf.replaying && Math.abs(m - a - relsRef.current[k]) >= 0.1) { relsRef.current[k] = m - a; setRels([...relsRef.current]); }
           const rp = (b.k === 'clip' || b.k === 'vid') && b.replay ? b : null;
           if (rp && !inf.replaying && m >= z - 0.03) { startReplay(k, rp); continue; }
@@ -176,21 +222,39 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
   }, [steps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** (Re)commence la lecture à l'élément k0 */
-  const restart = (k0 = 0) => {
+  const restart = (k0 = 0, off = 0, go = true) => {
     const g = ++gen.current;
     anims.current.forEach((a) => a.cancel()); anims.current = [];
-    retire(0); retire(1); setTop(0); setDone(false); setPlaying(true); run.current = true;
-    waiting.current = true; setWait(true); clock.current = 0;
-    if (!steps.length) return;
-    load(0, k0);
-    void info.current[0].ready.then(() => {
+    retire(0); retire(1); setTop(0); setDone(false); setPlaying(go); run.current = go;
+    clock.current = 0;
+    if (!steps[k0]) return;
+    waiting.current = true; setWait(true);
+    // Lecteur qui a déjà la bonne vidéo : le saut est immédiat
+    const b0 = blockAt(k0), src0 = b0?.k === 'clip' ? videos.get(b0.v)?.master : b0?.k === 'moment' ? moments.get(b0.id)?.key : b0?.k === 'vid' ? b0.key : '';
+    const p = src0 && info.current[1].src === mediaUrl(src0) && info.current[0].src !== mediaUrl(src0) ? 1 : 0; setTop(p);
+    load(p, k0, off);
+    void info.current[p].ready.then(() => {
       if (gen.current !== g) return;
-      waiting.current = false; setWait(false); begin(0);
-      if (k0 + 1 < steps.length) load(1, k0 + 1);
+      waiting.current = false; setWait(false); begin(p, off); now.current = (starts[k0] ?? endAt) + off; onTimeRef.current(now.current);
+      if (k0 + 1 < steps.length) load(1 - p, k0 + 1);
     });
   };
-  useEffect(() => { restart(0); const inf = info.current; return () => { gen.current++; inf.forEach((x) => x.hls?.destroy()); sfx.current?.pause(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const seek = (t: number, go = false) => {
+    if (!steps.length) return;
+    let k = 0; const at = (j: number) => starts[j] ?? endAt; for (let j = 1; j < steps.length; j++) if (t >= at(j) - 0.001) k = j;
+    now.current = t; // retenu tout de suite : une modification pendant le chargement ne ramène pas en arrière
+    restart(k, Math.max(0, Math.min(steps[k].len - 0.05, t - at(k))), go);
+  };
+  ctl.current = { toggle: () => { if (done || now.current >= total1 - 0.1) seek(0, true); else if (!info.current.some((x) => x.live) && !waiting.current) seek(now.current, true); else setPlaying((p) => !p); }, pause: () => setPlaying(false), seek };
+  // Montage modifié (durées, ordre, sources) : l'aperçu reste au même instant, en pause
+  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0 } : x; })) + (st.endCard !== false);
+  const sig0 = useRef(sig);
+  useEffect(() => { if (sig0.current === sig) return; const x = setTimeout(() => { sig0.current = sig; seek(Math.min(now.current, total1 - 0.1), false); }, 160); return () => clearTimeout(x); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (st.music && music.current && !music.current.paused) music.current.currentTime = st.music.start + now.current; }, [st.music?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onPlaying(playing); }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { restart(0, 0, false); const inf = info.current; return () => { gen.current++; inf.forEach((x) => x.hls?.destroy()); sfx.current?.pause(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { const h = () => { if (document.hidden) setPlaying(false); }; document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h); }, []);
   // Pause / lecture : vidéos en cours, transitions, musique
   useEffect(() => {
     run.current = playing && !done;
@@ -199,15 +263,9 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
     if (run.current) music.current?.play().catch(() => {}); else music.current?.pause();
   }, [playing, done]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const total = steps.reduce((a, x) => a + x.len, 0) || 1;
   const end = st.end ?? { t: st.title, st: 'impact' as const, bg: 'black' as const };
   return (
-    <div className="st-pv" role="dialog" aria-label={t('Aperçu')}>
-      <div className="st-pv-top">
-        <button className="btn ghost small" onClick={onClose}><Ico n="close" />{t('Fermer')}</button>
-        <span className="muted st-pv-note">{t('Aperçu rapide : la vidéo finale sera plus fluide.')}</span>
-      </div>
-      <div className={`st-stage ${st.format}${playing && !done ? '' : ' paused'}`} style={{ '--w1': st.wave?.[0] ?? '#f26a1b', '--w2': st.wave?.[1] ?? '#3d8fdb' } as React.CSSProperties}>
+    <div className={`st-stage sx-stage ${st.format}${playing && !done ? '' : ' paused'}`} style={{ '--w1': st.wave?.[0] ?? '#f26a1b', '--w2': st.wave?.[1] ?? '#3d8fdb' } as React.CSSProperties}>
         {[0, 1].map((k) => {
           const sl = slots[k], step = sl.idx != null ? steps[sl.idx] : null, b = blockAt(sl.idx), rel = rels[k], inReplay = tags[k];
           // Plein écran : recadré à pos (gauche → droite) et py (haut → bas), agrandi de zf (même calcul qu'au montage)
@@ -222,29 +280,21 @@ export default function Preview({ st, videos, moments, onClose }: { st: Studio; 
             <div key={k} ref={lays[k]} className="st-layer" style={{ zIndex: top === k ? 2 : 1, visibility: sl.live ? 'visible' : 'hidden' }}>
               <video ref={vids[k]} playsInline crossOrigin="use-credentials" style={{ objectFit: full ? 'cover' : 'contain', objectPosition: at, transformOrigin: at, visibility: isMedia(b) ? 'visible' : 'hidden',
                 filter: graded ? 'saturate(1.18) contrast(1.05) brightness(1.03)' : undefined, transition: 'transform .25s linear', transform: zf * zfx > 1.001 ? `scale(${zf * zfx})` : 'none' }} />
+              {sl.live && b?.k === 'clip' && videos.get(b.v)?.logo && <span ref={unl[k]} className="sx-unlogo" style={logoBox(st.format, full, b.keys?.length ? keyPos(b.keys, rel) : b.pos ?? 0.5, zf, b.py ?? 0.5)} aria-hidden />}
+              {sl.live && b && (b.k === 'clip' || b.k === 'vid' || b.k === 'photo') && <img className="sx-logo" src="/icons/emblem-dark-128.webp" alt="" />}
               {sl.live && b && (b.k === 'clip' || b.k === 'vid') && <div className="fx-live" style={{ left: 0, width: '100%' }} aria-hidden>
                 {tx && <div key={`${sl.n}-${tx.t}${tx.w}`} className={`fx-t ${tx.k} ${tx.y}`}><span>{tx.w}</span></div>}
                 {inReplay && <div className="fx-tag"><i />REPLAY</div>}</div>}
               {sl.live && b?.k === 'photo' && <div key={`p${sl.n}`} className="st-pphoto" style={{ backgroundImage: `url(${mediaUrl(b.key)})` }}>
                 <img src={mediaUrl(b.key)} alt="" className={`st-move-${b.m ?? 'in'}`} style={{ animationDuration: `${b.d}s` }} /></div>}
-              {sl.live && b?.k === 'text' && <div key={`t${sl.n}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><span>{b.t}</span></div>}
-              {sl.live && step && 'end' in step && <div key={`e${sl.n}`} className={`st-tprev st-ptext st-endprev ${end.st} ${end.bg}`}>{end.t.trim() && <span>{end.t}</span>}<EndLogo bg={end.bg} solo={!end.t.trim()} /></div>}
+              {sl.live && b?.k === 'text' && <div key={`t${sl.n}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><Fit t={b.t} st={b.st} /></div>}
+              {sl.live && step && 'end' in step && <div key={`e${sl.n}`} className={`st-tprev st-ptext st-endprev ${end.st} ${end.bg}`}>{end.t.trim() && <Fit t={end.t} st={end.st} low />}<EndLogo bg={end.bg} solo={!end.t.trim()} /></div>}
             </div>);
         })}
-        {done && <div className="st-pend" style={{ zIndex: 3 }}><button className="btn volt" onClick={() => restart()}><Ico n="play" />{t('Revoir')}</button></div>}
         <div ref={veil} className="st-veil" aria-hidden />
         <div ref={wave} className="st-pwave" aria-hidden />
         {wait && playing && !done && <span className="st-pwait" aria-hidden />}
-      </div>
-      <div className="st-pbar" role="group" aria-label={t('Éléments')}>
-        {steps.map((x, k) => <button key={k} className={`st-pseg${k < i ? ' past' : k === i ? ' on' : ''}`} style={{ flexGrow: x.len / total }} onClick={() => restart(k)} aria-label={t('Élément {n}', { n: k + 1 })} />)}
-      </div>
-      <div className="st-pctrl">
-        <button className="icon-btn" onClick={() => restart()} aria-label={t('Recommencer')}><Ico n="chevLeft" /></button>
-        <button className="btn volt st-pplay" onClick={() => (done ? restart() : setPlaying((p) => !p))} aria-label={playing ? t('Pause') : t('Lecture')}><Ico n={playing && !done ? 'pause' : 'play'} /></button>
-        <span className="st-pnum">{Math.min(i + 1, steps.length)}/{steps.length}</span>
-      </div>
-      {st.music && !st.music.audio && <p className="muted" style={{ textAlign: 'center', fontSize: 12.5, margin: '6px 0 0' }}>{t('La musique n’est pas jouée dans l’aperçu : choisis-la à nouveau pour l’entendre.')}</p>}
+        {!!steps.length && <button className={`sx-play${playing ? ' go' : ''}`} onClick={() => ctl.current?.toggle()} aria-label={playing ? t('Pause') : t('Lecture')}><Ico n="play" /></button>}
     </div>
   );
 }

@@ -13,12 +13,15 @@ import type { Look } from '../../shared/look';
 import { PATCH_POS, TONEMAP, VSHARP, cropPosExpr, zoomExpr, joinPairArgs, type CropKey } from '../../shared/ffmpeg';
 import { textFrames, TEXT_Y } from './textFx';
 import type { ClipFx, StudioEnd } from '../../shared/studio';
+import { mixGains } from '../../shared/musicFit';
 import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg, type PhotoMove } from '../../shared/studio';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 export const SFX_DIR = join(ROOT, 'web/public/sfx');
 const ENC = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-g', '30', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'];
 const font = (pkg: string, file: string) => readFileSync(join(ROOT, 'node_modules/@fontsource', pkg, 'files', file)).toString('base64');
+/** Niveau du son des vidéos (réglé vers -18 LUFS) au-delà duquel la musique s'efface */
+const DUCK_AT = 0.2;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const dims = (format: 'v' | 'h') => (format === 'h' ? { W: 1920, H: 1080 } : { W: 1080, H: 1920 });
 
@@ -204,7 +207,7 @@ export interface JoinIn {
   output: string; W: number; H: number;
   /** Séquence de la vague (si au moins une jonction « wave ») et son whoosh */
   wave?: string; whoosh?: string;
-  music?: { path: string; start: number } | null;
+  music?: { path: string; start: number; /** équilibre avec le son des vidéos, et musique qui baisse quand elles montent */ mix?: number; duck?: boolean } | null;
   /** Garder le son des vidéos sous la musique (baissé) ; sans musique, il est toujours gardé */
   matchSound?: boolean;
 }
@@ -255,10 +258,11 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
   // Son : vidéos (+ musique), whoosh des vagues, bruitages ; limiteur pour éviter la saturation
   const mixes: string[] = [];
   if (o.music) {
+    const g = mixGains(o.music.mix);
     args.push('-ss', Math.max(0, o.music.start).toFixed(2), '-i', o.music.path); const m = k++;
-    f.push(`[${m}:a]atrim=0:${T.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.15,afade=t=out:st=${Math.max(0, T - 1.5).toFixed(3)}:d=1.5,volume=0.8[mu]`);
-    mixes.push('[mu]');
-    if (o.matchSound) { f.push(`${a}volume=0.45[ma]`); mixes.push('[ma]'); } else f.push(`${a}anullsink`); // son des vidéos coupé
+    f.push(`[${m}:a]atrim=0:${T.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.15,afade=t=out:st=${Math.max(0, T - 1.5).toFixed(3)}:d=1.5,volume=${g.music}[mu]`);
+    if (o.matchSound && o.music.duck) { f.push(`${a}asplit[ma0][mk]`, `[ma0]volume=${g.video}[ma]`, `[mk]aresample=48000,aformat=channel_layouts=stereo[mk1]`, `[mu][mk1]sidechaincompress=threshold=${DUCK_AT}:ratio=6:attack=60:release=700:knee=4[mud]`); mixes.push('[mud]', '[ma]'); }
+    else if (o.matchSound) { f.push(`${a}volume=${g.video}[ma]`); mixes.push('[mu]', '[ma]'); } else { mixes.push('[mu]'); f.push(`${a}anullsink`); } // son des vidéos coupé
   } else { f.push(`${a}anull[ma]`); mixes.push('[ma]'); }
   if (o.whoosh && cuts.length) {
     args.push('-i', o.whoosh); const wh = k++;
@@ -286,7 +290,7 @@ export type LocalBlock =
   | { k: 'text'; t: string; st: TextStyle; bg: TextBg; len: number; tr?: TrId; sfx?: string | null };
 
 export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
-  music?: { path: string; start: number } | null; matchSound: boolean; step?: (p: number, label: string) => void }): Promise<{ out: string; poster: string; duration: number }> {
+  music?: JoinIn['music']; matchSound: boolean; step?: (p: number, label: string) => void }): Promise<{ out: string; poster: string; duration: number }> {
   const { W, H } = dims(o.format);
   const parts: JoinIn['parts'] = [];
   // Un seul logo, jamais coupé : celui incrusté dans les vidéos de match est retiré, puis il est posé sur le montage
