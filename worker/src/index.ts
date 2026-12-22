@@ -21,7 +21,7 @@ import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
 import { contactsOf, newDiscussion, shortName } from './talk';
-import { jamendo, MUSIC_MOODS } from './music';
+import { jamendo, moodQuery, moodTracks, MUSIC_MOODS } from './music';
 import { googleConfig, ytAccess, ytCallback, YT_SCOPE, YT_CALLBACK, behoopChannel, behoopDelete, BEHOOP_CHANNEL } from './youtube';
 import { seasonOf, playlistTitle, ytPrivacy, ytMustRemove } from '../../shared/ytBehoop';
 import { teamLabel } from '../../shared/teamLabel';
@@ -888,12 +888,12 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const c = await fs.get<any>('config/jamendo');
     if (!c?.clientId) return json({ available: false, tracks: [] });
     const mood = MUSIC_MOODS[String(body.mood)] ? String(body.mood) : 'energie';
-    const key = new Request(`https://media.behoop.be/__music/${mood}`);
+    const key = new Request(`https://media.behoop.be/__music/2/${mood}`);
     const hit = await caches.default.match(key);
     if (hit) return json({ available: true, tracks: await hit.json() });
-    const r = await jamendo(c.clientId, { fuzzytags: MUSIC_MOODS[mood], order: 'popularity_week', limit: '60', durationbetween: '30_420' });
+    const r = await jamendo(c.clientId, moodQuery(mood));
     if (!r.ok) return json({ available: true, tracks: [], error: true });
-    const tracks = r.tracks.slice(0, 40);
+    const tracks = moodTracks(mood, r.tracks);
     await caches.default.put(key, new Response(JSON.stringify(tracks), { headers: { 'Cache-Control': 'public, max-age=21600' } })).catch(() => {});
     return json({ available: true, tracks });
   }
