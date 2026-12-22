@@ -1,7 +1,7 @@
 // Affiches animées et écrans de texte animés du Studio : composition et styles. Un seul dessin pour l'aperçu et la vidéo finale.
 // Navigateur seulement. mount…() pose le dessin dans un élément ; at(t) l'affiche à l'instant t (s).
-import { posterContent, posterSpeed, mixHex, lumHex, type PosterData, type PosterRow, type PosterStyle, type PosterTeam } from './poster';
-import { Scene, FONTS, fitText, loadFonts, loadLogo, metal, shade, tint, torn, P, out, back, rnd, type Font, type Rect, type TextFx, type TextSpec } from './posterKit';
+import { posterContent, posterSpeed, sizeOf, type PosterSize, mixHex, lumHex, type PosterData, type PosterRow, type PosterStyle, type PosterTeam } from './poster';
+import { Scene, FONTS, fitText, loadFonts, loadLogo, metal, width, shade, tint, torn, P, out, back, rnd, type Font, type Rect, type TextFx, type TextSpec } from './posterKit';
 
 export interface Mounted { ready: Promise<void>; at(t: number): void }
 type C = ReturnType<typeof posterContent>;
@@ -13,7 +13,7 @@ interface Look { fonts: Font[]; logo: LogoLook; m?: [number, number, number, num
 
 const INK = '#14100f', CREAM = '#f3ece2';
 const LOOKS: Record<PosterStyle, Look> = {
-  encre: { fonts: ['an', 'pr', 'bc'], logo: 'plain', m: [150, 100, 130, 100], mark: 'slam',
+  encre: { fonts: ['an', 'pr', 'bc'], logo: 'plain', m: [160, 128, 150, 128], mark: 'slam',
     spec: ({ c1 }) => ({ over: { f: 'bc', c: '#f3ece6', ls: 0.18, max: 54, fx: 'rise' }, tag: { f: 'pr', c: '#f6e6df', wear: 'wear', rot: -4, fx: 'wipe' }, title: { f: 'an', c: shade(c1, 0.72), wear: 'wear2', bg: 'torn', bgc: '#f1dfd8', rot: -2.2, fx: 'rise' }, sub: { f: 'an', c: '#f3ece6', wear: 'wear2', rot: -2.2, fx: 'up', max: 96 }, row: { f: 'bc', c: '#f3ece6', ls: 0.05, fx: 'up' }, pl: { f: 'bc', c: '#f3ece6cc', ls: 0.05, fx: 'up', max: 48 }, note: { f: 'pr', c: '#f6e6df', fx: 'wipe', max: 74 }, name: { f: 'an', c: '#f3ece6', wear: 'wear2', fx: 'rise', max: 92 }, vs: { f: 'pr', c: '#f6e6df', rot: -8, fx: 'slam', max: 170 } }),
     bg: ({ S, c1, W, H, v, c }) => { const b = S.el({ inset: '-40px' }), dk = shade(c1, 0.42); S.fill({ background: `radial-gradient(circle at 50% 42%,${shade(c1, 0.5)},${shade(c1, 0.78)} 62%,${shade(c1, 0.92)})` }, b); S.mask('cloud', '#000', 0.5, b);
       const sp = [S.mask('sp1', tint(dk, 0.1), 0.6, b), S.mask('sp2', dk, 0.6, b), S.mask('sp3', '#ffd9cc', 0.12, b)]; S.mask('crack', '#000', 0.8, b); S.shake(b); S.tick((t) => sp.forEach((e, i) => { const p = P(t, [0, 1, 1.7][i], 0.12); e.style.scale = String(0.86 + 0.14 * out(p)); e.style.opacity = String(p * [0.6, 0.6, 0.12][i]); }));
@@ -132,31 +132,41 @@ function logo(x: Cx, im: Img, tm: PosterTeam | undefined, r: Rect, look: LogoLoo
 
 type Bk = 'over' | 'tag' | 'mark' | 'vs' | 'title' | 'sub' | 'rows' | 'list' | 'pl' | 'note';
 interface Blk { k: Bk; w: number }
+/** Taille choisie pour chaque bloc (1 = celle du style) */
+const SZ: Partial<Record<Bk, PosterSize>> = { title: 'title', note: 'note', sub: 'sub', tag: 'cat', over: 'over', rows: 'info', list: 'info', pl: 'info', mark: 'mark', vs: 'mark' };
+const szOf = (p: PosterData, k: Bk) => (SZ[k] ? sizeOf(p, SZ[k]!) : 1);
 const rowsW = (l: PosterRow[], u: number) => l.reduce((n, r) => n + u * (r.p ? 1.55 : 1), 0);
 /** Blocs présents et leur part de hauteur */
-const blocks = ({ c, v, p }: Cx, _s?: unknown): Blk[] => ([['over', c.over ? 0.05 : 0], ['tag', c.tag ? (c.duel ? 0.2 : 0.23) : 0], ['mark', p.h ? (c.duel ? (c.score ? 0.4 : 0.3) : v ? 0.28 : 0.42) : 0], ['vs', c.duel && !v ? (c.score ? 0.3 : 0.17) : 0], ['title', c.title ? (c.duel ? 0.15 : 0.26) : 0], ['sub', c.sub ? 0.075 : 0], ['rows', rowsW(c.rows, v ? 0.058 : c.rows.length > 1 ? 0.1 : 0.08)], ['list', rowsW(c.list, v ? 0.06 : 0.085)], ['pl', c.pl ? 0.045 : 0], ['note', c.note ? 0.055 : 0]] as [Bk, number][]).filter((b) => b[1] > 0).map(([k, w]) => ({ k, w: w * (LOOKS[p.s].big?.[k] ?? 1) }));
+const blocks = ({ c, v, p }: Cx, _s?: unknown): Blk[] => ([['over', c.over ? 0.05 : 0], ['tag', c.tag ? (c.duel ? 0.2 : 0.23) : 0], ['mark', p.h ? (c.duel ? (c.score ? 0.4 : 0.3) : v ? 0.28 : 0.42) : 0], ['vs', c.duel && !v ? (c.score ? 0.3 : 0.17) : 0], ['title', c.title ? (c.duel ? 0.15 : 0.26) : 0], ['sub', c.sub ? 0.075 : 0], ['rows', rowsW(c.rows, v ? 0.058 : c.rows.length > 1 ? 0.1 : 0.08)], ['list', rowsW(c.list, v ? 0.06 : 0.085)], ['pl', c.pl ? 0.045 : 0], ['note', c.note ? 0.055 : 0]] as [Bk, number][]).filter((b) => b[1] > 0).map(([k, w]) => ({ k, w: w * (LOOKS[p.s].big?.[k] ?? 1) * szOf(p, k) }));
 
 /** Tableau d'infos : étiquette, texte, heure ou score ; une seule ligne = centrée */
 function table(x: Cx, s: Record<Part, TextSpec>, r: Rect, l: PosterRow[], a: number, al: 'l' | 'c' = 'c') {
   const { S } = x, sp = s.row, one = l.length === 1 && !l[0].k;
   let u = r.h / l.reduce((n, q) => n + (q.p ? 1.55 : 1), 0);
   const big: TextSpec = { ...sp, max: Math.min(sp.max ?? 1e4, u * 0.86) };
-  if (one) { S.text(r, [l[0].a, l[0].b].filter(Boolean).join('  ·  '), { ...big, al, max: sp.max ?? 76, lines: 1 }, a); return; }
+  if (one) { S.text(r, [l[0].a, l[0].b].filter(Boolean).join('  ·  '), { ...big, al, max: (sp.max ?? 76) * sizeOf(x.p, 'info'), lines: 1 }, a); return; }
   if (sp.bg === 'torn') { // bandes de papier : une par ligne
     if (r.w > 1000) { l = l.map((q) => ({ ...q, b: [q.b, q.p].filter(Boolean).join('  ·  '), p: undefined })); u = r.h / l.length; }
     let y = r.y; l.forEach((q, i) => { const h = u * 0.92, R = { x: r.x, y, w: r.w, h }; S.text(R, [q.k, q.a, q.b].filter(Boolean).join('  ·  '), { ...sp, al, max: Math.min(sp.max ?? 1e4, u * 0.8), lines: 1 }, a + i * 0.16); y += h; if (q.p) { S.text({ ...R, y, h: u * 0.52 }, q.p, { ...s.pl, al, lines: 1, max: Math.min(46, u * 0.42) }, a + i * 0.16 + 0.08); y += u * 0.55; } y += u * 0.08; }); return; }
-  // Même taille partout : la plus petite nécessaire
-  const kw = l.some((q) => q.k) ? Math.max(...l.map((q) => [...(q.k ?? '')].length)) * u * 0.3 + u * 0.35 : 0, bw = l.some((q) => q.b) ? r.w * 0.24 : 0, fits = l.filter((q) => q.a).map((q) => fitText(q.a.toLocaleUpperCase(), sp.f, sp.ls ?? 0, r.w - Math.min(kw, r.w * 0.34) - bw - 20, u * 0.74, 1, big.max!).fs / (sp.bg ? 1.35 : 1)), fs = Math.max(20, Math.min(big.max!, ...fits)), k0 = Math.min(kw, r.w * 0.34); let y = r.y;
+  // Même taille partout, d'après la largeur réelle de chaque colonne : rien ne se touche
+  const pad = sp.bg ? 0.6 : 0, em = (g: (q: PosterRow) => string | undefined) => { const n = l.map(g).filter(Boolean) as string[]; return n.length ? Math.max(...n.map((z) => width(z.toLocaleUpperCase(), sp.f, sp.ls ?? 0))) + pad : 0; };
+  let ek = 0, eb = 0, g1 = 0, fs = 0, pk = 0.62; const size = () => { ek = em((q) => q.k); eb = em((q) => q.b); g1 = ek ? 0.55 : 0; fs = Math.max(20, Math.min(big.max!, (u * 0.92) / 1.24, r.w / Math.max(1, ek + g1 + em((q) => q.a) + (eb ? 0.55 : 0) + eb))); }; size();
+  // Infos agrandies mais arrêtées par la largeur : « aller » et « retour » passent à la ligne du lieu, la date et l'heure peuvent grandir
+  if (sizeOf(x.p, 'info') > 1.2 && ek && eb && fs < Math.min(big.max!, u * 0.7)) { l = l.map((q) => ({ ...q, k: undefined, p: [q.k, q.p].filter(Boolean).join('  ·  ') || undefined })); u = r.h / l.reduce((n, q) => n + (q.p ? 1.55 : 1), 0); pk = 0.7; size(); }
+  const k0 = Math.min((ek + g1) * fs, r.w * 0.45), bw = eb ? Math.min(eb * fs + 8, r.w * 0.45) : 0, u1 = Math.min(u, fs * 1.75); let y = r.y + ((u - u1) * l.reduce((n, q) => n + (q.p ? 1.55 : 1), 0)) / 2; u = u1;
   l.forEach((q, i) => { const t = a + i * 0.14, row = { ...sp, max: fs, lines: 1 }, h = u * 0.92;
-    if (q.k) S.text({ x: r.x, y, w: k0 - 14, h }, q.k, { ...row, al: 'l', bg: sp.bg, ...(sp.bg ? {} : { c: (s.sub.bg ? s.sub.bgc : s.sub.c) ?? sp.c, css: s.sub.bg ? undefined : s.sub.css }) }, t);
+    if (q.k) S.text({ x: r.x, y, w: Math.max(20, k0 - g1 * fs * 0.6), h }, q.k, { ...row, al: 'l', bg: sp.bg, ...(sp.bg ? {} : x.p.s === 'arene' ? {} : { c: (s.sub.bg ? s.sub.bgc : s.sub.c) ?? sp.c, css: s.sub.bg ? undefined : s.sub.css }) }, t);
     if (q.a) S.text({ x: r.x + k0, y, w: r.w - k0 - bw, h }, q.a, { ...row, al: 'l' }, t + 0.05); if (q.b) S.text({ x: r.x + r.w - bw, y, w: bw, h }, q.b, { ...row, al: 'r' }, t + 0.1);
-    y += h; if (q.p) { S.text({ x: r.x + k0, y: y - u * 0.06, w: r.w - k0, h: u * 0.52 }, q.p, { ...s.pl, bg: undefined, c: (s.pl.bg ? s.pl.bgc : s.pl.c) ?? sp.c, stroke: s.pl.stroke, al: 'l', max: fs * 0.62, lines: 1 }, t + 0.15); y += u * 0.55; } y += u * 0.08; });
+    y += h; if (q.p) { S.text({ x: r.x + k0, y: y - u * 0.06, w: r.w - k0, h: u * 0.52 }, q.p, { ...s.pl, bg: undefined, c: (s.pl.bg ? s.pl.bgc : s.pl.c) ?? sp.c, stroke: s.pl.stroke, al: 'l', max: fs * pk, lines: 1 }, t + 0.15); y += u * 0.55; } y += u * 0.08; });
 }
 
 /** Pose les blocs les uns sous les autres dans la zone : tailles réelles, puis espace restant réparti */
 function stack(x: Cx, s: Record<Part, TextSpec>, r: Rect, bl: Blk[], grow = 1.5, al: 'l' | 'c' = 'c', a0 = 0.45) {
   if (!bl.length) return; const { S, c, p } = x, lk = LOOKS[p.s], sum = bl.reduce((n, b) => n + b.w, 0), gap = Math.min(0.022 * x.H, (r.h * 0.12) / bl.length), k = Math.min((r.h - gap * (bl.length - 1)) / (sum * x.H), grow);
-  const txt: Partial<Record<Bk, [string, TextSpec]>> = { over: [c.over, { lines: 1, ...s.over }], tag: [c.tag, { lines: 1, ...s.tag }], title: [c.title, { lines: r.h > r.w ? 3 : 2, ...s.title }], sub: [c.sub, { lines: 1, ...s.sub }], pl: [c.pl, { lines: 1, ...s.pl }], note: [c.note, { lines: 2, ...s.note }], vs: [c.score ? `${c.score[0]} – ${c.score[1]}` : 'VS', { lines: 1, ...s.vs, ...(c.score ? { max: 1e4 } : {}) }] };
+  // Taille choisie : la limite du style suit, et un texte agrandi peut prendre une ligne de plus
+  const Z = (k: Bk, q: TextSpec): TextSpec => { const f = szOf(p, k); return f === 1 ? q : { ...q, max: (q.max ?? 1e4) * f, lines: (q.lines ?? 1) + (f > 1.2 && k !== 'vs' && k !== 'tag' ? 1 : 0) }; };
+  const txt0: Partial<Record<Bk, [string, TextSpec]>> = { over: [c.over, { lines: 1, ...s.over }], tag: [c.tag, { lines: 1, ...s.tag }], title: [c.title, { lines: r.h > r.w ? 3 : 2, ...s.title }], sub: [c.sub, { lines: 1, ...s.sub }], pl: [c.pl, { lines: 1, ...s.pl }], note: [c.note, { lines: 2, ...s.note }], vs: [c.score ? `${c.score[0]} – ${c.score[1]}` : 'VS', { lines: 1, ...s.vs, ...(c.score ? { max: 1e4 } : {}) }] };
+  const txt = Object.fromEntries(Object.entries(txt0).map(([k, [q, w]]) => [k, [q, Z(k as Bk, w)]])) as typeof txt0;
   const hs = bl.map((b) => { const h = b.w * x.H * k, q = txt[b.k]; if (!q) return h; const [str, sp] = q, f = fitText(sp.up === false ? str : str.toLocaleUpperCase(), sp.f, sp.ls ?? 0, r.w * (sp.bg ? 0.86 : 0.98), h, sp.lines ?? 2, sp.max ?? 1e4); const need = f.fs * f.lines.length * 1.18 * (sp.bg ? 1.18 : 1) + Math.abs(Math.sin(((sp.rot ?? 0) * Math.PI) / 180)) * r.w * 0.5; return Math.min(h, need); });
   const used = hs.reduce((n, h) => n + h, 0), sp0 = Math.min((r.h - used) / Math.max(1, bl.length - 1), 0.05 * x.H + gap); let y = r.y + (r.h - used - sp0 * (bl.length - 1)) / 2;
   bl.forEach((b, i) => { const R = { x: r.x, y, w: r.w, h: hs[i] }, a = a0 + i * 0.24, q = txt[b.k];
@@ -183,7 +193,7 @@ const compose = (x: Cx) => {
   if (c.duel && lk.duel) lk.duel(x, s);
   else if (v) stack(x, s, { x: ml, y: mt, w: W - ml - mr, h: H - mt - mb }, bl, 1.5, al);
   else if (c.duel) { // paysage : une équipe de chaque côté, les infos au milieu
-    const w = (W - ml - mr) * 0.25, h = H - mt - mb, side = (tm: PosterTeam, im: Img, rx: number, i: number) => { const d = Math.min(w, h * 0.6), y = mt + (h - d * 1.4) / 2; if (p.s === 'papier' && !i) { const e = S.el({ left: -60, top: y - 50, width: W + 120, height: d + 110, background: x.c1, clipPath: torn(W + 120, d + 110, 21, 28) }); S.fill({ background: `${S.tx('paper')} 0 0/1080px 1920px`, mixBlendMode: 'multiply', opacity: 0.7 }, e); const mk = S.el({ left: W * 0.27, top: -40, width: W * 0.46, height: H + 80, background: `${S.tx('paper')} 0 0/1080px 1920px`, backgroundColor: '#efe5d2', backgroundBlendMode: 'multiply' }); S.tick((t) => { e.style.transform = `translateX(${(1 - out(P(t, 0.05, 0.35))) * W * 1.1}px)`; mk.style.opacity = '1'; }); }
+    const w = (W - ml - mr) * Math.min(0.32, 0.25 * szOf(p, 'mark')), h = H - mt - mb, side = (tm: PosterTeam, im: Img, rx: number, i: number) => { const d = Math.min(w, h * 0.6), y = mt + (h - d * 1.4) / 2; if (p.s === 'papier' && !i) { const e = S.el({ left: -60, top: y - 50, width: W + 120, height: d + 110, background: x.c1, clipPath: torn(W + 120, d + 110, 21, 28) }); S.fill({ background: `${S.tx('paper')} 0 0/1080px 1920px`, mixBlendMode: 'multiply', opacity: 0.7 }, e); const mk = S.el({ left: W * 0.27, top: -40, width: W * 0.46, height: H + 80, background: `${S.tx('paper')} 0 0/1080px 1920px`, backgroundColor: '#efe5d2', backgroundBlendMode: 'multiply' }); S.tick((t) => { e.style.transform = `translateX(${(1 - out(P(t, 0.05, 0.35))) * W * 1.1}px)`; mk.style.opacity = '1'; }); }
       logo(x, im, tm, { x: rx, y, w, h: d }, lk.logo, lk.mark === 'left' && i ? 'right' : lk.mark ?? 'pop', 0.5 + i * 0.18, p.s === 'papier' || p.s === 'comics' ? (i ? 5 : -6) : 0); S.text({ x: rx - 20, y: y + d + (p.s === 'papier' ? 74 : 22), w: w + 40, h: d * 0.36 }, tm.n, { ...s.name, ...(p.s === 'papier' ? { c: INK } : {}), lines: 2, al: 'c' }, 0.8 + i * 0.18); };
     side(p.h!, x.h, ml, 0); side(p.a!, x.a, W - mr - w, 1); stack(x, s, { x: ml + w + 50, y: mt, w: W - ml - mr - 2 * w - 100, h }, bl.filter((b) => b.k !== 'mark'), 1.6, 'c');
   } else { const left = bl.filter((b) => b.k === 'mark' || (b.k === 'tag' && p.h)), right = bl.filter((b) => !left.includes(b)), h = H - mt - mb;

@@ -3873,4 +3873,10 @@ export const NL: Record<string, string> = {
   "Rap": "Rap",
   "EDM": "EDM",
   "Lo-fi": "Lo-fi",
+  "Taille des textes": "Tekstgrootte",
+  "Remettre": "Herstellen",
+  "{n} : plus petit": "{n}: kleiner",
+  "{n} : plus grand": "{n}: groter",
+  "Dates et lieux": "Datums en plaatsen",
+  "Logos": "Logo's",
 };

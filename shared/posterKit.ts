@@ -37,15 +37,17 @@ export interface TextSpec {
 export type Tick = (t: number) => void;
 
 let ruler: CanvasRenderingContext2D | null = null;
-const width = (s: string, f: Font, ls: number) => { ruler ??= document.createElement('canvas').getContext('2d')!; ruler.font = `100px ${fam(f)}`; return ruler.measureText(s).width / 100 + ls * [...s].length; };
+export const width = (s: string, f: Font, ls: number) => { ruler ??= document.createElement('canvas').getContext('2d')!; ruler.font = `100px ${fam(f)}`; return ruler.measureText(s.replace(/\u00a0/g, ' ')).width / 100 + ls * [...s].length; };
 /** Découpe en lignes qui donne le texte le plus grand possible dans la zone (les retours tapés sont gardés) */
 export function fitText(txt: string, f: Font, ls: number, w: number, h: number, maxLines: number, max: number, minWord = false) {
   const lh = LH[f], hard = txt.split('\n').map((l) => l.trim()).filter(Boolean); let best = { fs: 0, lines: hard };
   const size = (l: string[]) => Math.min(max, h / (l.length * lh), w / Math.max(0.01, ...l.map((x) => width(x, f, ls))));
   if (hard.length > 1 || minWord) return { fs: size(hard), lines: hard };
   const wd = (hard[0] ?? '').replace(/ ([?!:;»])/g, '\u00a0$1').split(' '), n = wd.length;
-  const go = (i: number, l: string[]) => { if (i === n) { const fs = size(l); if (fs > best.fs * 1.04) best = { fs, lines: l }; return; } if (l.length >= maxLines) return; for (let j = i + 1; j <= n; j++) { if (l.length + 1 === maxLines && j < n) continue; go(j, [...l, wd.slice(i, j).join(' ')]); } };
-  for (let m = 1; m <= Math.min(maxLines, n); m++) { const keep = maxLines; maxLines = m; if (n <= 12) go(0, []); maxLines = keep; }
+  // À taille égale, les lignes les plus équilibrées (pas un mot seul sur la première)
+  let wide = 0; const go = (i: number, l: string[]) => { if (i === n) { const fs = size(l), q = Math.max(...l.map((x) => width(x, f, ls))), same = l.length === best.lines.length && best.fs > 0; if (same ? fs > best.fs + 0.01 || (fs > best.fs - 0.01 && q < wide) : fs > best.fs * 1.04) { best = { fs, lines: l }; wide = q; } return; } if (l.length >= maxLines) return; for (let j = i + 1; j <= n; j++) { if (l.length + 1 === maxLines && j < n) continue; go(j, [...l, wd.slice(i, j).join(' ')]); } };
+  for (let m = 1; m <= Math.min(maxLines, n); m++) { const keep = maxLines; maxLines = m; if (n <= (m > 3 ? 16 : 26)) go(0, []); maxLines = keep; }
+  best.lines = best.lines.map((l) => l.replace(/\u00a0/g, ' '));
   return best.fs ? best : { fs: size(hard), lines: hard };
 }
 
@@ -113,13 +115,13 @@ export class Scene {
     const layer = (c: string, dx: number, dy: number, main: boolean) => {
       // Couche plus grande que le texte : la matière ne coupe ni les accents ni les contours
       const L = this.el({ left: dx - m, top: dy - m, width: bw + 2 * m, height: bh + 2 * m, padding: `${m + (bh - th) / 2}px ${m}px`, boxSizing: 'border-box', font: `400 ${fs}px/${lh} ${fam(s.f)}`, letterSpacing: ls ? `${ls}em` : undefined, color: c, textAlign: s.bg ? 'center' : al === 'l' ? 'left' : al === 'r' ? 'right' : 'center', whiteSpace: 'pre',
-        ...(s.wear ? { webkitMask: `${this.tx(s.wear)} ${(id * 137) % 500}px ${(id * 71) % 300}px/1080px 700px`, mask: `${this.tx(s.wear)} ${(id * 137) % 500}px ${(id * 71) % 300}px/1080px 700px` } : {}), ...(main && s.stroke ? { webkitTextStroke: `${s.stroke[0]}px ${s.stroke[1]}`, paintOrder: 'stroke fill' } : {}), ...(main && s.shadow ? { textShadow: s.shadow.replace(/([\d.-]+)u/g, (_, n) => `${(Number(n) * fs).toFixed(1)}px`) } : {}), ...(main ? s.css : {}) }, box);
+        ...(s.wear ? { webkitMask: `${this.tx(s.wear)} ${(id * 137) % 500}px ${(id * 71) % 300}px/1080px 700px`, mask: `${this.tx(s.wear)} ${(id * 137) % 500}px ${(id * 71) % 300}px/1080px 700px` } : {}), ...(main && s.stroke ? { webkitTextStroke: `${Math.min(s.stroke[0], fs * 0.19)}px ${s.stroke[1]}`, paintOrder: 'stroke fill' } : {}), ...(main && s.shadow ? { textShadow: s.shadow.replace(/([\d.-]+)u/g, (_, n) => `${(Number(n) * fs).toFixed(1)}px`) } : {}), ...(main ? s.css : {}) }, box);
       const ch = CHARS.has(fx);
       for (const l of lines) { const row = document.createElement('div'); row.style.whiteSpace = 'pre'; if (ls) row.style.marginRight = `-${ls}em`;
         if (ch || fx === 'words') for (const w of fx === 'words' ? l.split(/(?<= )/) : [...l]) { const e = document.createElement('span'); e.style.display = 'inline-block'; e.style.whiteSpace = 'pre'; e.textContent = w; row.appendChild(e); spans.push(e); }
         else row.textContent = l; L.appendChild(row); rowsEl.push(row); }
       return L; };
-    if (s.off) layer(s.off[2], s.off[0], s.off[1], false);
+    if (s.off) layer(s.off[2], Math.sign(s.off[0]) * Math.min(Math.abs(s.off[0]), fs * 0.09), Math.sign(s.off[1]) * Math.min(Math.abs(s.off[1]), fs * 0.09), false);
     layer(s.c, 0, 0, true);
     const n = Math.max(1, spans.length / (s.off ? 2 : 1)), step = Math.min(0.045, 0.75 / n);
     if (CHARS.has(fx)) { box.style.transform = rot; if (s.bg) this.enter(box, 'left', a, rot); else this.tick((t) => { box.style.opacity = t < a ? '0' : '1'; });

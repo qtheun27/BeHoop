@@ -5,7 +5,7 @@ import { Ico, type IconName } from '../ui/icons';
 import { Sheet, Skeleton, useAsync } from '../ui/kit';
 import { lang, t } from '../lib/i18n';
 import { haptic } from '../lib/util';
-import { POSTER_KINDS, POSTER_ROWS, POSTER_STYLES, posterColor, type PosterData, type PosterField, type PosterKind, type PosterLeg, type PosterStyle, type PosterTeam } from '../../../shared/poster';
+import { SIZE_MAX, SIZE_MIN, type PosterSize, POSTER_KINDS, POSTER_ROWS, POSTER_STYLES, posterColor, type PosterData, type PosterField, type PosterKind, type PosterLeg, type PosterStyle, type PosterTeam } from '../../../shared/poster';
 import type { Block } from '../../../shared/studio';
 import type { Sources } from './studioLib';
 
@@ -47,6 +47,8 @@ export function PosterPanel({ x, set, clubs, myTeams }: { x: PosterData; set: Se
   const N = (i: 0 | 1) => <input className="field" inputMode="numeric" aria-label={x[i ? 'a' : 'h']?.n ?? t('Score')} value={x.sc?.[i] ?? ''} onChange={(e) => { const n = Math.min(250, Number(e.target.value.replace(/\D/g, '')) || 0); put({ sc: i ? [x.sc?.[0] ?? 0, n] : [n, x.sc?.[1] ?? 0] }, `sc${i}`); }} />;
   const teamRow = (k: 'h' | 'a') => <button className="row" onClick={() => setPick(k)}><Logo x={x[k]} /><div className="grow ellipsis">{x[k]?.n ?? (two ? t('Choisir l’équipe') : t('Aucun club'))}</div><span className="chev">›</span></button>;
   const rows = x.rows ?? [], setRow = (i: number, p: { a?: string; b?: string }) => put({ rows: rows.map((r, j) => (j === i ? { ...r, ...p } : r)) }, `r${i}`);
+  // Tailles : seulement pour ce qui est sur l'affiche
+  const sizes = ([['title', t('Titre'), x.title], ['note', t('En bas'), has('note') && x.note], ['sub', t('Sous-titre'), has('sub') && x.sub], ['info', t('Dates et lieux'), (has('dates') && x.dt) || (has('hr') && x.hr) || (has('pl') && x.pl) || rows.length || x.g2], ['cat', t('Catégorie'), has('cat') && x.cat], ['over', t('Au-dessus'), x.over], ['mark', t('Logos'), x.h && x.s !== 'duel']] as [PosterSize, string, unknown][]).filter((z) => z[2]);
   return <>
     <div className="group-title">{t('Occasion')}</div>
     <div className="chips sx-scr">{POSTER_KINDS.map((k) => <button key={k.id} className={`chip${x.o === k.id ? ' on' : ''}`} aria-pressed={x.o === k.id} onClick={() => toKind(k.id)}><Ico n={k.icon as IconName} />{t(k.label)}</button>)}</div>
@@ -67,14 +69,17 @@ export function PosterPanel({ x, set, clubs, myTeams }: { x: PosterData; set: Se
         {(x.leg === 'retour' || x.leg === 'deux') && <label>{t('Score de l’aller (s’il est joué)')}<span className="sx-two">{N(0)}<b>–</b>{N(1)}{x.sc && <button className="icon-btn" aria-label={t('Retirer')} onClick={() => put({ sc: undefined }, 'look')}><Ico n="close" /></button>}</span></label>}
       </div>
     </div><div>
-      <div className="sx-pf">{T('title', t('Titre'), 60)}</div>
+      <div className="sx-pf">{T('title', t('Titre'), 100)}</div>
       <div className="chips sx-scr">{kind.ideas.map((i) => <button key={i} className={`chip${x.title === t(i) ? ' on' : ''}`} onClick={() => put({ title: t(i) }, 'look')}>{t(i)}</button>)}</div>
       <div className="sx-pf"><span className="sx-two">{has('cat') && T('cat', t('Catégorie'), 16, 'U14')}{T('over', t('Au-dessus'), 48, two ? t('Ex. Coupe du Hainaut') : t('Ex. Le club présente'))}</span>
-        {has('sub') && T('sub', t('Sous-titre'), 60)}{has('note') && T('note', t('En bas'), 80, two ? t('Ex. Venez nombreux !') : t('Ex. Réservation au bar'))}</div>
+        {has('sub') && T('sub', t('Sous-titre'), 60)}{has('note') && T('note', t('En bas'), 100, two ? t('Ex. Venez nombreux !') : t('Ex. Réservation au bar'))}</div>
       {has('rows') && <><div className="group-title">{t('Programme')}</div><div className="sx-pf">{rows.map((r, i) => <span key={i} className="sx-two sx-row"><input className="field" maxLength={14} value={r.a} placeholder={x.o === 'week' ? t('SAM 15:00') : '18:30'} aria-label={t('Heure')} onChange={(e) => setRow(i, { a: e.target.value })} /><input className="field" maxLength={48} value={r.b} placeholder={x.o === 'week' ? 'U14 – BC Exemple' : t('Ex. Apéro')} aria-label={t('Texte')} onChange={(e) => setRow(i, { b: e.target.value })} />
         <button className="icon-btn" aria-label={t('Retirer')} onClick={() => put({ rows: rows.filter((_, j) => j !== i) })}><Ico n="close" /></button></span>)}
         <span className="sx-two">{rows.length < POSTER_ROWS && <button className="btn small secondary" onClick={() => put({ rows: [...rows, { a: '', b: '' }] })}><Ico n="plus" />{t('Ajouter une ligne')}</button>}
           {x.o === 'week' && <WeekFill x={x} put={put} clubs={clubs} />}</span></div></>}
+      {sizes.length > 0 && <><div className="group-title sx-szt">{t('Taille des textes')}{x.z && <button className="btn small ghost" onClick={() => put({ z: undefined }, 'look')}>{t('Remettre')}</button>}</div>
+        <div className="sx-szs">{sizes.map(([k, n]) => { const v = x.z?.[k] ?? 0, to = (d: number) => { haptic(); put({ z: { ...x.z, [k]: v + d } }, 'look'); }; return <div key={k} role="group" aria-label={n}><span className="ellipsis">{n}</span>
+          <button disabled={v <= SIZE_MIN} aria-label={t('{n} : plus petit', { n })} onClick={() => to(-1)}>A</button><i aria-hidden>{v > 0 ? `+${v}` : v}</i><button disabled={v >= SIZE_MAX} aria-label={t('{n} : plus grand', { n })} onClick={() => to(1)}>A</button></div>; })}</div></>}
       <div className="group-title">{t('Couleurs')}</div>
       <div className="st-wpick sx-cols2"><label>{t('Couleur 1')}<input type="color" value={x.c1} onChange={(e) => put({ c1: e.target.value }, 'c1')} /></label><label>{t('Couleur 2')}<input type="color" value={x.c2} onChange={(e) => put({ c2: e.target.value }, 'c2')} /></label></div>
     </div></div>
