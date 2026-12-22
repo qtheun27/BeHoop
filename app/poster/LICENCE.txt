@@ -1,0 +1,4 @@
+Textures (webp) : fabriquées pour BeHoop.
+Polices (woff2, distribuées par Fontsource), licence SIL Open Font License 1.1 (https://openfontlicense.org) :
+Protest Revolution, Anton, Barlow Condensed, Tilt Neon, Cabin Sketch, Alfa Slab One, Shrikhand, Bangers, Bowlby One, Playfair Display, Oswald.
+Permanent Marker : licence Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
