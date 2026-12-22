@@ -3,7 +3,6 @@ name: Styles de la musique (catalogue libre)
 # Compare les façons de chercher un style. Aucune écriture. Journal public : titres du catalogue et nombres seulement.
 on:
   workflow_dispatch:
-  push: { branches: [claude/lucid-gates-oweyks], paths: [ops/diag-music.ts] }
 
 permissions:
   contents: read

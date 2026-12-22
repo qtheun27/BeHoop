@@ -1,5 +1,17 @@
-import { expect, it } from 'vitest';
-import { moodQuery, moodTracks, type MusicTrack } from './music';
+import { describe, it, expect } from 'vitest';
+import { licenseOf, moodQuery, moodTracks, type MusicTrack } from './music';
+describe('licences de musique', () => {
+  it('garde BY, BY-SA et CC0', () => {
+    expect(licenseOf('http://creativecommons.org/licenses/by/3.0/')).toBe('CC BY 3.0');
+    expect(licenseOf('https://creativecommons.org/licenses/by-sa/4.0/')).toBe('CC BY-SA 4.0');
+    expect(licenseOf('https://creativecommons.org/publicdomain/zero/1.0/')).toBe('CC0');
+  });
+  it('refuse NC et ND', () => {
+    for (const k of ['by-nc', 'by-nd', 'by-nc-sa', 'by-nc-nd']) expect(licenseOf(`http://creativecommons.org/licenses/${k}/3.0/`)).toBeNull();
+    expect(licenseOf('')).toBeNull();
+  });
+});
+
 const tr = (id: number, genre?: string, speed?: string) => ({ id: String(id), genre, speed }) as MusicTrack;
 it('ambiance : genre principal respecté, tous gardés si le catalogue est trop court', () => {
   const l = [tr(0, 'pop'), tr(1, 'jazz'), ...Array.from({ length: 12 }, (_, i) => tr(i + 2, i % 2 ? 'rap' : 'hiphop'))];
