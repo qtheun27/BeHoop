@@ -782,7 +782,7 @@ test('studio : appli installée, la barre du bas est entière et au bord, page r
   }
 });
 test('studio : morceau du catalogue qui explose tôt — l’explosion peut tomber sur n’importe quel passage', async ({ page }) => {
-  // 60 s : calme, explose à 10 s
+  // 60 s : calme, explose à 10 s, accalmie de 25 à 35 s, explose encore
   const rate = 8000, D = 60, wav = Buffer.alloc(44 + rate * 2 * D); wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
   for (let i = 0; i < rate * D; i++) { const x = i / rate; wav.writeInt16LE(Math.round((x < 10 ? 0.1 : 0.7) * 32000 * Math.sin(x * 900) * Math.exp(-((x * 2) % 1) * 5)), 44 + i * 2); }
   let m: { start: number; loop?: [number, number] } | null = null;
@@ -791,7 +791,7 @@ test('studio : morceau du catalogue qui explose tôt — l’explosion peut tomb
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
     if (u.includes('jamendo')) return r.fulfill({ body: wav, contentType: 'audio/wav', headers });
     if (u.endsWith('/save')) { m = r.request().postDataJSON().studio.music; return r.fulfill({ json: { id: 'd'.repeat(16) }, headers }); }
-    if (u.endsWith('/wave')) return r.fulfill({ json: { peaks: Array.from({ length: 240 }, (_, i) => (i < 40 ? 15 : 90)), dur: D }, headers });
+    if (u.endsWith('/wave')) return r.fulfill({ json: { peaks: Array.from({ length: 240 }, (_, i) => (i < 40 || (i >= 100 && i < 140) ? 15 : 90)), dur: D }, headers });
     if (u.endsWith('/music')) return r.fulfill({ json: { available: true, tracks: [{ id: '1', title: 'Essai', artist: 'Artiste', duration: D, audio: 'https://prod-1.storage.jamendo.com/x.mp3', image: null, license: 'CC BY 3.0', url: '', voice: false }] }, headers });
     return r.fulfill({ json: { videos: [], moments: [], photos: [] }, headers });
   });
@@ -801,6 +801,9 @@ test('studio : morceau du catalogue qui explose tôt — l’explosion peut tomb
   const chips = pan.locator('.sx-hit .chip', { hasText: /^\d\. / }); await expect(chips).toHaveCount(6); await chips.nth(5).click(); // 7e écran, à 15 s
   await expect.poll(() => m?.loop?.length).toBe(2); expect(m!.start).toBeCloseTo(-5, 0); await expect(chips.nth(5)).toHaveClass(/on/);
   if (process.env.OWNSHOT) { await chips.nth(5).scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/hit.png` }); }
+  // Le morceau tel quel : sa deuxième explosion (35 s) tombe au même instant ; puis retour au calme tout du long
+  const seg = pan.locator('.seg'); await seg.getByRole('button', { name: 'Morceau tel quel' }).click(); await expect.poll(() => m?.start).toBeCloseTo(20, 0); expect(m!.loop).toBeUndefined();
+  await seg.getByRole('button', { name: 'Calme' }).click(); await expect.poll(() => m?.loop?.length).toBe(2); expect(m!.start).toBeCloseTo(-5, 0);
   const st = () => page.evaluate(() => (window as unknown as { __stage: { state: { on: boolean; pos: number } } }).__stage.state);
   await page.locator('.sx-c').first().click({ position: { x: 5, y: 20 } }); await page.waitForTimeout(500); await page.locator('.sx-play').click(); await expect.poll(async () => (await st()).on).toBe(true); expect((await st()).pos).toBeLessThan(1);
   // Le morceau qui explose plus tard dans le montage redevient normal pour un passage du début
