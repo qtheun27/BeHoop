@@ -13,18 +13,18 @@ function rise(p: number[], dur: number) {
   return best;
 }
 const Q: Record<string, Record<string, string>> = {
-  sport: { fuzzytags: 'sport energetic' }, motivation: { fuzzytags: 'motivational uplifting' }, trap: { fuzzytags: 'trap hiphop' }, epichiphop: { fuzzytags: 'epic hiphop' },
-  stomp: { fuzzytags: 'stomp clap' }, indie: { fuzzytags: 'indiepop happy' }, gospel: { fuzzytags: 'gospel soul' }, buildup: { fuzzytags: 'buildup drop' }, trailer: { fuzzytags: 'trailer powerful' }, dubstep: { fuzzytags: 'dubstep edm' },
+  trap: { tags: 'trap' }, trapF: { fuzzytags: 'trap drill' }, drill: { tags: 'drill' }, rap: { tags: 'rap' }, hiphop: { tags: 'hiphop' }, boombap: { fuzzytags: 'boombap oldschool' }, boombapT: { tags: 'boombap' }, edm: { tags: 'edm' }, dubstep: { fuzzytags: 'dubstep bass' },
+  jersey: { fuzzytags: 'jerseyclub club' }, electro: { tags: 'electronic' }, sportrap: { fuzzytags: 'sport hiphop trap' }, phonk: { fuzzytags: 'phonk' }, electrohop: { fuzzytags: 'glitchhop electrohop' },
 };
-const seen = new Set<string>();
 for (const [k, q] of Object.entries(Q)) {
   // Les formes d'onde arrivent avec la liste : une seule demande par style
-  const p = new URLSearchParams({ client_id: id, format: 'json', ccnc: 'false', ccnd: 'false', include: 'licenses musicinfo', ...q, boost: 'popularity_total', groupby: 'artist_id', limit: '100', durationbetween: '45_420' });
+  const p = new URLSearchParams({ client_id: id, format: 'json', ccnc: 'false', ccnd: 'false', include: 'licenses musicinfo', ...q, boost: 'popularity_total', groupby: 'artist_id', limit: '200', durationbetween: '45_420' });
   const j: any = await fetch(`https://api.jamendo.com/v3.0/tracks/?${p}`).then((r) => r.json()).catch(() => null);
   if (!j?.results) { console.log(k, 'injoignable'); continue; }
-  const l = j.results.flatMap((x: any) => { try { const w = reducePeaks(JSON.parse(x.waveform).peaks); if (!w || seen.has(x.id) || !licenseOf(x.license_ccurl)) return []; seen.add(x.id); return [{ x, ...rise(w, Number(x.duration)) }]; } catch { return []; } });
+  const l = j.results.flatMap((x: any) => { try { const w = reducePeaks(JSON.parse(x.waveform).peaks); if (!w || !licenseOf(x.license_ccurl)) return []; return [{ x, ...rise(w, Number(x.duration)) }]; } catch { return []; } });
   l.sort((a: any, b: any) => b.r - a.r);
-  console.log(`\n== ${k} : ${l.length} morceaux nouveaux utilisables, montée nette (x1,6) : ${l.filter((y: any) => y.r >= 1.6).length}`);
-  for (const y of l.slice(0, 7)) console.log(`  x${y.r.toFixed(1)} à ${Math.round(y.t)} s / ${y.x.duration} s · ${y.x.name} — ${y.x.artist_name} · ${y.x.musicinfo?.tags?.genres?.[0] ?? '?'} · ${y.x.musicinfo?.speed ?? '?'} · ${y.x.musicinfo?.vocalinstrumental ?? '?'}`);
+  console.log(`\n== ${k} : ${l.length} morceaux utilisables, ${l.filter((y: any) => y.x.musicinfo?.vocalinstrumental === 'instrumental').length} instrumentaux, montée nette (x1,6) : ${l.filter((y: any) => y.r >= 1.6).length}`);
+  for (const y of l.slice(0, 4)) console.log(`  x${y.r.toFixed(1)} à ${Math.round(y.t)} s / ${y.x.duration} s · ${y.x.name} — ${y.x.artist_name} · ${y.x.musicinfo?.tags?.genres?.[0] ?? '?'} · ${y.x.musicinfo?.speed ?? '?'} · ${y.x.musicinfo?.vocalinstrumental ?? '?'}`);
+  const g: Record<string, number> = {}; for (const y of l) { const k2 = y.x.musicinfo?.tags?.genres?.[0] ?? '-'; g[k2] = (g[k2] ?? 0) + 1; } console.log('  genres', Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e.join(' ')).join(', '));
   await new Promise((r) => setTimeout(r, 1500));
 }
