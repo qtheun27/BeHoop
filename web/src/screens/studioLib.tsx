@@ -10,7 +10,7 @@ import type { Highlight } from '../../../shared/highlights';
 import { SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, CARD_MIN, CARD_MAX, type Block, type SfxId, type Studio as StudioData, type TextBg, type TextStyle, type TrId } from '../../../shared/studio';
 
 export interface SrcVideo { id: string; title: string; date: string; poster: string | null; master: string; /** lumière et couleurs déjà réglées */ look?: boolean; /** logo BeHoop incrusté dans l'image */ logo?: boolean; duration: number; home: string; away: string; team?: number | null; teams?: number[];
-  visibility?: string; teamIdPrivate?: number | null; chapters: { title: string; start: number; end: number }[]; highlights?: Highlight[] }
+  visibility?: string; teamIdPrivate?: number | null; chapters: { title: string; start: number; end: number }[]; highlights?: Highlight[]; /** couleurs des deux équipes et scores connus à chaque fin de quart (0–0 : pas renseigné) */ colors?: [string, string]; scores?: [number, number][] }
 export interface SrcMoment { id: string; matchVideoId: string; title: string; poster: string | null; key: string; net: number; visibility?: string; teamIdPrivate?: number | null }
 export interface Sources { videos: SrcVideo[]; moments: SrcMoment[]; photos: { key: string; at: number }[] }
 export type Item = Block & { u: string };

@@ -634,3 +634,22 @@ test('studio : texte ajouté, dupliqué, annulé, enregistré ; ancien lien du b
   await page.goto('/app/#/bestof/nouveau');
   await expect(page.locator('.sheet')).toContainText('Moment');
 });
+
+test('alley-oop : l’écran « Vérifier » tient sur petit téléphone, tablette et grand écran', async ({ page }) => {
+  await login(page, 'joueur');
+  const id = 'abcdefabcdefabcd', side = (name: string, color: string) => ({ name, logo: '', color, awbbTeamId: 1 });
+  const media = [1, 2, 3, 4].map((q) => ({ id: `m${q}`, r2Key: `x:${q}000:1`, kind: 'video', name: `v${q}.mov`, takenAt: 1e12 + q, duration: 60, quarter: q, order: q }));
+  const scores = [[14, 11], [30, 26], [44, 41], [61, 58]];
+  await page.evaluate(([k, d]) => localStorage.setItem(k, d), [`behoop.montage.${id}`, JSON.stringify({ id, gameId: 1, teamId: 1, youth: false, remember: false, step: 2, media,
+    settings: { home: side('Royal Basket Exemple Namur', '#1f9d55'), away: side('Les Visiteurs du Nord', '#e8363d'), date: '2026-01-10', time: '15:00', venue: 'Salle', competition: 'U14', scores, title: 'A vs B', photos: { q1: [], q2: [], q3: [], fin: [] } } })]);
+  await page.goto(`/app/#/montage/${id}`);
+  for (const [w, h] of [[360, 640], [768, 1024], [1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await expect(page.locator('.mo-sc .stepper')).toHaveCount(8);
+    await expect(page.getByRole('button', { name: 'Générer la vidéo' })).toBeInViewport({ ratio: 1 });
+    // Rien ne dépasse de sa carte (boutons du score, date, heure)
+    expect(await page.evaluate(() => [...document.querySelectorAll('.mo .group')].flatMap((g) => { const r = g.getBoundingClientRect(); return [...g.querySelectorAll('button,input')].filter((x) => { const b = x.getBoundingClientRect(); return b.width > 0 && (b.right > r.right + 1 || b.left < r.left - 1); }).map((x) => x.outerHTML.slice(0, 80)); })), `${w} px`).toEqual([]);
+  }
+  await page.locator('.mo-sc .stepper').first().getByRole('button', { name: 'Plus' }).click();
+  await expect.poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).settings.scores[0][0], `behoop.montage.${id}`)).toBe(15);
+});

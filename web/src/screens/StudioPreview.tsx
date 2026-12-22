@@ -7,7 +7,8 @@ import { t } from '../lib/i18n';
 import { mediaUrl } from '../lib/api';
 import { keyPos } from '../lib/autoframe';
 import { EndLogo } from '../ui/EndLogo';
-import { timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TextStyle, type TrId } from '../../../shared/studio';
+import { scoreHtml, SCORE_BOX } from '../../../shared/scoreBug';
+import { FREEZE_LEN, freezeAt, paceAt, passLen, toOut, toSrc, timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TextStyle, type TrId } from '../../../shared/studio';
 import type { SrcMoment, SrcVideo } from './studioLib';
 
 type Step = { b: Block; len: number } | { end: true; len: number };
@@ -34,8 +35,8 @@ const OUT: Partial<Record<TrId, Keyframe[]>> = {
 };
 
 /** État d'un des deux lecteurs : élément chargé (idx), en cours (live), prêt (première image), replay en cours */
-type Info = { idx: number | null; live: boolean; start: number; ready: Promise<void>; isReady: boolean; replaying: boolean; fired: boolean; broken: boolean; src: string; hls: { destroy(): void } | null };
-const mk = (): Info => ({ idx: null, live: false, start: 0, ready: Promise.resolve(), isReady: true, replaying: false, fired: false, broken: false, src: '', hls: null });
+type Info = { idx: number | null; live: boolean; start: number; ready: Promise<void>; isReady: boolean; replaying: boolean; /** arrêt sur image : heure de début, puis déjà passé */ hold: number | null; held: boolean; fired: boolean; broken: boolean; src: string; hls: { destroy(): void } | null };
+const mk = (): Info => ({ idx: null, live: false, start: 0, ready: Promise.resolve(), isReady: true, replaying: false, hold: null, held: false, fired: false, broken: false, src: '', hls: null });
 type Slot = { idx: number | null; live: boolean; n: number };
 
 /** Commandes de l'aperçu : lecture, pause, aller à t secondes de la vidéo montée */
@@ -91,6 +92,16 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   const blockAt = (idx: number | null) => { const s = idx != null ? steps[idx] : null; return s && 'b' in s ? s.b : null; };
   const isMedia = (b: Block | null) => !!b && (b.k === 'clip' || b.k === 'vid' || b.k === 'moment');
   const range = (idx: number) => { const b = blockAt(idx)!; return b.k === 'clip' || b.k === 'vid' ? { a: b.s, z: b.e } : { a: 0, z: steps[idx].len }; };
+  const pass = (b: Block | null) => (b && (b.k === 'clip' || b.k === 'vid') ? b : null);
+  /** Temps dans l'élément monté (ralenti, arrêt sur image et replay compris) */
+  const locOf = (k: number) => {
+    const inf = info.current[k], b = blockAt(inf.idx), el = vids[k].current!;
+    if (!b || !isMedia(b) || inf.broken) return clock.current - inf.start;
+    const p = pass(b), { a, z } = range(inf.idx!); if (!p) return el.currentTime - a;
+    if (inf.replaying) return passLen(p) + (el.currentTime - (z - (p.replay ?? 0))) * 2;
+    const f = freezeAt(p); if (f != null && inf.hold != null) return toOut(p, f) + Math.min(FREEZE_LEN, clock.current - inf.hold);
+    return toOut(p, f == null ? el.currentTime - a : inf.held ? Math.max(f + 0.001, el.currentTime - a) : Math.min(f, el.currentTime - a));
+  };
   const setSlot = (k: number, p: Partial<Slot>) => setSlots((s) => s.map((x, j) => (j === k ? { ...x, ...p } : x)));
   const play = (el: HTMLVideoElement) => el.play().catch(() => { el.muted = true; el.play().catch(() => {}); }); // lecture refusée avec le son : sans le son
   const track = (a: Animation) => { anims.current.push(a); a.finished.catch(() => {}).finally(() => { anims.current = anims.current.filter((x) => x !== a); }); if (!run.current) a.pause(); return a; };
@@ -124,7 +135,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   /** Prépare l'élément idx dans le lecteur k (vidéo chargée et placée au début, en pause, cachée) */
   const load = (k: number, idx: number, off = 0) => {
     const inf = info.current[k], b = blockAt(idx), el = vids[k].current!;
-    Object.assign(inf, { idx, live: false, replaying: false, fired: false, broken: false });
+    Object.assign(inf, { idx, live: false, replaying: false, hold: null, held: false, fired: false, broken: false });
     setSlot(k, { idx, live: false, n: ++nSlot.current }); relsRef.current[k] = 0;
     setTags((x) => x.map((y, j) => (j === k ? false : y)));
     if (!b || !isMedia(b)) { inf.ready = Promise.resolve(); inf.isReady = true; return; }
@@ -132,13 +143,14 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : b.k === 'vid' ? mediaUrl(b.key) : '';
     if (!src) { inf.broken = true; inf.ready = Promise.resolve(); inf.isReady = true; return; }
     // Départ au milieu de l'élément : dans le passage, ou déjà dans son replay au ralenti
-    const { a: a0, z: z0 } = range(idx), rp = (b.k === 'clip' || b.k === 'vid') && b.replay && off >= z0 - a0 ? b.replay : 0;
+    const { a: a0, z: z0 } = range(idx), p = pass(b), L = p ? passLen(p) : z0 - a0, rp = p?.replay && off >= L ? p.replay : 0;
+    const f = p ? freezeAt(p) : null, zf = p && f != null ? toOut(p, f) : null; inf.held = zf != null && off > zf;
     el.pause(); el.playbackRate = rp ? 0.5 : 1; inf.replaying = !!rp; if (rp) setTags((x) => x.map((y, j) => (j === k ? true : y)));
     relsRef.current[k] = rp ? 0 : off; setRels([...relsRef.current]);
     el.muted = ((b.k === 'clip' || b.k === 'vid') && b.snd === false) || (!!st.music && st.matchSound === false);
     el.volume = st.music ? gain.video : 1;
     inf.isReady = false;
-    const g = gen.current, at = rp ? z0 - rp + (off - (z0 - a0)) * 0.5 : a0 + Math.min(off, Math.max(0, z0 - a0 - 0.05));
+    const g = gen.current, at = rp ? z0 - rp + (off - L) * 0.5 : a0 + Math.min(p ? toSrc(p, off) : off, Math.max(0, z0 - a0 - 0.05));
     inf.ready = attach(k, src, b.k === 'clip').then(() => new Promise<void>((ok) => {
       if (Math.abs(el.currentTime - at) < 0.02 && el.readyState >= 2) { ok(); return; }
       let d = false; const f = () => { if (!d) { d = true; ok(); } };
@@ -150,7 +162,9 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   const begin = (k: number, off = 0) => {
     const inf = info.current[k], idx = inf.idx!, b = blockAt(idx);
     inf.live = true; inf.start = clock.current - off; lead0.current = k; setSlot(k, { live: true });
-    if (isMedia(b) && !inf.broken && run.current) play(vids[k].current!);
+    const p = pass(b), f = p ? freezeAt(p) : null, zf = p && f != null ? toOut(p, f) : null;
+    if (zf != null && off > zf && off < zf + FREEZE_LEN) inf.hold = clock.current - (off - zf); // départ pendant l'arrêt sur image
+    if (isMedia(b) && !inf.broken && run.current && inf.hold == null) play(vids[k].current!);
     if (b?.sfx && off < 0.1 && run.current) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(b.sfx)); sfx.current.volume = 0.9; sfx.current.play().catch(() => {}); }
     const m = music.current;
     if (m && st.music) { const want = st.music.start + (starts[idx] ?? 0) + off; if (Math.abs(m.currentTime - want) > 0.6) m.currentTime = want; if (run.current) m.play().catch(() => {}); }
@@ -163,7 +177,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     if (nx >= steps.length) { setDone(true); setPlaying(false); music.current?.pause(); return; }
     const o = 1 - k, oi = info.current[o];
     if (oi.idx !== nx) load(o, nx);
-    if (!oi.isReady) { waiting.current = true; setWait(true); vids[k].current?.pause(); await oi.ready; if (gen.current !== g) return; waiting.current = false; setWait(false); if (run.current && info.current[k].live && isMedia(blockAt(idx))) play(vids[k].current!); }
+    if (!oi.isReady) { waiting.current = true; setWait(true); vids[k].current?.pause(); await oi.ready; if (gen.current !== g) return; waiting.current = false; setWait(false); if (run.current && info.current[k].live && info.current[k].hold == null && isMedia(blockAt(idx))) play(vids[k].current!); }
     const tr = blockAt(idx)?.tr ?? 'cut';
     begin(o); setTop(o);
     const ms = TR_LEN * 1000;
@@ -191,11 +205,16 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     const tick = (ms: number) => {
       const dt = Math.min(0.25, (ms - last) / 1000); last = ms;
       if (run.current && !waiting.current) clock.current += dt;
+      // Ralenti progressif (vitesse) et arrêt sur image (lecteur en pause), aussi pendant la transition de sortie
+      for (const k of [0, 1]) { const inf = info.current[k], p = pass(blockAt(inf.idx)), el = vids[k].current; if (!inf.live || !p || !el || inf.broken || inf.replaying) continue;
+        const f = freezeAt(p), r = el.currentTime - p.s;
+        if (f != null && !inf.held && r >= f - 0.015) { inf.held = true; if (inf.hold == null) inf.hold = clock.current; el.pause(); }
+        if (inf.hold != null) { if (clock.current - inf.hold < FREEZE_LEN) { if (!el.paused) el.pause(); } else { inf.hold = null; if (run.current && !waiting.current) play(el); } }
+        const v = Math.round(paceAt(p, r) * 20) / 20; if (Math.abs(el.playbackRate - v) > 0.01) el.playbackRate = v; }
       // Temps dans la vidéo montée (tête de lecture de la frise)
-      { const inf = info.current[lead0.current], b = blockAt(inf.idx), el = vids[lead0.current].current;
+      { const inf = info.current[lead0.current], el = vids[lead0.current].current;
         if (inf.live && inf.idx != null && el && steps[inf.idx]) {
-          const r = b && isMedia(b) && !inf.broken ? range(inf.idx) : null, rp = b && (b.k === 'clip' || b.k === 'vid') ? b.replay ?? 0 : 0;
-          const loc = r ? (inf.replaying ? r.z - r.a + (el.currentTime - (r.z - rp)) * 2 : el.currentTime - r.a) : clock.current - inf.start;
+          const loc = locOf(lead0.current);
           now.current = (starts[inf.idx] ?? endAt) + Math.min(steps[inf.idx].len, Math.max(0, loc));
           if (run.current && Math.abs(now.current - sent.current) > 0.02) { sent.current = now.current; onTimeRef.current(now.current); }
         } }
@@ -204,13 +223,13 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
         const idx = inf.idx, step = steps[idx], b = blockAt(idx), el = vids[k].current!;
         const lead = idx + 1 < steps.length && overlaps(b?.tr) ? TR_LEN : 0;
         if (b && isMedia(b) && !inf.broken) {
-          const { a, z } = range(idx), m = el.currentTime;
+          const { z } = range(idx), m = el.currentTime, loc = locOf(k);
           if ((b.k === 'clip' || b.k === 'vid') && b.keys?.length && el.style.objectFit === 'cover') { const p = keyPos(b.keys, m - b.s); el.style.objectPosition = el.style.transformOrigin = `${p * 100}% ${(b.py ?? 0.5) * 100}%`; const u = unl[k].current; if (u) u.style.left = String(logoBox(st.format, true, p, b.zf ?? 1, b.py ?? 0.5).left); }
-          if (!inf.replaying && Math.abs(m - a - relsRef.current[k]) >= 0.1) { relsRef.current[k] = m - a; setRels([...relsRef.current]); }
+          if (!inf.replaying && Math.abs(loc - relsRef.current[k]) >= 0.1) { relsRef.current[k] = loc; setRels([...relsRef.current]); }
           const rp = (b.k === 'clip' || b.k === 'vid') && b.replay ? b : null;
           if (rp && !inf.replaying && m >= z - 0.03) { startReplay(k, rp); continue; }
-          const rate = inf.replaying ? 0.5 : 1, final = !rp || inf.replaying;
-          if ((final && m >= z - lead * rate - 0.02) || el.ended || clock.current - inf.start > step.len + 10) { inf.fired = true; void advance(k); }
+          const final = !rp || inf.replaying;
+          if ((final && loc >= step.len - lead - 0.03) || el.ended || clock.current - inf.start > step.len + 10) { inf.fired = true; void advance(k); }
         } else if (clock.current - inf.start >= step.len - lead) { inf.fired = true; void advance(k); }
       }
       // L'élément qui sort s'arrête sur sa dernière image (fin du chevauchement)
@@ -247,7 +266,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   };
   ctl.current = { toggle: () => { if (done || now.current >= total1 - 0.1) seek(0, true); else if (!info.current.some((x) => x.live) && !waiting.current) seek(now.current, true); else setPlaying((p) => !p); }, pause: () => setPlaying(false), seek };
   // Montage modifié (durées, ordre, sources) : l'aperçu reste au même instant, en pause
-  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0 } : x; })) + (st.endCard !== false);
+  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
   const sig0 = useRef(sig);
   useEffect(() => { if (sig0.current === sig) return; const x = setTimeout(() => { sig0.current = sig; seek(Math.min(now.current, total1 - 0.1), false); }, 160); return () => clearTimeout(x); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (st.music && music.current && !music.current.paused) music.current.currentTime = st.music.start + now.current; }, [st.music?.start]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -258,7 +277,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   // Pause / lecture : vidéos en cours, transitions, musique
   useEffect(() => {
     run.current = playing && !done;
-    for (const k of [0, 1]) { const inf = info.current[k], el = vids[k].current; if (!el || !inf.live || !isMedia(blockAt(inf.idx)) || inf.broken) continue; if (run.current && !(inf.fired && el.currentTime >= range(inf.idx!).z)) play(el); else el.pause(); }
+    for (const k of [0, 1]) { const inf = info.current[k], el = vids[k].current; if (!el || !inf.live || !isMedia(blockAt(inf.idx)) || inf.broken) continue; if (run.current && inf.hold == null && !(inf.fired && el.currentTime >= range(inf.idx!).z)) play(el); else el.pause(); }
     anims.current.forEach((a) => (run.current ? a.play() : a.pause()));
     if (run.current) music.current?.play().catch(() => {}); else music.current?.pause();
   }, [playing, done]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -274,17 +293,21 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
           // Lumière et couleurs réglées au montage (vidéo de l'appareil, ou match d'avant ce réglage) : effet approché ici
           const graded = !!b && (b.k === 'vid' || (b.k === 'clip' && !videos.get(b.v)?.look));
           const at = full && (b.k === 'clip' || b.k === 'vid') ? `${(b.pos ?? 0.5) * 100}% ${(b.py ?? 0.5) * 100}%` : '50% 50%';
-          const zfx = b && (b.k === 'clip' || b.k === 'vid') && b.zoom != null && !inReplay && rel > b.zoom - 0.5 && rel < b.zoom + 1.6 ? 1.3 : 1;
-          const tx = b && (b.k === 'clip' || b.k === 'vid') && !inReplay ? (b.texts ?? []).find((x) => rel >= x.t && rel < x.t + (x.k === 'hit' ? 1.6 : 2.6)) : undefined;
+          const p = pass(b), ps = p ? toSrc(p, rel) : rel, fzA = p && !inReplay && p.freeze ? toOut(p, freezeAt(p)!) : null, frozen = fzA != null && rel >= fzA && rel < fzA + FREEZE_LEN;
+          const zfx = p && p.zoom != null && !inReplay && ps > p.zoom - 0.5 && ps < p.zoom + 1.6 ? 1.3 : 1;
+          const tx = p && !inReplay ? (p.texts ?? []).find((x) => { const a = toOut(p, x.t); return rel >= a && rel < a + (x.k === 'hit' ? 1.6 : 2.6); }) : undefined;
           return (
             <div key={k} ref={lays[k]} className="st-layer" style={{ zIndex: top === k ? 2 : 1, visibility: sl.live ? 'visible' : 'hidden' }}>
               <video ref={vids[k]} playsInline crossOrigin="use-credentials" style={{ objectFit: full ? 'cover' : 'contain', objectPosition: at, transformOrigin: at, visibility: isMedia(b) ? 'visible' : 'hidden',
-                filter: graded ? 'saturate(1.18) contrast(1.05) brightness(1.03)' : undefined, transition: 'transform .25s linear', transform: zf * zfx > 1.001 ? `scale(${zf * zfx})` : 'none' }} />
-              {sl.live && b?.k === 'clip' && videos.get(b.v)?.logo && <span ref={unl[k]} className="sx-unlogo" style={logoBox(st.format, full, b.keys?.length ? keyPos(b.keys, rel) : b.pos ?? 0.5, zf, b.py ?? 0.5)} aria-hidden />}
+                filter: [graded ? 'saturate(1.18) contrast(1.05) brightness(1.03)' : '', frozen ? 'saturate(.45)' : ''].join(' ').trim() || undefined, transition: 'transform .25s linear', transform: zf * zfx > 1.001 ? `scale(${zf * zfx})` : 'none' }} />
+              {sl.live && b?.k === 'clip' && videos.get(b.v)?.logo && <span ref={unl[k]} className="sx-unlogo" style={logoBox(st.format, full, b.keys?.length ? keyPos(b.keys, ps) : b.pos ?? 0.5, zf, b.py ?? 0.5)} aria-hidden />}
               {sl.live && b && (b.k === 'clip' || b.k === 'vid' || b.k === 'photo') && <img className="sx-logo" src="/icons/emblem-dark-128.webp" alt="" />}
               {sl.live && b && (b.k === 'clip' || b.k === 'vid') && <div className="fx-live" style={{ left: 0, width: '100%' }} aria-hidden>
+                {p?.score && <div className="fx-score" style={{ top: `${(SCORE_BOX[st.format].y / (st.format === 'v' ? 1920 : 1080)) * 100}%`, left: `calc(var(--u) * ${SCORE_BOX[st.format].x})`, width: `calc(var(--u) * ${SCORE_BOX[st.format].w})`, height: `calc(var(--u) * ${SCORE_BOX[st.format].h})` }} dangerouslySetInnerHTML={{ __html: scoreHtml(p.score, st.format, (n) => `calc(var(--u) * ${n})`) }} />}
+                {frozen && <div key={`fz${sl.n}`} className="fx-flash" />}
+                {frozen && p?.freeze?.n && <div key={`nm${sl.n}`} className="fx-t name low"><span>{p.freeze.n}</span></div>}
                 {tx && <div key={`${sl.n}-${tx.t}${tx.w}`} className={`fx-t ${tx.k} ${tx.y}`}><span>{tx.w}</span></div>}
-                {inReplay && <div className="fx-tag"><i />REPLAY</div>}</div>}
+                {inReplay && <div className={`fx-tag${p?.score ? ' sc' : ''}`}><i />REPLAY</div>}</div>}
               {sl.live && b?.k === 'photo' && <div key={`p${sl.n}`} className="st-pphoto" style={{ backgroundImage: `url(${mediaUrl(b.key)})` }}>
                 <img src={mediaUrl(b.key)} alt="" className={`st-move-${b.m ?? 'in'}`} style={{ animationDuration: `${b.d}s` }} /></div>}
               {sl.live && b?.k === 'text' && <div key={`t${sl.n}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><Fit t={b.t} st={b.st} /></div>}

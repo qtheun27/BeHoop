@@ -15,7 +15,7 @@ import { AI_MODELS, AI_USES, aiModel, aiCallCost, type AiUse } from '../../share
 import { N } from '../../shared/notifText';
 import { LIB_V, libEntry, thumbKey, type LibEntry } from '../../shared/library';
 import { libraryPatch } from './library';
-import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility } from '../../shared/bestof';
+import { BESTOF_MIN, BESTOF_MAX, BESTOF_SECONDS, bestofVisibility, rendering } from '../../shared/bestof';
 import { cleanStudio, timeline, deviceKeys, VID_KEY, VID_MAX_BYTES, STUDIO_SECONDS, type Studio } from '../../shared/studio';
 import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
@@ -1079,7 +1079,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/bestof') {
     const ids: string[] = [...new Set<string>((Array.isArray(body.momentIds) ? body.momentIds : []).map(String))].filter((x) => /^[a-f0-9]{16}$/.test(x));
     if (ids.length < BESTOF_MIN || ids.length > BESTOF_MAX) return fail(`Choisis entre ${BESTOF_MIN} et ${BESTOF_MAX} Moments`);
-    if ((await fs.query('bestofs', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])).some((b) => ['queued', 'running'].includes(b.status)))
+    if ((await fs.query('bestofs', [['authorUid', 'EQUAL', user.uid]]).catch(() => [] as any[])).some((b) => rendering(b)))
       return fail('Un best-of est déjà en préparation, patiente un instant');
     const src: any[] = [];
     for (const mid of ids) {
@@ -1107,7 +1107,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     await fs.set(`bestofs/${id}`, { authorUid: user.uid, authorName: profile?.displayName ?? '', momentIds: ids,
       items: src.map((x) => ({ momentId: x.id, matchVideoId: String(x.m.matchVideoId), title: String(x.m.title || x.v.title || 'Moment').slice(0, 80) })), matchVideoIds: [...new Set(src.map((x) => String(x.m.matchVideoId)))],
       teamIds, ...vis, music, inFeed: body.inFeed !== false, duration: Math.round(total * 10) / 10,
-      title: String(body.title ?? '').trim().slice(0, 80), text: String(body.text ?? '').trim().slice(0, 500), status: 'queued', progress: 0, step: 'En attente', createdAt: new Date() } as any, false);
+      title: String(body.title ?? '').trim().slice(0, 80), text: String(body.text ?? '').trim().slice(0, 500), status: 'queued', queuedAt: new Date(), progress: 0, step: 'En attente', createdAt: new Date() } as any, false);
     await dispatch(env, 'bestof.yml', { bestofId: id });
     return json({ id, visibility: vis.visibility });
   }
@@ -1161,6 +1161,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       .map((v) => ({ id: v._id, title: String(v.title ?? ''), date: String(v.settings?.date ?? '') || new Date(Number(v.createdAt) || 0).toISOString().slice(0, 10),
         poster: v.hls.posterKey ?? null, master: v.hls.masterKey, look: !!v.hls.look, logo: !!v.hls.logo, visibility: v.visibility ?? 'team', teamIdPrivate: v.teamIdPrivate ?? null, duration: Number(v.hls.duration ?? 0),
         home: String(v.settings?.home?.name ?? ''), away: String(v.settings?.away?.name ?? ''),
+        colors: [String(v.settings?.home?.color ?? ''), String(v.settings?.away?.color ?? '')], scores: ((v.settings?.scores ?? []) as any[]).map((x) => (Array.isArray(x) ? [Number(x[0]) || 0, Number(x[1]) || 0] : [Number(x?.home) || 0, Number(x?.away) || 0])),
         // Équipe de la vidéo (Équipe 🔒, sinon celle choisie au montage) et les deux du match : couleurs du club pour la vague
         team: Number(v.teamIdPrivate ?? v.teamId ?? 0) || null, teams: (Array.isArray(v.teamIds) ? v.teamIds : []).map(Number).filter((n: number) => n > 0),
         chapters: (v.hls.chapters ?? []).map((c: any) => ({ title: String(c.title ?? ''), start: Number(c.start ?? 0), end: Number(c.end ?? 0) })),
@@ -1189,7 +1190,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const sid = body.id ? String(body.id) : null;
     const old = sid ? await ownStudio(sid) : null;
     if (sid && !old) return fail('Montage introuvable', 404);
-    if (old && ['queued', 'running'].includes(old.status)) return fail('Montage en cours : attends qu’il soit prêt pour le modifier');
+    if (old && rendering(old)) return fail('Montage en cours : attends qu’il soit prêt pour le modifier');
     // Images de l'appareil : seulement les siennes. Celles retirées restent récupérables (« Annuler ») : ops/purge-studio.ts les efface après 2 jours
     const owner = old?.authorUid ?? user.uid;
     if (c.s.items.some((x) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`))) throw new Error('FORBIDDEN');
@@ -1203,12 +1204,12 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/studio/render') {
     const b = await ownStudio(body.id), id = String(body.id);
     if (!b) return fail('Montage introuvable', 404);
-    if (['queued', 'running'].includes(b.status)) return fail('Montage déjà en préparation');
+    if (rendering(b)) return fail('Montage déjà en préparation');
     const c = cleanStudio(b.studio); if (!c.ok) return fail(c.err);
     const st = c.s, owner = b.authorUid;
     if (!st.items.some((x) => x.k !== 'text' && x.k !== 'note')) return fail('Ajoute au moins un passage, un Moment ou une photo');
     if (st.items.some((x) => x.k === 'note')) return fail('Complète ou retire les éléments « À compléter » avant de créer la vidéo');
-    if ((await fs.query('bestofs', [['authorUid', 'EQUAL', owner]]).catch(() => [] as any[])).some((x) => String(x._path).split('/').pop() !== id && ['queued', 'running'].includes(x.status)))
+    if ((await fs.query('bestofs', [['authorUid', 'EQUAL', owner]]).catch(() => [] as any[])).some((x) => String(x._path).split('/').pop() !== id && rendering(x)))
       return fail('Un montage est déjà en préparation, patiente un instant');
     const teams = await memberTeams(user.uid);
     const vis: { visibility?: string; teamIdPrivate?: number | null }[] = [], teamIds = new Set<number>(), vids = new Set<string>(), mlen = new Map<string, number>();
@@ -1255,7 +1256,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     }
     const tIds = v.visibility === 'team' ? [v.teamIdPrivate] : [...teamIds].filter(Boolean);
     await fs.set(`bestofs/${id}`, { ...v, teamIds: tIds, matchVideoIds: [...vids], music, duration: Math.round(total * 10) / 10, title: st.title, text: st.text ?? '',
-      ...(typeof body.inFeed === 'boolean' ? { inFeed: body.inFeed } : {}), status: 'queued', progress: 0, step: 'En attente', dirty: false, error: null,
+      ...(typeof body.inFeed === 'boolean' ? { inFeed: body.inFeed } : {}), status: 'queued', queuedAt: new Date(), progress: 0, step: 'En attente', dirty: false, error: null,
       ...(b.r2Key ? { rev: Number(b.rev ?? 0) + 1, prevKeys: [b.r2Key, b.posterKey].filter(Boolean) } : {}) } as any);
     await dispatch(env, 'studio.yml', { bestofId: id });
     return json({ id, visibility: v.visibility });
@@ -1325,11 +1326,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (edit && edit.matchVideoId !== body.matchVideoId) return fail('Moment d’une autre vidéo');
     // L'auteur de la vidéo a fermé la création de Moments aux autres membres (ses propres Moments restent modifiables)
     if (!edit && v.momentsOpen === false && v.authorUid !== user.uid && !isAdmin) return fail('L’auteur de la vidéo a désactivé la création de Moments', 403);
-    if (edit && ['queued', 'running'].includes(edit.status)) return fail('Ce Moment est déjà en préparation, patiente un instant');
+    if (edit && rendering(edit)) return fail('Ce Moment est déjà en préparation, patiente un instant');
     const id = edit ? String(body.momentId) : crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     const scoreMode = ['final', 'live', 'none'].includes(body.scoreMode) ? body.scoreMode : 'final';
     const fields = { start: clips[0].start, end: clips[0].end, clips, layout, pos, music, scoreMode, endCard: body.endCard !== false, inFeed: body.inFeed !== false, duration: Math.round(total * 10) / 10,
-      title: String(body.title ?? '').trim().slice(0, 80), text: String(body.text ?? '').trim().slice(0, 500), status: 'queued', progress: 0, step: 'En attente' };
+      title: String(body.title ?? '').trim().slice(0, 80), text: String(body.text ?? '').trim().slice(0, 500), status: 'queued', queuedAt: new Date(), progress: 0, step: 'En attente' };
     if (edit) await fs.set(`moments/${id}`, { ...fields, rev: Number(edit.rev ?? 0) + 1, prevKeys: [edit.r2Key, edit.posterKey].filter(Boolean) } as any);
     else await fs.set(`moments/${id}`, { matchVideoId: body.matchVideoId, authorUid: user.uid, authorName: profile?.displayName ?? '', ...fields, visibility: v.visibility, teamIdPrivate: v.teamIdPrivate ?? null, createdAt: new Date() } as any, false);
     if (!edit && body.youtube === true && await behoopChannel(fs)) await fs.set(`moments/${id}`, { ytAuto: true, ytAutoAt: Date.now() } as any);

@@ -11,8 +11,9 @@ import { bugTrack } from './bug';
 import { cleanCorner, logoTrack } from './unlogo';
 import type { Look } from '../../shared/look';
 import { PATCH_POS, TONEMAP, VSHARP, cropPosExpr, zoomExpr, joinPairArgs, type CropKey } from '../../shared/ffmpeg';
-import { textFrames, TEXT_Y } from './textFx';
-import type { ClipFx, StudioEnd } from '../../shared/studio';
+import { textFrames, scorePng, TEXT_Y } from './textFx';
+import { SCORE_BOX, TAG_Y_SCORE } from '../../shared/scoreBug';
+import { FREEZE_LEN, SLOW_SRC, freezeAt, passLen, slowAt, slowExpr, toOut, type ClipFx, type StudioEnd } from '../../shared/studio';
 import { mixGains } from '../../shared/musicFit';
 import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg, type PhotoMove } from '../../shared/studio';
 
@@ -70,10 +71,25 @@ export function zoomPartArgs(input: string, output: string, W: number, H: number
   return ['-y', '-i', input, '-filter_complex', `[0:v]zoompan=z='${zoomExpr(at)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30,setsar=1,format=yuv420p[v]`,
     '-map', '[v]', '-map', '0:a', ...ENC, output];
 }
+/** Ralenti progressif et arrêt sur image : images replacées dans le temps (fps comble en répétant la dernière), son ralenti
+ *  par morceaux et coupé pendant l'arrêt ; éclair blanc et couleurs atténuées sur l'image arrêtée */
+export function warpPartArgs(input: string, output: string, b: { len: number } & Pick<ClipFx, 'slow' | 'freeze'>): string[] {
+  const tb = { s: 0, e: b.len, slow: b.slow, freeze: b.freeze }, ns = { ...tb, freeze: undefined }, f = freezeAt(tb), a = slowAt(tb), L = passLen(tb).toFixed(3), z = f != null ? toOut(tb, f) : 0;
+  const px = f == null ? '' : `,eq=eval=frame:brightness='if(between(t,${z.toFixed(3)},${(z + 0.25).toFixed(3)}),0.7*(1-(t-${z.toFixed(3)})/0.25),0)':saturation='if(between(t,${z.toFixed(3)},${(z + FREEZE_LEN).toFixed(3)}),0.45,1)'`;
+  const v = `[0:v]setpts='(${slowExpr(tb)}${f != null ? `+if(gt(T,${f.toFixed(3)}),${FREEZE_LEN},0)` : ''})/TB',fps=30,tpad=stop_mode=clone:stop_duration=1${px},format=yuv420p[v]`;
+  const cuts = [...new Set([0, ...(a != null ? [a, a + 0.4, a + SLOW_SRC - 0.4, a + SLOW_SRC] : []), ...(f != null ? [f] : []), b.len])].sort((x, y) => x - y), au: string[] = [], n: string[] = [];
+  const src = cuts.slice(1).map((q, i) => [cuts[i], q]).filter(([p, q]) => q - p > 0.02);
+  src.forEach(([p, q], i) => { const d = toOut(ns, q) - toOut(ns, p), r = Math.max(0.5, (q - p) / d);
+    au.push(`[s${i}]atrim=start=${p.toFixed(3)}:end=${q.toFixed(3)},asetpts=PTS-STARTPTS${r < 0.999 ? `,atempo=${r.toFixed(4)}` : ''},apad,atrim=duration=${d.toFixed(3)}${q === f ? `,afade=t=out:st=${Math.max(0, d - 0.12).toFixed(3)}:d=0.12` : p === f ? ',afade=t=in:d=0.12' : ''}[q${i}]`); n.push(`[q${i}]`);
+    if (q === f) { au.push(`anullsrc=r=48000:cl=stereo,atrim=duration=${FREEZE_LEN}[qf]`); n.push('[qf]'); } });
+  return ['-y', '-i', input, '-filter_complex', [v, `[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit=${src.length}${src.map((_, i) => `[s${i}]`).join('')}`, ...au, `${n.join('')}concat=n=${n.length}:v=0:a=1,apad[a]`].join(';'),
+    '-map', '[v]', '-map', '[a]', '-t', L, ...ENC, output];
+}
 /** Textes animés (séquences PNG transparentes de 1080 px de large) posés sur un passage, centrés */
-export function overlayPartArgs(input: string, output: string, W: number, list: { frames: string; at: number; x?: number; y: number }[]): string[] {
+export function overlayPartArgs(input: string, output: string, W: number, list: { frames: string; at: number; x?: number; y: number; /** image fixe, affichée tout du long */ still?: boolean }[]): string[] {
   const args = ['-y', '-i', input], f: string[] = []; let v = '[0:v]';
-  list.forEach((x, i) => { args.push('-framerate', '30', '-i', x.frames);
+  list.forEach((x, i) => { args.push(...(x.still ? [] : ['-framerate', '30']), '-i', x.frames);
+    if (x.still) { f.push(`${v}[${i + 1}:v]overlay=${x.x ?? 0}:${x.y}[o${i}]`); v = `[o${i}]`; return; }
     f.push(`[${i + 1}:v]setpts=PTS-STARTPTS+${x.at.toFixed(3)}/TB[t${i}]`, `${v}[t${i}]overlay=${x.x ?? Math.round((W - 1080) / 2)}:${x.y}:eof_action=pass[o${i}]`); v = `[o${i}]`; });
   f.push(`${v}format=yuv420p[v]`);
   return [...args, '-filter_complex', f.join(';'), '-map', '[v]', '-map', '0:a', ...ENC, output];
@@ -314,15 +330,17 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
         : devPartArgs({ input: b.input, start, len: l, W, H, fit: b.fit, pos: b.pos, keys, zf: b.zf, py: b.py, sound: b.sound, hasAudio: !!p?.hasAudio, hdr: !!p?.hdr, output, look }));
       };
       // Effets des Moments : zoom sur l'action, textes animés, replay au ralenti (ajouté après le passage)
-      const fx = b.zoom != null || !!b.texts?.length || !!b.replay;
+      const tb = { s: 0, e: len, slow: b.slow, freeze: b.freeze }, warp = slowAt(tb) != null || !!b.freeze;
+      const fx = b.zoom != null || !!b.texts?.length || !!b.replay || warp || !!b.score;
       let cur = fx ? join(o.work, `part_${i}_m.mp4`) : out;
       await cut(b.start, len, b.keys, cur);
       if (b.zoom != null && b.zoom < len) { const z = join(o.work, `part_${i}_z.mp4`); await ff(zoomPartArgs(cur, z, W, H, b.zoom)); cur = z; }
-      if (b.texts?.length) {
-        const list = [];
-        for (const [j, x] of b.texts.entries()) list.push({ frames: await textFrames(o.browser, join(o.work, `fx_${i}_${j}`), x.w, x.k), at: Math.min(Math.max(0, x.t), Math.max(0, len - 0.3)), y: textY(x.y, H) });
-        const tx = join(o.work, `part_${i}_t.mp4`); await ff(overlayPartArgs(cur, tx, W, list)); cur = tx;
-      }
+      if (warp) { const w = join(o.work, `part_${i}_w.mp4`); await ff(warpPartArgs(cur, w, { len, slow: b.slow, freeze: b.freeze })); cur = w; }
+      const bx = SCORE_BOX[o.format], score = b.score ? [{ frames: await scorePng(o.browser, join(o.work, `score_${i}.png`), b.score, o.format), at: 0, x: bx.x, y: bx.y, still: true }] : [];
+      const list: Parameters<typeof overlayPartArgs>[3] = [...score];
+      for (const [j, x] of (b.texts ?? []).entries()) list.push({ frames: await textFrames(o.browser, join(o.work, `fx_${i}_${j}`), x.w, x.k), at: toOut(tb, Math.min(Math.max(0, x.t), Math.max(0, len - 0.3))), y: textY(x.y, H) });
+      if (b.freeze?.n) list.push({ frames: await textFrames(o.browser, join(o.work, `nm_${i}`), b.freeze.n, 'name'), at: toOut(tb, freezeAt(tb)!), y: textY('low', H) });
+      if (list.length) { const tx = join(o.work, `part_${i}_t.mp4`); await ff(overlayPartArgs(cur, tx, W, list)); cur = tx; }
       if (b.replay) {
         const n = Math.min(b.replay, len), off = len - n;
         // Cadrage du replay : mêmes points, décalés au début du ralenti
@@ -331,7 +349,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
         const tail = join(o.work, `part_${i}_rt.mp4`), slow = join(o.work, `part_${i}_rs.mp4`), tag = join(o.work, `part_${i}_rg.mp4`);
         await cut(b.start + off, n, rk?.length ? rk : undefined, tail);
         await ff(slowPartArgs(tail, slow));
-        await ff(overlayPartArgs(slow, tag, W, [{ frames: await textFrames(o.browser, join(o.work, `tag_${i}`), 'REPLAY', 'tag', n * 2), at: 0, x: 40, y: H > 1080 ? 320 : 60 }]));
+        await ff(overlayPartArgs(slow, tag, W, [...score, { frames: await textFrames(o.browser, join(o.work, `tag_${i}`), 'REPLAY', 'tag', n * 2), at: 0, x: 40, y: H > 1080 ? 320 : score.length ? TAG_Y_SCORE : 60 }]));
         await ff(joinPairArgs(cur, tag, out));
       } else if (cur !== out) renameSync(cur, out);
       logo = !film;

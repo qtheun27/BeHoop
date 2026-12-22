@@ -19,3 +19,9 @@ export function bestofKey(id: string, v: BestofVis, authorUid: string) {
   if (v.visibility === 'private') return `clips/${authorUid}/bestof/${id}.mp4`;
   return `moments/${v.visibility === 'team' ? `team-${v.teamIdPrivate}` : 'public'}/bestof/${id}.mp4`;
 }
+
+/** Rendu en attente ou en cours. Au-delà d'une heure (un rendu s'arrête à 40 min), il est perdu : on peut relancer */
+export const rendering = (x: { status?: string; queuedAt?: unknown }, now = Date.now()) => {
+  const q = x.queuedAt as { toMillis?: () => number } | number | null | undefined, at = typeof q === 'number' ? q : q?.toMillis?.() ?? 0;
+  return (x.status === 'queued' || x.status === 'running') && !(at > 0 && now - at > 3600e3);
+};

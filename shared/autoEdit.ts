@@ -10,7 +10,7 @@ export const AUTO_STYLES = [
   { id: 'recap', label: 'Résumé de match', sub: 'Dans l’ordre du match, son du public', mood: 'energie', mix: 0.48, snap: false },
 ] as const;
 export type AutoStyle = (typeof AUTO_STYLES)[number]['id'];
-export interface AutoVideo { id: string; date: string; duration: number; chapters: { title: string; start: number; end: number }[] }
+export interface AutoVideo { id: string; date: string; duration: number; chapters: { title: string; start: number; end: number }[]; highlights?: Highlight[] }
 
 /** Passages proposés à partir des moments forts repérés dans un match */
 export function fromHighlights(v: AutoVideo, h: Highlight[], style: AutoStyle, format: 'v' | 'h'): Block[] {
@@ -42,7 +42,10 @@ export function autoEdit(items: Block[], style: AutoStyle, o: { title: string; v
     if (b.k !== 'clip' && b.k !== 'vid') return { ...b, tr };
     const len = b.e - b.s, k = c++, slow = (style === 'best' && (k % 3 === 2 || i === last)) || (style === 'hype' && k % 4 === 3) || (style === 'emo' && i === last);
     // Réglages déjà faits à la main sur le passage : gardés
-    return { ...b, tr, ...(slow && !b.replay && len >= 3 ? { replay: style === 'emo' && len >= 4 ? 3 : 2 } : {}) };
+    if (b.replay || b.slow != null) return { ...b, tr };
+    // Ralenti progressif sur l'action, seulement si on sait où elle est (moment fort repéré dans le passage)
+    const h = b.k === 'clip' && !slow && ((style === 'best' && k % 3 === 1) || (style === 'emo' && k % 2 === 0)) ? (vid.get(b.v)?.highlights ?? []).filter((x) => x.t > b.s + 0.5 && x.t < b.e - 0.5).sort((x, y) => y.s - x.s)[0] : undefined;
+    return { ...b, tr, ...(slow && len >= 3 ? { replay: style === 'emo' && len >= 4 ? 3 : 2 } : h && len >= 3 ? { slow: Math.round((h.t - b.s) * 10) / 10 } : {}) };
   });
   const st = style === 'emo' ? 'clean' as const : 'impact' as const, sfx: SfxId | undefined = style === 'emo' ? undefined : style === 'hype' ? 'impact' : 'whoosh';
   const intro: Block[] = o.title ? [{ k: 'text', t: o.title.toUpperCase().slice(0, 120), st, bg: style === 'hype' ? 'grad' : 'black', d: 2, tr: style === 'emo' ? 'fadeblack' : 'wave', ...(sfx ? { sfx } : {}) }] : [];

@@ -13,7 +13,7 @@ import { haptic } from '../lib/util';
 import { compressImage } from '../lib/media';
 import { uploadSmall, uploadFile, keepAwake } from '../lib/upload';
 import { thumbKey } from '../../../shared/library';
-import { bestofVisibility, type BestofVis } from '../../../shared/bestof';
+import { bestofVisibility, rendering, type BestofVis } from '../../../shared/bestof';
 import { BEAT_OK, snapCuts } from '../../../shared/musicFit';
 import { AUTO_STYLES, autoEdit, fromHighlights, type AutoStyle } from '../../../shared/autoEdit';
 import { PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, STUDIO_END, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, timeline, blockLen, retime, fmtTime,
@@ -61,7 +61,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
     }).catch(() => setMissing(true)).finally(() => setLoaded(true));
   }, [sid, loaded]);
   useEffect(() => (sid ? D.watchDoc<Meta>(`bestofs/${sid}`, (x) => setMeta(x ?? null)) : undefined), [sid]);
-  const locked = meta?.status === 'queued' || meta?.status === 'running';
+  const locked = !!meta && rendering(meta);
 
   const moments = useMemo(() => new Map((src.data?.moments ?? []).map((m) => [m.id, m])), [src.data]);
   const videos = useMemo(() => new Map((src.data?.videos ?? []).map((v) => [v.id, v])), [src.data]);

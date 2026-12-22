@@ -57,7 +57,7 @@ try {
       writeFileSync(pl, [...v.head, ...own.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
       // Découpe à l'image près, à partir de l'horodatage de la 1re image de cette petite liste
       const t0 = await firstVideoPts(join(v.dir, own[0].name)).catch(() => NaN);
-      blocks.push({ k: 'clip', input: pl, t0: Number.isFinite(t0) ? t0 : undefined, done: v.done, logo: v.logo, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
+      blocks.push({ k: 'clip', input: pl, t0: Number.isFinite(t0) ? t0 : undefined, done: v.done, logo: v.logo, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, slow: x.slow, freeze: x.freeze, score: x.score, ...common });
     } else if (x.k === 'moment') {
       const m = (await db.doc(`moments/${x.id}`).get()).data();
       if (!m?.r2Key) throw new Error('Moment introuvable');
@@ -68,7 +68,7 @@ try {
       blocks.push({ k: 'photo', input: p, len: x.d, move: x.m ?? 'in', ...common });
     } else if (x.k === 'vid') {
       const p = join(work, `dv_${i}.${x.key.split('.').pop()}`); await r2.download(x.key, p);
-      blocks.push({ k: 'dev', input: p, start: x.s, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
+      blocks.push({ k: 'dev', input: p, start: x.s, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, slow: x.slow, freeze: x.freeze, score: x.score, ...common });
     } else if (x.k === 'text') blocks.push({ k: 'text', t: x.t, st: x.st, bg: x.bg, len: x.d, ...common });
     else throw new Error(`élément ${i + 1} à compléter`);
   }
@@ -117,6 +117,6 @@ try {
   console.error(e);
   // Montage modifié : en cas d'échec, l'ancienne version (toujours en ligne) reste visible
   const cur = (await ref.get().catch(() => null))?.data();
-  await ref.update(cur?.rev && cur?.r2Key ? { status: 'ready', prevKeys: FieldValue.delete(), error: String((e as Error).message).slice(0, 300) } : { status: 'error', error: String((e as Error).message).slice(0, 300) }).catch(() => {});
+  await ref.update(cur?.rev && cur?.r2Key ? { status: 'ready', dirty: true, prevKeys: FieldValue.delete(), error: String((e as Error).message).slice(0, 300) } : { status: 'error', error: String((e as Error).message).slice(0, 300) }).catch(() => {});
   process.exitCode = 1;
 }
