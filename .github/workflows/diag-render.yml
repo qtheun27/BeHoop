@@ -3,7 +3,6 @@ name: Temps de montage sur une vraie vidéo (rien n’est publié)
 # 30 secondes du dernier match, préparées et assemblées sans aucune écriture. Journal public : nombres seulement.
 on:
   workflow_dispatch:
-  push: { branches: [claude/lucid-gates-oweyks], paths: [.github/workflows/diag-render.yml] }
 
 permissions:
   contents: read
