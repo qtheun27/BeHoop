@@ -1,6 +1,7 @@
 // Studio : la vidéo montée, toujours visible dans l'éditeur, avant le rendu. Se cale où on veut et suit chaque modification. Mêmes enchaînements que la vidéo finale :
 // deux lecteurs qui se chevauchent pendant chaque transition (TR_LEN), cadrage, effets, bruitages, carte de fin.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
+import type { OwnPlan } from '../../../shared/ownMusic';
 import { mixGains } from '../../../shared/musicFit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
@@ -68,7 +69,7 @@ function Fit({ t: txt, st, low }: { t: string; st: TextStyle; low?: boolean }) {
   return <span ref={ref}>{txt.replace(/ ([?!:;»])/g, '\u00a0$1')}</span>;
 }
 
-export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: { st: Studio; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ctl: MutableRefObject<StageCtl | null>; onTime: (t: number) => void; onPlaying: (p: boolean) => void }) {
+export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying }: { st: Studio; /** musique sur mesure du montage */ own?: OwnPlan | null; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ctl: MutableRefObject<StageCtl | null>; onTime: (t: number) => void; onPlaying: (p: boolean) => void }) {
   const end = st.end ?? { t: st.title, st: 'impact' as const, bg: 'black' as const };
   const draws = useRef<((t: number) => void)[]>([]);
   const steps: Step[] = useMemo(() => {
@@ -118,8 +119,10 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   const muteOf = (b: Block | null) => ((b?.k === 'clip' || b?.k === 'vid') && b.snd === false) || (!!st.music && (st.matchSound === false || gain.video === 0));
   // Musique (si le lien d'écoute est connu) et bruitages : à part des lecteurs vidéo (voir lib/stageAudio.ts)
   useEffect(() => { const a = (audio.current = new StageAudio()); (window as unknown as { __stage?: StageAudio }).__stage = a; return () => { a.close(); audio.current = null; }; }, []);
-  useEffect(() => { void audio.current?.setMusic(st.music?.audio, st.music?.start ?? 0, total1, gain.music); vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio, st.music?.start, Math.ceil(total1)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const musicOn = (at: number) => { if (st.music?.audio) audio.current?.play(st.music.start + at); };
+  const ownKey = own ? JSON.stringify(own) : '', ownSet = useRef(false);
+  useEffect(() => { if (!own) { ownSet.current = false; return; } const x = setTimeout(() => { ownSet.current = true; void audio.current?.setOwn(own, gain.music); }, ownSet.current ? 200 : 0); return () => clearTimeout(x); }, [ownKey, gain.music]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!own) void audio.current?.setMusic(st.music?.audio, st.music?.start ?? 0, total1, gain.music); vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio, st.music?.start, Math.ceil(total1), !own]); // eslint-disable-line react-hooks/exhaustive-deps
+  const musicOn = (at: number) => { if (own) audio.current?.play(at); else if (st.music?.audio) audio.current?.play(st.music.start + at); };
   // Premier toucher dans le Studio : les deux lecteurs et le son sont permis d'un coup (un téléphone refuse le son, ou la lecture en
   // économie d'énergie, à un lecteur jamais lancé par un toucher : le passage suivant restait figé ou muet)
   useEffect(() => {
@@ -290,10 +293,10 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   };
   ctl.current = { toggle: () => { if (done || now.current >= total1 - 0.1) seek(0, true); else if (!info.current.some((x) => x.live) && !waiting.current) seek(now.current, true); else setPlaying((p) => !p); }, pause: () => setPlaying(false), seek };
   // Montage modifié (durées, ordre, sources) : l'aperçu reste au même instant, en pause
-  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0, fx: 0 } : b.k === 'poster' ? { ...x, p: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
+  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, hit: _h, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0, fx: 0 } : b.k === 'poster' ? { ...x, p: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
   const sig0 = useRef(sig);
   useEffect(() => { if (sig0.current === sig) return; const x = setTimeout(() => { sig0.current = sig; seek(Math.min(now.current, total1 - 0.1), false); }, 160); return () => clearTimeout(x); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (run.current && !waiting.current) musicOn(now.current); }, [st.music?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (run.current && !waiting.current) musicOn(now.current); }, [st.music?.start, st.music?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onPlaying(playing); }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { restart(0, 0, false); const inf = info.current; return () => { gen.current++; inf.forEach((x) => x.hls?.destroy()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

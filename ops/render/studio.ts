@@ -3,6 +3,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
+import { ownPlan, ownStyle } from '../../shared/ownMusic';
+import { ownWav } from './ownWav';
 import { renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
 import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
 import { firstVideoPts } from './run';
@@ -73,8 +75,12 @@ try {
     else if (x.k === 'poster') blocks.push({ k: 'poster', p: x.p, len: x.d, ...common });
     else throw new Error(`élément ${i + 1} à compléter`);
   }
-  let music: { path: string; start: number; mix?: number; duck?: boolean } | null = null;
-  if (b.music?.audio) {
+  let music: { path: string; start: number; mix?: number; duck?: boolean; own?: boolean } | null = null;
+  const own = ownStyle(st.music?.id);
+  if (own) {
+    const mlen = new Map(blocks.flatMap((x, i) => { const y = st.items[i]; return y.k === 'moment' ? [[y.id, x.len] as const] : []; }));
+    music = { path: ownWav(ownPlan(own.id, st.items, (mid) => mlen.get(mid) ?? 1, st.endCard !== false), join(work, 'music.wav')), start: 0, mix: st.music?.mix, duck: st.music?.duck, own: true };
+  } else if (b.music?.audio) {
     const r = await fetch(b.music.audio);
     if (!r.ok) throw new Error(`bande son introuvable (${r.status})`);
     const mp = join(work, 'music.mp3'); writeFileSync(mp, Buffer.from(await r.arrayBuffer()));

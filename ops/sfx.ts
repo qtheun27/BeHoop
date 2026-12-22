@@ -134,6 +134,7 @@ const gen: Record<string, () => Float32Array> = {
 mkdirSync(OUT, { recursive: true });
 const tmp = join(tmpdir(), 'behoop-sfx'); rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
 for (const s of SFX) {
+  if (!gen[s.id] && s.id !== 'whoosh') continue; // ops/music/fx.py
   if (s.id === 'whoosh') { copyFileSync(join(ROOT, 'render/assets/whoosh.m4a'), join(OUT, 'whoosh.m4a')); continue; }
   seed = 12345 + s.id.length * 977;
   const x = normalize(gen[s.id]());
@@ -146,4 +147,4 @@ for (const s of SFX) {
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-ac', '2', '-ar', '48000', '-c:a', 'aac', '-b:a', '128k', '-map_metadata', '-1', '-fflags', '+bitexact', join(OUT, `${s.id}.m4a`)]);
   console.log(s.id, (x.length / SR).toFixed(2), 's');
 }
-writeFileSync(join(OUT, 'LICENCE.txt'), 'Bruitages générés par synthèse (ops/sfx.ts) — créés pour BeHoop, libres de droits.\n');
+writeFileSync(join(OUT, 'LICENCE.txt'), 'Bruitages générés par synthèse (ops/sfx.ts) — créés pour BeHoop, libres de droits.\nDunk, trois points, contre, buzzer beater, tribune, foule, montée et impact, et musiques de ../music (ops/music) : créés pour BeHoop, avec des échantillons de batterie du domaine public (CC0, collection Sonic Pi).\n');

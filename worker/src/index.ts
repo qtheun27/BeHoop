@@ -21,6 +21,7 @@ import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
 import { contactsOf, newDiscussion, shortName } from './talk';
+import { ownStyle } from '../../shared/ownMusic';
 import { jamendo, jamendoWave, moodOf, moodQuery, moodTracks } from './music';
 import { googleConfig, ytAccess, ytCallback, YT_SCOPE, YT_CALLBACK, behoopChannel, behoopDelete, BEHOOP_CHANNEL } from './youtube';
 import { seasonOf, playlistTitle, ytPrivacy, ytMustRemove } from '../../shared/ytBehoop';
@@ -1247,7 +1248,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const dev = (x: (typeof st.items)[number]) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/');
     const v = !st.items.some((x) => x.k === 'clip' || x.k === 'moment' || (x.k === 'photo' && !dev(x))) ? { visibility: 'private' as const, teamIdPrivate: null } : bestofVisibility(vis);
     let music: any = null;
-    if (st.music?.id) {
+    // Musique sur mesure (shared/ownMusic.ts) : assemblée au rendu, aucun morceau à chercher ni artiste à citer
+    if (st.music && st.music.id.startsWith('bh-') && !ownStyle(st.music.id)) return fail('Morceau indisponible, choisis-en un autre');
+    if (st.music?.id && !ownStyle(st.music.id)) {
       const cf = await fs.get<any>('config/jamendo');
       const r = cf?.clientId ? await jamendo(cf.clientId, { id: st.music.id }) : null;
       const tr = r?.ok ? r.tracks[0] : null;

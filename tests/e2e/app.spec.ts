@@ -745,3 +745,24 @@ test('studio : l’aperçu enchaîne avec ses transitions et la musique ne se co
   const r = await page.evaluate(() => { const w = window as unknown as { log: { mix: boolean; mus: boolean; snd: number; run: number }[]; cuts: number; refused: number }; let mixes = 0; w.log.forEach((x, i) => { if (x.mix && !w.log[i - 1]?.mix) mixes++; }); const from = w.log.findIndex((x) => x.mus); return { mixes, from, off: w.log.slice(Math.max(0, from)).filter((x) => !x.mus).length, two: w.log.filter((x) => x.snd > 1).length, cuts: w.cuts, n: w.log.length }; });
   expect(r.cuts).toBe(0); expect(r.two).toBe(0); expect(r.mixes).toBeGreaterThanOrEqual(2); expect(r.from).toBeGreaterThanOrEqual(0); expect(r.from).toBeLessThan(30); expect(r.off).toBe(0);
 });
+test('studio : musique sur mesure, écoute, explosion sur l’action choisie, refaite quand le montage change', async ({ page }) => {
+  let saved: { music?: { id: string }; items: { hit?: number; d?: number }[] } | null = null;
+  await page.route(/\/api\/(studio\/(sources|save)|music)$/, (r) => {
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' }, u = r.request().url();
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+    if (u.endsWith('/save')) { saved = r.request().postDataJSON().studio; return r.fulfill({ json: { id: 'b'.repeat(16) }, headers }); }
+    return r.fulfill({ json: u.endsWith('/music') ? { available: false, tracks: [] } : { videos: [], photos: [], moments: [] }, headers });
+  });
+  page.setDefaultTimeout(8000); await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/app/#/studio');
+  const pan = page.locator('.sx-pan'), bar = page.locator('.sx-bar'), st = () => page.evaluate(() => (window as unknown as { __stage: { state: { on: boolean; pos: number | null } } }).__stage.state);
+  for (let i = 0; i < 4; i++) { await bar.getByRole('button', { name: 'Ajouter' }).click(); await pan.getByRole('button', { name: 'Écran de texte' }).click(); await expect(page.locator('.sx-c')).toHaveCount(i + 2); await pan.locator('.sx-head').getByRole('button', { name: 'Fermer' }).click(); }
+  await bar.getByRole('button', { name: 'Musique' }).click(); await expect(pan.locator('.sx-own .mus-row')).toHaveCount(5);
+  await pan.locator('.sx-own').getByRole('button', { name: 'Écouter' }).nth(1).click(); await expect(pan.locator('.sx-own').getByRole('button', { name: 'Pause' })).toHaveCount(1);
+  if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/own1.png` });
+  await pan.getByRole('button', { name: 'Choisir Trap' }).click(); await expect(pan.locator('.mus-sel')).toContainText('Sur mesure pour ton montage');
+  await pan.locator('.sx-hit .chip').filter({ hasText: /^4\./ }).click(); await expect.poll(() => saved?.items.map((x) => x.hit ?? null)).toEqual([null, null, null, 0]); expect(saved!.music!.id).toBe('bh-trap');
+  await expect(page.locator('.sx-mu .sx-bars')).toHaveCount(1); if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/own2.png` });
+  await pan.getByRole('button', { name: 'Caler les coupes' }).click(); await expect(page.getByText(/coupes? calées? sur le rythme/)).toBeVisible();
+  // Lecture : la musique suit le montage, sans se couper
+  await page.locator('.sx-play').click(); await expect.poll(async () => (await st()).on).toBe(true); const a = (await st()).pos!; await page.waitForTimeout(1500); expect((await st()).pos! - a).toBeGreaterThan(1.2);
+});

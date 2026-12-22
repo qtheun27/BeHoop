@@ -16,6 +16,9 @@ export const SFX = [
   { id: 'impact', label: 'Impact' }, { id: 'montee', label: 'Montée' }, { id: 'tambour', label: 'Roulement de tambour' },
   { id: 'coeur', label: 'Battements de cœur' }, { id: 'chrono', label: 'Chrono' }, { id: 'cloche', label: 'Cloche' },
   { id: 'declic', label: 'Appareil photo' }, { id: 'glitch', label: 'Glitch' },
+  // Faits par ops/music/fx.py
+  { id: 'dunk', label: 'Dunk' }, { id: 'trois-points', label: 'Trois points' }, { id: 'contre', label: 'Contre' }, { id: 'buzzer-beater', label: 'Buzzer beater' },
+  { id: 'tribune', label: 'Tribune qui frappe' }, { id: 'foule', label: 'Foule en feu' }, { id: 'montee-impact', label: 'Montée et impact' },
 ] as const;
 export type SfxId = (typeof SFX)[number]['id'];
 const SFX_IDS = new Set<string>(SFX.map((s) => s.id));
@@ -52,7 +55,7 @@ export const PHOTO_MOVES = [{ id: 'in', label: 'Zoom avant' }, { id: 'out', labe
 export type PhotoMove = (typeof PHOTO_MOVES)[number]['id'];
 export type TextBg = (typeof TEXT_BGS)[number]['id'];
 
-interface Common { sfx?: SfxId | null; tr?: TrId }
+interface Common { sfx?: SfxId | null; tr?: TrId; /** la musique sur mesure explose à cet instant de l'élément (s) ; un seul par montage */ hit?: number }
 /** Passage d'une vidéo de match (temps en secondes dans la vidéo) */
 export interface BClip extends Common, ClipFx { k: 'clip'; v: string; s: number; e: number; fit?: 'fit' | 'full'; pos?: number; keys?: CropPt[]; snd?: boolean; zf?: number; py?: number }
 /** Effets d'un passage, comme dans les Moments : textes animés (t s depuis le début du passage), replay au ralenti des
@@ -159,6 +162,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
     const c: Common = {};
     if (typeof b?.sfx === 'string' && SFX_IDS.has(b.sfx)) c.sfx = b.sfx as SfxId;
     if (typeof b?.tr === 'string' && TR_IDS.has(b.tr)) c.tr = b.tr as TrId;
+    if (b?.hit != null && num(b.hit) >= 0 && !items.some((y) => y.hit != null)) c.hit = r2(Math.min(num(b.hit), CLIP_MAX * 2));
     if (b?.k === 'clip') {
       const s = num(b.s), e = num(b.e);
       if (typeof b.v !== 'string' || !/^[a-z0-9]{8,32}$/.test(b.v) || !(s >= 0) || !(e > s)) return { ok: false, err: 'Passage invalide' };
@@ -189,7 +193,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       items.push({ k: 'note', t: String(b.t ?? '').trim().slice(0, 200) || 'À compléter', ...c });
     } else return { ok: false, err: 'Élément inconnu' };
   }
-  const music = x.music && typeof x.music.id === 'string' && /^\d{1,12}$/.test(x.music.id)
+  const music = x.music && typeof x.music.id === 'string' && /^(\d{1,12}|bh-[a-z]{3,12})$/.test(x.music.id)
     ? { id: x.music.id, start: Math.max(0, r1(num(x.music.start) || 0)), title: String(x.music.title ?? '').slice(0, 120), artist: String(x.music.artist ?? '').slice(0, 120),
       // Lien d'écoute (aperçu dans l'appli seulement : le serveur relit le morceau au rendu)
       ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}),
@@ -203,12 +207,12 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
 /** Nouveau début ou fin d'un passage : textes, zoom et points de cadrage restent sur la même image de la vidéo */
 export function retime<T extends BClip | BVid>(b: T, s: number, e: number): T {
   const d = b.s - s, len = e - s, r = (x: number) => Math.round((x + d) * 10) / 10;
-  const texts = b.texts?.map((x) => ({ ...x, t: r(x.t) })).filter((x) => x.t >= 0 && x.t < len), z = b.zoom != null ? r(b.zoom) : undefined, sl = b.slow != null ? r(b.slow) : undefined, fz = b.freeze ? r(b.freeze.t) : undefined;
+  const texts = b.texts?.map((x) => ({ ...x, t: r(x.t) })).filter((x) => x.t >= 0 && x.t < len), z = b.zoom != null ? r(b.zoom) : undefined, sl = b.slow != null ? r(b.slow) : undefined, fz = b.freeze ? r(b.freeze.t) : undefined, hit = b.hit ? Math.max(0, r(b.hit)) : b.hit;
   let keys = b.keys?.map((x) => ({ ...x, t: r(x.t) }));
   if (keys?.length) { const before = keys.filter((x) => x.t < 0), inside = keys.filter((x) => x.t >= 0 && x.t <= len);
     // Le cadre garde la position d'avant la coupe
     keys = before.length && inside[0]?.t !== 0 ? [{ t: 0, pos: before[before.length - 1].pos }, ...inside] : inside.length ? inside : [{ t: 0, pos: keys[0].pos }]; }
-  return { ...b, s, e, texts: texts?.length ? texts : undefined, keys: keys?.length ? keys : undefined, zoom: z != null && z >= 0 && z < len ? z : undefined,
+  return { ...b, s, e, ...(hit != null ? { hit } : {}), texts: texts?.length ? texts : undefined, keys: keys?.length ? keys : undefined, zoom: z != null && z >= 0 && z < len ? z : undefined,
     slow: sl != null && sl >= 0 && sl < len && len >= SLOW_SRC ? sl : undefined, freeze: fz != null && fz >= 0 && fz < len ? { ...b.freeze!, t: fz } : undefined, replay: b.replay && b.replay <= len ? b.replay : undefined };
 }
 

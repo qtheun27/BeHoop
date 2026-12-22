@@ -6,6 +6,8 @@ import { t } from '../lib/i18n';
 import { api } from '../lib/api';
 import { haptic } from '../lib/util';
 import { useSession } from '../lib/session';
+import { OWN, ownStyle, type OwnId, type OwnPlan } from '../../../shared/ownMusic';
+import { StageAudio } from '../lib/stageAudio';
 import { findDrop, fitStart, hitAt, MIX_DEF } from '../../../shared/musicFit';
 import type { StudioMusic } from '../../../shared/studio';
 import { dur, msg } from './studioLib';
@@ -24,16 +26,28 @@ export async function placeTrack(tr: Track, total: number, cuts: number[] = []):
   return { id: tr.id, title: tr.title, artist: tr.artist, audio: tr.audio, dur: d, start: w ? bestStart(w.peaks, d, total, cuts) : 0 };
 }
 
-export function MusicPanel({ music, total, cuts, now, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; total: number; /** début et nom de chaque élément */ cuts: { at: number; name: string }[]; /** curseur de lecture */ now: number; matchSound: boolean; set: (f: (m: StudioMusic | null) => StudioMusic | null, tag?: string) => void;
+/** Musique sur mesure choisie, avec l'équilibre déjà réglé */
+export const ownPick = (id: OwnId, o?: StudioMusic | null): StudioMusic => ({ id, title: ownStyle(id)!.label, artist: 'BeHoop', start: 0, ...(o?.mix != null ? { mix: o.mix } : {}), ...(o?.duck ? { duck: true } : {}) });
+
+export function MusicPanel({ music, own, planOf, onHit, total, cuts, now, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; /** musique sur mesure en place */ own: OwnPlan | null; planOf: (id: OwnId) => OwnPlan; /** l'explosion tombe à hit s de l'élément i */ onHit: (i: number, hit: number) => void;
+  total: number; /** début, durée et nom de chaque élément */ cuts: { at: number; len: number; hit?: number; name: string }[]; /** curseur de lecture */ now: number; matchSound: boolean; set: (f: (m: StudioMusic | null) => StudioMusic | null, tag?: string) => void;
   setMatchSound: (x: boolean) => void; /** cale les coupes sur le rythme */ onBeat: () => void; beat: 'idle' | 'busy'; pauseStage: () => void }) {
   const s = useSession();
   const [mood, setMood] = useState('monte'), [voice, setVoice] = useState<'' | 'v' | 'i'>(''), [speed, setSpeed] = useState<'' | 'high' | 'low'>('');
-  const list = useAsync(() => tracksOf(mood), [mood]), wave = useAsync(() => (music ? waveOfTrack(music.id).catch(() => null) : Promise.resolve(null)), [music?.id]);
+  const list = useAsync(() => tracksOf(mood), [mood]), wave = useAsync(() => (music && !own ? waveOfTrack(music.id).catch(() => null) : Promise.resolve(null)), [music?.id]);
   const au = useRef<HTMLAudioElement | null>(null), [on, setOn] = useState<string | null>(null), [picking, setPicking] = useState<string | null>(null), [browse, setBrowse] = useState(!music);
   const audio = () => (au.current ??= new Audio());
-  useEffect(() => () => au.current?.pause(), []);
+  // Musique sur mesure : jouée à part (Web Audio), depuis un peu avant l'explosion
+  const oa = useRef<StageAudio | null>(null), ot = useRef<number>(), hush = () => { au.current?.pause(); oa.current?.stopMusic(); clearTimeout(ot.current); };
+  useEffect(() => () => { hush(); oa.current?.close(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const playOwn = (p: OwnPlan, again = false) => { if (on === p.id && !again) { hush(); setOn(null); return; } pauseStage(); hush(); const a = (oa.current ??= new StageAudio()), from = Math.max(0, p.main - 4); a.unlock(); setOn(p.id);
+    void a.setOwn(p, 1).then(() => { a.play(from); ot.current = window.setTimeout(() => { hush(); setOn(null); }, (p.total - from) * 1000); }); };
+  // Explosion déplacée pendant l'écoute : rejouée au nouvel endroit
+  const relisten = useRef(false), ownK = own ? JSON.stringify(own) : ''; useEffect(() => { if (relisten.current && own) { relisten.current = false; playOwn(own, true); } }, [ownK]); // eslint-disable-line react-hooks/exhaustive-deps
+  const moveHit = (i: number, hit: number) => { haptic(); relisten.current = true; onHit(i, hit); }, ci = cuts.findIndex((c) => now >= c.at && now < c.at + c.len - 0.2), hi = cuts.findIndex((c) => c.hit != null);
+  const pickOwn = (id: OwnId) => { haptic(); set((o) => ownPick(id, o)); setBrowse(false); playOwn(planOf(id), true); };
   const listen = (id: string, src?: string, from = 0, again = false) => { const el = audio(); if (!src) return; if (on === id && !again) { el.pause(); setOn(null); return; }
-    pauseStage(); if (el.src !== src) el.src = src; el.currentTime = from; el.onended = () => setOn(null); el.play().then(() => setOn(id)).catch(() => setOn(null)); };
+    pauseStage(); hush(); if (el.src !== src) el.src = src; el.currentTime = from; el.onended = () => setOn(null); el.play().then(() => setOn(id)).catch(() => setOn(null)); };
   const D = music?.dur || wave.data?.dur || 0, room = Math.max(0, D - total), start = Math.min(room, music?.start ?? 0);
   const drag = useRef<{ x: number; s: number; w: number; tag: string } | null>(null), box = useRef<HTMLDivElement>(null);
   const setStart = (x: number, tag?: string) => set((m) => m && { ...m, dur: D || undefined, start: Math.round(Math.min(room, Math.max(0, x)) * 10) / 10 }, tag);
@@ -47,10 +61,14 @@ export function MusicPanel({ music, total, cuts, now, matchSound, set, setMatchS
   return <>
     {music && <div className="sx-cols">
       <div>
-        <div className="mus-sel"><button className="mus-play" aria-label={on === music.id ? t('Pause') : t('Écouter')} disabled={!music.audio} onClick={() => listen(music.id, music.audio, start)}><Ico n={on === music.id ? 'pause' : 'play'} /></button>
-          <div className="grow" style={{ minWidth: 0 }}><b className="ellipsis" style={{ display: 'block' }}>{music.title || t('Morceau choisi')}</b><div className="sub ellipsis">{music.artist}</div></div>
-          <button className="btn ghost small" onClick={() => { audio().pause(); setOn(null); set(() => null); setBrowse(true); }}>{t('Retirer')}</button></div>
-        {D > 0 && <>
+        <div className="mus-sel"><button className="mus-play" aria-label={on === music.id ? t('Pause') : t('Écouter')} disabled={!music.audio && !own} onClick={() => (own ? playOwn(own) : listen(music.id, music.audio, start))}><Ico n={on === music.id ? 'pause' : 'play'} /></button>
+          <div className="grow" style={{ minWidth: 0 }}><b className="ellipsis" style={{ display: 'block' }}>{own ? t(ownStyle(own.id)!.label) : music.title || t('Morceau choisi')}</b><div className="sub ellipsis">{own ? t('Sur mesure pour ton montage') : music.artist}</div></div>
+          <button className="btn ghost small" onClick={() => { hush(); setOn(null); set(() => null); setBrowse(true); }}>{t('Retirer')}</button></div>
+        {own && <><div className="fx-sec"><b>{t('L’explosion tombe sur')}</b><span className="muted">{dur(own.main)}</span></div>
+          <div className="chips sx-hit">{ci >= 0 && now > 0.5 && <button className={`chip${Math.abs(own.main - now) < 0.15 ? ' on' : ''}`} onClick={() => moveHit(ci, Math.round((now - cuts[ci].at) * 100) / 100)}><Ico n="target" />{t('Le curseur ({x})', { x: dur(now) })}</button>}
+            {cuts.map((c, i) => ({ ...c, i })).filter((c) => c.i > 0 && c.len > 0).map((c) => <button key={c.i} className={`chip${hi === c.i ? (c.hit ? '' : ' on') : hi < 0 && own.main >= c.at && own.main < c.at + 0.3 ? ' on' : ''}`} onClick={() => moveHit(c.i, 0)}>{c.i + 1}. {c.name}</button>)}</div>
+          <p className="sx-hint">{t('Place le curseur de la frise sur le panier, puis touche « Le curseur ». La musique se refait toute seule quand tu modifies ton montage.')}</p></>}
+        {!own && D > 0 && <>
           <div className="fx-sec"><b>{t('Moment du morceau')}</b><span className="muted">{dur(start)} → {dur(Math.min(D, start + total))}</span></div>
           <div className="sx-wave" ref={box} onPointerDown={(e) => { e.preventDefault(); const r = box.current!.getBoundingClientRect(), p = ((e.clientX - r.left) / r.width) * D; e.currentTarget.setPointerCapture(e.pointerId);
             const s1 = p >= start && p <= start + total ? start : p - total / 2, tag = `mus${Date.now()}`; drag.current = { x: e.clientX, s: Math.min(room, Math.max(0, s1)), w: r.width, tag }; if (s1 !== start) setStart(s1, tag); }}
@@ -71,11 +89,20 @@ export function MusicPanel({ music, total, cuts, now, matchSound, set, setMatchS
         {matchSound && <><div className="fx-sec"><b>{t('Équilibre')}</b><span className="muted">{t('musique {a} % · vidéos {b} %', { a: mix, b: 100 - mix })}</span></div>
           <input type="range" className="sx-range" min={10} max={95} value={mix} aria-label={t('Équilibre entre musique et vidéos')} onChange={(e) => set((m) => m && { ...m, mix: Number(e.target.value) / 100 }, 'mix')} />
           <label className="row st-switch"><div className="grow">{t('Laisser passer le public')}<div className="sub">{t('La musique baisse quand la salle crie (dans la vidéo finale)')}</div></div><input type="checkbox" className="switch" checked={!!music.duck} onChange={(e) => set((m) => m && { ...m, duck: e.target.checked || undefined })} /></label></>}
-        <button className="btn secondary small block sx-best" disabled={beat === 'busy' || !music.audio} onClick={onBeat}><Ico n="music" />{beat === 'busy' ? t('Écoute du rythme…') : t('Caler les coupes sur le rythme')}</button>
+        <button className="btn secondary small block sx-best" disabled={beat === 'busy' || (!music.audio && !own)} onClick={onBeat}><Ico n="music" />{beat === 'busy' ? t('Écoute du rythme…') : t('Caler les coupes sur le rythme')}</button>
         <button className="btn ghost small block" onClick={() => setBrowse((x) => !x)}>{browse ? t('Fermer le catalogue') : t('Changer de morceau')}</button>
       </div>
     </div>}
     {(browse || !music) && <>
+      {cuts.length > 0 && <><div className="group-title"><Ico n="sparkles" />{t('Sur mesure pour ton montage')}</div>
+        <p className="sx-hint">{t('Faite à la durée exacte de ta vidéo : elle monte, explose sur l’action que tu choisis et finit avec elle.')}</p>
+        <div className="mus-list sx-own">{OWN.map((o) => { const cur = music?.id === o.id; return (
+          <div key={o.id} className={`mus-row${cur ? ' on' : ''}`}>
+            <button className="mus-play" aria-label={on === o.id ? t('Pause') : t('Écouter')} onClick={() => { haptic(); playOwn(planOf(o.id)); }}><Ico n={on === o.id ? 'pause' : 'play'} /></button>
+            <div className="grow ellipsis"><b>{t(o.label)}</b><div className="sub ellipsis">{t(o.sub)}</div></div>
+            <button className={`btn small${cur ? '' : ' ghost'}`} aria-label={cur ? undefined : `${t('Choisir')} ${t(o.label)}`} onClick={() => pickOwn(o.id)}>{cur ? <Ico n="check" /> : t('Choisir')}</button>
+          </div>); })}</div>
+        <div className="group-title mt">{t('Catalogue')}</div></>}
       <div className="mus-moods">{MOODS.map(([k, label]) => <button key={k} className={`chip${mood === k ? ' on' : ''}`} onClick={() => setMood(k)}>{t(label)}</button>)}</div>
       <div className="chips sx-filt">{([['v', 'Chanté'], ['i', 'Instrumental']] as const).map(([k, l]) => <button key={k} className={`chip${voice === k ? ' on' : ''}`} aria-pressed={voice === k} onClick={() => setVoice(voice === k ? '' : k)}>{t(l)}</button>)}
         {([['high', 'Rapide'], ['low', 'Lent']] as const).map(([k, l]) => <button key={k} className={`chip${speed === k ? ' on' : ''}`} aria-pressed={speed === k} onClick={() => setSpeed(speed === k ? '' : k)}>{t(l)}</button>)}</div>

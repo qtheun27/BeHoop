@@ -57,12 +57,12 @@ export function findBeat(x: Float32Array, rate: number): Beat | null {
 
 /** Cale chaque enchaînement sur le temps le plus proche en allongeant ou raccourcissant l'élément d'avant (au plus un demi-temps).
  *  Un Moment garde sa durée ; max : durée de la vidéo source d'un passage. n : nombre d'enchaînements calés */
-export function snapCuts(items: Block[], beat: Beat, momentLen: (id: string) => number, max: (b: Block) => number): { items: Block[]; n: number } {
+export function snapCuts(items: Block[], beat: Beat, momentLen: (id: string) => number, max: (b: Block) => number, /** décalage voulu après l'élément i : l'action qui suit tombe sur le temps, pas la coupe */ aim: (i: number) => number = () => 0): { items: Block[]; n: number } {
   const r2 = (x: number) => Math.round(x * 100) / 100, P = beat.period; let t = 0, n = 0;
-  const out = items.map((b) => {
+  const out = items.map((b, i) => {
     const ov = overlaps(b.tr) ? TR_LEN : 0, len = blockLen(b, momentLen); let x = b;
     if (b.k !== 'moment' && b.k !== 'note') {
-      const cut = t + len - ov / 2, d = Math.round((cut - beat.offset) / P) * P + beat.offset - cut;
+      const cut = t + len - ov / 2 + aim(i), d = Math.round((cut - beat.offset) / P) * P + beat.offset - cut;
       for (const e of Math.abs(d) < 0.005 ? [] : [d, d > 0 ? d - P : d + P]) {
         if (b.k === 'clip' || b.k === 'vid') { const z = r2(b.e + e), l = z - b.s; if (l < Math.max(1, b.replay ?? 0, b.slow != null ? SLOW_SRC : 0, b.freeze ? b.freeze.t + 0.2 : 0) || l > 60 || z > max(b)) continue; x = { ...b, e: z }; }
         else { const l = r2(b.d + e); if (l < 1 || l > 10) continue; x = { ...b, d: l }; }
