@@ -62,7 +62,7 @@ describe('explosion sur n’importe quel passage', () => {
   const D = 180, peaks = Array.from({ length: 720 }, (_, i) => { const t = i / 4; return t < 1 ? 0 : t < 13 || (t >= 80 && t < 92) ? 25 : t > 176 ? 5 : 95; });
   it('trouve les deux explosions, et un départ pour chaque instant d’une vidéo de 49 s', () => {
     const d = findDrops(peaks, D); expect(d.length).toBe(2); expect(d[0]).toBeCloseTo(13, 0); expect(d[1]).toBeCloseTo(92, 0);
-    for (let at = 1; at < 47; at++) { const x = startFor(d, at, D, 49)!; expect(x, `${at}`).not.toBeNull(); expect(x.start + at).toBeCloseTo(x.drop, 1); expect(x.start + 49).toBeLessThanOrEqual(D + 0.1); expect(d.filter((y) => y > x.start && y < x.drop)).toEqual([]); }
+    for (let at = 1; at < 47; at++) { const x = startFor(d, at, D, 49, false)!, c = startFor(d, at, D, 49)!; expect(c.drop).toBe(d[0]); expect(c.start + at).toBeCloseTo(d[0], 1); expect(x, `${at}`).not.toBeNull(); expect(x.start + at).toBeCloseTo(x.drop, 1); expect(x.start + 49).toBeLessThanOrEqual(D + 0.1); expect(d.filter((y) => y > x.start && y < x.drop)).toEqual([]); }
     expect(startFor([13], 28, D, 49)).toEqual({ drop: 13, start: -15 });
   });
   it('intro répétée : mesures entières, aucun trou, explosion à sa place, raccord sans claquement', () => {

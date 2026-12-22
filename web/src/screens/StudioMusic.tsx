@@ -57,8 +57,10 @@ export function MusicPanel({ music, playing, own, planOf, onHit, total, cuts, no
   // Explosion du morceau : sur quelle action du montage elle tombe
   // (une autre explosion du morceau si la première vient trop tôt ; à défaut son intro est répétée en rythme)
   const pk = wave.data?.peaks, drops = pk && D ? findDrops(pk, D) : [], drop = drops.find((x) => x > start && x < start + total) ?? drops[0] ?? null, hit = drop != null ? drop - start : -1, can = (at: number) => !!startFor(drops, at, D, total);
-  const [fit, setFit] = useState(false), aim = useRef(0);
-  const setHit = async (at: number) => { const x = startFor(drops, at, D, total), m = music; if (!x || !m?.audio) return; haptic(); const k = ++aim.current;
+  const [fit, setFit] = useState(false), aim = useRef(0), calm = useRef(true);
+  // Même instant, deux façons d'y arriver : calme tout du long, ou le morceau tel quel (déjà fort avant)
+  const isCalm = drop === drops[0], other = hit > 0 && hit < total ? startFor(drops, hit, D, total, !isCalm) : null, twoWays = !!other && other.drop !== drop;
+  const setHit = async (at: number) => { const x = startFor(drops, at, D, total, calm.current), m = music; if (!x || !m?.audio) return; haptic(); const k = ++aim.current;
     if (x.start >= 0) { set((o) => { if (!o) return o; const { loop: _l, ...y } = o; return { ...y, dur: D, start: x.start }; }); listen(m.id, m.audio, Math.max(0, x.drop - 4), true); return; }
     listen(m.id, m.audio, Math.max(0, x.drop - 4), true); setFit(true);
     try { const { trackBeat } = await import('../lib/beat'), b = await trackBeat(m.audio, 0, x.drop + 12).catch(() => null); if (aim.current === k) set((o) => (o?.id === m.id ? { ...o, dur: D, start: x.start, loop: introLoop(pk!, D, x.drop, b) } : o)); } finally { if (aim.current === k) setFit(false); } };
@@ -84,9 +86,10 @@ export function MusicPanel({ music, playing, own, planOf, onHit, total, cuts, no
               onKeyDown={(e) => { const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (k) { e.preventDefault(); e.stopPropagation(); setStart(start + k); } }}
               style={{ left: `${(Math.max(0, start) / D) * 100}%`, width: `${Math.min(100, ((total + Math.min(0, start)) / D) * 100)}%` }} /></div>
           {drop != null && <><div className="fx-sec"><b>{t('L’explosion tombe sur')}</b><span className="muted">{fit ? t('Écoute du rythme…') : hit > 0 && hit < total ? dur(hit) : t('hors du montage')}</span></div>
-            <div className="chips sx-hit">{now > 0.5 && can(now) && <button className={`chip${Math.abs(hit - now) < 0.15 ? ' on' : ''}`} onClick={() => void setHit(now)}><Ico n="target" />{t('Le curseur ({x})', { x: dur(now) })}</button>}
-              {spots.map((c) => <button key={c.i} className={`chip${Math.abs(hit - c.at) < 0.15 ? ' on' : ''}`} onClick={() => void setHit(c.at)}>{c.i + 1}. {c.name}</button>)}</div>
-            {music?.loop && <p className="sx-hint">{t('L’intro du morceau est répétée en rythme pour que l’explosion arrive au bon moment.')}</p>}<p className="sx-hint">{t('Pour un instant précis, place le curseur de la frise sur le panier, puis touche « Le curseur ».')}</p></>}
+            <div className="chips sx-hit">{<button disabled={now <= 0.5 || !can(now)} className={`chip${now > 0.5 && Math.abs(hit - now) < 0.15 ? ' on' : ''}`} onClick={() => void setHit(now)}><Ico n="target" />{t('Le curseur ({x})', { x: dur(now) })}</button>}
+              {spots.map((c) => <button key={c.i} className={`chip${Math.abs(hit - c.at) < 0.15 ? ' on' : ''}`} onClick={() => void setHit(c.at)}>{c.i + 1}. {c.name} · {dur(c.at)}</button>)}</div>
+            {twoWays && <><div className="fx-sec"><b>{t('Avant l’explosion')}</b></div><div className="seg">{([[true, t('Calme')], [false, t('Morceau tel quel')]] as const).map(([k, l]) => <button key={l} className={isCalm === k ? 'on' : ''} aria-pressed={isCalm === k} disabled={fit} onClick={() => { calm.current = k; if (k !== isCalm) void setHit(hit); }}>{l}</button>)}</div></>}
+            {music?.loop && <p className="sx-hint">{t('La partie calme du morceau tourne en rythme jusqu’à l’explosion.')}</p>}<p className="sx-hint">{t('Pour un instant précis, place le curseur de la frise sur le panier, puis touche « Le curseur ».')}</p></>}
           {room > 0.5 && wave.data && <button className="btn secondary small block sx-best" onClick={() => { haptic(); const x = bestStart(wave.data!.peaks, D, total, cuts.map((c) => c.at)); setStart(x); listen(music.id, music.audio, x, true); }}><Ico n="sparkles" />{t('Trouver le meilleur moment')}</button>}
           {room <= 0.5 && D < total && <p className="sx-hint bad">{t('Ce morceau est plus court que ton montage : la fin sera sans musique.')}</p>}
         </>}

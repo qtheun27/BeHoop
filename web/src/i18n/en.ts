@@ -3898,6 +3898,9 @@ export const EN: Record<string, string> = {
   "Foule en feu": "Crowd on fire",
   "Montée et impact": "Build-up and impact",
   "Tribune qui frappe": "Stomp and clap",
-  "L’intro du morceau est répétée en rythme pour que l’explosion arrive au bon moment.": "The track’s intro is repeated in rhythm so the drop lands at the right moment.",
   "Pour un instant précis, place le curseur de la frise sur le panier, puis touche « Le curseur ».": "For an exact moment, put the timeline cursor on the basket, then tap “The cursor”.",
+  "Avant l’explosion": "Before the drop",
+  "Calme": "Calm",
+  "Morceau tel quel": "Track as is",
+  "La partie calme du morceau tourne en rythme jusqu’à l’explosion.": "The calm part of the track loops in rhythm until the drop.",
 };

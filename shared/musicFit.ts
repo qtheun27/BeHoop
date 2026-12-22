@@ -38,8 +38,9 @@ export function findDrops(peaks: number[], duration: number): number[] {
 }
 /** Départ du morceau pour que l'explosion tombe à l'instant at du montage. Négatif : le morceau explose trop tôt, son intro doit être
  *  répétée (trackAt). null : il finirait avant la vidéo */
-export function startFor(drops: number[], at: number, duration: number, total: number): { drop: number; start: number } | null {
+export function startFor(drops: number[], at: number, duration: number, total: number, /** calme jusqu'à l'explosion : la première du morceau, intro répétée s'il le faut ; sinon le morceau tel quel */ calm = true): { drop: number; start: number } | null {
   const l = drops.map((drop) => ({ drop, start: Math.round((drop - at) * 100) / 100 })).filter((x) => x.start + total <= duration + 0.05); if (!l.length) return null;
+  if (calm) return l.find((x) => x.drop === Math.min(...drops)) ?? l[0];
   // Celle choisie doit être la première entendue ; sinon l'intro est répétée avant la première explosion du morceau
   return l.find((x) => x.start >= 0 && !drops.some((d) => d < x.drop && d > x.start)) ?? l[0];
 }
