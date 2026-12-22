@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPoster, posterColor, posterContent, posterDate, posterHit, lumHex, POSTER_KINDS, POSTER_STYLES, TEXT_FX } from './poster';
+import { cleanPoster, posterColor, posterContent, posterDate, posterHit, sizeOf, lumHex, POSTER_KINDS, POSTER_STYLES, TEXT_FX } from './poster';
 import { cleanStudio, timeline, TEXT_BGS, TEXT_STYLES } from './studio';
 import { EN as en } from '../web/src/i18n/en';
 import { NL as nl } from '../web/src/i18n/nl';
@@ -11,6 +11,10 @@ describe('affiches animées', () => {
     const p = cleanPoster({ ...base, s: 'zzz', hr: '25:00', dt: 'demain', h: { n: 'X', l: 'https://pirate.test/a.png' }, a: { n: 'Y', l: '/logos/../secret.png' }, rows: [{ a: '', b: '' }], foo: 1 })!;
     expect(p).toEqual({ s: 'encre', o: 'match', lg: 'fr', h: { n: 'X' }, a: { n: 'Y' }, c1: '#b20000', c2: '#4c2f08', cat: 'U14', title: 'Demi-finale', pl: 'Hall' });
     expect(cleanPoster({ o: 'match' })).toBeNull(); expect(cleanPoster({ ...base, o: 'inconnu' })).toBeNull();
+  });
+  it('tailles des textes : bornées, rien si tout est normal', () => {
+    expect(cleanPoster({ ...base, z: { title: 9, note: -9, cat: 0, over: 1.5, zzz: 3 } })!.z).toEqual({ title: 4, note: -2 }); expect(cleanPoster({ ...base, z: { cat: 0 } })).not.toHaveProperty('z'); expect(cleanPoster({ ...base, z: 'x' })).not.toHaveProperty('z');
+    expect(sizeOf({}, 'title')).toBe(1); expect(sizeOf({ z: { title: 1 } }, 'title')).toBeGreaterThan(1.2);
   });
   it('dates', () => {
     expect(posterDate('2027-01-03')).toBe('DIM. 3 JANVIER 2027'); expect(posterDate('2027-04-03', '2027-04-05')).toBe('3 AU 5 AVRIL 2027');

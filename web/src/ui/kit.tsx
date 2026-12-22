@@ -79,6 +79,8 @@ export function Sheet({ title, onClose, children, right }: { title: string; onCl
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
     // Page derrière figée (iOS ignore overflow:hidden sur body) : on la fixe à sa position et on la remet en place à la fermeture
+    // Dans le Studio, déjà en plein écran, rien à figer (et figer raccourcit la page de l'appli installée)
+    if (document.documentElement.classList.contains('sx-on')) return () => window.removeEventListener('keydown', k);
     const y = window.scrollY, b = document.body.style;
     Object.assign(b, { position: 'fixed', top: `-${y}px`, left: '0', right: '0', overflow: 'hidden' });
     return () => { window.removeEventListener('keydown', k); Object.assign(b, { position: '', top: '', left: '', right: '', overflow: '' }); window.scrollTo(0, y); };

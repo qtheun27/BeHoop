@@ -10,6 +10,7 @@ import { EndLogo } from '../ui/EndLogo';
 import { scoreHtml, SCORE_BOX } from '../../../shared/scoreBug';
 import { posterHit } from '../../../shared/poster';
 import { Drawn, type DrawnSpec } from './Drawn';
+import { StageAudio } from '../lib/stageAudio';
 import { FREEZE_LEN, freezeAt, paceAt, passLen, toOut, toSrc, timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TextStyle, type TrId } from '../../../shared/studio';
 import type { SrcMoment, SrcVideo } from './studioLib';
 
@@ -91,7 +92,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   // Horloge de l'aperçu (s) : avance seulement en lecture ; gen : invalide les enchaînements en cours après « Recommencer »
   const lead0 = useRef(0), now = useRef(0), sent = useRef(-1); // élément en cours : son décalage de départ ; temps affiché dans la vidéo montée
   const clock = useRef(0), run = useRef(false), waiting = useRef(false), gen = useRef(0), nSlot = useRef(0), anims = useRef<Animation[]>([]);
-  const music = useRef<HTMLAudioElement | null>(null), sfx = useRef<HTMLAudioElement | null>(null);
+  const audio = useRef<StageAudio | null>(null);
 
   const blockAt = (idx: number | null) => { const s = idx != null ? steps[idx] : null; return s && 'b' in s ? s.b : null; };
   /** Élément dessiné image par image (affiche, texte ou carte de fin à effet) */
@@ -114,13 +115,18 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   const track = (a: Animation) => { anims.current.push(a); a.finished.catch(() => {}).finally(() => { anims.current = anims.current.filter((x) => x !== a); }); if (!run.current) a.pause(); return a; };
 
   const gain = mixGains(st.music?.mix);
-  // Musique (si le lien d'écoute est connu)
+  const muteOf = (b: Block | null) => ((b?.k === 'clip' || b?.k === 'vid') && b.snd === false) || (!!st.music && (st.matchSound === false || gain.video === 0));
+  // Musique (si le lien d'écoute est connu) et bruitages : à part des lecteurs vidéo (voir lib/stageAudio.ts)
+  useEffect(() => { const a = (audio.current = new StageAudio()); (window as unknown as { __stage?: StageAudio }).__stage = a; return () => { a.close(); audio.current = null; }; }, []);
+  useEffect(() => { void audio.current?.setMusic(st.music?.audio, st.music?.start ?? 0, total1, gain.music); vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio, st.music?.start, Math.ceil(total1)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const musicOn = (at: number) => { if (st.music?.audio) audio.current?.play(st.music.start + at); };
+  // Premier toucher dans le Studio : les deux lecteurs et le son sont permis d'un coup (un téléphone refuse le son, ou la lecture en
+  // économie d'énergie, à un lecteur jamais lancé par un toucher : le passage suivant restait figé ou muet)
   useEffect(() => {
-    if (!st.music?.audio) return;
-    const a = new Audio(st.music.audio); a.preload = 'auto'; a.volume = gain.music; music.current = a;
-    return () => { a.pause(); music.current = null; };
-  }, [st.music?.audio]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (music.current) music.current.volume = gain.music; vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio]); // eslint-disable-line react-hooks/exhaustive-deps
+    const ev = ['click', 'touchend', 'keydown'] as const;
+    const go = () => { audio.current?.unlock(); for (const v of vids) { const el = v.current; if (el?.paused) { el.play().catch(() => {}); el.pause(); } } off(); }, off = () => ev.forEach((e) => removeEventListener(e, go, true));
+    ev.forEach((e) => addEventListener(e, go, true)); return off;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Source vidéo d'un lecteur : HLS des matchs (hls.js si le navigateur ne le lit pas seul), mp4 des Moments et des vidéos de l'appareil
   const attach = (k: number, src: string, isHls: boolean) => new Promise<void>((ok) => {
@@ -129,7 +135,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     inf.hls?.destroy(); inf.hls = null; inf.src = src;
     el.crossOrigin = src.startsWith('blob:') ? null : 'use-credentials';
     el.addEventListener('loadedmetadata', () => ok(), { once: true });
-    el.addEventListener('error', () => ok(), { once: true });
+    el.addEventListener('error', () => ok(), { once: true }); setTimeout(ok, 8000);
     if (!isHls || el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; return; }
     import('hls.js').then(({ default: Hls }) => {
       if (inf.src !== src) return;
@@ -147,6 +153,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     setTags((x) => x.map((y, j) => (j === k ? false : y)));
     inf.drawn = undefined;
     if (specOf(idx)) { const g = gen.current; inf.isReady = false; inf.ready = new Promise<void>((ok) => { inf.drawn = ok; setTimeout(ok, 5000); }).then(() => { if (gen.current === g && info.current[k].idx === idx) inf.isReady = true; }); return; }
+    if (b?.k === 'photo') { const g = gen.current, i = new Image(); i.src = mediaUrl(b.key); inf.isReady = false; inf.ready = Promise.race([i.decode().catch(() => {}), new Promise<void>((ok) => { setTimeout(ok, 4000); })]).then(() => { if (gen.current === g && info.current[k].idx === idx) inf.isReady = true; }); return; }
     if (!b || !isMedia(b)) { inf.ready = Promise.resolve(); inf.isReady = true; return; }
     const v = b.k === 'clip' ? videos.get(b.v) : undefined, mo = b.k === 'moment' ? moments.get(b.id) : undefined;
     const src = v ? mediaUrl(v.master) : mo ? mediaUrl(mo.key) : b.k === 'vid' ? mediaUrl(b.key) : '';
@@ -156,7 +163,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     const f = p ? freezeAt(p) : null, zf = p && f != null ? toOut(p, f) : null; inf.held = zf != null && off > zf;
     el.pause(); el.playbackRate = rp ? 0.5 : 1; inf.replaying = !!rp; if (rp) setTags((x) => x.map((y, j) => (j === k ? true : y)));
     relsRef.current[k] = rp ? 0 : off; setRels([...relsRef.current]);
-    el.muted = ((b.k === 'clip' || b.k === 'vid') && b.snd === false) || (!!st.music && st.matchSound === false);
+    el.muted = true; // le son vient au départ (begin) : un seul lecteur sonore à la fois
     el.volume = st.music ? gain.video : 1;
     inf.isReady = false;
     const g = gen.current, at = rp ? z0 - rp + (off - L) * 0.5 : a0 + Math.min(p ? toSrc(p, off) : off, Math.max(0, z0 - a0 - 0.05));
@@ -173,22 +180,29 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     inf.live = true; inf.start = clock.current - off; lead0.current = k; setSlot(k, { live: true });
     const p = pass(b), f = p ? freezeAt(p) : null, zf = p && f != null ? toOut(p, f) : null;
     if (zf != null && off > zf && off < zf + FREEZE_LEN) inf.hold = clock.current - (off - zf); // départ pendant l'arrêt sur image
+    // Le lecteur qui sort se tait d'abord : deux vidéos sonores en même temps se mettent en pause l'une l'autre sur téléphone
+    const other = vids[1 - k].current; if (other) other.muted = true;
+    if (isMedia(b)) vids[k].current!.muted = muteOf(b);
     if (isMedia(b) && !inf.broken && run.current && inf.hold == null) play(vids[k].current!);
-    if (b?.sfx && off < 0.1 && run.current) { sfx.current?.pause(); sfx.current = new Audio(sfxUrl(b.sfx)); sfx.current.volume = 0.9; const a = sfx.current, g = gen.current, go = () => { if (gen.current === g && run.current && sfx.current === a) a.play().catch(() => {}); }; if (b.k === 'poster') setTimeout(go, posterHit(b.p.s, b.d) * 1000); else go(); }
-    const m = music.current;
-    if (m && st.music) { const want = st.music.start + (starts[idx] ?? 0) + off; if (Math.abs(m.currentTime - want) > 0.6) m.currentTime = want; if (run.current) m.play().catch(() => {}); }
+    if (b?.sfx && off < 0.1 && run.current) void audio.current?.sfx(sfxUrl(b.sfx), b.k === 'poster' ? posterHit(b.p.s, b.d) : 0);
+    const nx = blockAt(idx + 1); if (nx?.sfx) audio.current?.warm(sfxUrl(nx.sfx));
+    if (run.current) musicOn((starts[idx] ?? endAt) + off);
   };
-  const retire = (k: number) => { const inf = info.current[k]; vids[k].current?.pause(); Object.assign(inf, { idx: null, live: false, replaying: false }); setSlot(k, { idx: null, live: false }); };
+  /** Première image vraiment affichée par le lecteur (sinon l'enchaînement se ferait sur une image vide), 0,5 s au plus */
+  const shown = (el: HTMLVideoElement) => new Promise<void>((ok) => { if (!run.current) { ok(); return; } setTimeout(ok, 500); if ('requestVideoFrameCallback' in el) el.requestVideoFrameCallback(() => ok()); else (el as HTMLVideoElement).addEventListener('timeupdate', () => ok(), { once: true }); });
+  const retire = (k: number) => { const inf = info.current[k]; vids[k].current?.pause(); if (lays[k].current) lays[k].current!.style.opacity = ''; Object.assign(inf, { idx: null, live: false, replaying: false }); setSlot(k, { idx: null, live: false }); };
 
   /** Fin (ou début de la transition de sortie) de l'élément du lecteur k : enchaîne sur le suivant dans l'autre lecteur */
   const advance = async (k: number) => {
     const g = gen.current, idx = info.current[k].idx!, nx = idx + 1;
-    if (nx >= steps.length) { setDone(true); setPlaying(false); music.current?.pause(); return; }
+    if (nx >= steps.length) { setDone(true); setPlaying(false); audio.current?.stopMusic(); return; }
     const o = 1 - k, oi = info.current[o];
     if (oi.idx !== nx) load(o, nx);
-    if (!oi.isReady) { waiting.current = true; setWait(true); vids[k].current?.pause(); await oi.ready; if (gen.current !== g) return; waiting.current = false; setWait(false); if (run.current && info.current[k].live && info.current[k].hold == null && isMedia(blockAt(idx))) play(vids[k].current!); }
+    if (!oi.isReady) { waiting.current = true; setWait(true); vids[k].current?.pause(); audio.current?.stopMusic(); await oi.ready; if (gen.current !== g) return; waiting.current = false; setWait(false); if (run.current && info.current[k].live && info.current[k].hold == null && isMedia(blockAt(idx))) play(vids[k].current!); }
     const tr = blockAt(idx)?.tr ?? 'cut';
+    const vid = isMedia(blockAt(nx)) && !oi.broken, lay = lays[o].current!; if (vid) lay.style.opacity = '0';
     begin(o); setTop(o);
+    if (vid) { await shown(vids[o].current!); if (gen.current !== g) return; lay.style.opacity = ''; }
     const ms = TR_LEN * 1000;
     if (overlaps(tr)) {
       const fx = [track(lays[o].current!.animate(IN[tr] ?? IN.fade!, { duration: ms, easing: tr === 'smoothleft' ? 'cubic-bezier(.6,0,.2,1)' : 'ease-in-out' }))];
@@ -253,7 +267,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   /** (Re)commence la lecture à l'élément k0 */
   const restart = (k0 = 0, off = 0, go = true) => {
     const g = ++gen.current;
-    anims.current.forEach((a) => a.cancel()); anims.current = [];
+    anims.current.forEach((a) => a.cancel()); anims.current = []; audio.current?.stopMusic(); audio.current?.stopSfx();
     retire(0); retire(1); setTop(0); setDone(false); setPlaying(go); run.current = go;
     clock.current = 0;
     if (!steps[k0]) return;
@@ -279,9 +293,9 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
   const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0, fx: 0 } : b.k === 'poster' ? { ...x, p: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
   const sig0 = useRef(sig);
   useEffect(() => { if (sig0.current === sig) return; const x = setTimeout(() => { sig0.current = sig; seek(Math.min(now.current, total1 - 0.1), false); }, 160); return () => clearTimeout(x); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (st.music && music.current && !music.current.paused) music.current.currentTime = st.music.start + now.current; }, [st.music?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (run.current && !waiting.current) musicOn(now.current); }, [st.music?.start]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onPlaying(playing); }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { restart(0, 0, false); const inf = info.current; return () => { gen.current++; inf.forEach((x) => x.hls?.destroy()); sfx.current?.pause(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { restart(0, 0, false); const inf = info.current; return () => { gen.current++; inf.forEach((x) => x.hls?.destroy()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { const h = () => { if (document.hidden) setPlaying(false); }; document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h); }, []);
   // Pause / lecture : vidéos en cours, transitions, musique
@@ -289,7 +303,7 @@ export default function Stage({ st, videos, moments, ctl, onTime, onPlaying }: {
     run.current = playing && !done;
     for (const k of [0, 1]) { const inf = info.current[k], el = vids[k].current; if (!el || !inf.live || !isMedia(blockAt(inf.idx)) || inf.broken) continue; if (run.current && inf.hold == null && !(inf.fired && el.currentTime >= range(inf.idx!).z)) play(el); else el.pause(); }
     anims.current.forEach((a) => (run.current ? a.play() : a.pause()));
-    if (run.current) music.current?.play().catch(() => {}); else music.current?.pause();
+    if (!run.current) { audio.current?.stopMusic(); audio.current?.stopSfx(); } else if (!waiting.current && info.current.some((x) => x.live)) musicOn(now.current);
   }, [playing, done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

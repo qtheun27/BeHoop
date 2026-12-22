@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import users from '../../ops/fixtures/demo-users.json' with { type: 'json' };
 
 /** Écran d'ouverture retiré (il masque l'appli pendant au moins un tour d'animation, jusqu'à 7 s) : ce que l'utilisateur attend */
@@ -663,6 +664,9 @@ test('studio : affiche animée — match choisi, aller et retour, texte à effet
   await page.locator('.sx-bar').getByRole('button', { name: 'Ajouter' }).click(); await pan.getByRole('button', { name: 'Écran de texte' }).click();
   await pan.getByRole('button', { name: 'Lettres qui montent' }).click();
   await expect.poll(() => saved?.items[1]?.fx).toBe('rise');
+  // Taille des textes : le titre agrandi est enregistré, et l'affiche redessinée ne déborde pas
+  await page.locator('.sx-c').first().click(); await pan.getByRole('button', { name: 'Titre : plus grand' }).click(); await pan.getByRole('button', { name: 'Titre : plus grand' }).click();
+  await expect.poll(() => (saved?.items[0].p as { z?: { title?: number } } | undefined)?.z?.title).toBe(2); await expect(pan.getByRole('button', { name: 'Remettre' })).toBeVisible();
 });
 
 test('studio : musique « Ça monte » — l’explosion du morceau tombe sur l’élément choisi', async ({ page }) => {
@@ -707,4 +711,37 @@ test('alley-oop : l’écran « Vérifier » tient sur petit téléphone, tablet
   }
   await page.locator('.mo-sc .stepper').first().getByRole('button', { name: 'Plus' }).click();
   await expect.poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).settings.scores[0][0], `behoop.montage.${id}`)).toBe(15);
+});
+
+test('studio : l’aperçu enchaîne avec ses transitions et la musique ne se coupe pas, avec les règles des téléphones', async ({ page }) => {
+  // Un lecteur jamais lancé par un toucher est refusé, et un lecteur sonore qui démarre met les autres en pause
+  await page.addInitScript(() => {
+    const w = window as unknown as { cuts: number; refused: number }; w.cuts = 0; w.refused = 0; let on = false; const free = new WeakSet<HTMLMediaElement>(), all = new Set<HTMLMediaElement>(), p0 = HTMLMediaElement.prototype.play;
+    for (const k of ['click', 'keydown', 'touchend']) window.addEventListener(k, (e) => { if (e.isTrusted) { on = true; setTimeout(() => { on = false; }, 0); } }, true);
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { all.add(this); if (on) free.add(this); if (!free.has(this)) { w.refused++; return Promise.reject(new DOMException('', 'NotAllowedError')); }
+      if (!this.muted) all.forEach((o) => { if (o !== this && !o.muted && !o.paused) { o.pause(); w.cuts++; } }); return p0.call(this); };
+  });
+  const clip = readFileSync(new URL('./fixtures/passage.webm', import.meta.url)), rate = 8000, wav = Buffer.alloc(44 + rate * 2 * 40);
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+  await page.route(/jamendo\.com|test-passage|\/api\/(studio\/(sources|save)|music|music\/wave)$/, (r) => {
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type,range' }, u = r.request().url();
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+    if (u.includes('jamendo')) return r.fulfill({ body: wav, contentType: 'audio/wav', headers });
+    if (u.includes('test-passage')) { const q = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? ''), a = q ? Number(q[1]) : 0, z = q?.[2] ? Number(q[2]) : clip.length - 1; return r.fulfill({ status: 206, body: clip.subarray(a, z + 1), contentType: 'video/webm', headers: { ...headers, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${clip.length}` } }); }
+    if (u.endsWith('/save')) return r.fulfill({ json: { id: 'a'.repeat(16) }, headers });
+    if (u.endsWith('/wave')) return r.fulfill({ json: { peaks: Array.from({ length: 40 }, () => 60), dur: 40 }, headers });
+    if (u.endsWith('/music')) return r.fulfill({ json: { available: true, tracks: [{ id: '1', title: 'Essai', artist: 'Artiste', duration: 40, audio: 'https://prod-1.storage.jamendo.com/x.mp3', image: null, license: 'CC BY 3.0', url: '', voice: false }] }, headers });
+    return r.fulfill({ json: { videos: [], photos: [], moments: ['Un', 'Deux', 'Trois'].map((title, i) => ({ id: String(i + 1).repeat(16), matchVideoId: 'x', title, poster: null, key: `test-passage-${i}.webm`, net: 2.5 })) }, headers });
+  });
+  page.setDefaultTimeout(8000); await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/app/#/studio');
+  const pan = page.locator('.sx-pan'), bar = page.locator('.sx-bar');
+  for (const n of ['Un', 'Deux', 'Trois']) { await bar.getByRole('button', { name: 'Ajouter' }).click(); await pan.getByRole('button', { name: 'Moment', exact: true }).click(); await page.getByText(n, { exact: true }).first().click(); await page.locator('.sheet').getByRole('button', { name: /Ajouter/ }).first().click(); await expect(page.locator('.sheet')).toHaveCount(0); await pan.or(bar).first().waitFor(); const x = pan.locator('.sx-head').getByRole('button', { name: 'Fermer' }); if (await x.count()) await x.click(); }
+  await bar.getByRole('button', { name: 'Musique' }).click(); await pan.getByRole('button', { name: 'Choisir', exact: true }).click(); await expect(pan.getByRole('button', { name: 'Choisir', exact: true })).toHaveCount(0);
+  await page.locator('.sx-c').first().click({ position: { x: 5, y: 20 } }); await page.locator('.sx-play.go').waitFor({ state: 'detached' });
+  await page.evaluate(() => { const w = window as unknown as { log: { mix: boolean; mus: boolean; snd: number; run: number }[]; __stage: { state: { on: boolean } } }; w.log = [];
+    (function f() { const v = [...document.querySelectorAll<HTMLVideoElement>('.sx-stage video')].map((e) => ({ e, c: getComputedStyle(e.parentElement!) })).filter((x) => x.c.visibility === 'visible' && x.e.style.visibility === 'visible');
+      if (document.querySelector('.sx-play.go')) w.log.push({ mix: v.length === 2 && v.some((x) => Number(x.c.opacity) > 0.15 && Number(x.c.opacity) < 0.85 && x.e.currentTime > 0), mus: !!w.__stage?.state.on, snd: v.filter((x) => !x.e.muted).length, run: v.filter((x) => !x.e.paused).length }); requestAnimationFrame(f); })(); });
+  await page.locator('.sx-play').click(); await page.waitForTimeout(7000);
+  const r = await page.evaluate(() => { const w = window as unknown as { log: { mix: boolean; mus: boolean; snd: number; run: number }[]; cuts: number; refused: number }; let mixes = 0; w.log.forEach((x, i) => { if (x.mix && !w.log[i - 1]?.mix) mixes++; }); const from = w.log.findIndex((x) => x.mus); return { mixes, from, off: w.log.slice(Math.max(0, from)).filter((x) => !x.mus).length, two: w.log.filter((x) => x.snd > 1).length, cuts: w.cuts, n: w.log.length }; });
+  expect(r.cuts).toBe(0); expect(r.two).toBe(0); expect(r.mixes).toBeGreaterThanOrEqual(2); expect(r.from).toBeGreaterThanOrEqual(0); expect(r.from).toBeLessThan(30); expect(r.off).toBe(0);
 });

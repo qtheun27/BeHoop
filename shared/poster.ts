@@ -48,6 +48,11 @@ export type PosterLeg = 'aller' | 'retour' | 'deux';
 export interface PosterTeam { n: string; l?: string }
 /** Match retour (affiche des deux matchs) : date (AAAA-MM-JJ), heure, lieu */
 export interface PosterGame { dt?: string; hr?: string; pl?: string }
+/** Textes dont la taille se règle : 0 = taille du style, de -2 (plus petit) à 4 (plus grand) */
+export const POSTER_SIZES = ['title', 'note', 'sub', 'cat', 'over', 'info', 'mark'] as const;
+export type PosterSize = (typeof POSTER_SIZES)[number];
+export const SIZE_MIN = -2, SIZE_MAX = 4;
+export const sizeOf = (p: { z?: Partial<Record<PosterSize, number>> }, k: PosterSize) => 1.26 ** (p.z?.[k] ?? 0);
 export interface PosterData {
   s: PosterStyle; o: PosterKind; /** langue des mots posés par BeHoop (dates, aller/retour) */ lg?: 'fr' | 'nl' | 'en';
   h?: PosterTeam; a?: PosterTeam; /** couleurs de l'affiche */ c1: string; c2: string;
@@ -55,6 +60,7 @@ export interface PosterData {
   dt?: string; dt2?: string; hr?: string; pl?: string; /** score final, ou score de l'aller s'il est joué (leg « retour » ou « deux »), dans l'ordre des équipes affichées */ sc?: [number, number];
   leg?: PosterLeg; /** leg « deux » : le match retour */ g2?: PosterGame;
   rows?: { a: string; b: string }[];
+  /** tailles choisies */ z?: Partial<Record<PosterSize, number>>;
 }
 export const POSTER_ROWS = 6;
 export const LOGO_PATH = /^\/logos\/([\w-]+\/)?[\w-]+\.(webp|png|svg)$/;
@@ -74,10 +80,11 @@ export function cleanPoster(x: any): PosterData | null {
   const g2 = x.g2 && typeof x.g2 === 'object' ? tidy({ dt: date(x.g2.dt), hr: hour(x.g2.hr), pl: str(x.g2.pl, 60) }) : undefined;
   const rows = (Array.isArray(x.rows) ? x.rows : []).slice(0, POSTER_ROWS).map((r: any) => ({ a: str(r?.a, 14), b: str(r?.b, 48) })).filter((r: { a: string; b: string }) => r.a || r.b);
   const two = k.teams === 2, leg = k.id === 'match' && ['aller', 'retour', 'deux'].includes(x.leg) ? (x.leg as PosterLeg) : undefined;
+  const z = tidy(Object.fromEntries(POSTER_SIZES.map((q) => [q, Number.isInteger(x.z?.[q]) && x.z[q] !== 0 ? Math.min(SIZE_MAX, Math.max(SIZE_MIN, x.z[q])) : undefined])));
   const p: PosterData = tidy({
     s: POSTER_STYLES.find((y) => y.id === x.s)?.id ?? k.style, o: k.id, lg: x.lg === 'nl' || x.lg === 'en' ? x.lg : 'fr', h: team(x.h), a: two ? team(x.a) : undefined, c1: hex(x.c1, '#f26a1b'), c2: hex(x.c2, '#16264a'),
-    cat: str(x.cat, 16), over: str(x.over, 48), title: str(x.title, 60), sub: str(x.sub, 60), note: str(x.note, 80), dt: date(x.dt), dt2: date(x.dt2), hr: hour(x.hr), pl: str(x.pl, 60),
-    sc: k.id === 'result' ? score(x.sc) ?? [0, 0] : leg && leg !== 'aller' ? score(x.sc) : undefined, leg, g2: leg === 'deux' && g2 && Object.keys(g2).length ? g2 : undefined, rows: rows.length ? rows : undefined });
+    cat: str(x.cat, 16), over: str(x.over, 48), title: str(x.title, 100), sub: str(x.sub, 60), note: str(x.note, 100), dt: date(x.dt), dt2: date(x.dt2), hr: hour(x.hr), pl: str(x.pl, 60),
+    sc: k.id === 'result' ? score(x.sc) ?? [0, 0] : leg && leg !== 'aller' ? score(x.sc) : undefined, leg, g2: leg === 'deux' && g2 && Object.keys(g2).length ? g2 : undefined, rows: rows.length ? rows : undefined, z: Object.keys(z).length ? z : undefined });
   return p.title || p.h || p.over || p.cat ? p : null;
 }
 
