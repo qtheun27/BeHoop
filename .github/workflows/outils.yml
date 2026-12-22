@@ -12,7 +12,8 @@ permissions: { contents: read }
 jobs:
   remplir:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env: { DELAI: 300 } # ici on peut attendre un miroir lent, pas pendant un montage
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout-cone-mode: false, sparse-checkout: "/*\n!/data.json\n!/calendars/" }
@@ -20,7 +21,8 @@ jobs:
         with: { node-version: '22', cache: 'npm' }
       - run: echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99garder && sudo rm -f /var/cache/apt/archives/*.deb
       - run: bash ops/ci-tools.sh && bash ops/ci-tools.sh garder ffmpeg
-      - run: bash ops/ci-tools.sh navigateur && bash ops/ci-tools.sh garder nav
+      # Polices de secours : la réserve de FFmpeg est gardée même si leur téléchargement se fige
+      - run: bash ops/ci-tools.sh navigateur; for i in 1 2 3; do bash ops/ci-tools.sh garder nav && break; bash ops/ci-tools.sh navigateur; done; true
       - uses: actions/cache/save@v4
         with: { path: ~/debs, key: 'debs-${{ github.run_id }}-${{ github.run_attempt }}' }
   # Preuve : machine neuve, dépôts Ubuntu coupés → FFmpeg et le navigateur doivent marcher quand même
@@ -35,7 +37,7 @@ jobs:
         with: { node-version: '22', cache: 'npm' }
       - uses: actions/cache/restore@v4
         with: { path: ~/debs, key: debs-aucune, restore-keys: debs- }
-      - run: echo '127.0.0.1 azure.archive.ubuntu.com archive.ubuntu.com security.ubuntu.com' | sudo tee -a /etc/hosts
+      - run: echo '127.0.0.1 azure.archive.ubuntu.com archive.ubuntu.com security.ubuntu.com packages.microsoft.com' | sudo tee -a /etc/hosts
       - run: time bash ops/ci-tools.sh
       - run: time bash ops/ci-tools.sh navigateur
       - run: |

@@ -30,12 +30,12 @@ if [ "${1:-}" = navigateur ]; then
   again 90 npx playwright install chromium || exit 1
   reserve nav && marche && exit 0
   # Il manque surtout des polices de secours (écritures rares) : un essai court, et le montage part quand même si le navigateur marche
-  timeout -k 5 60 npx playwright install-deps chromium || ailleurs
+  timeout -k 5 "${DELAI:-40}" npx playwright install-deps chromium || ailleurs
   marche && exit 0
   again 90 npx playwright install-deps chromium && marche; exit $?
 fi
 # Seulement les dépôts d'Ubuntu : les autres (inutiles ici) peuvent aussi se figer
 U=/etc/apt/sources.list.d/ubuntu.sources; [ -f $U ] && APT="$APT -o Dir::Etc::sourcelist=$U -o Dir::Etc::sourceparts=-"
-(command -v ffmpeg >/dev/null || { reserve ffmpeg && ffmpeg -version >/dev/null; } || again 70 sudo timeout -k 5 65 bash -c "dpkg --configure -a; apt-get update $APT; apt-get install -y $APT ffmpeg") & apt=$!
+(command -v ffmpeg >/dev/null || { reserve ffmpeg && ffmpeg -version >/dev/null; } || again $((${DELAI:-65} + 5)) sudo timeout -k 5 "${DELAI:-65}" bash -c "dpkg --configure -a; apt-get update $APT; apt-get install -y $APT ffmpeg") & apt=$!
 again 120 npm ci --ignore-scripts --no-audit --no-fund; n=$?
 wait $apt && [ $n = 0 ] && ffmpeg -version | head -1
