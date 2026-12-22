@@ -1,0 +1,22 @@
+name: Styles de la musique (catalogue libre)
+
+# Compare les façons de chercher un style. Aucune écriture. Journal public : titres du catalogue et nombres seulement.
+on:
+  workflow_dispatch:
+  push: { branches: [claude/lucid-gates-oweyks], paths: [ops/diag-music.ts] }
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx tsx ops/diag-music.ts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
