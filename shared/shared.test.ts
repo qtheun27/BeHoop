@@ -146,6 +146,13 @@ describe('commandes FFmpeg', () => {
     expect(z).toContain('zoompan=z='); expect(z).toContain('-t 10.000');
     const r = momentClipArgs('in.m3u8', 17, 20, 'full', 0.5, 'r.mp4', { slow: 0.5 }).join(' ');
     expect(r).toContain('setpts=2.000*PTS'); expect(r).toContain('atempo=0.5'); expect(r).toContain('-t 6.000'); expect(r).not.toContain('zoompan');
+    // t0 connu : découpe exacte (image et son), sans recherche rapide ; cadrage compté depuis le début du passage
+    const x = momentClipArgs('in.m3u8', 2, 7, 'full', 0.5, 'o.mp4', { t0: 14.8 }).join(' ');
+    expect(x).not.toContain('-ss'); expect(x).toContain('-copyts');
+    expect(x).toContain('[0:v]trim=start=16.800:duration=5.000,'); expect(x).toContain('[0:a]atrim=start=16.800:duration=5.000,asetpts=PTS-STARTPTS[a]');
+    const xr = momentClipArgs('in.m3u8', 4, 7, 'fit', 0.5, 'o.mp4', { t0: 14.8, slow: 0.5 });
+    expect(xr.join(' ')).toContain('atrim=start=18.800:duration=3.000,asetpts=PTS-STARTPTS,atempo=0.5[a]'); expect(xr).not.toContain('-filter:a'); expect(xr[xr.indexOf('-t') + 1]).toBe('6.000');
+    expect(momentClipArgs('in.m3u8', 2, 7, 'full', 0.5, 'o.mp4', { t0: NaN }).join(' ')).toContain('-ss 2');
     const j = momentJoinArgs({ clips: [{ path: 'a', duration: 8 }], banner: 'b.png', output: 'o.mp4', overlays: [{ frames: 't/%04d.png', at: 2.5, x: 0, y: 680 }] }).args.join(' ');
     expect(j).toContain('-framerate 30 -i t/%04d.png'); expect(j).toContain('PTS-STARTPTS+2.500/TB[t0]'); expect(j).toContain('overlay=0:680:eof_action=pass');
   });
