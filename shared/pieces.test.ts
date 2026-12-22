@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitLong, unitsOf, spread, montageOrder, pieceLen, PIECE_MAX } from './pieces';
-import { assignQuarters } from './quarters';
+import { assignQuarters, longTakes, numberSegs, segsFromCuts } from './quarters';
 import { segmentArgs } from './ffmpeg';
 import { lookCurve, lookFilter, lookParams, lookStats, gainFilter, type LookStats } from './look';
 import type { MediaItem } from './types';
@@ -41,6 +41,15 @@ describe('longues vidéos : morceaux préparés et assemblés en parallèle', ()
     const r = assignQuarters([vid('h2', 2200, 1, { takenAt: 3600e3 }), ph('p1', 600e3), vid('h1', 2100), ph('p2', 4000e3)]);
     expect(Object.fromEntries(r.map((m) => [m.id, m.quarter]))).toEqual({ h1: 1, p1: 1, h2: 3, p2: 3 });
     expect(assignQuarters([vid('a', 900), vid('b', 900, 1, { takenAt: 1500e3 })]).map((m) => m.quarter)).toEqual([1, 2]);
+  });
+  it('vidéo coupée : quarts à la suite sans la mi-temps exclue, photos dans le quart où elles ont été prises', () => {
+    const cuts = segsFromCuts([1200, 2400, 3300, 4500], 5700, null, 1).map((x, i) => (i === 2 ? { ...x, off: true } : x));
+    const segs = numberSegs(cuts, 1);
+    expect(segs.filter((x) => !x.off).map((x) => x.quarter)).toEqual([1, 2, 3, 4]);
+    expect(numberSegs(segsFromCuts([1200], 2400, null, 3), 3).map((x) => x.quarter)).toEqual([3, 4]);
+    const t0 = 1e12, ph = (min: number) => ({ id: `p${min}`, r2Key: 'x', kind: 'photo', name: 'p.jpg', takenAt: t0 + min * 60e3 }) as MediaItem;
+    const all = [{ id: 'v', r2Key: 'v', kind: 'video', name: 'v.mov', takenAt: t0, duration: 5700, segs } as MediaItem, ...[-5, 10, 30, 45, 60, 80, 120].map(ph)];
+    expect(longTakes(all)!.filter((m) => m.kind === 'photo').map((m) => m.quarter)).toEqual([1, 1, 2, 2, 3, 4, 4]);
   });
   it('assemblage : morceaux recollés sans fondu, fondu entre deux vidéos, logo dans la continuité', () => {
     const { args, duration } = segmentArgs([{ path: 'a', duration: 300, exact: true }, { path: 'b', duration: 200, cont: true }, { path: 'c', duration: 100 }], 'o.mov', { bug: 'g.mov', bugAt: 610, out720: 's.mp4' });

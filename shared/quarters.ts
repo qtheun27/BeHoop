@@ -32,7 +32,13 @@ export function longTakes<T extends MediaItem>(items: T[]): T[] | null {
   const min = v.length === 1 ? 40 * 60 : v.length === 2 ? 22 * 60 : Infinity;
   if (!v.length || v.some((m) => !((m.duration ?? 0) >= min))) return null;
   const second = v[1];
-  return [...items].sort((a, b) => a.takenAt - b.takenAt).map((m, i) => ({ ...m, order: i, quarter: (second && (m === second || (m !== v[0] && m.takenAt >= second.takenAt)) ? 3 : 1) as 1 | 3 }));
+  /** Quart joué au moment t : celui du morceau en cours si la vidéo est coupée (pendant la mi-temps exclue : le quart d'avant) */
+  const at = (t: number): 1 | 2 | 3 | 4 => {
+    const cur = second && t >= second.takenAt ? second : v[0], own = cur === second ? 3 : 1;
+    const s = validSegs(cur)?.filter((x) => !x.off); if (!s?.length) return own;
+    return (s.filter((x) => x.start <= (t - cur.takenAt) / 1000).pop() ?? s[0]).quarter;
+  };
+  return [...items].sort((a, b) => a.takenAt - b.takenAt).map((m, i) => ({ ...m, order: i, quarter: m === second ? 3 : m === v[0] ? 1 : at(m.takenAt) }));
 }
 
 function byTime<T extends MediaItem>(items: T[]): T[] {
@@ -101,6 +107,13 @@ export function segsFromCuts(cuts: number[], duration: number, prev: VideoSeg[] 
     const end = bounds[i + 1], o = old((start + end) / 2);
     return { start, end, quarter: o?.quarter ?? fallback, ...(o?.off ? { off: true } : {}) };
   });
+}
+/** Vidéo d'une mi-temps ou d'un match entier : ses morceaux sont numérotés tout seuls */
+export const LONG_VIDEO = 22 * 60;
+/** Quarts à la suite depuis le premier (Q1, Q2, Q3, Q4), sans compter les morceaux exclus */
+export function numberSegs(segs: VideoSeg[], first: 1 | 2 | 3 | 4): VideoSeg[] {
+  let q: number = first;
+  return segs.map((s) => (s.off ? s : { ...s, quarter: Math.min(4, q++) as 1 | 2 | 3 | 4 }));
 }
 /** Morceaux valides d'une vidéo (au moins 2, dans l'ordre, sans chevauchement) ; sinon null (vidéo entière) */
 export function validSegs(m: { segs?: VideoSeg[] | null; duration?: number }): VideoSeg[] | null {

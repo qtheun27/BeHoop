@@ -378,6 +378,8 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
   }, [st, media]);
   // Vidéo coupée : visible dans chaque quart où elle a un morceau
   const items = media.filter((m) => (validSegs(m) ? validSegs(m)!.some((x) => x.quarter === q) : m.quarter === q)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  // Match filmé d'une traite ou en deux mi-temps : vidéos qu'il est conseillé de couper en quarts-temps
+  const long = longTakes(media), takes = long?.filter((m) => m.kind === 'video' && !m.excluded) ?? null, toCut = takes?.filter((m) => !validSegs(m)) ?? [];
   const patch = (id: string, p: Partial<Item>) => upd({ media: media.map((m) => (m.id === id ? { ...m, ...p } : m)) });
   const setScore = (i: number, side: number, v: number) => { const sc = st.scores.map((x) => [...x] as [number, number]); sc[i][side] = Math.max(0, v); setSt({ scores: sc }); };
   const move = (m: Item, dir: -1 | 1) => {
@@ -422,6 +424,7 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
     if (!fh && !fa && !boards && !confirm(t('Aucun score ni photo du marquoir marquée : seul le résultat officiel pourra être ajouté (s’il est déjà publié). Continuer ?'))) return;
     if (!boards && (fh || fa) && st.scores.slice(0, 3).some(([h, a], i) => !h && !a && shown.has(`q${i + 1}`)) && !confirm(t('Les scores de fin de quart ne sont pas tous remplis : la vidéo affichera 0–0 pour ces quarts. Continuer quand même ?'))) return;
     if (!media.some((m) => m.kind === 'video' && !m.excluded)) { setErr(t('Ajoute au moins une vidéo.')); return; }
+    if (toCut.length && !confirm(takes!.length > 1 ? t('Une mi-temps n’est pas coupée en quarts-temps : son score de fin de quart ne sera pas affiché. Continuer quand même ?') : t('La vidéo n’est pas coupée en quarts-temps : seul le score final sera affiché. Continuer quand même ?'))) return;
     if (draft.remember) for (const side of ['home', 'away'] as const) if (st[side].awbbTeamId)
       await D.setTeamOverride(st[side].awbbTeamId!, { displayName: st[side].name, ...(st[side].logo.startsWith('blob:') ? {} : { logoUrl: st[side].logo }), colors: [st[side].color] }).catch(() => {});
     upd({ step: 3 });
@@ -467,9 +470,10 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
       <div className="group-title">{t('Médias par quart-temps')}</div>
       <div className="seg">{([1, 2, 3, 4] as const).map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>Q{n} ({media.filter((m) => quartersOf(m).includes(n)).length})</button>)}</div>
       <div className="grid3">{items.map((m) => <Thumb key={m.id} m={m} sel={sel?.id === m.id} onClick={() => setSel(m)} />)}</div>
-      {!media.some((m) => validSegs(m)) && longTakes(media) && <p className="group-foot" style={{ margin: '12px 16px 0' }}>{media.filter((m) => m.kind === 'video' && !m.excluded).length === 1
-        ? t('Match filmé d’une traite : la vidéo est montée en entier. Pour afficher le score à chaque fin de quart, touche la vidéo puis « Couper la vidéo ».')
-        : t('Match filmé en deux mi-temps : le score de la mi-temps s’affiche entre les deux. Pour l’afficher aussi à chaque fin de quart, touche une vidéo puis « Couper la vidéo ».')}</p>}
+      {toCut.length > 0 && <div className="group mt">{toCut.map((m) => (
+        <button key={m.id} className="row" onClick={() => openCut(m)}><Ico n="scissors" />
+          <div className="grow"><b>{toCut.length > 1 || takes!.length > 1 ? t('Couper en quarts-temps : {m}', { m: m.quarter === 3 ? t('2e mi-temps') : t('1re mi-temps') }) : t('Couper en 4 quarts-temps')}</b>
+            <div className="sub" style={{ whiteSpace: 'normal' }}>{t('Conseillé : le score s’affiche à chaque fin de quart.')}</div></div><span className="chev">›</span></button>))}</div>}
       <PickMedia label={t('＋ Ajouter des médias')} className="btn secondary mt" onFiles={addFiles} />
       <button className="btn ghost" onClick={() => upd({ media: assignQuarters(media) })}>{t('Reclasser automatiquement')}</button>
       {busy && <p className="muted center">{busy}</p>}
@@ -494,7 +498,7 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
         </div>
       </Sheet>}
       {cut && <VideoCutter name={cut.m.name} src={cut.src} duration={cut.m.duration ?? 0} segs={validSegs(cut.m)} quarter={cut.m.quarter ?? q}
-        onSave={(segs) => patch(cut.m.id, { segs })} onClose={() => setCut(null)} />}
+        onSave={(segs) => { const l = media.map((m) => (m.id === cut.m.id ? { ...m, segs } : m)); upd({ media: longTakes(l) ?? l }); }} onClose={() => setCut(null)} />}
     </Screen>
   );
 }

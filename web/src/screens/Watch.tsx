@@ -14,7 +14,7 @@ import { t, tn } from '../lib/i18n';
 import { YtTerms } from '../ui/YtTerms';
 import { ytStatus } from '../ui/YtBehoop';
 import { VideoCutter, clock } from '../ui/VideoCutter';
-import { validSegs } from '../../../shared/quarters';
+import { longTakes, validSegs } from '../../../shared/quarters';
 import type { MediaItem, VideoSeg } from '../../../shared/types';
 import { Ico } from '../ui/icons';
 import { qs } from '../lib/router';
@@ -44,7 +44,7 @@ function RecutSheet({ id, mv, onClose }: { id: string; mv: MatchVideo; onClose: 
     catch { s.toast(t('Impossible de relancer. Réessaie.')); setBusy(false); }
   };
   if (cut) return <VideoCutter name={cut.m.name} src={cut.src} duration={cut.m.duration ?? 0} segs={validSegs(cut.m)} quarter={cut.m.quarter ?? 1}
-    onSave={(segs: VideoSeg[] | null) => { setMedia(media.map((x) => (x.id === cut.m.id ? { ...x, segs } : x))); setChanged(true); }} onClose={() => setCut(null)} />;
+    onSave={(segs: VideoSeg[] | null) => { const l = media.map((x) => (x.id === cut.m.id ? { ...x, segs } : x)); setMedia(longTakes(l) ?? l); setChanged(true); }} onClose={() => setCut(null)} />;
   return (
     <Sheet title={t('Modifier le découpage')} onClose={onClose}>
       <p className="hint" style={{ marginTop: 0 }}>{t('Touche une vidéo pour la couper (par exemple à la fin du Q3 quand elle contient aussi le début du Q4) et ranger chaque morceau dans son quart-temps.')}</p>
