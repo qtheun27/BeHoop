@@ -181,9 +181,11 @@ export function zoomExpr(at: number): string {
   const ease = (x: string) => `(${x})*(${x})*(3-2*(${x}))`;
   return `if(lt(it,${a.toFixed(2)}),1,if(lt(it,${b.toFixed(2)}),1+${Z}*${ease(`(it-${a.toFixed(2)})/${(b - a || 0.01).toFixed(2)}`)},if(lt(it,${c.toFixed(2)}),${1 + Z},if(lt(it,${d.toFixed(2)}),1+${Z}*(1-${ease(`(it-${c.toFixed(2)})/${(d - c).toFixed(2)}`)}),1))))`;
 }
-export interface ClipFx { zoomAt?: number | null; slow?: number }
+export interface ClipFx { zoomAt?: number | null; slow?: number; t0?: number }
 /**
  * Un passage au format vertical. zoomAt : zoom sur l'action à cet instant du passage ; slow : vitesse (0,5 = ralenti, son ralenti aussi).
+ * t0 : heure de la première image de la source → découpe exacte à l'image près (la recherche rapide dans un HLS peut
+ * tomber à côté de plusieurs dixièmes de seconde : le cadrage suivrait alors l'action en retard).
  */
 export function momentClipArgs(input: string, start: number, end: number, layout: MomentLayout, pos: number | CropKey[], output: string, fx: ClipFx = {}): string[] {
   const keys = typeof pos === 'number' ? [{ t: 0, pos }] : pos;
@@ -191,14 +193,19 @@ export function momentClipArgs(input: string, start: number, end: number, layout
   // Ralenti : le cadrage suit le temps du passage (avant ralenti), puis les images sont étirées
   const sl = slow < 1 ? `,setpts=${(1 / slow).toFixed(3)}*PTS` : '';
   const zoom = fx.zoomAt != null && slow === 1 ? `,zoompan=z='${zoomExpr(fx.zoomAt)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30` : '';
+  const exact = fx.t0 != null && Number.isFinite(fx.t0), span = `start=${((fx.t0 ?? 0) + start).toFixed(3)}:duration=${(end - start).toFixed(3)}`;
+  const vin = exact ? `[0:v]trim=${span},` : '[0:v]';
   const v = layout === 'full'
-    ? `[0:v]scale=-2:1920:flags=lanczos,setpts=PTS-STARTPTS,crop=1080:1920:(iw-1080)*(${cropPosExpr(keys)}):0${sl},setsar=1,fps=30${zoom},format=yuv420p[v]`
-    : '[0:v]setpts=PTS-STARTPTS,split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:2,eq=brightness=-0.15[b];' +
+    ? `${vin}scale=-2:1920:flags=lanczos,setpts=PTS-STARTPTS,crop=1080:1920:(iw-1080)*(${cropPosExpr(keys)}):0${sl},setsar=1,fps=30${zoom},format=yuv420p[v]`
+    : `${vin}setpts=PTS-STARTPTS,split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:2,eq=brightness=-0.15[b];` +
       `[fg]scale=1080:-2:flags=lanczos[f];[b][f]overlay=0:(H-h)/2${sl},setsar=1,fps=30${zoom},format=yuv420p[v]`;
   const a = slow < 1 ? ['-filter:a', `atempo=${slow}`] : [];
+  const enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-g', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', output];
+  const len = ((end - start) / slow).toFixed(3);
+  if (exact) return ['-y', '-copyts', '-i', input, '-t', len, '-filter_complex',
+    `${v};[0:a]atrim=${span},asetpts=PTS-STARTPTS${slow < 1 ? `,atempo=${slow}` : ''}[a]`, '-map', '[v]', '-map', '[a]', ...enc];
   // Début + durée (et non « -to ») : même résultat quelle que soit la version de FFmpeg
-  return ['-y', '-ss', String(start), '-i', input, '-t', ((end - start) / slow).toFixed(3), '-filter_complex', v, '-map', '[v]', '-map', '0:a?', ...a,
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-g', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', output];
+  return ['-y', '-ss', String(start), '-i', input, '-t', len, '-filter_complex', v, '-map', '[v]', '-map', '0:a?', ...a, ...enc];
 }
 /** Passage + son replay au ralenti, bout à bout (même format : réencodage rapide sans perte visible) */
 export function joinPairArgs(a: string, b: string, output: string): string[] {
