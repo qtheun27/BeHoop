@@ -665,6 +665,31 @@ test('studio : affiche animée — match choisi, aller et retour, texte à effet
   await expect.poll(() => saved?.items[1]?.fx).toBe('rise');
 });
 
+test('studio : musique « Ça monte » — l’explosion du morceau tombe sur l’élément choisi', async ({ page }) => {
+  let saved: { music?: { id: string; start: number } | null } | null = null;
+  const peaks = Array.from({ length: 240 }, (_, i) => (i < 60 ? 25 : 90)); // 240 s, explose à 60 s
+  await page.route(/\/api\/(studio\/(sources|save)|music|music\/wave)$/, (r) => {
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' }, u = r.request().url();
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+    if (u.endsWith('/save')) { saved = r.request().postDataJSON().studio; return r.fulfill({ json: { id: 'a'.repeat(16) }, headers }); }
+    if (u.endsWith('/wave')) return r.fulfill({ json: { peaks, dur: 240 }, headers });
+    if (u.endsWith('/music')) return r.fulfill({ json: { available: true, tracks: [{ id: '1', title: 'Essai', artist: 'Artiste', duration: 240, audio: 'https://prod-1.storage.jamendo.com/x.mp3', image: null, license: 'CC BY 3.0', url: '', drop: 60, voice: false }] }, headers });
+    return r.fulfill({ json: { videos: [], moments: [], photos: [] }, headers });
+  });
+  await page.route(/jamendo\.com/, (r) => r.abort());
+  await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/app/#/studio');
+  const pan = page.locator('.sx-pan'), add = async () => { await page.locator('.sx-bar').getByRole('button', { name: 'Ajouter' }).click(); await pan.getByRole('button', { name: 'Écran de texte' }).click(); await pan.locator('.sx-head').getByRole('button', { name: 'Fermer' }).click(); };
+  await add(); await add(); await add();
+  await page.locator('.sx-bar').getByRole('button', { name: 'Musique' }).click();
+  await expect(pan.getByRole('button', { name: 'Ça monte' })).toBeVisible(); await expect(pan.getByRole('button', { name: 'Rock' })).toHaveCount(0);
+  await pan.getByRole('button', { name: 'Choisir', exact: true }).click();
+  await expect.poll(() => saved?.music?.start).toBeGreaterThan(50); const st = saved!.music!.start;
+  // Un autre élément : la musique avance ou recule d'exactement l'écart entre les deux (3 s par écran, moins le fondu)
+  const chips = pan.locator('.sx-hit .chip', { hasText: /^\d\. / }), other = (await chips.nth(0).getAttribute('class'))!.includes('on') ? 1 : 0; await chips.nth(other).click();
+  await expect(chips.nth(other)).toHaveClass(/on/); await expect.poll(() => Math.abs((saved?.music?.start ?? st) - st)).toBeCloseTo(2.5, 1);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});
+
 test('alley-oop : l’écran « Vérifier » tient sur petit téléphone, tablette et grand écran', async ({ page }) => {
   await login(page, 'joueur');
   const id = 'abcdefabcdefabcd', side = (name: string, color: string) => ({ name, logo: '', color, awbbTeamId: 1 });

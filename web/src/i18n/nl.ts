@@ -3864,4 +3864,13 @@ export const NL: Record<string, string> = {
   "Best of": "Best of",
   "La remontada": "De comeback",
   "Le film du match": "De film van de match",
+  "L’explosion tombe sur": "De drop valt op",
+  "hors du montage": "buiten de montage",
+  "Le curseur ({x})": "De cursor ({x})",
+  "Écoute les paroles en entier avant de publier : certaines peuvent être crues.": "Beluister de volledige tekst voor je publiceert: sommige kunnen grof zijn.",
+  "Ça monte": "Opbouw",
+  "Trap": "Trap",
+  "Rap": "Rap",
+  "EDM": "EDM",
+  "Lo-fi": "Lo-fi",
 };

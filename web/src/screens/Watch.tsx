@@ -933,13 +933,14 @@ function ClipEditor({ id, mv, init, video, dur, time, sel, setSel, preview, onCl
   );
 }
 
-export interface Track { id: string; title: string; artist: string; duration: number; audio: string; image: string | null; license: string; url: string }
-const MOODS: [string, string][] = [['energie', 'Énergique'], ['hiphop', 'Hip-hop'], ['electro', 'Électro'], ['rock', 'Rock'], ['epique', 'Épique'], ['chill', 'Chill']];
+export interface Track { id: string; title: string; artist: string; duration: number; audio: string; image: string | null; license: string; url: string; /** seconde où le morceau explose (s'il part calme) */ drop?: number }
+/** Styles du catalogue : l'univers du basket, rap et électro (étiquettes : worker/src/music.ts) */
+export const MOODS: [string, string][] = [['monte', 'Ça monte'], ['trap', 'Trap'], ['rap', 'Rap'], ['hiphop', 'Hip-hop'], ['electro', 'Électro'], ['edm', 'EDM'], ['chill', 'Lo-fi']];
 /** Onglet « Son » : catalogue de musique libre (mis à jour tout seul chaque semaine), écoute, point de départ dans le morceau */
 export function MusicTab({ music, setMusic, audio, total, stopPreview }: { music: { tr: Track; start: number } | null; setMusic: (m: { tr: Track; start: number } | null) => void;
   audio: () => HTMLAudioElement; total: number; stopPreview: () => void }) {
   const s = useSession();
-  const [mood, setMood] = useState('energie');
+  const [mood, setMood] = useState('monte');
   const list = useAsync(() => api<{ available: boolean; tracks: Track[]; error?: boolean }>('/music', { mood }), [mood]);
   const [on, setOn] = useState<string | null>(null);
   const listen = (tr: Track, from = 0) => { stopPreview(); const el = audio();
@@ -965,10 +966,10 @@ export function MusicTab({ music, setMusic, audio, total, stopPreview }: { music
           <button className="mus-play" aria-label={on === tr.id ? t('Pause') : t('Écouter')} onClick={() => { haptic(); listen(tr); }}
             style={tr.image ? { backgroundImage: `url(${tr.image})` } : undefined}><Ico n={on === tr.id ? 'pause' : 'play'} /></button>
           <div className="grow ellipsis"><b>{tr.title}</b><div className="sub ellipsis">{tr.artist} · {fmt(tr.duration)}</div></div>
-          <button className={`btn small${music?.tr.id === tr.id ? '' : ' ghost'}`} disabled={tr.duration < total} onClick={() => { haptic(); setMusic({ tr, start: 0 }); }}>
+          <button className={`btn small${music?.tr.id === tr.id ? '' : ' ghost'}`} disabled={tr.duration < total} onClick={() => { haptic(); setMusic({ tr, start: tr.drop ? Math.max(0, Math.floor(Math.min(tr.duration - total, tr.drop - total * 0.45))) : 0 }); }}>
             {music?.tr.id === tr.id ? '✓' : t('Choisir')}</button>
         </div>))}</div>}
-    <p className="hint" style={{ fontSize: 12 }}>{t('Musique libre de droits (Creative Commons) via Jamendo.')}</p>
+    <p className="hint" style={{ fontSize: 12 }}>{t('Musique libre de droits (Creative Commons) via Jamendo.')}{mood === 'rap' && ` ${t('Écoute les paroles en entier avant de publier : certaines peuvent être crues.')}`}</p>
   </>;
 }
 

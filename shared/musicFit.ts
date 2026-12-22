@@ -18,6 +18,23 @@ export function fitStart(peaks: number[], duration: number, total: number): numb
   return Math.round(best * 10) / 10;
 }
 
+/** Seconde où un morceau explose : passage calme, puis fort et qui tient. null : pas de montée nette */
+export function findDrop(peaks: number[], duration: number): number | null {
+  const n = peaks.length, dt = duration / n; if (n < 60 || duration < 30) return null;
+  const mean = (a: number, b: number) => { const l = peaks.slice(Math.max(0, Math.round(a / dt)), Math.max(1, Math.round(b / dt))); return l.length ? l.reduce((x, y) => x + y, 0) / l.length : 0; };
+  const top = [...peaks].sort((a, b) => b - a)[Math.floor(n * 0.1)] || 1; let best = 0, br = 1.6;
+  for (let t = 8; t < duration - 14; t += dt) { const after = Math.min(mean(t, t + 6), mean(t + 5, t + 14)); if (after < top * 0.75) continue;
+    const r = after / Math.max(8, mean(t - 12, t)); if (r > br * 1.02) { br = r; best = t; } }
+  return best ? Math.round(best * 10) / 10 : null;
+}
+/** Moment du montage où l'explosion tombe d'office : l'enchaînement le plus proche du milieu (un peu avant) que le morceau permet.
+ *  cuts : débuts des éléments (s). null : le morceau explose trop tôt ou trop tard pour ce montage */
+export function hitAt(drop: number, duration: number, total: number, cuts: number[]): number | null {
+  const ok = (c: number) => drop - c >= 0 && drop - c <= duration - total, l = cuts.filter((c) => c >= Math.min(3, total * 0.2) && c <= total * 0.8 && ok(c));
+  if (l.length) return l.reduce((a, b) => (Math.abs(b - total * 0.45) < Math.abs(a - total * 0.45) ? b : a));
+  return ok(total * 0.45) ? total * 0.45 : null;
+}
+
 export interface Beat { /** s entre deux temps */ period: number; /** premier temps (s depuis le début de l'extrait) */ offset: number; /** netteté du rythme (≥ BEAT_OK : fiable) */ conf: number }
 export const BEAT_OK = 2.2;
 /** Rythme d'un extrait (mono) : attaques du son, puis battement régulier qui tombe le mieux dessus */
