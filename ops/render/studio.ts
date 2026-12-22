@@ -27,7 +27,7 @@ try {
 
   // Vidéos de match : liste des segments 1080p (téléchargée une fois par vidéo)
   type Seg = { name: string; t: number; dur: number };
-  const hls = new Map<string, { dir: string; head: string[]; segs: Seg[]; base: string; done: boolean }>();
+  const hls = new Map<string, { dir: string; head: string[]; segs: Seg[]; base: string; done: boolean; logo: boolean }>();
   const videoOf = async (vid: string) => {
     if (hls.has(vid)) return hls.get(vid)!;
     const mv = (await db.doc(`matchVideos/${vid}`).get()).data();
@@ -39,7 +39,7 @@ try {
     const head = list.slice(0, list.findIndex((l) => l.startsWith('#EXTINF'))).filter((l) => l && !l.startsWith('#EXT-X-MEDIA-SEQUENCE') && !l.startsWith('#EXT-X-ENDLIST'));
     const segs: Seg[] = []; let t = 0;
     for (let i = 0; i < list.length; i++) { const d = /#EXTINF:([\d.]+)/.exec(list[i]); if (!d) continue; segs.push({ name: list[i + 1], t, dur: Number(d[1]) }); t += Number(d[1]); }
-    const x = { dir, head, segs, base, done: !!mv.hls.look }; hls.set(vid, x); return x;
+    const x = { dir, head, segs, base, done: !!mv.hls.look, logo: !!mv.hls.logo }; hls.set(vid, x); return x;
   };
   const got = new Set<string>();
   const sfx = (s?: string | null) => (s && existsSync(join(SFX_DIR, `${s}.m4a`)) ? join(SFX_DIR, `${s}.m4a`) : null);
@@ -57,7 +57,7 @@ try {
       writeFileSync(pl, [...v.head, ...own.flatMap((g) => [`#EXTINF:${g.dur.toFixed(6)},`, g.name]), '#EXT-X-ENDLIST', ''].join('\n'));
       // Découpe à l'image près, à partir de l'horodatage de la 1re image de cette petite liste
       const t0 = await firstVideoPts(join(v.dir, own[0].name)).catch(() => NaN);
-      blocks.push({ k: 'clip', input: pl, t0: Number.isFinite(t0) ? t0 : undefined, done: v.done, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
+      blocks.push({ k: 'clip', input: pl, t0: Number.isFinite(t0) ? t0 : undefined, done: v.done, logo: v.logo, start: x.s - own[0].t, len: x.e - x.s, fit: x.fit === 'full' ? 'full' : 'fit', pos: x.pos ?? 0.5, keys: x.keys, zf: x.zf, py: x.py, sound: x.snd !== false, texts: x.texts, replay: x.replay, zoom: x.zoom, ...common });
     } else if (x.k === 'moment') {
       const m = (await db.doc(`moments/${x.id}`).get()).data();
       if (!m?.r2Key) throw new Error('Moment introuvable');

@@ -206,7 +206,9 @@ export function zoomExpr(at: number): string {
 }
 /** Netteté légère après un recadrage vertical (l'image y est agrandie presque deux fois) */
 export const VSHARP = ',cas=0.25:planes=1';
-export interface ClipFx { zoomAt?: number | null; slow?: number; t0?: number; look?: Look }
+export interface ClipFx { zoomAt?: number | null; slow?: number; t0?: number; look?: Look; /** coin de l'image sans le logo incrusté (ops/render/unlogo.ts), reposé avant le recadrage ; découpe exacte seulement */ patch?: string }
+/** Place du coin repris (vidéo de match 1920×1080) */
+export const PATCH_POS = '1164:20';
 /**
  * Un passage au format vertical. zoomAt : zoom sur l'action à cet instant du passage ; slow : vitesse (0,5 = ralenti, son ralenti aussi).
  * t0 : heure de la première image de la source → découpe exacte à l'image près (la recherche rapide dans un HLS peut
@@ -219,7 +221,8 @@ export function momentClipArgs(input: string, start: number, end: number, layout
   const sl = slow < 1 ? `,setpts=${(1 / slow).toFixed(3)}*PTS` : '';
   const zoom = fx.zoomAt != null && slow === 1 ? `,zoompan=z='${zoomExpr(fx.zoomAt)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30` : '';
   const exact = fx.t0 != null && Number.isFinite(fx.t0), span = `start=${((fx.t0 ?? 0) + start).toFixed(3)}:duration=${(end - start).toFixed(3)}`;
-  const vin = exact ? `[0:v]trim=${span},` : '[0:v]', lk = fx.look?.vf ? `${fx.look.vf},` : '';
+  const pt = exact ? fx.patch : undefined;
+  const vin = pt ? `[0:v]trim=${span},setpts=PTS-STARTPTS[m0];[m0][1:v]overlay=${PATCH_POS}:eof_action=pass,` : exact ? `[0:v]trim=${span},` : '[0:v]', lk = fx.look?.vf ? `${fx.look.vf},` : '';
   const v = layout === 'full'
     ? `${vin}${lk}scale=-2:1920:flags=lanczos,setpts=PTS-STARTPTS,crop=1080:1920:(iw-1080)*(${cropPosExpr(keys)}):0${VSHARP}${sl},setsar=1,fps=30${zoom},format=yuv420p[v]`
     : `${vin}${lk}setpts=PTS-STARTPTS,split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:2,eq=brightness=-0.15[b];` +
@@ -227,7 +230,7 @@ export function momentClipArgs(input: string, start: number, end: number, layout
   const af = [fx.look?.af, slow < 1 ? `atempo=${slow}` : ''].filter(Boolean).join(','), a = af ? ['-filter:a', af] : [];
   const enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-g', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', output];
   const len = ((end - start) / slow).toFixed(3);
-  if (exact) return ['-y', '-copyts', '-i', input, '-t', len, '-filter_complex',
+  if (exact) return ['-y', '-copyts', '-i', input, ...(pt ? ['-i', pt] : []), '-t', len, '-filter_complex',
     `${v};[0:a]atrim=${span},asetpts=PTS-STARTPTS${af ? `,${af}` : ''}[a]`, '-map', '[v]', '-map', '[a]', ...enc];
   // Début + durée (et non « -to ») : même résultat quelle que soit la version de FFmpeg
   return ['-y', '-ss', String(start), '-i', input, '-t', len, '-filter_complex', v, '-map', '[v]', '-map', '0:a?', ...a, ...enc];
