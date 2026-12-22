@@ -1,0 +1,43 @@
+name: Réserve d’outils vidéo
+
+# Garde les paquets de FFmpeg et du navigateur dans le cache du dépôt : un montage n'attend plus un miroir figé (ops/ci-tools.sh).
+on:
+  schedule: [{ cron: '23 3 * * 1,3,5' }]
+  workflow_dispatch:
+  push:
+    paths: ['ops/ci-tools.sh', '.github/workflows/outils.yml']
+
+permissions: { contents: read }
+
+jobs:
+  remplir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout-cone-mode: false, sparse-checkout: "/*\n!/data.json\n!/calendars/" }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - run: echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99garder && sudo rm -f /var/cache/apt/archives/*.deb
+      - run: bash ops/ci-tools.sh && bash ops/ci-tools.sh garder ffmpeg
+      - run: bash ops/ci-tools.sh navigateur && bash ops/ci-tools.sh garder nav
+      - uses: actions/cache/save@v4
+        with: { path: ~/debs, key: 'debs-${{ github.run_id }}-${{ github.run_attempt }}' }
+  # Preuve : machine neuve, dépôts Ubuntu coupés → FFmpeg et le navigateur doivent marcher quand même
+  verifier:
+    needs: remplir
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout-cone-mode: false, sparse-checkout: "/*\n!/data.json\n!/calendars/" }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - uses: actions/cache/restore@v4
+        with: { path: ~/debs, key: debs-aucune, restore-keys: debs- }
+      - run: echo '127.0.0.1 azure.archive.ubuntu.com archive.ubuntu.com security.ubuntu.com' | sudo tee -a /etc/hosts
+      - run: time bash ops/ci-tools.sh
+      - run: time bash ops/ci-tools.sh navigateur
+      - run: |
+          ffmpeg -v error -f lavfi -i testsrc=d=1 -c:v libx264 -y /tmp/a.mp4 && ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/a.mp4
+          node -e "require('playwright').chromium.launch().then(async b=>{console.log('navigateur',b.version());await b.close()})"
