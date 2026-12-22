@@ -467,7 +467,7 @@ function Verify({ draft, upd, addFiles, busy }: { draft: Draft; upd: (p: Partial
       <div className="group-title">{t('Médias par quart-temps')}</div>
       <div className="seg">{([1, 2, 3, 4] as const).map((n) => <button key={n} className={q === n ? 'on' : ''} onClick={() => setQ(n)}>Q{n} ({media.filter((m) => quartersOf(m).includes(n)).length})</button>)}</div>
       <div className="grid3">{items.map((m) => <Thumb key={m.id} m={m} sel={sel?.id === m.id} onClick={() => setSel(m)} />)}</div>
-      {!media.some((m) => validSegs(m)) && longTakes(media) && <p className="group-foot">{media.filter((m) => m.kind === 'video' && !m.excluded).length === 1
+      {!media.some((m) => validSegs(m)) && longTakes(media) && <p className="group-foot" style={{ margin: '12px 16px 0' }}>{media.filter((m) => m.kind === 'video' && !m.excluded).length === 1
         ? t('Match filmé d’une traite : la vidéo est montée en entier. Pour afficher le score à chaque fin de quart, touche la vidéo puis « Couper la vidéo ».')
         : t('Match filmé en deux mi-temps : le score de la mi-temps s’affiche entre les deux. Pour l’afficher aussi à chaque fin de quart, touche une vidéo puis « Couper la vidéo ».')}</p>}
       <PickMedia label={t('＋ Ajouter des médias')} className="btn secondary mt" onFiles={addFiles} />
