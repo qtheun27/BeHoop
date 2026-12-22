@@ -118,7 +118,7 @@ export const VID_MAX_BYTES = 1_000_000_000;
 export const deviceKeys = (items: Block[] | undefined, uid: string) =>
   (items ?? []).flatMap((x) => ((x.k === 'photo' || x.k === 'vid') && x.key.startsWith(`clips/${uid}/studio/`) ? [x.key] : []));
 /** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
-export interface StudioMusic { id: string; start: number; title?: string; artist?: string; audio?: string; /** durée du morceau (s) */ dur?: number; /** équilibre musique (1) / vidéos (0), voir mixGains */ mix?: number; /** la musique baisse quand le son des vidéos monte (public, cris) */ duck?: boolean }
+export interface StudioMusic { id: string; /** départ dans le morceau (s) ; négatif avec loop */ start: number; /** intro répétée [début, longueur] (s) : l'explosion tombe plus tard que dans le morceau (shared/musicFit.ts trackAt) */ loop?: [number, number]; title?: string; artist?: string; audio?: string; /** durée du morceau (s) */ dur?: number; /** équilibre musique (1) / vidéos (0), voir mixGains */ mix?: number; /** la musique baisse quand le son des vidéos monte (public, cris) */ duck?: boolean }
 /** Carte de fin personnalisée : texte (sinon le titre), style et fond comme un écran de texte */
 export interface StudioEnd { t: string; st: TextStyle; bg: TextBg; fx?: TextFx }
 export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite) ; null = celles de BeHoop (choisi) ; absent = d'office celles du club du montage dans le Studio */ wave?: [string, string] | null }
@@ -152,6 +152,9 @@ const cleanKeys = (x: unknown, len: number): { keys?: CropPt[] } => {
   return k.length ? { keys: k } : {};
 };
 
+/** Départ de la musique, avec ou sans intro répétée */
+const cleanStart = (m: any): { start: number; loop?: [number, number] } => { const s = num(m.start) || 0, a = num(m.loop?.[0]), l = num(m.loop?.[1]);
+  return Array.isArray(m.loop) && a >= 0 && a <= 600 && l >= 1 && l <= 600 ? { start: r2(clamp(s, -STUDIO_SECONDS, 3600)), loop: [Math.round(a * 1000) / 1000, Math.round(l * 1000) / 1000] } : { start: Math.max(0, r2(s)) }; };
 /** Nettoie un montage reçu (appli → serveur) ; null si invalide. Les durées des Moments sont vérifiées par le serveur. */
 export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err: string } {
   if (!x || typeof x !== 'object') return { ok: false, err: 'Montage invalide' };
@@ -194,7 +197,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
     } else return { ok: false, err: 'Élément inconnu' };
   }
   const music = x.music && typeof x.music.id === 'string' && /^(\d{1,12}|bh-[a-z]{3,12})$/.test(x.music.id)
-    ? { id: x.music.id, start: Math.max(0, r1(num(x.music.start) || 0)), title: String(x.music.title ?? '').slice(0, 120), artist: String(x.music.artist ?? '').slice(0, 120),
+    ? { id: x.music.id, ...cleanStart(x.music), title: String(x.music.title ?? '').slice(0, 120), artist: String(x.music.artist ?? '').slice(0, 120),
       // Lien d'écoute (aperçu dans l'appli seulement : le serveur relit le morceau au rendu)
       ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}),
       ...(num(x.music.dur) > 0 ? { dur: Math.round(num(x.music.dur)) } : {}), ...(num(x.music.mix) >= 0 ? { mix: Math.min(1, r2(num(x.music.mix))) } : {}), ...(x.music.duck === true ? { duck: true } : {}) } : null;

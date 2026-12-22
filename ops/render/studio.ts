@@ -4,14 +4,14 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { ownPlan, ownStyle } from '../../shared/ownMusic';
-import { ownWav } from './ownWav';
+import { loopWav, ownWav } from './ownWav';
 import { renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
 import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
 import { firstVideoPts } from './run';
 import { libEntry } from '../../shared/library';
 import { bestofKey, type BestofVis } from '../../shared/bestof';
 import { END_LEN } from '../../shared/ffmpeg';
-import { deviceKeys, type Studio } from '../../shared/studio';
+import { deviceKeys, STUDIO_SECONDS, type Studio } from '../../shared/studio';
 import { N } from '../../shared/notifText';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -84,7 +84,8 @@ try {
     const r = await fetch(b.music.audio);
     if (!r.ok) throw new Error(`bande son introuvable (${r.status})`);
     const mp = join(work, 'music.mp3'); writeFileSync(mp, Buffer.from(await r.arrayBuffer()));
-    music = { path: mp, start: Number(b.music.start) || 0, mix: st.music?.mix, duck: st.music?.duck };
+    const loop = Array.isArray(b.music.loop) ? (b.music.loop as [number, number]) : null, long = Number(b.duration) || STUDIO_SECONDS;
+    music = { path: loop ? loopWav(mp, Number(b.music.start) || 0, long + 1, loop, join(work, 'music.wav')) : mp, start: loop ? 0 : Number(b.music.start) || 0, mix: st.music?.mix, duck: st.music?.duck };
   }
   const title = st.title || 'Montage';
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});

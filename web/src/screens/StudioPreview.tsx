@@ -121,7 +121,7 @@ export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying
   useEffect(() => { const a = (audio.current = new StageAudio()); (window as unknown as { __stage?: StageAudio }).__stage = a; return () => { a.close(); audio.current = null; }; }, []);
   const ownKey = own ? JSON.stringify(own) : '', ownSet = useRef(false);
   useEffect(() => { if (!own) { ownSet.current = false; return; } const x = setTimeout(() => { ownSet.current = true; void audio.current?.setOwn(own, gain.music); }, ownSet.current ? 200 : 0); return () => clearTimeout(x); }, [ownKey, gain.music]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!own) void audio.current?.setMusic(st.music?.audio, st.music?.start ?? 0, total1, gain.music); vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio, st.music?.start, Math.ceil(total1), !own]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!own) void audio.current?.setMusic(st.music?.audio, st.music?.start ?? 0, total1, gain.music, st.music?.loop); vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio, st.music?.start, st.music?.loop?.join(), Math.ceil(total1), !own]); // eslint-disable-line react-hooks/exhaustive-deps
   const musicOn = (at: number) => { if (own) audio.current?.play(at); else if (st.music?.audio) audio.current?.play(st.music.start + at); };
   // Premier toucher dans le Studio : les deux lecteurs et le son sont permis d'un coup (un téléphone refuse le son, ou la lecture en
   // économie d'énergie, à un lecteur jamais lancé par un toucher : le passage suivant restait figé ou muet)

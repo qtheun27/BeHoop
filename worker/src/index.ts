@@ -1255,7 +1255,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
       const r = cf?.clientId ? await jamendo(cf.clientId, { id: st.music.id }) : null;
       const tr = r?.ok ? r.tracks[0] : null;
       if (!tr) return fail('Morceau indisponible, choisis-en un autre');
-      music = { ...tr, start: Math.round(Math.min(Math.max(0, tr.duration - total), st.music.start) * 10) / 10 };
+      music = { ...tr, start: Math.round(Math.min(Math.max(0, tr.duration - total), st.music.start) * 100) / 100, ...(st.music.loop ? { loop: st.music.loop } : {}) };
     }
     const tIds = v.visibility === 'team' ? [v.teamIdPrivate] : [...teamIds].filter(Boolean);
     await fs.set(`bestofs/${id}`, { ...v, teamIds: tIds, matchVideoIds: [...vids], music, duration: Math.round(total * 10) / 10, title: st.title, text: st.text ?? '',

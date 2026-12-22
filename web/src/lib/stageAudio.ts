@@ -3,6 +3,7 @@
 // et son volume se règle aussi sur les téléphones qui refusent le réglage du volume d'un lecteur.
 
 import type { OwnPlan } from '../../../shared/ownMusic';
+import { trackAt } from '../../../shared/musicFit';
 import { buildOwn, decodeBank } from './ownMusic';
 
 type Session = { type: string };
@@ -12,7 +13,7 @@ export class StageAudio {
   private static n = 0;
   private ctx: AudioContext | null = null;
   private raw = new Map<string, Promise<ArrayBuffer | null>>();
-  private url = ''; private from = 0; private len = 0; private vol = 1; private token = 0;
+  private url = ''; private lk = ''; private from = 0; private len = 0; private vol = 1; private token = 0;
   private buf: AudioBuffer | null = null; private src: AudioBufferSourceNode | null = null; private gain: GainNode | null = null;
   private t0 = 0; // instant du morceau joué à l'heure 0 du contexte
   private want: { pos: number; at: number } | null = null; // position demandée (morceau, heure) : lecture dès que le son est prêt
@@ -28,16 +29,18 @@ export class StageAudio {
   private bytes(url: string) { let p = this.raw.get(url); if (!p) { p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); this.raw.set(url, p); void p.then((b) => { if (!b) this.raw.delete(url); }); } return p; }
 
   /** Morceau du montage : seule la partie utile est gardée décodée (un morceau entier prendrait ~80 Mo) */
-  async setMusic(url: string | undefined, from: number, len: number, vol: number) {
+  async setMusic(url: string | undefined, from: number, len: number, vol: number, loop?: [number, number]) {
     this.vol = vol; if (this.gain) this.gain.gain.value = vol; if (this.alt) this.alt.volume = vol;
     if (!url) { this.token++; this.stopMusic(); this.url = ''; this.buf = null; this.alt = null; return; }
-    if (url === this.url && from >= this.from && from + len <= this.from + this.len) return;
+    const lk = loop ? loop.join() : ''; if (url === this.url && lk === this.lk && from >= this.from && from + len <= this.from + this.len) return;
     const k = ++this.token, was = this.want ? this.pos() : null; if (url !== this.url) { this.halt(); this.buf = null; this.alt = null; }
-    this.url = url; this.from = from; this.len = len + 4;
+    this.url = url; this.lk = lk; this.from = from; this.len = len + 4;
     const b = await this.bytes(url); let full: AudioBuffer | null = null;
     if (b) try { full = await this.c.decodeAudioData(b.slice(0)); } catch { /* format non lu */ }
     if (k !== this.token) return;
     if (!full) { const a = (this.alt = new Audio(url)); a.preload = 'auto'; a.volume = this.vol; if (this.want) this.play(this.pos()); return; }
+    if (loop) { const y = trackAt(Array.from({ length: full.numberOfChannels }, (_, i) => full!.getChannelData(i)), full.sampleRate, this.from, this.len, loop), o = this.c.createBuffer(y.length, y[0].length, full.sampleRate); y.forEach((d, i) => o.copyToChannel(d as Float32Array<ArrayBuffer>, i));
+      this.halt(); this.buf = o; if (this.want) this.play(this.pos()); return; }
     const r = full.sampleRate, i = Math.min(full.length - 1, Math.floor(this.from * r)), n = Math.max(1, Math.min(full.length - i, Math.ceil(this.len * r))), cut = this.c.createBuffer(full.numberOfChannels, n, r);
     for (let ch = 0; ch < full.numberOfChannels; ch++) cut.copyToChannel(full.getChannelData(ch).subarray(i, i + n), ch);
     this.halt(); this.buf = cut; if (this.want) this.play(was != null ? this.pos() : this.want.pos);
@@ -56,7 +59,7 @@ export class StageAudio {
   /** Joue le morceau à l'instant pos (s) ; déjà au bon endroit : ne touche à rien */
   play(pos: number) {
     this.want = { pos, at: performance.now() };
-    if (this.alt) { const a = this.alt; if (Math.abs(a.currentTime - pos) > 0.6) a.currentTime = pos; if (a.paused) void a.play().catch(() => {}); return; }
+    if (this.alt) { const a = this.alt; pos = Math.max(0, pos); if (Math.abs(a.currentTime - pos) > 0.6) a.currentTime = pos; if (a.paused) void a.play().catch(() => {}); return; }
     if (!this.buf) return; const c = this.c; if (c.state !== 'running') void c.resume().catch(() => {});
     if (this.src && Math.abs(this.t0 + c.currentTime - pos) < 0.35) return;
     this.halt(); const off = pos - this.from; if (off < 0 || off >= this.buf.duration) return;

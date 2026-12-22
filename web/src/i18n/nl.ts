@@ -3898,4 +3898,6 @@ export const NL: Record<string, string> = {
   "Foule en feu": "Publiek in vuur en vlam",
   "Montée et impact": "Opbouw en impact",
   "Tribune qui frappe": "Stampen en klappen",
+  "L’intro du morceau est répétée en rythme pour que l’explosion arrive au bon moment.": "De intro wordt op het ritme herhaald zodat de drop op het juiste moment valt.",
+  "Pour un instant précis, place le curseur de la frise sur le panier, puis touche « Le curseur ».": "Voor een precies moment: zet de cursor van de tijdlijn op de score en tik op ‘De cursor’.",
 };

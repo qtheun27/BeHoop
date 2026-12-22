@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEAT_OK, findBeat, findDrop, fitStart, hitAt, mixGains, snapCuts } from './musicFit';
+import { findDrops, introLoop, peaksAt, startFor, trackAt, BEAT_OK, findBeat, findDrop, fitStart, hitAt, mixGains, snapCuts } from './musicFit';
 import { autoEdit, fromHighlights } from './autoEdit';
 import { cleanStudio, retime, timeline, type Block } from './studio';
 const clip = (s: number, e: number, x = {}): Block => ({ k: 'clip', v: 'abcdefgh', s, e, tr: 'cut', ...x });
@@ -53,5 +53,27 @@ describe('Monte pour moi', () => {
   it('propose des passages depuis les moments forts, sans doublon', () => {
     const h = [10, 12, 100, 899].map((t, i) => ({ t, a: t - 3, b: t + 2, s: 10 - i })) as any, b = fromHighlights(v, h, 'best', 'v') as any[];
     expect(b).toHaveLength(3); expect(b.every((x) => x.e <= 900 && x.e - x.s >= 1)).toBe(true);
+  });
+});
+
+const mx = (a: Float32Array) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+describe('explosion sur n’importe quel passage', () => {
+  // 180 s : silence 1 s, calme jusqu'à 13 s, fort, accalmie 80–92 s, fort
+  const D = 180, peaks = Array.from({ length: 720 }, (_, i) => { const t = i / 4; return t < 1 ? 0 : t < 13 || (t >= 80 && t < 92) ? 25 : t > 176 ? 5 : 95; });
+  it('trouve les deux explosions, et un départ pour chaque instant d’une vidéo de 49 s', () => {
+    const d = findDrops(peaks, D); expect(d.length).toBe(2); expect(d[0]).toBeCloseTo(13, 0); expect(d[1]).toBeCloseTo(92, 0);
+    for (let at = 1; at < 47; at++) { const x = startFor(d, at, D, 49)!; expect(x, `${at}`).not.toBeNull(); expect(x.start + at).toBeCloseTo(x.drop, 1); expect(x.start + 49).toBeLessThanOrEqual(D + 0.1); expect(d.filter((y) => y > x.start && y < x.drop)).toEqual([]); }
+    expect(startFor([13], 28, D, 49)).toEqual({ drop: 13, start: -15 });
+  });
+  it('intro répétée : mesures entières, aucun trou, explosion à sa place, raccord sans claquement', () => {
+    const R = 8000, P = 60 / 140, loop = introLoop(peaks, D, 13, { period: P, offset: 0, conf: 5 }); expect(loop[0]).toBeCloseTo(1, 1); expect(loop[1] / (P * 4)).toBeCloseTo(Math.round(loop[1] / (P * 4)), 2); expect(loop[0] + loop[1]).toBeLessThan(13);
+    const x = new Float32Array(60 * R).map((_, i) => (i < R ? 0 : (i < 13 * R ? 0.2 : 0.9) * Math.sin(i * 0.05))), [y] = trackAt([x], R, -15, 40, loop); let quiet = 0, jump = 0;
+    for (let i = 0; i < y.length; i++) { if (i % 400 === 399) { const m = mx(y.subarray(i - 399, i + 1)); if (m < 0.08) quiet++; } if (i && i < 27.9 * R) jump = Math.max(jump, Math.abs(y[i] - y[i - 1])); }
+    expect(quiet).toBe(0); expect(jump).toBeLessThan(0.03); expect(mx(y.subarray(0, 27.9 * R))).toBeLessThan(0.45); expect(mx(y.subarray(28 * R, 28.2 * R))).toBeGreaterThan(0.8);
+    expect(peaksAt(peaks, D, -15, 40, loop).slice(0, 110).every((p) => p === 25)).toBe(true);
+  });
+  it('serveur : intro répétée gardée, départ négatif refusé sans elle', () => {
+    const c = (music: object) => { const r = cleanStudio({ items: [{ k: 'text', t: 'x', d: 3 }], music: { id: '12', ...music } }); return r.ok ? r.s.music : null; };
+    expect(c({ start: -15, loop: [1, 10.286] })).toMatchObject({ start: -15, loop: [1, 10.286] }); expect(c({ start: -15 })!.start).toBe(0); expect(c({ start: -15, loop: ['a', 2] })).not.toHaveProperty('loop');
   });
 });
