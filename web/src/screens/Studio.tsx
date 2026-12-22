@@ -185,8 +185,8 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       if (v) d = { ...d, title: d.title || vName(v), items: fromHighlights({ ...v }, v.highlights ?? [], style, d.format).map((b) => ({ ...b, u: uid() }) as Item) };
       const r = autoEdit(strip(d).items, style, { title: d.title, videos: [...videos.values()] });
       d = { ...d, items: r.items.map((b) => ({ ...b, u: uid() }) as Item), end: d.end ?? r.end };
-      const total = timeline(d.items, ml).total;
-      if (!d.music) { const l = await tracksOf(S.mood).catch(() => null), fit = (l?.tracks ?? []).filter((x) => x.duration >= total).slice(0, 12), tr = fit[Math.floor(Math.random() * fit.length)]; if (tr) d = { ...d, music: await placeTrack(tr, total) }; }
+      const { total, starts } = timeline(d.items, ml);
+      if (!d.music) { const l = await tracksOf(S.mood).catch(() => null), fit = (l?.tracks ?? []).filter((x) => x.duration >= total && x.voice !== true).slice(0, 12), tr = fit[Math.floor(Math.random() * fit.length)]; if (tr) d = { ...d, music: await placeTrack(tr, total, starts) }; }
       if (d.music) d = { ...d, music: { ...d.music, mix: S.mix } };
       if (S.snap && d.music) { const k = await snap(d).catch(() => null); if (k) d = { ...d, items: k.items }; }
       upd(() => d); open({}); setNow(0); s.toast(t('Montage proposé : tout reste modifiable, « Annuler » revient en arrière.')); setTimeout(() => stage.current?.seek(0), 300);
@@ -286,7 +286,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
         <button key={k} disabled={!rep && st.items.length >= STUDIO_MAX_ITEMS} onClick={() => (k === 'text' ? addItems([{ k: 'text', t: t('Ton texte'), st: 'impact', bg: 'black', fx: 'slam', d: 3 }]) : k === 'poster' ? addItems([{ k: 'poster', p: newPoster(st.items, src.data, idx.data?.clubs ?? [], autoClub, myTeams, s.followedClubs, lang()), d: 5, sfx: 'impact' }]) : setPick(k))}><Ico n={ic} />{l}</button>)}
       <button onClick={() => setImp(true)}><Ico n="folder" />{t('Importer un plan (Excel)')}</button></div>}
     {panelTool === 'auto' && <AutoPanel has={hasMedia} videos={src.data?.videos ?? []} busy={auto} run={runAuto} />}
-    {panelTool === 'mus' && <MusicPanel music={st.music ?? null} total={tl.total} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
+    {panelTool === 'mus' && <MusicPanel music={st.music ?? null} total={tl.total} now={now} cuts={st.items.map((b, i) => ({ at: tl.starts[i], name: nameOf(b, videos, moments) }))} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
       set={(f, tag) => upd((d) => ({ ...d, music: f(d.music ?? null) }), tag)} setMatchSound={(x) => upd((d) => ({ ...d, matchSound: x }))} />}
     {panelTool === 'set' && <div className="sx-cols"><div className="st-form">
         <label>{t('Titre')}<TitleField v={st.title} set={(x) => upd((d) => ({ ...d, title: x }), 'title')} /></label>

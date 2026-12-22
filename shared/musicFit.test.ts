@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEAT_OK, findBeat, fitStart, mixGains, snapCuts } from './musicFit';
+import { BEAT_OK, findBeat, findDrop, fitStart, hitAt, mixGains, snapCuts } from './musicFit';
 import { autoEdit, fromHighlights } from './autoEdit';
 import { cleanStudio, retime, timeline, type Block } from './studio';
 const clip = (s: number, e: number, x = {}): Block => ({ k: 'clip', v: 'abcdefgh', s, e, tr: 'cut', ...x });
@@ -8,6 +8,12 @@ describe('musique calée sur le montage', () => {
     const p = Array.from({ length: 200 }, (_, i) => (i >= 80 && i < 130 ? 90 : 35));
     expect(fitStart(p, 200, 30)).toBeGreaterThanOrEqual(79); expect(fitStart(p, 200, 30)).toBeLessThanOrEqual(82);
     expect(fitStart(p, 20, 30)).toBe(0);
+  });
+  it('explosion : trouvée après un départ calme, posée sur un enchaînement', () => {
+    const p = Array.from({ length: 240 }, (_, i) => (i < 60 ? 25 + (i % 3) : 90)), d = findDrop(p, 240)!;
+    expect(Math.abs(d - 60)).toBeLessThan(2); expect(findDrop(Array(240).fill(80), 240)).toBeNull(); expect(findDrop([1, 2, 3], 60)).toBeNull();
+    expect(hitAt(60, 240, 40, [0, 8, 19, 33])).toBe(19); expect(hitAt(10, 240, 40, [0, 8, 19, 33])).toBe(8);
+    expect(hitAt(60, 240, 40, [0])).toBe(18); expect(hitAt(5, 240, 40, [0, 19])).toBeNull(); expect(hitAt(235, 240, 40, [0, 19])).toBeNull();
   });
   it('trouve un battement net, se méfie d’un bruit continu', () => {
     const r = 11025, n = r * 24, x = new Float32Array(n), per = 60 / 104; let z = 1; const rnd = () => (z = (z * 16807) % 2147483647) / 2147483647 - 0.5;

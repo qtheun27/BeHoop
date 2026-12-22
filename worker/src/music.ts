@@ -2,26 +2,37 @@
 // On ne garde que les licences qui permettent d'utiliser le morceau dans une vidéo, même monétisée (YouTube) :
 // CC0, CC BY, CC BY-SA — jamais « NC » (pas d'usage commercial) ni « ND » (pas de modification, or on le coupe et on le monte).
 
-/** Ambiances proposées dans l'appli → étiquettes Jamendo (espace : l'une ou l'autre) */
+import { findDrop } from '../../shared/musicFit';
+
+/** Styles proposés dans l'appli (l'univers du basket : rap et électro) → étiquettes Jamendo (espace : l'une ou l'autre) */
 export const MUSIC_MOODS: Record<string, string> = {
-  energie: 'energetic sport', hiphop: 'hiphop', electro: 'electronic', rock: 'rock', epique: 'epic cinematic', chill: 'chillout lofi',
+  monte: 'sport hiphop trap', trap: 'trap', rap: 'rap', hiphop: 'hiphop', electro: 'electronic', edm: 'edm', chill: 'lofi chillhop',
 };
 /** Genre principal attendu : un morceau pop qui porte aussi l'étiquette « hiphop » n'est pas proposé dans Hip-hop */
+const RAP = 'hiphop|rap|trap|boombap|chillhop', ELEC = 'electr|house|techno|trance|edm|dubstep|drumnbass|dance|breakbeat|bass';
 const GENRES: Record<string, RegExp> = {
-  hiphop: /hiphop|rap|trap|boombap|chillhop/, electro: /electr|house|techno|trance|edm|dubstep|drumnbass|dance|breakbeat|bass/, rock: /rock|metal|punk|grunge/,
-  epique: /filmscore|soundtrack|trailer|classical|orchestral|symphonic|cinematic|production/, chill: /chill|lofi|downtempo|ambient|lounge|triphop/,
+  monte: new RegExp(`${RAP}|${ELEC}`), trap: new RegExp(`${RAP}|${ELEC}`), rap: new RegExp(RAP), hiphop: new RegExp(RAP), electro: new RegExp(ELEC), edm: new RegExp(ELEC), chill: /chill|lofi|hiphop|downtempo|triphop/,
 };
-/** Recherche d'une ambiance : les plus pertinents d'abord (« boost ») — trier par popularité (« order ») ferait perdre la
+/** Styles où l'instrumental passe devant (on n'y vient pas pour des paroles, et elles peuvent être crues) */
+const INSTRU = new Set(['monte', 'trap', 'hiphop']);
+/** Titres écartés : reprises de morceaux connus (réclamations possibles), mots crus (appli de clubs, avec des jeunes) */
+const NO = /\b(re-?prod|covers?|re-?mix(es)?|mash-?up|bootleg|nightcore|karaoke|tribute|drake|travis scott|lil pump|migos|eminem|kanye|jay-?z|kendrick|metro boomin|marshmello|avicii|skrillex|rihanna|beyonc[eé]|2pac|tupac|biggie|50 cent)\b|f+u+c+k|fbshit|\bshit|\bass\b|bitch|nigg|\bho(e|es)\b|\bsex|porn|\bpute|\bniqu|\bencul|\bbais(e|er)\b|cocain|\bweed\b/i;
+/** Anciens noms de styles (appli pas encore mise à jour) */
+export const moodOf = (x: unknown) => { const k = String(x); return MUSIC_MOODS[k] ? k : k === 'rock' ? 'edm' : k === 'epique' ? 'trap' : 'monte'; };
+/** Recherche d'un style : les plus pertinents d'abord (« boost ») — trier par popularité (« order ») ferait perdre la
  *  pertinence — et un seul morceau par artiste */
 export const moodQuery = (mood: string): Record<string, string> => ({ [MUSIC_MOODS[mood].includes(' ') ? 'fuzzytags' : 'tags']: MUSIC_MOODS[mood],
   boost: 'popularity_month', groupby: 'artist_id', limit: '200', durationbetween: '30_420' });
-/** Garde les morceaux dont le genre principal est le bon (tous, si le catalogue en a trop peu) ; Énergie : pas de morceau lent */
-export function moodTracks(mood: string, tracks: MusicTrack[]): MusicTrack[] {
-  const ok = tracks.filter((x) => (mood === 'energie' ? !/low/.test(x.speed ?? '') : GENRES[mood]?.test(x.genre ?? '') ?? true));
-  return (ok.length >= 10 ? ok : [...ok, ...tracks.filter((x) => !ok.includes(x))]).slice(0, 60);
+/** Garde les morceaux dont le genre principal est le bon (tous, si le catalogue en a trop peu).
+ *  « Ça monte » : seulement ceux qui partent calmes puis explosent (voir findDrop) */
+export function moodTracks(mood: string, all: MusicTrack[]): MusicTrack[] {
+  const tracks = all.filter((x) => !NO.test(`${x.title} ${x.artist}`));
+  const ok = tracks.filter((x) => (GENRES[mood]?.test(x.genre ?? '') ?? true) && (mood !== 'monte' || (x.drop != null && x.drop <= 120)) && (mood === 'chill' || !/low/.test(x.speed ?? '')));
+  const l = ok.length >= 10 || mood === 'monte' ? ok : [...ok, ...tracks.filter((x) => !ok.includes(x))];
+  return (INSTRU.has(mood) ? [...l.filter((x) => x.voice === false), ...l.filter((x) => x.voice !== false)] : l).slice(0, 60);
 }
 
-export interface MusicTrack { id: string; title: string; artist: string; duration: number; audio: string; image: string | null; license: string; licenseUrl: string; url: string; /** genre principal, vitesse (verylow → veryhigh) */ genre?: string; speed?: string; /** chanté (true) ou instrumental */ voice?: boolean }
+export interface MusicTrack { id: string; title: string; artist: string; duration: number; audio: string; image: string | null; license: string; licenseUrl: string; url: string; /** genre principal, vitesse (verylow → veryhigh) */ genre?: string; speed?: string; /** chanté (true) ou instrumental */ voice?: boolean; /** seconde où le morceau explose, s'il part calme (voir findDrop) */ drop?: number }
 
 /** Nom court de la licence (« CC BY 3.0 »), ou null si elle ne convient pas */
 export function licenseOf(url: string): string | null {
@@ -44,11 +55,13 @@ export async function jamendo(clientId: string, q: Record<string, string>): Prom
     return [{ id: String(r.id), title: String(r.name ?? '').slice(0, 120), artist: String(r.artist_name ?? '').slice(0, 120), duration: Number(r.duration),
       audio: String(r.audio).replace(/^http:/, 'https:'), image: r.image ? String(r.image).replace(/^http:/, 'https:') : null, license, licenseUrl: String(r.license_ccurl), url: String(r.shareurl ?? `https://www.jamendo.com/track/${r.id}`),
       ...(r.musicinfo?.tags?.genres?.[0] ? { genre: String(r.musicinfo.tags.genres[0]).slice(0, 30) } : {}), ...(r.musicinfo?.speed ? { speed: String(r.musicinfo.speed).slice(0, 10) } : {}),
-      ...(r.musicinfo?.vocalinstrumental ? { voice: r.musicinfo.vocalinstrumental === 'vocal' } : {}) }];
+      ...(r.musicinfo?.vocalinstrumental ? { voice: r.musicinfo.vocalinstrumental === 'vocal' } : {}),
+      ...dropOf(r.waveform, Number(r.duration)) }];
   });
   return { ok: true, tracks };
 }
 
+function dropOf(w: unknown, dur: number): { drop?: number } { try { const p = reducePeaks(JSON.parse(String(w)).peaks), d = p && findDrop(p, dur); return d ? { drop: d } : {}; } catch { return {}; } }
 /** Forme du son d'un morceau, ramenée à 240 points de 0 à 100 */
 export async function jamendoWave(clientId: string, id: string): Promise<{ peaks: number[]; dur: number } | null> {
   const p = new URLSearchParams({ client_id: clientId, format: 'json', id, limit: '1' });

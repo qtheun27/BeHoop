@@ -3864,4 +3864,13 @@ export const EN: Record<string, string> = {
   "Best of": "Best of",
   "La remontada": "The comeback",
   "Le film du match": "The story of the game",
+  "L’explosion tombe sur": "The drop lands on",
+  "hors du montage": "outside the edit",
+  "Le curseur ({x})": "The cursor ({x})",
+  "Écoute les paroles en entier avant de publier : certaines peuvent être crues.": "Listen to all the lyrics before publishing: some may be explicit.",
+  "Ça monte": "Build-up",
+  "Trap": "Trap",
+  "Rap": "Rap",
+  "EDM": "EDM",
+  "Lo-fi": "Lo-fi",
 };

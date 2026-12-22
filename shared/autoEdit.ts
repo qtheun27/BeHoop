@@ -4,10 +4,10 @@ import { STUDIO_MAX_ITEMS, type Block, type SfxId, type StudioEnd, type TrId } f
 import type { Highlight } from './highlights';
 
 export const AUTO_STYLES = [
-  { id: 'best', label: 'Highlights', sub: 'Coupes rapides, flashs et ralentis', mood: 'hiphop', mix: 0.64, snap: true },
-  { id: 'hype', label: 'Hype', sub: 'Très rythmé, gros effets', mood: 'electro', mix: 0.8, snap: true },
+  { id: 'best', label: 'Highlights', sub: 'Coupes rapides, flashs et ralentis', mood: 'trap', mix: 0.64, snap: true },
+  { id: 'hype', label: 'Hype', sub: 'Très rythmé, gros effets', mood: 'monte', mix: 0.8, snap: true },
   { id: 'emo', label: 'Émotion', sub: 'Fondus et musique douce', mood: 'chill', mix: 0.76, snap: false },
-  { id: 'recap', label: 'Résumé de match', sub: 'Dans l’ordre du match, son du public', mood: 'energie', mix: 0.48, snap: false },
+  { id: 'recap', label: 'Résumé de match', sub: 'Dans l’ordre du match, son du public', mood: 'electro', mix: 0.48, snap: false },
 ] as const;
 export type AutoStyle = (typeof AUTO_STYLES)[number]['id'];
 export interface AutoVideo { id: string; date: string; duration: number; chapters: { title: string; start: number; end: number }[]; highlights?: Highlight[] }

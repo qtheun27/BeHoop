@@ -6,27 +6,28 @@ import { t } from '../lib/i18n';
 import { api } from '../lib/api';
 import { haptic } from '../lib/util';
 import { useSession } from '../lib/session';
-import { fitStart, MIX_DEF } from '../../../shared/musicFit';
+import { findDrop, fitStart, hitAt, MIX_DEF } from '../../../shared/musicFit';
 import type { StudioMusic } from '../../../shared/studio';
 import { dur, msg } from './studioLib';
-import type { Track as BaseTrack } from './Watch';
+import { MOODS, type Track as BaseTrack } from './Watch';
 
 export type Track = BaseTrack & { speed?: string; voice?: boolean };
-export const MOODS: [string, string][] = [['energie', 'Énergique'], ['hiphop', 'Hip-hop'], ['electro', 'Électro'], ['rock', 'Rock'], ['epique', 'Épique'], ['chill', 'Chill']];
 export const tracksOf = (mood: string) => api<{ available: boolean; tracks: Track[]; error?: boolean }>('/music', { mood });
 interface Wave { peaks: number[]; dur: number }
 const waves = new Map<string, Promise<Wave>>();
 export const waveOfTrack = (id: string) => { let p = waves.get(id); if (!p) { p = api<Wave>('/music/wave', { id }); p.catch(() => waves.delete(id)); waves.set(id, p); } return p; };
-/** Morceau choisi → placé d'office à son meilleur moment pour la durée du montage */
-export async function placeTrack(tr: Track, total: number): Promise<StudioMusic> {
+/** Départ d'office : l'explosion du morceau tombe sur un enchaînement ; sans montée nette, le passage le plus fort */
+export const bestStart = (peaks: number[], d: number, total: number, cuts: number[]) => { const x = findDrop(peaks, d), h = x ? hitAt(x, d, total, cuts) : null; return x && h != null ? Math.round((x - h) * 10) / 10 : fitStart(peaks, d, total); };
+/** Morceau choisi → placé d'office à son meilleur moment pour la durée du montage (cuts : débuts des éléments) */
+export async function placeTrack(tr: Track, total: number, cuts: number[] = []): Promise<StudioMusic> {
   const w = await waveOfTrack(tr.id).catch(() => null), d = tr.duration;
-  return { id: tr.id, title: tr.title, artist: tr.artist, audio: tr.audio, dur: d, start: w ? fitStart(w.peaks, d, total) : 0 };
+  return { id: tr.id, title: tr.title, artist: tr.artist, audio: tr.audio, dur: d, start: w ? bestStart(w.peaks, d, total, cuts) : 0 };
 }
 
-export function MusicPanel({ music, total, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; total: number; matchSound: boolean; set: (f: (m: StudioMusic | null) => StudioMusic | null, tag?: string) => void;
+export function MusicPanel({ music, total, cuts, now, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; total: number; /** début et nom de chaque élément */ cuts: { at: number; name: string }[]; /** curseur de lecture */ now: number; matchSound: boolean; set: (f: (m: StudioMusic | null) => StudioMusic | null, tag?: string) => void;
   setMatchSound: (x: boolean) => void; /** cale les coupes sur le rythme */ onBeat: () => void; beat: 'idle' | 'busy'; pauseStage: () => void }) {
   const s = useSession();
-  const [mood, setMood] = useState('energie'), [voice, setVoice] = useState<'' | 'v' | 'i'>(''), [speed, setSpeed] = useState<'' | 'high' | 'low'>('');
+  const [mood, setMood] = useState('monte'), [voice, setVoice] = useState<'' | 'v' | 'i'>(''), [speed, setSpeed] = useState<'' | 'high' | 'low'>('');
   const list = useAsync(() => tracksOf(mood), [mood]), wave = useAsync(() => (music ? waveOfTrack(music.id).catch(() => null) : Promise.resolve(null)), [music?.id]);
   const au = useRef<HTMLAudioElement | null>(null), [on, setOn] = useState<string | null>(null), [picking, setPicking] = useState<string | null>(null), [browse, setBrowse] = useState(!music);
   const audio = () => (au.current ??= new Audio());
@@ -36,8 +37,12 @@ export function MusicPanel({ music, total, matchSound, set, setMatchSound, onBea
   const D = music?.dur || wave.data?.dur || 0, room = Math.max(0, D - total), start = Math.min(room, music?.start ?? 0);
   const drag = useRef<{ x: number; s: number; w: number; tag: string } | null>(null), box = useRef<HTMLDivElement>(null);
   const setStart = (x: number, tag?: string) => set((m) => m && { ...m, dur: D || undefined, start: Math.round(Math.min(room, Math.max(0, x)) * 10) / 10 }, tag);
-  const pickTr = async (tr: Track) => { haptic(); setPicking(tr.id); try { const m = await placeTrack(tr, total); set((o) => ({ ...m, ...(o?.mix != null ? { mix: o.mix } : {}), ...(o?.duck ? { duck: true } : {}) })); setBrowse(false); listen(tr.id, tr.audio, m.start, true); } catch (e) { s.toast(msg(e)); } finally { setPicking(null); } };
+  const pickTr = async (tr: Track) => { haptic(); setPicking(tr.id); try { const m = await placeTrack(tr, total, cuts.map((c) => c.at)); set((o) => ({ ...m, ...(o?.mix != null ? { mix: o.mix } : {}), ...(o?.duck ? { duck: true } : {}) })); setBrowse(false); listen(tr.id, tr.audio, m.start, true); } catch (e) { s.toast(msg(e)); } finally { setPicking(null); } };
   const tracks = (list.data?.tracks ?? []).filter((x) => (!voice || (voice === 'v' ? x.voice === true : x.voice === false)) && (!speed || (speed === 'high' ? /high/.test(x.speed ?? '') : /low/.test(x.speed ?? ''))));
+  // Explosion du morceau : sur quelle action du montage elle tombe
+  const drop = wave.data && D ? findDrop(wave.data.peaks, D) : null, hit = drop != null ? drop - start : -1, can = (at: number) => drop != null && drop - at >= 0 && drop - at <= room;
+  const setHit = (at: number) => { haptic(); const x = drop! - at; setStart(x); listen(music!.id, music!.audio, Math.max(x, drop! - 4), true); };
+  const spots = cuts.map((c, i) => ({ ...c, i })).filter((c) => c.at > 0.5 && can(c.at));
   const mix = Math.round((music?.mix ?? MIX_DEF) * 100);
   return <>
     {music && <div className="sx-cols">
@@ -51,10 +56,13 @@ export function MusicPanel({ music, total, matchSound, set, setMatchSound, onBea
             const s1 = p >= start && p <= start + total ? start : p - total / 2, tag = `mus${Date.now()}`; drag.current = { x: e.clientX, s: Math.min(room, Math.max(0, s1)), w: r.width, tag }; if (s1 !== start) setStart(s1, tag); }}
             onPointerMove={(e) => { const d = drag.current; if (d) setStart(d.s + ((e.clientX - d.x) / d.w) * D, d.tag); }}
             onPointerUp={() => { if (drag.current) { drag.current = null; listen(music.id, music.audio, Math.min(room, music.start), true); } }} onPointerCancel={() => { drag.current = null; }}>
-            <Bars peaks={wave.data?.peaks} /><span className="sx-win" role="slider" tabIndex={0} aria-label={t('Moment du morceau')} aria-valuemin={0} aria-valuemax={Math.round(room)} aria-valuenow={Math.round(start)}
+            <Bars peaks={wave.data?.peaks} />{drop != null && <span className="sx-drop" style={{ left: `${(drop / D) * 100}%` }} aria-hidden />}<span className="sx-win" role="slider" tabIndex={0} aria-label={t('Moment du morceau')} aria-valuemin={0} aria-valuemax={Math.round(room)} aria-valuenow={Math.round(start)}
               onKeyDown={(e) => { const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (k) { e.preventDefault(); e.stopPropagation(); setStart(start + k); } }}
               style={{ left: `${(start / D) * 100}%`, width: `${Math.min(100, (total / D) * 100)}%` }} /></div>
-          {room > 0.5 && wave.data && <button className="btn secondary small block sx-best" onClick={() => { haptic(); const x = fitStart(wave.data!.peaks, D, total); setStart(x); listen(music.id, music.audio, x, true); }}><Ico n="sparkles" />{t('Trouver le meilleur moment')}</button>}
+          {drop != null && room > 0.5 && <><div className="fx-sec"><b>{t('L’explosion tombe sur')}</b><span className="muted">{hit > 0 && hit < total ? dur(hit) : t('hors du montage')}</span></div>
+            <div className="chips sx-hit">{now > 0.5 && can(now) && <button className={`chip${Math.abs(hit - now) < 0.15 ? ' on' : ''}`} onClick={() => setHit(now)}><Ico n="target" />{t('Le curseur ({x})', { x: dur(now) })}</button>}
+              {spots.map((c) => <button key={c.i} className={`chip${Math.abs(hit - c.at) < 0.15 ? ' on' : ''}`} onClick={() => setHit(c.at)}>{c.i + 1}. {c.name}</button>)}</div></>}
+          {room > 0.5 && wave.data && <button className="btn secondary small block sx-best" onClick={() => { haptic(); const x = bestStart(wave.data!.peaks, D, total, cuts.map((c) => c.at)); setStart(x); listen(music.id, music.audio, x, true); }}><Ico n="sparkles" />{t('Trouver le meilleur moment')}</button>}
           {room <= 0.5 && D < total && <p className="sx-hint bad">{t('Ce morceau est plus court que ton montage : la fin sera sans musique.')}</p>}
         </>}
       </div>
@@ -79,7 +87,7 @@ export function MusicPanel({ music, total, matchSound, set, setMatchSound, onBea
             <div className="grow ellipsis"><b>{tr.title}</b><div className="sub ellipsis">{tr.artist} · {dur(tr.duration)}</div></div>
             <button className={`btn small${cur ? '' : ' ghost'}`} disabled={tr.duration < total || picking != null} onClick={() => void pickTr(tr)}>{picking === tr.id ? '…' : cur ? <Ico n="check" /> : t('Choisir')}</button>
           </div>); })}</div>}
-      <p className="sx-hint">{t('Musique libre de droits (Creative Commons) via Jamendo. L’artiste est cité automatiquement.')}</p>
+      <p className="sx-hint">{t('Musique libre de droits (Creative Commons) via Jamendo. L’artiste est cité automatiquement.')}{(mood === 'rap' || voice === 'v') && ` ${t('Écoute les paroles en entier avant de publier : certaines peuvent être crues.')}`}</p>
     </>}
   </>;
 }

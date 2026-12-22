@@ -21,7 +21,7 @@ import { matchPerson } from '../../shared/names';
 import { clubApi, spacesOf } from './club';
 import { cleanAssist, assistAllowed, assistSystem, ASSIST_DAILY, ASSIST_TOOLS, ASSIST_TOOL_ROUNDS } from './assist';
 import { contactsOf, newDiscussion, shortName } from './talk';
-import { jamendo, jamendoWave, moodQuery, moodTracks, MUSIC_MOODS } from './music';
+import { jamendo, jamendoWave, moodOf, moodQuery, moodTracks } from './music';
 import { googleConfig, ytAccess, ytCallback, YT_SCOPE, YT_CALLBACK, behoopChannel, behoopDelete, BEHOOP_CHANNEL } from './youtube';
 import { seasonOf, playlistTitle, ytPrivacy, ytMustRemove } from '../../shared/ytBehoop';
 import { teamLabel } from '../../shared/teamLabel';
@@ -887,8 +887,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   if (path === '/music') {
     const c = await fs.get<any>('config/jamendo');
     if (!c?.clientId) return json({ available: false, tracks: [] });
-    const mood = MUSIC_MOODS[String(body.mood)] ? String(body.mood) : 'energie';
-    const key = new Request(`https://media.behoop.be/__music/3/${mood}`);
+    const mood = moodOf(body.mood);
+    const key = new Request(`https://media.behoop.be/__music/4/${mood}`);
     const hit = await caches.default.match(key);
     if (hit) return json({ available: true, tracks: await hit.json() });
     const r = await jamendo(c.clientId, moodQuery(mood));
