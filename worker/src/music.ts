@@ -15,8 +15,8 @@ const GENRES: Record<string, RegExp> = {
 };
 /** Styles où l'instrumental passe devant (on n'y vient pas pour des paroles, et elles peuvent être crues) */
 const INSTRU = new Set(['monte', 'trap', 'hiphop']);
-/** Titres écartés : reprises de morceaux connus (réclamations possibles), mots crus (appli de clubs, avec des jeunes) */
-const NO = /\b(re-?prod|covers?|re-?mix(es)?|mash-?up|bootleg|nightcore|karaoke|tribute|drake|travis scott|lil pump|migos|eminem|kanye|jay-?z|kendrick|metro boomin|marshmello|avicii|skrillex|rihanna|beyonc[eé]|2pac|tupac|biggie|50 cent)\b|f+u+c+k|fbshit|\bshit|\bass\b|bitch|nigg|\bho(e|es)\b|\bsex|porn|\bpute|\bniqu|\bencul|\bbais(e|er)\b|cocain|\bweed\b/i;
+/** Titres écartés : musiques de Noël, reprises de morceaux connus (réclamations possibles), mots crus (appli de clubs, avec des jeunes) */
+const NO = /\b(re-?prod|covers?|re-?mix(es)?|mash-?up|bootleg|nightcore|karaoke|tribute|drake|travis scott|lil pump|migos|eminem|kanye|jay-?z|kendrick|metro boomin|marshmello|avicii|skrillex|rihanna|beyonc[eé]|2pac|tupac|biggie|50 cent)\b|f+u+c+k|fbshit|\bshit|\bass\b|bitch|nigg|\bho(e|es)\b|\bsex|porn|\bpute|\bniqu|\bencul|\bbais(e|er)\b|cocain|\b(weed|lsd|ganja|cannabis|heroin)\b|\b(christmas|x-?mas|jingle|santa claus|no[eë]l|kerst|weihnacht\w*|navidad|halloween)\b/i;
 /** Anciens noms de styles (appli pas encore mise à jour) */
 export const moodOf = (x: unknown) => { const k = String(x); return MUSIC_MOODS[k] ? k : k === 'rock' ? 'edm' : k === 'epique' ? 'trap' : 'monte'; };
 /** Recherche d'un style : les plus pertinents d'abord (« boost ») — trier par popularité (« order ») ferait perdre la
