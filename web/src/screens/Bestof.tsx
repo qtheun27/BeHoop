@@ -7,13 +7,16 @@ import { Screen, Empty, Loader, Skeleton, useAsync } from '../ui/kit';
 import { EditSheet } from '../ui/EditSheet';
 import { Ico } from '../ui/icons';
 import { t, tn } from '../lib/i18n';
+import { haptic } from '../lib/util';
+import { WORKER_URL } from '../lib/config';
+import { THUMBS } from '../../../shared/thumb';
 import { teamIndex, teamLabel } from '../lib/data';
 import { rendering, type BestofVis } from '../../../shared/bestof';
 import { SaveToPhotos, BehoopYt } from './Watch';
 import { ytStatus } from '../ui/YtBehoop';
 
 export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'draft' | 'queued' | 'running' | 'ready' | 'error'; kind?: 'studio'; studio?: { items: unknown[]; format?: 'v' | 'h' }; dirty?: boolean; progress?: number; step?: string;
-  r2Key?: string; posterKey?: string; duration?: number; momentIds: string[]; items?: { momentId: string; matchVideoId: string; title: string }[];
+  r2Key?: string; posterKey?: string; /** miniatures d'un montage du Studio, et celle choisie */ thumbs?: { start: string; end: string; plain?: string[] }; thumb?: 'start' | 'end'; duration?: number; momentIds: string[]; items?: { momentId: string; matchVideoId: string; title: string }[];
   visibility: BestofVis['visibility']; teamIdPrivate: number | null; inFeed?: boolean; music?: { title: string; artist: string; license: string; url: string } | null; createdAt?: { toMillis(): number } }
 
 const Studio = lazy(() => import('./Studio'));
@@ -36,7 +39,7 @@ function Viewer({ id }: { id: string }) {
   useEffect(() => { ensureMediaCookie().catch(() => {}).finally(() => setCookie(true)); }, []);
   useEffect(() => (/^[a-f0-9]{16}$/.test(id) ? D.watchDoc<Omit<Bestof, 'id'>>(`bestofs/${id}`, (x) => setB(x ? ({ id, ...x } as Bestof) : null)) : (setB(null), undefined)), [id]);
   const team = useTeamName(b?.visibility === 'team' ? b.teamIdPrivate : null);
-  const [ed, setEd] = useState(false);
+  const [ed, setEd] = useState(false), [th, setTh] = useState<'start' | 'end' | null>(null);
   const [feed, setFeed] = useState<boolean | null>(null);
   const ytOn = useAsync(() => ytStatus().then((x) => !!x.behoop).catch(() => false), []);
   if (b === undefined) return <Screen title={t('Best-of')} back="#/vestiaire"><Skeleton h={400} n={1} /></Screen>;
@@ -75,13 +78,19 @@ function Viewer({ id }: { id: string }) {
           {b.visibility === 'public' ? t('Visible par tous les comptes BeHoop.') : b.visibility === 'team' ? t('Visible seulement par les membres du club de l’équipe {e}.', { e: team.data || '' }) : (studio ? (b.status === 'draft' && !b.r2Key ? t('Brouillon : visible par toi seul.') : t('Visible par toi seul : ce montage mélange des sources de plusieurs équipes privées.')) : t('Visible par toi seul : ces Moments viennent de plusieurs équipes privées.'))}</p>
       </div>
       {mine && b.status === 'ready' && b.r2Key && <div className="mt" style={{ maxWidth: 360, margin: '12px auto 0' }}><SaveToPhotos simple url={mediaUrl(b.r2Key)} name={`${(b.title || label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'montage'}.mp4`} /></div>}
+      {mine && b.status === 'ready' && b.r2Key && b.thumbs && cookie && <div className="bo-th"><div className="group-title">{t('Miniature')}</div>
+        <div role="radiogroup" aria-label={t('Miniature')}>{THUMBS.map((k) => { const on = (th ?? b.thumb ?? 'start') === k; return (
+          <button key={k} role="radio" aria-checked={on} className={`${on ? 'on' : ''}${b.studio?.format === 'h' ? ' h' : ''}`} onClick={async () => { if (on) return; const was = th; haptic(); setTh(k);
+            try { await api('/bestof/update', { bestofId: id, thumb: k }); s.toast(t('Miniature changée')); } catch { setTh(was); s.toast(t('Action impossible. Réessaie.')); } }}>
+            <img src={mediaUrl(b.thumbs![k])} alt="" loading="lazy" /><span>{k === 'start' ? t('Début') : t('Fin')}</span></button>); })}</div>
+        {b.visibility === 'team' && !(b.thumbs.plain ?? []).includes(th ?? b.thumb ?? 'start') && <p className="muted">{b.thumbs.plain?.length ? t('Équipe Jeunes : hors de l’appli, le lien partagé montre l’autre image, sans photo.') : t('Équipe Jeunes : hors de l’appli, le lien partagé montre l’image BeHoop, sans photo.')}</p>}</div>}
       {/* YouTube BeHoop : l'auteur propose (un responsable valide pour une équipe Jeunes) ; jamais un montage « visible par toi seul » */}
       {b.status === 'ready' && b.r2Key && ytOn.data && b.visibility !== 'private' && <div style={{ maxWidth: 420, margin: '0 auto' }}>
         <BehoopYt id={id} mv={{ title: b.title || label, authorUid: b.authorUid }} youth={b.visibility === 'team'} bestof={{ text: b.text, vertical: b.studio?.format !== 'h', team: b.visibility === 'team' }} /></div>}
       {mine && studio && (b.r2Key || failed) && <a className="btn volt block mt" href={`#/studio/${id}`}><Ico n="film" />{b.dirty ? t('Reprendre le montage (modifications pas encore dans la vidéo)') : t('Modifier le montage')}</a>}
       {mine && <div className="hstack mt" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn secondary" onClick={async () => {
-          const url = `${location.origin}/app/#/bestof/${id}`;
+          const url = `${WORKER_URL}/s/b/${id}`; // page de partage : titre et miniature dans la messagerie, puis l'appli
           try { if (navigator.share) { await navigator.share({ title: b.title || label, url }); return; } } catch { return; }
           await navigator.clipboard?.writeText(url).then(() => s.toast(t('Lien copié.'))).catch(() => {}); }}><Ico n="external" />{t('Partager le lien')}</button>}
         <button className="btn ghost small" onClick={() => setEd(true)}>{t('Renommer')}</button>

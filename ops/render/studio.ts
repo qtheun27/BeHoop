@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { ownPlan, ownStyle } from '../../shared/ownMusic';
+import { thumbPlan } from '../../shared/thumb';
 import { loopWav, ownWav } from './ownWav';
 import { renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
 import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
@@ -87,22 +88,25 @@ try {
     const loop = Array.isArray(b.music.loop) ? (b.music.loop as [number, number]) : null, long = Number(b.duration) || STUDIO_SECONDS;
     music = { path: loop ? loopWav(mp, Number(b.music.start) || 0, long + 1, loop, join(work, 'music.wav')) : mp, start: loop ? 0 : Number(b.music.start) || 0, mix: st.music?.mix, duck: st.music?.duck };
   }
+  const mlOf = new Map(blocks.flatMap((x, i) => { const y = st.items[i]; return y.k === 'moment' ? [[y.id, x.len] as const] : []; })), plan = thumbPlan(st.items, (mid) => mlOf.get(mid) ?? 1, st.endCard !== false);
   const title = st.title || 'Montage';
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   let res;
   try {
-    res = await renderStudio({ browser, work, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, end: st.end, wave: st.wave, music, matchSound: !music || st.matchSound !== false, step });
+    res = await renderStudio({ browser, work, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, end: st.end, wave: st.wave, music, matchSound: !music || st.matchSound !== false, thumbs: plan, step });
   } finally { await browser.close(); }
   const vis: BestofVis = { visibility: b.visibility, teamIdPrivate: b.teamIdPrivate ?? null };
   // Nouvelle version d'un montage modifié → nouveau fichier (pas d'ancienne copie en cache)
-  const key = bestofKey(id, vis, b.authorUid).replace(/\.mp4$/, b.rev ? `-${b.rev}.mp4` : '.mp4'), posterKey = key.replace(/\.mp4$/, '.jpg');
+  const key = bestofKey(id, vis, b.authorUid).replace(/\.mp4$/, b.rev ? `-${b.rev}.mp4` : '.mp4'), thumbs = { start: key.replace(/\.mp4$/, '-debut.jpg'), end: key.replace(/\.mp4$/, '-fin.jpg'), plain: plan?.plain ?? [] };
   await step(95, 'Envoi');
   await r2.upload(key, res.out, 'video/mp4');
-  await r2.upload(posterKey, res.poster, 'image/jpeg');
-  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete(),
+  await r2.upload(thumbs.start, res.thumbs.start, 'image/jpeg'); await r2.upload(thumbs.end, res.thumbs.end, 'image/jpeg');
+  // Choix de l'auteur gardé d'une version à l'autre (relu ici : il a pu changer pendant le montage)
+  const posterKey = (await ref.get()).data()?.thumb === 'end' ? thumbs.end : thumbs.start;
+  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, thumbs, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete(),
     // Photos et vidéos envoyées depuis l'appareil : effacées 48 h après le montage, comme les rushes (ops/purge-studio.ts)
     ...(deviceKeys(st.items, b.authorUid).length ? { purgeAfter: new Date(Date.now() + 48 * 3600e3) } : {}) });
-  for (const k of (Array.isArray(b.prevKeys) ? b.prevKeys : []) as string[]) if (k && k !== key && k !== posterKey) await r2.remove(k).catch(() => {});
+  for (const k of (Array.isArray(b.prevKeys) ? b.prevKeys : []) as string[]) if (k && k !== key && k !== thumbs.start && k !== thumbs.end) await r2.remove(k).catch(() => {});
   if (b.prevKeys) await ref.update({ prevKeys: FieldValue.delete() });
   const post = db.doc(`posts/bestof-${id}`);
   if (vis.visibility !== 'private') {

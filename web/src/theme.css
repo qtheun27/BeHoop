@@ -1116,6 +1116,9 @@ a.venue-link, .card a.venue-link { display: block; font-size: 14px; margin-top: 
 .bo-meta { margin-top: 12px; text-align: center; }
 .bo-kicker { display: inline-flex; align-items: center; gap: 6px; font: 700 13px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 .bo-meta p { margin: 8px 0 0; }
+.bo-th { margin: 16px auto 0; text-align: center; } .bo-th .group-title { margin: 0 0 8px; } .bo-th > div:nth-child(2) { display: flex; justify-content: center; gap: 12px; } .bo-th p { font-size: 13px; margin: 8px auto 0; max-width: 360px; }
+.bo-th button { position: relative; width: 92px; padding: 0; border: 0; background: none; font: 600 13px/1 inherit; font-family: inherit; color: var(--text2); cursor: pointer; } .bo-th button.h { width: 150px; }
+.bo-th img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 12px; background: #0a0c12; box-shadow: 0 0 0 1px var(--sep); margin-bottom: 8px; } .bo-th .h img { aspect-ratio: 16 / 9; } .bo-th .on { color: var(--accent); } .bo-th .on img { box-shadow: 0 0 0 3px var(--accent); }
 .bo-card .mv-pic { background-position: center 30%; }
 .bo-row { gap: 6px; }
 .bo-row .grow { min-width: 0; }

@@ -5,6 +5,7 @@ import { AwsClient } from 'aws4fetch';
 import { verifyIdToken, accessToken, customToken, deleteAuthUser, type FirebaseUser } from './google';
 import { kidCode, KID_CODE_TTL, kidRoutes } from './kids';
 import { tvPublic, tvRoutes, tvSweep } from './tv';
+import type { ThumbId } from '../../shared/thumb';
 import { sharePage, shareImage } from './share';
 import { Firestore } from './firestore';
 import { signCookie, verifyCookie, readCookie, canAccess, contentType, safeName, signDl, verifyDl } from './access';
@@ -89,11 +90,11 @@ export default {
         res = await tvPublic(req, url.pathname.slice(4), { fs: new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT)), env, json, fail, teamConsent: ytTeamConsent });
       else if (url.pathname.startsWith('/api/')) res = await api(req, env, url.pathname.slice(4));
       else if (url.pathname.startsWith('/s/')) {
-        // Liens de partage : /s/v/{vidéo}, /s/m/{Moment}, affiches publiques /s/img/(v|m)/{id}.jpg
+        // Liens de partage : /s/v/{vidéo}, /s/m/{Moment}, /s/b/{montage}, affiches publiques /s/img/(v|m|b)/{id}.jpg
         const fs = new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT));
-        const img = /^\/s\/img\/(v|m)\/([a-z0-9]+)\.jpg$/.exec(url.pathname), pg = /^\/s\/(v|m)\/([a-z0-9]+)$/.exec(url.pathname);
-        res = img ? await shareImage(fs, env.BUCKET, img[1] as 'v' | 'm', img[2])
-          : pg ? await sharePage(fs, env.BUCKET, env.SITE_URL || 'https://behoop.be', url.origin, pg[1] as 'v' | 'm', pg[2], url.searchParams.get('e'))
+        const img = /^\/s\/img\/(v|m|b)\/([a-z0-9]+)\.jpg$/.exec(url.pathname), pg = /^\/s\/(v|m|b)\/([a-z0-9]+)$/.exec(url.pathname);
+        res = img ? await shareImage(fs, env.BUCKET, img[1] as 'v' | 'm' | 'b', img[2])
+          : pg ? await sharePage(fs, env.BUCKET, env.SITE_URL || 'https://behoop.be', url.origin, pg[1] as 'v' | 'm' | 'b', pg[2], url.searchParams.get('e'))
           : Response.redirect((env.SITE_URL || 'https://behoop.be') + '/app/', 302);
       }
       else if (url.pathname === '/youtube/callback') res = await ytCallback(url, new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT)), env.SITE_URL || 'https://behoop.be');
@@ -564,7 +565,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   const dropBestof = async (bid: string, b: any) => {
     // Montage du Studio : aussi ses anciennes versions et les images envoyées pour lui (jamais les photos de la bibliothèque)
     const ups = b.kind === 'studio' ? await unshared(b.authorUid, bid, studioUploads(b.studio, b.authorUid)) : [];
-    await env.BUCKET.delete([b.r2Key, b.posterKey, ...(Array.isArray(b.prevKeys) ? b.prevKeys : []), ...ups].filter((k) => typeof k === 'string' && k)).catch(() => {});
+    await env.BUCKET.delete([b.r2Key, b.posterKey, b.thumbs?.start, b.thumbs?.end, ...(Array.isArray(b.prevKeys) ? b.prevKeys : []), ...ups].filter((k) => typeof k === 'string' && k)).catch(() => {});
     { const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null); if (p) await dropPost(`bestof-${bid}`, p); }
     await ytBehoopRemove(fs, `bestofs/${bid}`, b).catch(() => {});
     await fs.delete(`bestofs/${bid}`);
@@ -1139,6 +1140,9 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     if (typeof body.text === 'string') ch.text = body.text.trim().slice(0, 500);
     // Montage du Studio : le titre et la description vivent aussi dans son story-board
     if (b.kind === 'studio' && b.studio && ('title' in ch || 'text' in ch)) ch.studio = { ...b.studio, ...('title' in ch ? { title: ch.title } : {}), ...('text' in ch ? { text: ch.text } : {}) };
+    // Miniature du montage : image du début ou de la fin (faites avec la vidéo)
+    const th = body.thumb === 'start' || body.thumb === 'end' ? (body.thumb as ThumbId) : null;
+    if (th && b.kind === 'studio') { ch.thumb = th; if (b.thumbs?.[th]) { ch.posterKey = b.thumbs[th]; await patchPost(`bestof-${bid}`, { posterKey: b.thumbs[th] }); } }
     await fs.set(`bestofs/${bid}`, ch as any);
     if ('title' in ch || 'text' in ch) await patchPost(`bestof-${bid}`, { ...('title' in ch ? { title: ch.title || 'Best-of' } : {}), ...('text' in ch ? { text: ch.text || null } : {}) });
     if (typeof body.inFeed === 'boolean') {
@@ -1260,7 +1264,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const tIds = v.visibility === 'team' ? [v.teamIdPrivate] : [...teamIds].filter(Boolean);
     await fs.set(`bestofs/${id}`, { ...v, teamIds: tIds, matchVideoIds: [...vids], music, duration: Math.round(total * 10) / 10, title: st.title, text: st.text ?? '',
       ...(typeof body.inFeed === 'boolean' ? { inFeed: body.inFeed } : {}), status: 'queued', queuedAt: new Date(), progress: 0, step: 'En attente', dirty: false, error: null,
-      ...(b.r2Key ? { rev: Number(b.rev ?? 0) + 1, prevKeys: [b.r2Key, b.posterKey].filter(Boolean) } : {}) } as any);
+      ...(b.r2Key ? { rev: Number(b.rev ?? 0) + 1, prevKeys: [...new Set([b.r2Key, b.posterKey, b.thumbs?.start, b.thumbs?.end])].filter(Boolean) } : {}) } as any);
     await dispatch(env, 'studio.yml', { bestofId: id });
     return json({ id, visibility: v.visibility });
   }

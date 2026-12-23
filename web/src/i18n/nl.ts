@@ -3903,4 +3903,8 @@ export const NL: Record<string, string> = {
   "Calme": "Rustig",
   "Morceau tel quel": "Nummer zoals het is",
   "La partie calme du morceau tourne en rythme jusqu’à l’explosion.": "Het rustige deel van het nummer herhaalt zich op het ritme tot aan de drop.",
+  "Miniature": "Miniatuur",
+  "Miniature changée": "Miniatuur gewijzigd",
+  "Équipe Jeunes : hors de l’appli, le lien partagé montre l’autre image, sans photo.": "Jeugdploeg: buiten de app toont de gedeelde link het andere beeld, zonder foto.",
+  "Équipe Jeunes : hors de l’appli, le lien partagé montre l’image BeHoop, sans photo.": "Jeugdploeg: buiten de app toont de gedeelde link het BeHoop-beeld, zonder foto.",
 };

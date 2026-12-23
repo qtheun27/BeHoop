@@ -809,3 +809,48 @@ test('studio : morceau du catalogue qui explose tôt — l’explosion peut tomb
   // Le morceau qui explose plus tard dans le montage redevient normal pour un passage du début
   await pan.locator('.sx-head').getByRole('button', { name: 'Fermer' }).click(); await bar.getByRole('button', { name: 'Musique' }).click(); await chips.nth(0).click(); await expect.poll(() => m?.loop).toBeUndefined(); expect(m!.start).toBeGreaterThan(5);
 });
+/** Document écrit directement dans l'émulateur (droits du serveur) */
+const seedDoc = async (path: string, o: object) => { const v = (x: unknown): object => x === null ? { nullValue: null } : typeof x === 'string' ? { stringValue: x } : typeof x === 'boolean' ? { booleanValue: x } : typeof x === 'number' ? { doubleValue: x } : Array.isArray(x) ? { arrayValue: { values: x.map(v) } } : { mapValue: { fields: Object.fromEntries(Object.entries(x as object).map(([k, y]) => [k, v(y)])) } };
+  const r = await fetch(`http://127.0.0.1:8080/v1/projects/demo-behoop/databases/(default)/documents/${path}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify((v(o) as { mapValue: object }).mapValue) }); if (!r.ok) throw new Error(await r.text()); };
+const myUid = (page: Page) => page.evaluate(() => new Promise<string>((ok, no) => { const q = indexedDB.open('firebaseLocalStorageDb'); q.onerror = no; q.onsuccess = () => { const a = q.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll(); a.onsuccess = () => ok(a.result.map((x: { value?: { uid?: string } }) => x.value?.uid).find(Boolean) ?? ''); }; }));
+
+test('studio : l’aperçu lit les matchs en 1080p, son cadrage suit l’image affichée, et s’allège si la connexion est lente', async ({ page }) => {
+  // Téléphone qui lit le HLS sans aide : la vidéo d'essai répond à la place des listes
+  await page.addInitScript(() => { const c = HTMLMediaElement.prototype.canPlayType; HTMLMediaElement.prototype.canPlayType = function (x: string) { return /mpegurl/.test(x) ? 'maybe' : c.call(this, x); };
+    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!; Object.defineProperty(HTMLMediaElement.prototype, 'src', { ...d, set(x: string) { d.set!.call(this, x.replace(/\.m3u8$/, '.video')); } }); });
+  const clip = readFileSync(new URL('./fixtures/passage.webm', import.meta.url)), asked: string[] = []; let hang = false;
+  await page.route(/essai-match|\/api\/studio\/(sources|save)$/, (r) => {
+    const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type,range' }, u = r.request().url();
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+    if (u.includes('essai-match')) { asked.push(u.replace(/.*essai-match\//, '')); if (hang && u.includes('1080p')) return; const q = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? ''), a = q ? Number(q[1]) : 0, z = q?.[2] ? Number(q[2]) : clip.length - 1; return r.fulfill({ status: 206, body: clip.subarray(a, z + 1), contentType: 'video/webm', headers: { ...headers, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${clip.length}` } }); }
+    if (u.endsWith('/save')) return r.fulfill({ json: { id: 'e'.repeat(16) }, headers });
+    return r.fulfill({ json: { videos: [{ id: 'matchessai', title: 'Essai', date: '2026-10-10', poster: null, master: 'essai-match/master.m3u8', look: true, duration: 4, home: 'A', away: 'B', chapters: [] }], photos: [], moments: [] }, headers });
+  });
+  page.setDefaultTimeout(8000); await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 });
+  await seedDoc(`bestofs/${'e'.repeat(16)}`, { kind: 'studio', authorUid: await myUid(page), visibility: 'private', status: 'draft', title: 'Essai', studio: { title: 'Essai', format: 'v', endCard: false, matchSound: true, music: null, items: [{ k: 'clip', v: 'matchessai', s: 0, e: 3.8, fit: 'full', pos: 0.5, zf: 1.6, tr: 'cut', keys: [{ t: 0, pos: 0 }, { t: 1.8, pos: 1 }, { t: 3.6, pos: 0 }] }] } });
+  await page.goto(`/app/#/studio/${'e'.repeat(16)}`); await page.locator('.sx-c').first().waitFor(); await expect.poll(() => asked.length).toBeGreaterThan(0);
+  await page.waitForTimeout(800); await page.locator('.sx-play').click();
+  // Le cadre ne bouge jamais entre deux images de la vidéo (15 par seconde ici, écran à 60)
+  const r = await page.evaluate(() => new Promise<{ moves: number; between: number; frames: number }>((ok) => {
+    const el = [...document.querySelectorAll<HTMLVideoElement>('.sx-stage video')].find((v) => !v.paused || v.currentSrc)!; let n = 0, seen = -1, last = '', moves = 0, between = 0; const t0 = performance.now();
+    el.requestVideoFrameCallback(function f() { n++; el.requestVideoFrameCallback(f); });
+    (function f() { const p = el.style.objectPosition; if (last && p !== last) { moves++; if (n === seen) between++; } if (p !== last) seen = n; last = p; if (performance.now() - t0 < 2500) requestAnimationFrame(f); else ok({ moves, between, frames: n }); })(); }));
+  if (process.env.OWNSHOT) console.log('cadrage', r, asked[0]);
+  expect(asked.every((x) => x.startsWith('1080p/index.video'))).toBe(true); expect(r.moves).toBeGreaterThan(8); expect(r.between).toBeLessThanOrEqual(1);
+  // Connexion trop lente : au bout de quelques secondes, la qualité automatique prend le relais
+  hang = true; asked.length = 0; await page.goto('/app/#/fil'); await page.goto(`/app/#/studio/${'e'.repeat(16)}`); await page.reload();
+  await expect.poll(() => asked.some((x) => x.startsWith('master.video')), { timeout: 12_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLVideoElement>('.sx-stage video')].some((v) => v.readyState >= 2)), { timeout: 8000 }).toBe(true);
+});
+
+test('montage : miniature du début ou de la fin, au choix sur sa page', async ({ page }) => {
+  const id = 'f'.repeat(16), img = readFileSync(new URL('../../icons/emblem-dark-128.webp', import.meta.url)); let sent: { thumb?: string } | null = null;
+  await page.route(/essai-mini|\/api\/bestof\/update$/, (r) => { const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers }); if (r.request().url().includes('essai-mini')) return r.fulfill({ body: img, contentType: 'image/webp', headers }); sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true }, headers }); });
+  await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 });
+  await seedDoc(`bestofs/${id}`, { kind: 'studio', authorUid: await myUid(page), visibility: 'team', teamIdPrivate: 1, status: 'ready', title: 'Essai', r2Key: 'essai-mini/v.mp4', posterKey: 'essai-mini/a.jpg', duration: 12, thumbs: { start: 'essai-mini/a.jpg', end: 'essai-mini/z.jpg', plain: ['end'] }, studio: { format: 'v', items: [] } });
+  await page.goto(`/app/#/bestof/${id}`); const g = page.getByRole('radiogroup', { name: 'Miniature' });
+  await expect(g.getByRole('radio', { name: 'Début' })).toBeChecked(); await expect(page.getByText('le lien partagé montre l’autre image')).toBeVisible();
+  await g.getByRole('radio', { name: 'Fin' }).click(); await expect.poll(() => sent?.thumb).toBe('end'); await expect(g.getByRole('radio', { name: 'Fin' })).toBeChecked(); await expect(page.getByText('le lien partagé montre l’autre image')).toHaveCount(0);
+  if (process.env.OWNSHOT) { await g.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/mini.png` }); }
+});

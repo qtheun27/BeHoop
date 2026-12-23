@@ -2,10 +2,11 @@
 // affiche (balises Open Graph lues par les réseaux sociaux), puis redirection immédiate vers l'appli.
 // Vie privée : contenus d'équipes Jeunes → affiche SANS PHOTO (équipes, logos, score), sinon l'image générale de BeHoop.
 import type { Firestore } from './firestore';
+import { sharedThumb } from '../../shared/thumb';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export async function sharePage(fs: Firestore, bucket: R2Bucket, site: string, media: string, kind: 'v' | 'm', id: string, team: string | null): Promise<Response> {
+export async function sharePage(fs: Firestore, bucket: R2Bucket, site: string, media: string, kind: 'v' | 'm' | 'b', id: string, team: string | null): Promise<Response> {
   const card = async () => ((await bucket.head(`share/${kind}/${id}.jpg`).catch(() => null)) ? `${media}/s/img/${kind}/${id}.jpg` : null);
   const app = (h: string) => `${site}/app/#/${h}`;
   let title = 'BeHoop', desc = 'Tout le basket belge, gratuit.', image = `${site}/icons/og-image.jpg`, target = `${site}/app/`, vertical = false;
@@ -17,6 +18,13 @@ export async function sharePage(fs: Firestore, bucket: R2Bucket, site: string, m
         target = app(`video/${id}${team && /^\d+$/.test(team) ? `?e=${team}` : ''}`);
         image = v.visibility === 'public' && v.hls ? `${media}/s/img/v/${id}.jpg` : (await card()) ?? image;
       }
+    } else if (kind === 'b') {
+      // Best-of ou montage du Studio : sa miniature (Jeunes : seulement une image sans photo) ; montage privé : rien n'est montré
+      const b = await fs.get<any>(`bestofs/${id}`).catch(() => null);
+      if (b?.r2Key && b.visibility !== 'private') {
+        title = b.title || 'Montage'; desc = b.text || 'Un montage sur BeHoop 🏀'; const k = sharedThumb(b);
+        target = app(`bestof/${id}`); if (k) { image = `${media}/s/img/b/${id}.jpg?v=${Number(b.rev ?? 0)}${b.thumb === 'end' ? 'f' : 'd'}`; vertical = b.studio?.format !== 'h'; }
+      } else target = app(`bestof/${id}`);
     } else {
       const m = await fs.get<any>(`moments/${id}`).catch(() => null);
       const v = m ? await fs.get<any>(`matchVideos/${m.matchVideoId}`).catch(() => null) : null;
@@ -36,7 +44,7 @@ export async function sharePage(fs: Firestore, bucket: R2Bucket, site: string, m
 }
 
 /** Affiche publique d'une vidéo / d'un Moment Seniors (jamais pour les équipes Jeunes) */
-export async function shareImage(fs: Firestore, bucket: R2Bucket, kind: 'v' | 'm', id: string): Promise<Response> {
+export async function shareImage(fs: Firestore, bucket: R2Bucket, kind: 'v' | 'm' | 'b', id: string): Promise<Response> {
   const none = () => new Response('Not found', { status: 404 });
   if (!/^[a-z0-9]{8,32}$/.test(id)) return none();
   let key: string | undefined;
@@ -45,6 +53,10 @@ export async function shareImage(fs: Firestore, bucket: R2Bucket, kind: 'v' | 'm
     if (!v || v.status === 'deleted') return none();
     // Jeunes : affiche sans photo uniquement ; Seniors : affiche du score final
     key = v.visibility === 'public' ? (v.hls?.affiches as string[] | undefined)?.find((k) => k.endsWith('/fin.jpg')) ?? v.hls?.posterKey : `share/v/${id}.jpg`;
+  } else if (kind === 'b') {
+    const b = await fs.get<any>(`bestofs/${id}`).catch(() => null);
+    if (!b?.r2Key) return none();
+    key = sharedThumb(b) ?? undefined;
   } else {
     const m = await fs.get<any>(`moments/${id}`).catch(() => null);
     if (!m) return none();

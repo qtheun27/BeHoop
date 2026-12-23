@@ -8,6 +8,7 @@ import { mediaUrl } from '../lib/api';
 import { useSession } from '../lib/session';
 import { followAction, trackPlayer, keyPos, type Key } from '../lib/autoframe';
 import { CLIP_MIN, CLIP_MAX, FX_WORDS, SLOW_SRC, fmtTime, parseTime, passLen, retime, toOut, toSrc, type ClipScore, type BClip, type BVid, type ClipText } from '../../../shared/studio';
+import { attachHd, type HdLink } from '../lib/hdVideo';
 import { secs, SfxPick, type SrcVideo } from './studioLib';
 import type { StageCtl } from './StudioPreview';
 
@@ -35,13 +36,12 @@ export function Passage({ b, v, format, start, now, tab, setTab, set, head, foot
   const on = used.current, src = url ?? mediaUrl(v?.master ?? '');
   useEffect(() => {
     if (!on || (!url && !v)) return;
-    const el = ref.current!; let h: { destroy(): void } | null = null, gone = false;
+    const el = ref.current!; let h: HdLink | null = null, lent: ReturnType<typeof setTimeout> | undefined;
     el.crossOrigin = src.startsWith('blob:') ? null : 'use-credentials';
     const go = () => { el.currentTime = curRef.current; };
-    if (url || el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; el.addEventListener('loadedmetadata', go, { once: true }); }
-    else import('hls.js').then(({ default: Hls }) => { if (gone || !Hls.isSupported()) return;
-      const x = new Hls({ xhrSetup: (r) => { r.withCredentials = true; }, startPosition: curRef.current, capLevelToPlayerSize: true }); x.loadSource(src); x.attachMedia(el); h = x; });
-    return () => { gone = true; h?.destroy(); };
+    el.addEventListener('loadedmetadata', go, { once: true });
+    if (url) el.src = src; else { h = attachHd(el, src, curRef.current); const x = h; lent = setTimeout(() => { if (el.readyState < 2) x.lighten(); }, 5000); }
+    return () => { clearTimeout(lent); el.removeEventListener('loadedmetadata', go); h?.destroy(); };
   }, [src, on]); // eslint-disable-line react-hooks/exhaustive-deps
   // D'une vue à l'autre : même instant, l'autre lecteur s'arrête
   const was = useRef(view);

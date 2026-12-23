@@ -332,8 +332,10 @@ export type LocalBlock =
   | { k: 'text'; t: string; st: TextStyle; bg: TextBg; fx?: TextFx; len: number; tr?: TrId; sfx?: string | null }
   | { k: 'poster'; p: PosterData; len: number; tr?: TrId; sfx?: string | null };
 
+/** Image d'une vidéo à l'instant at, à la taille d'une miniature */
+export const grabThumb = (video: string, at: number, wide: boolean, to: string) => ff(['-y', '-ss', at.toFixed(2), '-i', video, '-frames:v', '1', '-vf', `scale=${wide ? 1280 : 720}:-2`, '-q:v', '3', to]);
 export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
-  music?: JoinIn['music']; matchSound: boolean; step?: (p: number, label: string) => void }): Promise<{ out: string; poster: string; duration: number }> {
+  music?: JoinIn['music']; matchSound: boolean; /** instants des miniatures (s) */ thumbs?: { start: number; end: number } | null; step?: (p: number, label: string) => void }): Promise<{ out: string; thumbs: { start: string; end: string }; duration: number }> {
   const { W, H } = dims(o.format);
   const parts: JoinIn['parts'] = [];
   // Un seul logo, jamais coupé : celui incrusté dans les vidéos de match est retiré, puis il est posé sur le montage
@@ -398,10 +400,8 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
   const out = join(o.work, 'studio.mp4');
   const j = studioJoinArgs({ parts, bug, output: out, W, H, wave, whoosh: join(SFX_DIR, 'whoosh.m4a'), music: o.music, matchSound: o.matchSound });
   await ff(j.args);
-  // Affiche : la première image de la vidéo ; si elle commence par un écran de texte (vide au tout début, le texte
-  // apparaît en animation), le milieu de cet écran, texte bien affiché
-  const k0 = o.blocks[0], at = k0?.k === 'poster' ? parts[0].duration * 0.8 : k0?.k === 'text' ? parts[0].duration * (k0.fx ? 0.75 : 0.5) : 0.04;
-  const poster = join(o.work, 'poster.jpg');
-  await ff(['-y', '-ss', at.toFixed(2), '-i', out, '-frames:v', '1', '-vf', `scale=${W > H ? 1280 : 720}:-2`, '-q:v', '3', poster]);
-  return { out, poster, duration: j.duration };
+  // Miniatures : début et fin, texte en entier (shared/thumb.ts) ; l'auteur choisit sur la page de sa vidéo
+  const thumbs = { start: join(o.work, 'debut.jpg'), end: join(o.work, 'fin.jpg') };
+  await grabThumb(out, Math.min(o.thumbs?.start ?? 0.04, j.duration - 0.1), W > H, thumbs.start); await grabThumb(out, Math.min(o.thumbs?.end ?? j.duration, j.duration - 0.1), W > H, thumbs.end);
+  return { out, thumbs, duration: j.duration };
 }

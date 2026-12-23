@@ -12,10 +12,13 @@ import { scoreHtml, SCORE_BOX } from '../../../shared/scoreBug';
 import { posterHit } from '../../../shared/poster';
 import { Drawn, type DrawnSpec } from './Drawn';
 import { StageAudio } from '../lib/stageAudio';
+import { attachHd, type HdLink } from '../lib/hdVideo';
 import { FREEZE_LEN, freezeAt, paceAt, passLen, toOut, toSrc, timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TextStyle, type TrId } from '../../../shared/studio';
 import type { SrcMoment, SrcVideo } from './studioLib';
 
 type Step = { b: Block; len: number } | { end: true; len: number };
+/** L'appareil prévient à chaque image affichée d'une vidéo */
+const FRAMES = typeof HTMLVideoElement !== 'undefined' && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 const sfxUrl = (id: string) => `${import.meta.env.BASE_URL}sfx/${id}.m4a`;
 
 /** Entrée de l'élément suivant (par-dessus le précédent qui continue), selon la transition : comme la vidéo finale */
@@ -39,8 +42,8 @@ const OUT: Partial<Record<TrId, Keyframe[]>> = {
 };
 
 /** État d'un des deux lecteurs : élément chargé (idx), en cours (live), prêt (première image), replay en cours */
-type Info = { idx: number | null; live: boolean; start: number; ready: Promise<void>; isReady: boolean; replaying: boolean; /** arrêt sur image : heure de début, puis déjà passé */ hold: number | null; held: boolean; fired: boolean; broken: boolean; src: string; /** affiche ou texte à effet : prévenu quand le dessin est prêt */ drawn?: () => void; hls: { destroy(): void } | null };
-const mk = (): Info => ({ idx: null, live: false, start: 0, ready: Promise.resolve(), isReady: true, replaying: false, hold: null, held: false, fired: false, broken: false, src: '', hls: null });
+type Info = { idx: number | null; live: boolean; start: number; ready: Promise<void>; isReady: boolean; replaying: boolean; /** arrêt sur image : heure de début, puis déjà passé */ hold: number | null; held: boolean; fired: boolean; broken: boolean; src: string; /** affiche ou texte à effet : prévenu quand le dessin est prêt */ drawn?: () => void; hls: HdLink | null; /** lecture en attente de données depuis (ms) */ stall: number };
+const mk = (): Info => ({ idx: null, live: false, start: 0, ready: Promise.resolve(), isReady: true, replaying: false, hold: null, held: false, fired: false, broken: false, src: '', hls: null, stall: 0 });
 type Slot = { idx: number | null; live: boolean; n: number };
 
 /** Commandes de l'aperçu : lecture, pause, aller à t secondes de la vidéo montée */
@@ -131,21 +134,15 @@ export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying
     ev.forEach((e) => addEventListener(e, go, true)); return off;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Source vidéo d'un lecteur : HLS des matchs (hls.js si le navigateur ne le lit pas seul), mp4 des Moments et des vidéos de l'appareil
+  // Source vidéo d'un lecteur : matchs en 1080p comme au montage (lib/hdVideo.ts), mp4 des Moments et des vidéos de l'appareil
   const attach = (k: number, src: string, isHls: boolean) => new Promise<void>((ok) => {
     const el = vids[k].current!, inf = info.current[k];
     if (inf.src === src && el.readyState >= 1) { ok(); return; }
-    inf.hls?.destroy(); inf.hls = null; inf.src = src;
+    inf.hls?.destroy(); inf.hls = null; inf.src = src; inf.stall = 0;
     el.crossOrigin = src.startsWith('blob:') ? null : 'use-credentials';
     el.addEventListener('loadedmetadata', () => ok(), { once: true });
-    el.addEventListener('error', () => ok(), { once: true }); setTimeout(ok, 8000);
-    if (!isHls || el.canPlayType('application/vnd.apple.mpegurl')) { el.src = src; return; }
-    import('hls.js').then(({ default: Hls }) => {
-      if (inf.src !== src) return;
-      if (!Hls.isSupported()) { el.src = src; return; }
-      const h = new Hls({ xhrSetup: (r) => { r.withCredentials = true; }, capLevelToPlayerSize: true });
-      h.loadSource(src); h.attachMedia(el); inf.hls = { destroy: () => h.destroy() };
-    });
+    if (!isHls) { el.addEventListener('error', () => ok(), { once: true }); setTimeout(ok, 8000); el.src = src; return; }
+    const h = (inf.hls = attachHd(el, src)); setTimeout(() => { if (inf.hls === h && el.readyState < 1) h.lighten(); }, 4000); setTimeout(ok, 8000);
   });
 
   /** Prépare l'élément idx dans le lecteur k (vidéo chargée et placée au début, en pause, cachée) */
@@ -172,8 +169,9 @@ export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying
     const g = gen.current, at = rp ? z0 - rp + (off - L) * 0.5 : a0 + Math.min(p ? toSrc(p, off) : off, Math.max(0, z0 - a0 - 0.05));
     inf.ready = attach(k, src, b.k === 'clip').then(() => new Promise<void>((ok) => {
       if (Math.abs(el.currentTime - at) < 0.02 && el.readyState >= 2) { ok(); return; }
-      let d = false; const f = () => { if (!d) { d = true; ok(); } };
-      el.addEventListener('seeked', f, { once: true }); setTimeout(f, 4000); el.currentTime = at;
+      let d = false; const f = () => { if (!d) { d = true; ok(); } }, h = inf.hls;
+      if (h) setTimeout(() => { if (!d && inf.hls === h && gen.current === g) h.lighten(); }, 3000);
+      el.addEventListener('seeked', f, { once: true }); setTimeout(f, 6000); el.currentTime = at;
     })).then(() => { if (gen.current === g && info.current[k].idx === idx) inf.isReady = true; });
   };
 
@@ -225,6 +223,10 @@ export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying
     el.currentTime = Math.max(b.s, b.e - (b.replay ?? 0)); el.playbackRate = 0.5; if (run.current) play(el);
   };
 
+  // Images réellement affichées : le cadrage qui suit les joueurs change avec l'image, jamais entre deux (sinon ils se dédoublent)
+  const shot = useRef([0, 0]), put = useRef([-1, -1]);
+  useEffect(() => { if (!FRAMES) return; let gone = false; for (const k of [0, 1]) { const el = vids[k].current!, f = () => { if (gone) return; shot.current[k]++; el.requestVideoFrameCallback(f); }; el.requestVideoFrameCallback(f); } return () => { gone = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Boucle d'image : horloge, cadrage qui suit les points, fin de chaque élément (en avance de la durée de la transition)
   useEffect(() => {
     let id = 0, last = performance.now();
@@ -251,7 +253,9 @@ export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying
         const lead = idx + 1 < steps.length && overlaps(b?.tr) ? TR_LEN : 0;
         if (b && isMedia(b) && !inf.broken) {
           const { z } = range(idx), m = el.currentTime, loc = locOf(k);
-          if ((b.k === 'clip' || b.k === 'vid') && b.keys?.length && el.style.objectFit === 'cover') { const p = keyPos(b.keys, m - b.s); el.style.objectPosition = el.style.transformOrigin = `${p * 100}% ${(b.py ?? 0.5) * 100}%`; const u = unl[k].current; if (u) u.style.left = String(logoBox(st.format, true, p, b.zf ?? 1, b.py ?? 0.5).left); }
+          // Connexion trop lente pour le 1080p : qualité automatique
+          if (run.current && !waiting.current && !el.paused && el.readyState < 3) { inf.stall ||= ms; if (ms - inf.stall > 2500) { inf.stall = 0; inf.hls?.lighten(); } } else inf.stall = 0;
+          if ((b.k === 'clip' || b.k === 'vid') && b.keys?.length && el.style.objectFit === 'cover' && (!FRAMES || el.paused || put.current[k] !== shot.current[k])) { put.current[k] = shot.current[k]; const p = keyPos(b.keys, m - b.s); el.style.objectPosition = el.style.transformOrigin = `${p * 100}% ${(b.py ?? 0.5) * 100}%`; const u = unl[k].current; if (u) u.style.left = String(logoBox(st.format, true, p, b.zf ?? 1, b.py ?? 0.5).left); }
           if (!inf.replaying && Math.abs(loc - relsRef.current[k]) >= 0.1) { relsRef.current[k] = loc; setRels([...relsRef.current]); }
           const rp = (b.k === 'clip' || b.k === 'vid') && b.replay ? b : null;
           if (rp && !inf.replaying && m >= z - 0.03) { startReplay(k, rp); continue; }

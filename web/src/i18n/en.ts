@@ -3903,4 +3903,8 @@ export const EN: Record<string, string> = {
   "Calme": "Calm",
   "Morceau tel quel": "Track as is",
   "La partie calme du morceau tourne en rythme jusqu’à l’explosion.": "The calm part of the track loops in rhythm until the drop.",
+  "Miniature": "Thumbnail",
+  "Miniature changée": "Thumbnail changed",
+  "Équipe Jeunes : hors de l’appli, le lien partagé montre l’autre image, sans photo.": "Youth team: outside the app, the shared link shows the other image, without a photo.",
+  "Équipe Jeunes : hors de l’appli, le lien partagé montre l’image BeHoop, sans photo.": "Youth team: outside the app, the shared link shows the BeHoop image, without a photo.",
 };
