@@ -3908,4 +3908,12 @@ export const NL: Record<string, string> = {
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’autre image, sans photo.": "Jeugdploeg: buiten de app toont de gedeelde link het andere beeld, zonder foto.",
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’image BeHoop, sans photo.": "Jeugdploeg: buiten de app toont de gedeelde link het BeHoop-beeld, zonder foto.",
   "L’image qu’on voit quand tu envoies ou partages la vidéo.": "Het beeld dat mensen zien als je de video verstuurt of deelt.",
+  "QR code pour le calendrier": "QR-code voor de agenda",
+  "On le scanne sur un écran ou une TV, sans compte.": "Te scannen vanaf een scherm of tv, zonder account.",
+  "Choisis d’abord une date.": "Kies eerst een datum.",
+  "Touche une ligne pour l’ajouter dans ton agenda en ligne.": "Tik op een regel om ze in je online agenda te zetten.",
+  "Tous les matchs, mis à jour tout seuls": "Alle wedstrijden, automatisch bijgewerkt",
+  "Si la date change, ton calendrier ne le saura pas : vérifie avant de partir.": "Als de datum verandert, weet je agenda dat niet: controleer voor je vertrekt.",
+  "Ajouter la date": "Zet de datum in je agenda",
+  "Ajouter les {n} dates": "Zet de {n} data in je agenda",
 };

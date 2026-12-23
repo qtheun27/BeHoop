@@ -3908,4 +3908,12 @@ export const EN: Record<string, string> = {
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’autre image, sans photo.": "Youth team: outside the app, the shared link shows the other image, without a photo.",
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’image BeHoop, sans photo.": "Youth team: outside the app, the shared link shows the BeHoop image, without a photo.",
   "L’image qu’on voit quand tu envoies ou partages la vidéo.": "The image people see when you send or share the video.",
+  "QR code pour le calendrier": "Calendar QR code",
+  "On le scanne sur un écran ou une TV, sans compte.": "People scan it from a screen or TV, no account needed.",
+  "Choisis d’abord une date.": "Choose a date first.",
+  "Touche une ligne pour l’ajouter dans ton agenda en ligne.": "Tap a line to add it to your online calendar.",
+  "Tous les matchs, mis à jour tout seuls": "Every game, updated automatically",
+  "Si la date change, ton calendrier ne le saura pas : vérifie avant de partir.": "If the date changes, your calendar will not know: check before you leave.",
+  "Ajouter la date": "Add the date",
+  "Ajouter les {n} dates": "Add the {n} dates",
 };

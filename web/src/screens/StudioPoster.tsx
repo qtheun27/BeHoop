@@ -6,6 +6,7 @@ import { Sheet, Skeleton, useAsync } from '../ui/kit';
 import { lang, t } from '../lib/i18n';
 import { haptic } from '../lib/util';
 import { SIZE_MAX, SIZE_MIN, type PosterSize, POSTER_KINDS, POSTER_ROWS, POSTER_STYLES, posterColor, type PosterData, type PosterField, type PosterKind, type PosterLeg, type PosterStyle, type PosterTeam } from '../../../shared/poster';
+import { DATED, posterEvents } from '../../../shared/calendar';
 import type { Block } from '../../../shared/studio';
 import type { Sources } from './studioLib';
 
@@ -37,7 +38,7 @@ export function PosterPanel({ x, set, clubs, myTeams }: { x: PosterData; set: Se
     // Le style suit l'occasion tant qu'il n'a pas été changé ; un titre écrit à la main est gardé
     put({ o, ...(x.s === kind.style ? { s: k.style } : {}), ...(!x.title || ideas.includes(x.title) ? { title: t(k.ideas[0]) } : {}), ...(o === 'result' && !x.sc ? { sc: [0, 0] } : {}), ...(o === 'match' ? {} : { leg: undefined, g2: undefined }),
       // D'un match à une fête ou un programme : la compétition, la date et la salle du match ne valent plus
-      ...(k.teams !== kind.teams ? { over: undefined, dt: undefined, dt2: undefined, hr: undefined, pl: undefined, sc: o === 'result' ? [0, 0] as [number, number] : undefined } : {}) }, 'look'); };
+      ...(k.teams !== kind.teams ? { ti: undefined, over: undefined, dt: undefined, dt2: undefined, hr: undefined, pl: undefined, sc: o === 'result' ? [0, 0] as [number, number] : undefined } : {}) }, 'look'); };
   const games = (g: Pair) => { setPair(g); setPick(null); set((o) => ({ ...o, ...fill(g, o.o === 'result' ? undefined : o.leg, o.o, myTeams) }), 'look'); };
   const leg = (l?: PosterLeg) => { haptic(); if (pair) set((o) => ({ ...o, ...fill(pair, l, o.o, myTeams) }), 'look'); else put({ leg: l, ...(l === 'deux' ? {} : { g2: undefined }), ...(l === 'retour' || l === 'deux' ? {} : { sc: undefined }) }, 'look'); };
   const T = (k: 'cat' | 'over' | 'title' | 'sub' | 'pl' | 'note', label: string, max: number, ph = '') => <label>{label}<input className="field" maxLength={max} value={x[k] ?? ''} placeholder={ph} onChange={(e) => put({ [k]: e.target.value }, k)} /></label>;
@@ -46,6 +47,7 @@ export function PosterPanel({ x, set, clubs, myTeams }: { x: PosterData; set: Se
   const hr = <label>{t('Heure')}<input className="field" type="time" value={x.hr ?? ''} onChange={(e) => put({ hr: e.target.value || undefined }, 'hr')} /></label>;
   const N = (i: 0 | 1) => <input className="field" inputMode="numeric" aria-label={x[i ? 'a' : 'h']?.n ?? t('Score')} value={x.sc?.[i] ?? ''} onChange={(e) => { const n = Math.min(250, Number(e.target.value.replace(/\D/g, '')) || 0); put({ sc: i ? [x.sc?.[0] ?? 0, n] : [n, x.sc?.[1] ?? 0] }, `sc${i}`); }} />;
   const teamRow = (k: 'h' | 'a') => <button className="row" onClick={() => setPick(k)}><Logo x={x[k]} /><div className="grow ellipsis">{x[k]?.n ?? (two ? t('Choisir l’équipe') : t('Aucun club'))}</div><span className="chev">›</span></button>;
+  const dated = posterEvents(x).length > 0;
   const rows = x.rows ?? [], setRow = (i: number, p: { a?: string; b?: string }) => put({ rows: rows.map((r, j) => (j === i ? { ...r, ...p } : r)) }, `r${i}`);
   // Tailles : seulement pour ce qui est sur l'affiche
   const sizes = ([['title', t('Titre'), x.title], ['note', t('En bas'), has('note') && x.note], ['sub', t('Sous-titre'), has('sub') && x.sub], ['info', t('Dates et lieux'), (has('dates') && x.dt) || (has('hr') && x.hr) || (has('pl') && x.pl) || rows.length || x.g2], ['cat', t('Catégorie'), has('cat') && x.cat], ['over', t('Au-dessus'), x.over], ['mark', t('Logos'), x.h && x.s !== 'duel']] as [PosterSize, string, unknown][]).filter((z) => z[2]);
@@ -57,7 +59,7 @@ export function PosterPanel({ x, set, clubs, myTeams }: { x: PosterData; set: Se
     <div className="sx-cols"><div>
       {two && <button className="btn secondary block sx-all" onClick={() => setPick('game')}><Ico n="calendar" />{t('Choisir le match')}</button>}
       <div className="group">{teamRow('h')}{two && teamRow('a')}</div>
-      {two && x.h && x.a && <button className="btn small secondary sx-swap" onClick={() => put({ h: x.a, a: x.h, ...(x.sc ? { sc: [x.sc[1], x.sc[0]] } : {}) }, 'look')}><Ico n="transition" />{t('Inverser les équipes')}</button>}
+      {two && x.h && x.a && <button className="btn small secondary sx-swap" onClick={() => put({ h: x.a, a: x.h, ...(x.sc ? { sc: [x.sc[1], x.sc[0]] } : {}), ...(x.ti ? { ti: [x.ti[1], x.ti[0]] as [number, number] } : {}) }, 'look')}><Ico n="transition" />{t('Inverser les équipes')}</button>}
       {x.o === 'result' && <div className="sx-pf"><label>{t('Score final')}<span className="sx-two">{N(0)}<b>–</b>{N(1)}</span></label></div>}
       {x.o === 'match' && <><div className="group-title">{t('Nombre de matchs')}</div>
         <div className="chips sx-wr">{([[undefined, t('Un seul match')], ['aller', t('Match aller')], ['retour', t('Match retour')], ['deux', t('Aller et retour')]] as const).map(([l, n]) => <button key={n} className={`chip${x.leg === l ? ' on' : ''}`} aria-pressed={x.leg === l} onClick={() => leg(l)}>{n}</button>)}</div></>}
@@ -68,6 +70,7 @@ export function PosterPanel({ x, set, clubs, myTeams }: { x: PosterData; set: Se
         {x.leg === 'deux' && <><span className="sx-two">{G2('dt', 'date', t('Date du retour'))}{G2('hr', 'time', t('Heure'))}</span>{G2('pl', 'text', t('Lieu du retour'))}</>}
         {(x.leg === 'retour' || x.leg === 'deux') && <label>{t('Score de l’aller (s’il est joué)')}<span className="sx-two">{N(0)}<b>–</b>{N(1)}{x.sc && <button className="icon-btn" aria-label={t('Retirer')} onClick={() => put({ sc: undefined }, 'look')}><Ico n="close" /></button>}</span></label>}
       </div>
+      {DATED.has(x.o) && <label className="row st-switch"><div className="grow">{t('QR code pour le calendrier')}<div className="sub">{dated ? t('On le scanne sur un écran ou une TV, sans compte.') : t('Choisis d’abord une date.')}</div></div><input type="checkbox" className="switch" disabled={!dated} checked={dated && !!x.qr} onChange={(e) => { haptic(); put({ qr: e.target.checked || undefined }, 'look'); }} /></label>}
     </div><div>
       <div className="sx-pf">{T('title', t('Titre'), 100)}</div>
       <div className="chips sx-scr">{kind.ideas.map((i) => <button key={i} className={`chip${x.title === t(i) ? ' on' : ''}`} onClick={() => put({ title: t(i) }, 'look')}>{t(i)}</button>)}</div>
@@ -85,7 +88,7 @@ export function PosterPanel({ x, set, clubs, myTeams }: { x: PosterData; set: Se
     </div></div>
     {pick === 'game' && <GameSheet played={x.o === 'result'} myTeams={myTeams} onClose={() => setPick(null)} onPick={games} />}
     {(pick === 'h' || pick === 'a') && <ClubSheet clubs={clubs} mine={myTeams} none={!two} onClose={() => setPick(null)} onPick={(c) => { const k = pick; setPick(null); setPair(null);
-      set((o) => { const of = (s?: PosterTeam) => clubs.find((y) => (s?.l ? y.logo === s.l : (y.short || y.name) === s?.n)), h = k === 'h' ? c ?? undefined : of(o.h), a = !two ? undefined : k === 'a' ? c ?? undefined : of(o.a); return { ...o, [k]: c ? side(c) : undefined, ...(k === 'h' || !o.h ? colors(h, a) : { c2: colors(h, a).c2 }) }; }, 'look'); }} />}
+      set((o) => { const of = (s?: PosterTeam) => clubs.find((y) => (s?.l ? y.logo === s.l : (y.short || y.name) === s?.n)), h = k === 'h' ? c ?? undefined : of(o.h), a = !two ? undefined : k === 'a' ? c ?? undefined : of(o.a); return { ...o, ti: undefined, [k]: c ? side(c) : undefined, ...(k === 'h' || !o.h ? colors(h, a) : { c2: colors(h, a).c2 }) }; }, 'look'); }} />}
   </>;
 }
 const Logo = ({ x }: { x?: PosterTeam }) => <span className="fl-logo" style={{ width: 34, height: 34 }}>{x?.l ? <img src={x.l} alt="" /> : <Ico n="ball" />}</span>;
@@ -99,7 +102,7 @@ function fill({ g, o, h, a }: Pair, leg: PosterLeg | undefined, kind: PosterKind
   // Affiche partagée en deux : la couleur 1 est toujours du côté de la première équipe
   const [c1, c2] = mineAway ? [c.c2, c.c1] : [c.c1, c.c2], cup = /^(coupe|beker|ch )/i.test(m.sn) ? m.sn.replace(/\s*-?\s*U\d+\w*\s*$/i, '').trim() : undefined;
   const sc: [number, number] | undefined = kind === 'result' ? (isPlayed(m) ? [m.hs!, m.as!] : [0, 0]) : leg === 'deux' ? (isPlayed(m) ? [m.hs!, m.as!] : undefined) : leg === 'retour' && o && isPlayed(o) && o.d < g.d ? (o.h === g.h ? [o.hs!, o.as!] : [o.as!, o.hs!]) : undefined;
-  return { h: nm(H, m.hn), a: nm(A, m.an), c1, c2, cat: H.cat ?? A.cat, ...(cup ? { over: cup } : {}), dt: m.d, hr: /^\d\d:\d\d$/.test(m.t) ? m.t : undefined, pl: m.v || undefined, sc, leg,
+  return { h: nm(H, m.hn), a: nm(A, m.an), c1, c2, cat: H.cat ?? A.cat, ...(cup ? { over: cup } : {}), ti: [m.h, m.a], dt: m.d, hr: /^\d\d:\d\d$/.test(m.t) ? m.t : undefined, pl: m.v || undefined, sc, leg,
     g2: leg === 'deux' ? (n ? { dt: n.d, ...(/^\d\d:\d\d$/.test(n.t) ? { hr: n.t } : {}), ...(n.v ? { pl: n.v } : {}) } : {}) : undefined };
 }
 

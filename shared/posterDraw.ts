@@ -1,12 +1,14 @@
 // Affiches animées et écrans de texte animés du Studio : composition et styles. Un seul dessin pour l'aperçu et la vidéo finale.
 // Navigateur seulement. mount…() pose le dessin dans un élément ; at(t) l'affiche à l'instant t (s).
 import { posterContent, posterSpeed, sizeOf, type PosterSize, mixHex, lumHex, type PosterData, type PosterRow, type PosterStyle, type PosterTeam } from './poster';
+import qrcode from 'qrcode-generator';
+import { posterEvents, QR_BASE } from './calendar';
 import { Scene, FONTS, fitText, loadFonts, loadLogo, metal, width, shade, tint, torn, P, out, back, rnd, type Font, type Rect, type TextFx, type TextSpec } from './posterKit';
 
 export interface Mounted { ready: Promise<void>; at(t: number): void }
 type C = ReturnType<typeof posterContent>;
 type Img = { src: string; r: number } | null;
-interface Cx { S: Scene; c: C; c1: string; c2: string; dk: string; lt: string; W: number; H: number; v: boolean; h: Img; a: Img; p: PosterData }
+interface Cx { S: Scene; c: C; c1: string; c2: string; dk: string; lt: string; W: number; H: number; v: boolean; h: Img; a: Img; p: PosterData; /** adresse du QR code */ qr?: string }
 type LogoLook = 'plain' | 'sticker' | 'disc' | 'glow' | 'chalk' | 'gold';
 type Part = 'over' | 'tag' | 'title' | 'sub' | 'row' | 'pl' | 'note' | 'name' | 'vs';
 interface Look { fonts: Font[]; logo: LogoLook; m?: [number, number, number, number]; al?: 'l'; spec: (x: Cx) => Record<Part, TextSpec>; bg: (x: Cx) => void; fg?: (x: Cx) => void; mark?: TextFx; duel?: (x: Cx, s: Record<Part, TextSpec>) => void; /** blocs plus grands que d'habitude */ big?: Partial<Record<Bk, number>> }
@@ -187,26 +189,42 @@ function mark(x: Cx, s: Record<Part, TextSpec>, r: Rect, lk: Look, a: number, al
   if (c.score) S.text({ x: r.x, y: r.y + top, w: r.w, h: sh }, `${c.score[0]} – ${c.score[1]}`, { ...s.vs, max: 1e4, lines: 1, rot: 0 }, a + 0.75);
 }
 
+/** Carte blanche du QR code : 33 modules (marge comprise) de 7 px, et le texte dessous */
+const QM = 7, QW = 33 * QM + 14, QH = QW + 44, QT = { fr: 'Ajouter au calendrier', nl: 'Zet in je agenda', en: 'Add to calendar' };
+/** cx : milieu de la carte en paysage quand deux équipes se font face */
+function qrCard({ S, W, H, v, p, qr }: Cx, cx: number, corner: boolean) {
+  const duel = !!cx && corner;
+  const q = qrcode(0, 'M'); q.addData(qr!); q.make(); const n = q.getModuleCount(), m = Math.floor((QW - 14) / (n + 4)), o = Math.round((QW - n * m) / 2);
+  const e = S.el(v ? { left: duel ? 44 : (W - QW) / 2, top: duel ? H - QH - 40 : H - QH - 56 } : { left: cx ? cx - QW / 2 : W - QW - 50, top: cx ? H - QH - 34 : (H - QH) / 2 }); S.css(e, { width: QW, height: QH, background: '#fff', borderRadius: 18, boxShadow: '0 10px 30px #0006' });
+  let d = ''; for (let y = 0; y < n; y++) for (let k = 0; k < n; k++) if (q.isDark(y, k)) d += `M${o + k * m} ${o + y * m}h${m}v${m}h-${m}z`;
+  e.innerHTML = `<svg width="${QW}" height="${QW}" viewBox="0 0 ${QW} ${QW}" shape-rendering="crispEdges" style="position:absolute;left:0;top:0"><path fill="#000" d="${d}"/></svg>`;
+  S.text({ x: 14, y: QW - 14, w: QW - 28, h: 46 }, QT[p.lg ?? 'fr'], { f: 'bc', c: '#0a0c12', max: 40, lines: 1, fx: 'fade' }, 0.9, e); S.enter(e, 'pop', 0.9);
+}
+
 const compose = (x: Cx) => {
-  const lk = LOOKS[x.p.s], { W, H, v, S, c, p } = x, s = lk.spec(x), m = lk.m ?? [110, 80, 100, 80], [mt, mr, mb, ml] = v ? m : [m[0] * (p.s === 'fete' ? 0.62 : 0.72), m[1] * 1.15, m[2] * 0.72, m[3] * 1.15], al = lk.al ?? 'c', bl = blocks(x);
+  const lk = LOOKS[x.p.s], { W, H, v, S, c, p } = x, s = lk.spec(x), m = lk.m ?? [110, 80, 100, 80], MG = v ? m : [m[0] * (p.s === 'fete' ? 0.62 : 0.72), m[1] * 1.15, m[2] * 0.72, m[3] * 1.15], al = lk.al ?? 'c', bl = blocks(x);
+  let [mt, mr, mb, ml] = MG;
+  // QR code : sa place est réservée (en bas ; en paysage, sous l'équipe de droite ou à droite des infos), rien ne passe dessous
+  if (x.qr && !(c.duel && lk.duel)) { if (v) mb = Math.max(mb, 60) + QH + 10; else if (!c.duel) mr = Math.max(mr, 60) + QW + 40; }
   lk.bg(x);
   if (c.duel && lk.duel) lk.duel(x, s);
   else if (v) stack(x, s, { x: ml, y: mt, w: W - ml - mr, h: H - mt - mb }, bl, 1.5, al);
   else if (c.duel) { // paysage : une équipe de chaque côté, les infos au milieu
-    const w = (W - ml - mr) * Math.min(0.32, 0.25 * szOf(p, 'mark')), h = H - mt - mb, side = (tm: PosterTeam, im: Img, rx: number, i: number) => { const d = Math.min(w, h * 0.6), y = mt + (h - d * 1.4) / 2; if (p.s === 'papier' && !i) { const e = S.el({ left: -60, top: y - 50, width: W + 120, height: d + 110, background: x.c1, clipPath: torn(W + 120, d + 110, 21, 28) }); S.fill({ background: `${S.tx('paper')} 0 0/1080px 1920px`, mixBlendMode: 'multiply', opacity: 0.7 }, e); const mk = S.el({ left: W * 0.27, top: -40, width: W * 0.46, height: H + 80, background: `${S.tx('paper')} 0 0/1080px 1920px`, backgroundColor: '#efe5d2', backgroundBlendMode: 'multiply' }); S.tick((t) => { e.style.transform = `translateX(${(1 - out(P(t, 0.05, 0.35))) * W * 1.1}px)`; mk.style.opacity = '1'; }); }
+    const w = (W - ml - mr) * Math.min(0.32, 0.25 * szOf(p, 'mark')), h = H - mt - mb, side = (tm: PosterTeam, im: Img, rx: number, i: number) => { const low = p.s === 'papier' ? 62 : 10, top = Math.min(mt, 60), room = H - QH - 40 - low - top, d = Math.min(w, h * 0.6, x.qr ? room / 1.4 : 1e4), y = x.qr ? top + (room - d * 1.4) / 2 : mt + (h - d * 1.4) / 2; if (p.s === 'papier' && !i) { const e = S.el({ left: -60, top: y - 50, width: W + 120, height: d + 110, background: x.c1, clipPath: torn(W + 120, d + 110, 21, 28) }); S.fill({ background: `${S.tx('paper')} 0 0/1080px 1920px`, mixBlendMode: 'multiply', opacity: 0.7 }, e); const mk = S.el({ left: W * 0.27, top: -40, width: W * 0.46, height: H + 80, background: `${S.tx('paper')} 0 0/1080px 1920px`, backgroundColor: '#efe5d2', backgroundBlendMode: 'multiply' }); S.tick((t) => { e.style.transform = `translateX(${(1 - out(P(t, 0.05, 0.35))) * W * 1.1}px)`; mk.style.opacity = '1'; }); }
       logo(x, im, tm, { x: rx, y, w, h: d }, lk.logo, lk.mark === 'left' && i ? 'right' : lk.mark ?? 'pop', 0.5 + i * 0.18, p.s === 'papier' || p.s === 'comics' ? (i ? 5 : -6) : 0); S.text({ x: rx - 20, y: y + d + (p.s === 'papier' ? 74 : 22), w: w + 40, h: d * 0.36 }, tm.n, { ...s.name, ...(p.s === 'papier' ? { c: INK } : {}), lines: 2, al: 'c' }, 0.8 + i * 0.18); };
     side(p.h!, x.h, ml, 0); side(p.a!, x.a, W - mr - w, 1); stack(x, s, { x: ml + w + 50, y: mt, w: W - ml - mr - 2 * w - 100, h }, bl.filter((b) => b.k !== 'mark'), 1.6, 'c');
   } else { const left = bl.filter((b) => b.k === 'mark' || (b.k === 'tag' && p.h)), right = bl.filter((b) => !left.includes(b)), h = H - mt - mb;
     if (!left.length || !right.length) stack(x, s, { x: ml, y: mt, w: W - ml - mr, h }, bl, 1.9, al);
-    else { const w = (W - ml - mr) * 0.36; stack(x, s, { x: ml, y: mt, w, h }, left, 1.6, al); stack(x, s, { x: ml + w + 60, y: mt, w: W - ml - mr - w - 60, h }, right, 1.9, al, 0.7); } }
+    else { const w = (W - ml - MG[1]) * 0.36; stack(x, s, { x: ml, y: mt, w, h }, left, 1.6, al); stack(x, s, { x: ml + w + 60, y: mt, w: W - ml - mr - w - 60, h }, right, 1.9, al, 0.7); } }
   lk.fg?.(x);
+  if (x.qr) qrCard(x, c.duel ? (lk.duel ? W - QW / 2 - 50 : W - mr - (W - ml - mr) * Math.min(0.16, 0.125 * szOf(p, 'mark'))) : 0, !!lk.duel);
 };
 const stage = (root: HTMLElement, format: 'v' | 'h') => { const W = format === 'v' ? 1080 : 1920, H = format === 'v' ? 1920 : 1080; root.textContent = ''; Object.assign(root.style, { position: 'absolute', left: '0', top: '0', width: `${W}px`, height: `${H}px`, overflow: 'hidden', transformOrigin: '0 0', contain: 'strict', isolation: 'isolate' }); return { W, H }; };
 
 /** base : dossier des matières et polices (…/poster/) ; origin : adresse des logos BeHoop */
-export function mountPoster(root: HTMLElement, p: PosterData, o: { format: 'v' | 'h'; d: number; base: string; origin?: string }): Mounted {
-  const { W, H } = stage(root, o.format), S = new Scene(root, W, H, o.base), k = posterSpeed(o.d), L = (t?: PosterTeam) => (t?.l ? loadLogo((o.origin ?? '') + t.l) : Promise.resolve(null)); let last = 0, live = false;
-  const ready = Promise.all([loadFonts(o.base, [...new Set<Font>([...LOOKS[p.s].fonts, 'an'])]), L(p.h), L(p.a)]).then(([, h, a]) => { compose({ S, p, c: posterContent(p), c1: p.c1, c2: p.c2, dk: shade(p.c1, 0.5), lt: tint(p.c1, 0.5), W, H, v: H > W, h, a }); live = true; S.at(last); });
+export function mountPoster(root: HTMLElement, p: PosterData, o: { format: 'v' | 'h'; d: number; base: string; origin?: string; /** montage visé par le QR code */ id?: string }): Mounted {
+  const { W, H } = stage(root, o.format), S = new Scene(root, W, H, o.base), k = posterSpeed(o.d), qr = p.qr && posterEvents(p).length ? QR_BASE + (o.id ?? '0'.repeat(16)) : undefined, L = (t?: PosterTeam) => (t?.l ? loadLogo((o.origin ?? '') + t.l) : Promise.resolve(null)); let last = 0, live = false;
+  const ready = Promise.all([loadFonts(o.base, [...new Set<Font>([...LOOKS[p.s].fonts, 'an', ...(qr ? ['bc' as const] : [])])]), L(p.h), L(p.a)]).then(([, h, a]) => { compose({ S, p, c: posterContent(p), c1: p.c1, c2: p.c2, dk: shade(p.c1, 0.5), lt: tint(p.c1, 0.5), W, H, v: H > W, h, a, qr }); live = true; S.at(last); });
   return { ready, at: (t) => { last = t * k; if (live) S.at(last); } };
 }
 

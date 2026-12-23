@@ -61,6 +61,7 @@ export interface PosterData {
   leg?: PosterLeg; /** leg « deux » : le match retour */ g2?: PosterGame;
   rows?: { a: string; b: string }[];
   /** tailles choisies */ z?: Partial<Record<PosterSize, number>>;
+  /** QR code « ajouter au calendrier » dessiné sur l'affiche */ qr?: boolean; /** match choisi dans BeHoop : identifiants des deux équipes */ ti?: [number, number];
 }
 export const POSTER_ROWS = 6;
 export const LOGO_PATH = /^\/logos\/([\w-]+\/)?[\w-]+\.(webp|png|svg)$/;
@@ -84,7 +85,8 @@ export function cleanPoster(x: any): PosterData | null {
   const p: PosterData = tidy({
     s: POSTER_STYLES.find((y) => y.id === x.s)?.id ?? k.style, o: k.id, lg: x.lg === 'nl' || x.lg === 'en' ? x.lg : 'fr', h: team(x.h), a: two ? team(x.a) : undefined, c1: hex(x.c1, '#f26a1b'), c2: hex(x.c2, '#16264a'),
     cat: str(x.cat, 16), over: str(x.over, 48), title: str(x.title, 100), sub: str(x.sub, 60), note: str(x.note, 100), dt: date(x.dt), dt2: date(x.dt2), hr: hour(x.hr), pl: str(x.pl, 60),
-    sc: k.id === 'result' ? score(x.sc) ?? [0, 0] : leg && leg !== 'aller' ? score(x.sc) : undefined, leg, g2: leg === 'deux' && g2 && Object.keys(g2).length ? g2 : undefined, rows: rows.length ? rows : undefined, z: Object.keys(z).length ? z : undefined });
+    sc: k.id === 'result' ? score(x.sc) ?? [0, 0] : leg && leg !== 'aller' ? score(x.sc) : undefined, leg, g2: leg === 'deux' && g2 && Object.keys(g2).length ? g2 : undefined, rows: rows.length ? rows : undefined, z: Object.keys(z).length ? z : undefined,
+    qr: x.qr === true || undefined, ti: k.id === 'match' && Array.isArray(x.ti) && x.ti.length === 2 && x.ti.every((n: unknown) => Number.isInteger(n) && (n as number) > 0) ? [x.ti[0], x.ti[1]] : undefined });
   return p.title || p.h || p.over || p.cat ? p : null;
 }
 
