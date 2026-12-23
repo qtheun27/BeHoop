@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classify, pageImage, clubMatcher, isBasketNews, clubTagger, compTagger, isSpam, cleanImg, frameAllowed, sameStory, sameTopic, parseFeed, offTopic } from '../news';
+import { classify, pageImage, clubMatcher, isBasketNews, clubTagger, compTagger, isSpam, cleanImg, frameAllowed, sameStory, sameTopic, parseFeed, offTopic, langOf } from '../news';
 import { detectLang } from '../news-lang';
 describe('classement des actualités', () => {
   it.each([
@@ -164,5 +164,24 @@ describe('actus en double', () => {
     expect(a.image).toBe('https://images.vrt.be/w/a.png');
     expect(a.date).toBe('2026-12-09T18:25:12.645Z');
     expect(a.cat).toBe('nba');
+  });
+});
+
+describe('langue des actus : un site étranger ne finit jamais dans le fil français', () => {
+  const l = (t: string, u: string, h?: 'fr' | 'nl' | 'en') => detectLang(t, u, h);
+  it('titres sans mot courant (vus dans le fil français le 23/12/2026)', () => {
+    expect(l("Las Vegas krijgt NBA-team, kwartet Amerikaanse sporten in 'Sin City' compleet", 'https://nos.nl/artikel/1')).toBe('nl');
+    expect(l('Besiktas Fuzul - Fenerbahçe Tarfin Live - EuroLeague: Basketball Scores & Highlights - 22/12/2026', 'https://www.tntsports.co.uk/x')).toBe('en');
+    expect(l('Lakers Wembanyama', 'https://example.com/a')).toBe('en'); expect(l('Lakers Wembanyama', 'https://example.com/a', 'nl')).toBe('nl');
+    expect(l('Checking in on over 30 former Iowa State basketball players competing overseas', 'https://sports.yahoo.com/a')).toBe('en');
+  });
+  it('le français reste le français', () => {
+    for (const [t, u] of [["L’ASVEL n’y arrive toujours pas en Euroleague et c’est déprimant", 'https://www.basketsession.com/a'], ['BASKET (P2B) : Quaregnon - Colfontaine 76-91', 'https://www.telemb.be/a'], ['Basket : Mons', 'https://media-local.be/a'], ["Spirou Charleroi s'impose à Courtrai", 'https://example.com/a'], ['Round 3 : résumé', 'https://bnxtleague.com/fr/newsvideo/a']]) expect(l(t, u), t).toBe('fr');
+  });
+  it('article déjà connu et mal classé : corrigé au passage suivant', () => { expect(langOf({ title: 'Devastating Utah Jazz trade rumor', excerpt: '', url: 'https://sports.yahoo.com/a', lang: 'fr' })).toBe('en'); });
+  it('scores en direct, fiches et effectifs ne sont pas des articles', () => {
+    const x = (title: string, url = 'https://x.com/a') => isSpam({ title, source: 'X', url });
+    expect(x('Besiktas - Club Deportivo Baskonia Live - EuroLeague: Basketball Scores & Highlights - 15/01/2027')).toBe(true); expect(x('UCAM Murcia 2016–17 roster')).toBe(true); expect(x('Greensboro Swarm vs San Diego Clippers 19/12/2026')).toBe(true); expect(x('Andrei Szabo', 'https://www.euroleaguebasketball.net/a')).toBe(true);
+    expect(x('Kennedy, Schumacher steer Lietkabelis past Balkan in thriller')).toBe(false); expect(x('Programme du soir | Pour fêter ses 20 ans, Cooper Flagg s’invite chez les Warriors')).toBe(false);
   });
 });

@@ -14,7 +14,11 @@ export interface News { id: string; title: string; excerpt: string; url: string;
   /** Compétitions citées (mots-clés de competitions.json : BNXT, NBA, Top Division…) */
   comps?: string[];
   /** Langue de l'article (voir news-lang.ts) */
-  lang?: 'fr' | 'nl' | 'en' }
+  lang?: 'fr' | 'nl' | 'en';
+  /** Langue du flux d'où il vient (le temps de la récupération, jamais publiée) */
+  hint?: 'fr' | 'nl' | 'en' }
+/** Langue d'un article (recalculée à chaque passage) ; lien Google pas encore résolu : le site est inconnu, on garde celle du flux */
+export const langOf = (n: Pick<News, 'title' | 'excerpt' | 'url' | 'lang' | 'hint'>) => detectLang(`${n.title} ${n.excerpt}`, n.url, n.hint ?? (isGoogle(n.url) ? n.lang : undefined));
 
 const GN = 'https://news.google.com/rss/search?';
 const gq = (q: string, lang: 'fr' | 'nl' | 'en') => lang === 'en' ? `${GN}q=${q}+when:7d&hl=en-GB&gl=GB&ceid=GB:en` : `${GN}q=${q}+when:14d&hl=${lang}&gl=BE&ceid=BE:${lang}`;
@@ -92,13 +96,16 @@ export function cleanImg(u: string | null | undefined): string | null {
 }
 /** Spam (faux « streams » gratuits relayés par Google Actualités), paris et casinos : jamais dans BeHoop */
 export const SPAM = /live\s*-?\s*streams?|livestream|stream(?:ing)? (?:free|gratuit|online)|watch .{0,60}(?:free|online|live)|free online|how to watch|【|\+\+\[|TV!!|\b(?:betting|paris sportifs|odds)\b/i;
-export const BLOCKED_SOURCES = /golden ?palace|casino|circus|\bbet|bwin|unibet|napoleon|winamax|betclic|ladbrokes|sofascore|365scores|universidad|starsporttv/i;
+export const BLOCKED_SOURCES = /golden ?palace|casino|circus|\bbet|bwin|unibet|napoleon|winamax|betclic|ladbrokes|sofascore|365scores|universidad|starsporttv|footboom|flashscore/i;
 /** Paris sportifs (interdits dans BeHoop : public jeune, légalité) : pronostics, cotes, codes promo, opérateurs.
  *  « pari » seul n'est pas visé (« un dernier pari pour un titre ») : il faut un contexte de jeu d'argent. */
 export const BETTING = /\bpronos?(?:tics?)?\b|\bpronostiqu|\bparis? (?:joueurs?|sportifs?|du jour|combin|en direct)|\bnos paris\b|\bparier\b|\bcodes? (?:promo|bonus)|\bcotes? (?:boost|à \d)|à \d+[,.]\d{2} (?:pour|avec|chez)|\b(?:unibet|winamax|betclic|bwin|napoleon ?sports?|ladbrokes|betfirst|scooore|zebet|parions ?sport|draftkings|fanduel|betmgm|circus)\b|sportsbook|\b(?:mm)?bets?\b|\bbetting\b|\bodds\b|player props|\bparlay|moneyline|\bwedden|weddenschap|\bvoorspelling|\bgokken\b/i;
 /** Fiches générées automatiquement par les médias (scores bruts) : déjà dans BeHoop, en mieux */
 export const AUTO_RESULTS = /^r[ée]sultats et classements sportifs\b|^uitslagen en klassementen\b/i;
-export const isSpam = (n: Pick<News, 'title' | 'source' | 'url'> & { excerpt?: string }) => SPAM.test(n.title) || AUTO_RESULTS.test(n.title) || BETTING.test(n.title) || BETTING.test(n.excerpt ?? '')
+/** Pages qui ne sont pas des articles (relayées par Google Actualités) : scores en direct, fiches de matchs et de joueurs, effectifs, avis de décès */
+export const NOT_ARTICLE = /\blive\b[^:]*: basketball scores|live basketbal updates|basketbal uitslagen en hoogtepunten|\bresults (?:&|and) fixtures|\broster$|\bobituary\b|tête-à-tête|\bvs?\.? .+(?:\d{2}\/\d{2}\/\d{4}$|\bprediction)|\bv .+ – round \d+, \d{4}|na żywo/i;
+const listing = (n: { title: string; url: string }) => NOT_ARTICLE.test(n.title) || (/euroleaguebasketball\.net/.test(n.url) && n.title.trim().split(/\s+/).length <= 3);
+export const isSpam = (n: Pick<News, 'title' | 'source' | 'url'> & { excerpt?: string }) => SPAM.test(n.title) || listing(n) || AUTO_RESULTS.test(n.title) || BETTING.test(n.title) || BETTING.test(n.excerpt ?? '')
   || BLOCKED_SOURCES.test(n.source) || /goldenpalace|casino|betting|paris-sportifs|pronostic|\/paris\/|\/live-stats\./i.test(n.url);
 
 /** Le média accepte-t-il que ses articles s'affichent dans un cadre (iframe) sur un autre site ?
@@ -160,7 +167,7 @@ export function parseFeed(xml: string, f: (typeof FEEDS)[number]): News[] {
     return { url, title: gtitle, excerpt: f.google ? '' : excerpt, image, date, cats, src: gsrc };
   }).filter((x) => x.url && x.title && (!f.keep || f.keep(x.url, `${x.title} ${x.cats}`)))
     .filter((x) => Date.parse(x.date) > Date.now() - 21 * 864e5).slice(0, f.max ?? 40)
-    .map((x) => ({ id: hashId(f.google ? `${x.src}|${x.title}` : x.url), title: x.title, excerpt: x.excerpt, url: x.url, source: x.src || f.source, image: x.image, date: x.date,
+    .map((x) => ({ id: hashId(f.google ? `${x.src}|${x.title}` : x.url), title: x.title, excerpt: x.excerpt, url: x.url, source: x.src || f.source, image: x.image, date: x.date, ...(f.google ? { hint: /[?&]hl=(fr|nl|en)/.exec(f.url)?.[1] as News['hint'] } : {}),
       cat: classify(`${x.title} ${x.excerpt} ${x.cats} ${x.url}`, f.cat, f.source) }));
 }
 
@@ -530,7 +537,7 @@ export async function run(out = 'app-data/news.json') {
   const CAP: Record<Cat, number> = { regional: 400, belgique: 250, international: 120, nba: 120 };
   const perCat: Record<string, number> = {};
   // Plafond par rubrique ET par langue : sinon les articles anglais et français, plus nombreux, prennent toutes les places du néerlandais
-  const capKey = (n: News) => `${n.cat}/${n.lang ?? detectLang(`${n.title} ${n.excerpt}`, n.url)}`;
+  const capKey = (n: News) => `${n.cat}/${langOf(n)}`;
   let items = [...byId.values()].sort((a, b) => b.date.localeCompare(a.date)).filter((n) => (perCat[capKey(n)] = (perCat[capKey(n)] ?? 0) + 1) <= CAP[n.cat]);
   for (const n of items) n.image = cleanImg(n.image); // avatar du rédacteur, etc. → retiré avant d'aller chercher la vraie photo
   await enrich(items);
@@ -541,7 +548,7 @@ export async function run(out = 'app-data/news.json') {
     const o = seen.get(k) ?? seen.get(n.url);
     if (!o) { seen.set(k, n); seen.set(n.url, n); } else if (!o.image && n.image) o.image = n.image;
   }
-  for (const n of items) n.lang ??= detectLang(`${n.title} ${n.excerpt}`, n.url); // langue connue avant de chercher les doublons
+  for (const n of items) n.lang = langOf(n); // recalculée aussi pour les articles déjà connus ; langue connue avant de chercher les doublons
   // Même article repris sous un titre légèrement changé par le même média (même image, ou presque les mêmes mots)
   const kept: News[] = [];
   for (const n of [...new Set(seen.values())]) if (!kept.some((o) => (o.source === n.source && o.lang === n.lang && sameStory(o, n)) || sameTopic(o, n))) kept.push(n); // jamais entre deux langues (BNXT publie chaque article en FR, NL et EN avec la même photo)
@@ -550,12 +557,15 @@ export async function run(out = 'app-data/news.json') {
   items = items.filter((n) => (n.cat !== 'regional' && n.cat !== 'belgique') || !offTopic(n.title));
   items = items.filter((n) => !/\/(sport\/)?(voetbal|football|foot|tennis|wielrennen|cyclisme|hockey|volley(bal)?|handbal|handball|golf|atletiek|athletisme|rugby|formule-1|f1|motorsport|boxe|boksen)\//i.test(n.url) && !(isGoogle(n.url) && !n.image));
   for (const n of items) n.image = cleanImg(n.image);
-  for (const n of items) n.lang ??= detectLang(`${n.title} ${n.excerpt}`, n.url); // BNXT : langue donnée par la source
+  for (const n of items) n.lang = langOf(n); // BNXT : langue donnée par la source
   // Kortrijk Spurs est un club belge ; en néerlandais, une « actu NBA » doit vraiment parler de basket (y compris les articles gardés des passages précédents)
   for (const n of items) if (n.cat === 'nba' && /kortrijk spurs/i.test(n.title) && !NBA.test(n.title.replace(/kortrijk spurs/gi, ''))) n.cat = 'belgique';
   items = items.filter((n) => n.cat !== 'nba' || n.lang !== 'nl' || nbaTitle('', `${n.title} ${n.excerpt}`));
   // Recherche Google aux Pays-Bas : sans les médias belges de basket, le titre doit parler de basket (veldlopen, foot, programme TV…)
   items = items.filter((n) => n.cat !== 'international' || n.lang !== 'nl' || /Sporza|HLN|HBVL|Nieuwsblad|GVA|Standaard|Focus|BNXT|basket/i.test(n.source) || basketTitle('', `${n.title} ${n.excerpt}`));
+  // « basketball Belgium » en anglais remonte aussi politique, foot et lycées américains : le titre doit parler de basket ET de la Belgique (ou d'un de ses clubs)
+  items = items.filter((n) => n.cat !== 'belgique' || n.lang !== 'en' || n.source === 'BNXT League' || clubHit(n.title) || (basketTitle('', n.title) && BE.test(`${n.title} ${n.excerpt}`)));
+  for (const n of items) delete n.hint;
   await frameCheck(items);
   items = await dropDead(items);
   // NBA et international : au plus 60 articles par langue, pour qu'une langue très active n'écrase pas les autres

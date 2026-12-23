@@ -3907,4 +3907,5 @@ export const EN: Record<string, string> = {
   "Miniature changée": "Thumbnail changed",
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’autre image, sans photo.": "Youth team: outside the app, the shared link shows the other image, without a photo.",
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’image BeHoop, sans photo.": "Youth team: outside the app, the shared link shows the BeHoop image, without a photo.",
+  "L’image qu’on voit quand tu envoies ou partages la vidéo.": "The image people see when you send or share the video.",
 };

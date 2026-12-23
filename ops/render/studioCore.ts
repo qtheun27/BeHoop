@@ -1,7 +1,8 @@
 // Studio BeHoop : rendu d'un montage à partir de fichiers locaux (séparé de studio.ts — Firestore / R2 — pour être testé en local).
 // Chaque bloc devient une courte vidéo au format final (1080×1920 vertical ou 1920×1080 horizontal, 30 i/s, son stéréo 48 kHz),
 // puis tout est assemblé en une passe : transitions (coupe, vague BeHoop, fondus et effets FFmpeg), bruitages, musique.
-import { mkdirSync, readFileSync, rmSync, renameSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Browser } from '@playwright/test';
 import { existsSync } from 'node:fs';
@@ -242,6 +243,9 @@ export async function endPart(browser: Browser, work: string, end: StudioEnd, W:
   return out;
 }
 
+/** Encodage de la vidéo finale */
+const FINAL = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '8000k', '-bufsize', '16000k', '-pix_fmt', 'yuv420p', '-r', '30'];
+
 export interface JoinIn {
   parts: { path: string; duration: number; tr?: TrId; sfx?: string | null; /** bruitage décalé (s) : premier impact d'une affiche */ sfxAt?: number; /** logo BeHoop posé pendant cet élément (passage, vidéo ou photo ; un Moment a déjà le sien) */ logo?: boolean }[];
   /** Piste du logo animé (bug.ts) */
@@ -318,7 +322,8 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
   });
   f.push(mixes.length > 1 ? `${mixes.join('')}amix=inputs=${mixes.length}:duration=first:normalize=0,alimiter=limit=0.95,apad[a]` : `${mixes[0]}alimiter=limit=0.95,apad[a]`);
   args.push('-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-t', T.toFixed(3),
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '8000k', '-bufsize', '16000k', '-pix_fmt', 'yuv420p', '-r', '30',
+    // Deuxième image indépendante de la première : celle-ci peut être remplacée par la miniature sans tout réencoder (coverFile)
+    ...FINAL, '-force_key_frames', 'expr:eq(n,1)',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', o.output);
   return { args, duration: T, starts };
 }
@@ -334,6 +339,27 @@ export type LocalBlock =
 
 /** Image d'une vidéo à l'instant at, à la taille d'une miniature */
 export const grabThumb = (video: string, at: number, wide: boolean, to: string) => ff(['-y', '-ss', at.toFixed(2), '-i', video, '-frames:v', '1', '-vf', `scale=${wide ? 1280 : 720}:-2`, '-q:v', '3', to]);
+/**
+ * Fichier à télécharger : la même vidéo, dont la toute première image (1/30 s) est celle de l'instant at. Les messageries montrent
+ * la première image d'un fichier reçu ; sans cela, elle est noire quand un texte n'est pas encore apparu. Le reste et le son sont copiés.
+ */
+export async function coverFile(video: string, at: number, to: string): Promise<'copy' | 'full'> {
+  const c = `${to}.c.mp4`, l = `${to}.txt`;
+  const px = (f: string, ...a: string[]) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', ...a, '-of', 'csv=p=0', f]).toString().trim();
+  const sig = (f: string) => px(f, '-show_data_hash', 'md5', '-show_entries', 'stream=extradata_hash,time_base'), count = (f: string) => px(f, '-count_packets', '-show_entries', 'stream=nb_read_packets');
+  try {
+    await ff(['-y', '-ss', at.toFixed(2), '-i', video, '-an', '-frames:v', '1', ...FINAL, c]);
+    const two = px(video, '-read_intervals', '%+#2', '-show_entries', 'packet=flags').split('\n');
+    if (two[1]?.startsWith('K') && sig(c) === sig(video)) {
+      writeFileSync(l, `ffconcat version 1.0\nfile '${resolve(c)}'\nduration 0.033333\nfile '${resolve(video)}'\ninpoint 0.033333\n`);
+      // Ordre de décodage régulier, comme l'original (2 images d'avance pour les images B) ; refusé ou incomplet : réencodage
+      const ok = await ff(['-y', '-f', 'concat', '-safe', '0', '-i', l, '-i', video, '-map', '0:v', '-map', '1:a?', '-c', 'copy', '-bsf:v', "setts=pts=PTS:dts='round((N-2)/30/TB)'", '-movflags', '+faststart', to]).then(() => true, () => false);
+      if (ok && count(to) === count(video)) return 'copy';
+    }
+    await ff(['-y', '-i', video, '-i', c, '-filter_complex', "[0:v][1:v]overlay=enable='eq(n,0)',format=yuv420p[v]", '-map', '[v]', '-map', '0:a?', ...FINAL, '-c:a', 'copy', '-movflags', '+faststart', to]);
+    return 'full';
+  } finally { rmSync(c, { force: true }); rmSync(l, { force: true }); }
+}
 export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
   music?: JoinIn['music']; matchSound: boolean; /** instants des miniatures (s) */ thumbs?: { start: number; end: number } | null; step?: (p: number, label: string) => void }): Promise<{ out: string; thumbs: { start: string; end: string }; duration: number }> {
   const { W, H } = dims(o.format);

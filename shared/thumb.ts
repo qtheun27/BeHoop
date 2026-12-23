@@ -26,3 +26,8 @@ export function sharedThumb(b: { visibility?: string; posterKey?: string; thumb?
   const p = b.thumbs?.plain ?? [], k = b.thumb === 'end' ? 'end' : 'start'; if (b.visibility !== 'team' || !b.thumbs || !p.length) return null;
   return b.thumbs[p.includes(k) ? k : (p[0] as ThumbId)] ?? null;
 }
+/** Tous les fichiers d'un best-of ou d'un montage : vidéo, miniatures, vidéos à télécharger (une par miniature) */
+export const bestofFiles = (b: { r2Key?: string; posterKey?: string; thumbs?: Partial<Record<ThumbId, string>> | null; files?: Partial<Record<ThumbId, string>> | null }): string[] =>
+  [...new Set([b.r2Key, b.posterKey, b.thumbs?.start, b.thumbs?.end, b.files?.start, b.files?.end])].filter((k): k is string => typeof k === 'string' && !!k);
+/** Vidéo à télécharger : sa première image est la miniature choisie */
+export const downloadKey = (b: { r2Key?: string; thumb?: string; files?: Partial<Record<ThumbId, string>> | null }) => b.files?.[b.thumb === 'end' ? 'end' : 'start'] ?? b.r2Key;

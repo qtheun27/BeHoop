@@ -4,9 +4,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { ownPlan, ownStyle } from '../../shared/ownMusic';
-import { thumbPlan } from '../../shared/thumb';
+import { bestofFiles, thumbPlan } from '../../shared/thumb';
 import { loopWav, ownWav } from './ownWav';
-import { renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
+import { coverFile, renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
 import { admin, R2, notifyUsers, libraryAdd } from '../lib/admin';
 import { firstVideoPts } from './run';
 import { libEntry } from '../../shared/library';
@@ -101,12 +101,15 @@ try {
   await step(95, 'Envoi');
   await r2.upload(key, res.out, 'video/mp4');
   await r2.upload(thumbs.start, res.thumbs.start, 'image/jpeg'); await r2.upload(thumbs.end, res.thumbs.end, 'image/jpeg');
+  // À télécharger : la première image du fichier est la miniature (sinon tout noir dans une messagerie si un texte n'est pas encore apparu)
+  const files = { start: key.replace(/\.mp4$/, '-debut.mp4'), end: key.replace(/\.mp4$/, '-fin.mp4') }, clamp = (x: number) => Math.min(x, res.duration - 0.1);
+  for (const [k, at] of [['start', plan?.start ?? 0.04], ['end', plan?.end ?? res.duration]] as const) { const f = join(work, `dl_${k}.mp4`); await coverFile(res.out, clamp(at), f); await r2.upload(files[k], f, 'video/mp4'); }
   // Choix de l'auteur gardé d'une version à l'autre (relu ici : il a pu changer pendant le montage)
   const posterKey = (await ref.get()).data()?.thumb === 'end' ? thumbs.end : thumbs.start;
-  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, thumbs, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete(),
+  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, thumbs, files, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete(),
     // Photos et vidéos envoyées depuis l'appareil : effacées 48 h après le montage, comme les rushes (ops/purge-studio.ts)
     ...(deviceKeys(st.items, b.authorUid).length ? { purgeAfter: new Date(Date.now() + 48 * 3600e3) } : {}) });
-  for (const k of (Array.isArray(b.prevKeys) ? b.prevKeys : []) as string[]) if (k && k !== key && k !== thumbs.start && k !== thumbs.end) await r2.remove(k).catch(() => {});
+  for (const k of (Array.isArray(b.prevKeys) ? b.prevKeys : []) as string[]) if (k && !bestofFiles({ r2Key: key, thumbs, files }).includes(k)) await r2.remove(k).catch(() => {});
   if (b.prevKeys) await ref.update({ prevKeys: FieldValue.delete() });
   const post = db.doc(`posts/bestof-${id}`);
   if (vis.visibility !== 'private') {

@@ -5,7 +5,7 @@ import { AwsClient } from 'aws4fetch';
 import { verifyIdToken, accessToken, customToken, deleteAuthUser, type FirebaseUser } from './google';
 import { kidCode, KID_CODE_TTL, kidRoutes } from './kids';
 import { tvPublic, tvRoutes, tvSweep } from './tv';
-import type { ThumbId } from '../../shared/thumb';
+import { bestofFiles, type ThumbId } from '../../shared/thumb';
 import { sharePage, shareImage } from './share';
 import { Firestore } from './firestore';
 import { signCookie, verifyCookie, readCookie, canAccess, contentType, safeName, signDl, verifyDl } from './access';
@@ -565,7 +565,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
   const dropBestof = async (bid: string, b: any) => {
     // Montage du Studio : aussi ses anciennes versions et les images envoyées pour lui (jamais les photos de la bibliothèque)
     const ups = b.kind === 'studio' ? await unshared(b.authorUid, bid, studioUploads(b.studio, b.authorUid)) : [];
-    await env.BUCKET.delete([b.r2Key, b.posterKey, b.thumbs?.start, b.thumbs?.end, ...(Array.isArray(b.prevKeys) ? b.prevKeys : []), ...ups].filter((k) => typeof k === 'string' && k)).catch(() => {});
+    await env.BUCKET.delete([...bestofFiles(b), ...(Array.isArray(b.prevKeys) ? b.prevKeys : []), ...ups].filter((k) => typeof k === 'string' && k)).catch(() => {});
     { const p = await fs.get<any>(`posts/bestof-${bid}`).catch(() => null); if (p) await dropPost(`bestof-${bid}`, p); }
     await ytBehoopRemove(fs, `bestofs/${bid}`, b).catch(() => {});
     await fs.delete(`bestofs/${bid}`);
@@ -1264,7 +1264,7 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const tIds = v.visibility === 'team' ? [v.teamIdPrivate] : [...teamIds].filter(Boolean);
     await fs.set(`bestofs/${id}`, { ...v, teamIds: tIds, matchVideoIds: [...vids], music, duration: Math.round(total * 10) / 10, title: st.title, text: st.text ?? '',
       ...(typeof body.inFeed === 'boolean' ? { inFeed: body.inFeed } : {}), status: 'queued', queuedAt: new Date(), progress: 0, step: 'En attente', dirty: false, error: null,
-      ...(b.r2Key ? { rev: Number(b.rev ?? 0) + 1, prevKeys: [...new Set([b.r2Key, b.posterKey, b.thumbs?.start, b.thumbs?.end])].filter(Boolean) } : {}) } as any);
+      ...(b.r2Key ? { rev: Number(b.rev ?? 0) + 1, prevKeys: bestofFiles(b) } : {}) } as any);
     await dispatch(env, 'studio.yml', { bestofId: id });
     return json({ id, visibility: v.visibility });
   }

@@ -848,9 +848,13 @@ test('montage : miniature du début ou de la fin, au choix sur sa page', async (
   await page.route(/essai-mini|\/api\/bestof\/update$/, (r) => { const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' };
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers }); if (r.request().url().includes('essai-mini')) return r.fulfill({ body: img, contentType: 'image/webp', headers }); sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true }, headers }); });
   await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 });
-  await seedDoc(`bestofs/${id}`, { kind: 'studio', authorUid: await myUid(page), visibility: 'team', teamIdPrivate: 1, status: 'ready', title: 'Essai', r2Key: 'essai-mini/v.mp4', posterKey: 'essai-mini/a.jpg', duration: 12, thumbs: { start: 'essai-mini/a.jpg', end: 'essai-mini/z.jpg', plain: ['end'] }, studio: { format: 'v', items: [] } });
+  await seedDoc(`bestofs/${id}`, { kind: 'studio', authorUid: await myUid(page), visibility: 'team', teamIdPrivate: 1, status: 'ready', title: 'Essai', r2Key: 'essai-mini/v.mp4', posterKey: 'essai-mini/a.jpg', duration: 12, thumbs: { start: 'essai-mini/a.jpg', end: 'essai-mini/z.jpg', plain: ['end'] }, files: { start: 'essai-mini/a.mp4', end: 'essai-mini/z.mp4' }, studio: { format: 'v', items: [] } });
   await page.goto(`/app/#/bestof/${id}`); const g = page.getByRole('radiogroup', { name: 'Miniature' });
   await expect(g.getByRole('radio', { name: 'Début' })).toBeChecked(); await expect(page.getByText('le lien partagé montre l’autre image')).toBeVisible();
   await g.getByRole('radio', { name: 'Fin' }).click(); await expect.poll(() => sent?.thumb).toBe('end'); await expect(g.getByRole('radio', { name: 'Fin' })).toBeChecked(); await expect(page.getByText('le lien partagé montre l’autre image')).toHaveCount(0);
+  // Le fichier téléchargé suit le choix, et un nouveau choix demande un nouveau fichier
+  const got: string[] = []; page.on('request', (r) => { if (/essai-mini\/[az]\.mp4/.test(r.url())) got.push(r.url().slice(-5)); });
+  await page.getByRole('button', { name: 'Enregistrer dans Photos', exact: true }).click(); await expect(page.getByRole('button', { name: /Photos \/ YouTube/ })).toBeVisible(); expect(got.at(-1)).toBe('z.mp4');
+  await g.getByRole('radio', { name: 'Début' }).click(); await page.getByRole('button', { name: 'Enregistrer dans Photos', exact: true }).click(); await expect.poll(() => got.at(-1)).toBe('a.mp4');
   if (process.env.OWNSHOT) { await g.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/mini.png` }); }
 });

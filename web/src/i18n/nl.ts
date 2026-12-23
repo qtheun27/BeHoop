@@ -3907,4 +3907,5 @@ export const NL: Record<string, string> = {
   "Miniature changée": "Miniatuur gewijzigd",
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’autre image, sans photo.": "Jeugdploeg: buiten de app toont de gedeelde link het andere beeld, zonder foto.",
   "Équipe Jeunes : hors de l’appli, le lien partagé montre l’image BeHoop, sans photo.": "Jeugdploeg: buiten de app toont de gedeelde link het BeHoop-beeld, zonder foto.",
+  "L’image qu’on voit quand tu envoies ou partages la vidéo.": "Het beeld dat mensen zien als je de video verstuurt of deelt.",
 };
