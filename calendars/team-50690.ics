@@ -9,7 +9,7 @@ REFRESH-INTERVAL;VALUE=DURATION:PT12H
 X-PUBLISHED-TTL:PT12H
 BEGIN:VEVENT
 UID:match-486108@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20260822T160000
 DTEND;TZID=Europe/Brussels:20260822T180000
 SUMMARY:🏆 RU18H BC Speedy Mont St Guibert vs RU18H Groupe Gobert Basket 
@@ -25,7 +25,7 @@ DESCRIPTION:Compétition : Coupe AWBB U18 Hommes\nScore : 59 - 43
 END:VEVENT
 BEGIN:VEVENT
 UID:match-483551@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20260829T110000
 DTEND;TZID=Europe/Brussels:20260829T130000
 SUMMARY:🤝 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H Boussu 
@@ -41,7 +41,7 @@ DESCRIPTION:Compétition : Amicaux Jeunes\nScore : 112 - 28
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459936@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20260912T133000
 DTEND;TZID=Europe/Brussels:20260912T153000
 SUMMARY:🏀 RU18H Royal Murprotec Nivelles Basketball A vs RU18H Groupe Go
@@ -56,7 +56,7 @@ DESCRIPTION:Compétition : U18H Bronze B\nScore : 88 - 51
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459941@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20260920T170000
 DTEND;TZID=Europe/Brussels:20260920T190000
 SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H BC Spee
@@ -72,7 +72,7 @@ DESCRIPTION:Compétition : U18H Bronze B\nScore : 54 - 71
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459932@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20261002T190000
 DTEND;TZID=Europe/Brussels:20261002T210000
 SUMMARY:🏀 RU18H Union BC Quaregnon vs RU18H Groupe Gobert Basket Club Co
@@ -86,7 +86,7 @@ DESCRIPTION:Compétition : U18H Bronze B\nScore : 111 - 42
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459942@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20261011T140000
 DTEND;TZID=Europe/Brussels:20261011T160000
 SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H Royal E
@@ -102,7 +102,7 @@ DESCRIPTION:Compétition : U18H Bronze B\nScore : 55 - 108
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459943@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20261108T150000
 DTEND;TZID=Europe/Brussels:20261108T170000
 SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H Union B
@@ -118,7 +118,7 @@ DESCRIPTION:Compétition : U18H Bronze B\nScore : 45 - 85
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459923@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20261115T090000
 DTEND;TZID=Europe/Brussels:20261115T110000
 SUMMARY:🏀 RU18H Royal Eclairs Pont-De-Loup vs RU18H Groupe Gobert Basket
@@ -133,7 +133,7 @@ DESCRIPTION:Compétition : U18H Bronze B\nScore : 65 - 54
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459930@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20261205T150000
 DTEND;TZID=Europe/Brussels:20261205T170000
 SUMMARY:🏀 RU18H BC Speedy Mont St Guibert vs RU18H Groupe Gobert Basket 
@@ -149,7 +149,7 @@ DESCRIPTION:Compétition : U18H Bronze B\nScore : 87 - 39
 END:VEVENT
 BEGIN:VEVENT
 UID:match-459945@basket-awbb
-DTSTAMP:20261222T180720Z
+DTSTAMP:20261223T060807Z
 DTSTART;TZID=Europe/Brussels:20261213T170000
 DTEND;TZID=Europe/Brussels:20261213T190000
 SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H Royal M
@@ -162,5 +162,162 @@ X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Complexe Sportif Achille D
  ITLE="Complexe Sportif Achille Delattre ":geo:50.40433710000000000000,3.859
  54860000000000000
 DESCRIPTION:Compétition : U18H Bronze B\nScore : 60 - 81
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499225@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270110T140000
+DTEND;TZID=Europe/Brussels:20270110T160000
+SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H La Vill
+ ersoise A
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 73
+ 40\, Colfontaine
+GEO:50.40433710000000000000;3.85954860000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Complexe Sportif Achille D
+ elattre , Sentier de Liernes, 100, 7340, Colfontaine";X-APPLE-RADIUS=70;X-T
+ ITLE="Complexe Sportif Achille Delattre ":geo:50.40433710000000000000,3.859
+ 54860000000000000
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499230@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270117T160000
+DTEND;TZID=Europe/Brussels:20270117T180000
+SUMMARY:🏀 RU18H BC Fraire-Philippeville A vs RU18H Groupe Gobert Basket 
+ Club Colfontaine A
+LOCATION:Hall Omnisports de Laneffe\, Les Battis 17\, 5651\, Walcourt
+GEO:50.27791976928711;4.491695880889893
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Hall Omnisports de Laneffe
+ , Les Battis 17, 5651, Walcourt";X-APPLE-RADIUS=70;X-TITLE="Hall Omnisports
+  de Laneffe":geo:50.27791976928711,4.491695880889893
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499223@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270131T140000
+DTEND;TZID=Europe/Brussels:20270131T160000
+SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H Royal M
+ urprotec Nivelles Basketball A
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 73
+ 40\, Colfontaine
+GEO:50.40433710000000000000;3.85954860000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Complexe Sportif Achille D
+ elattre , Sentier de Liernes, 100, 7340, Colfontaine";X-APPLE-RADIUS=70;X-T
+ ITLE="Complexe Sportif Achille Delattre ":geo:50.40433710000000000000,3.859
+ 54860000000000000
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499213@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270206T150000
+DTEND;TZID=Europe/Brussels:20270206T170000
+SUMMARY:🏀 RU18H Royal Castors Braine B vs RU18H Groupe Gobert Basket Clu
+ b Colfontaine A
+LOCATION:Salle Omnisports Gaston Reiff\, Rue Ernest Laurent\,  215\, 1420\,
+  Braine-l'Alleud
+GEO:50.67805750000000000000;4.38574010000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Salle Omnisports Gaston Re
+ iff, Rue Ernest Laurent,  215, 1420, Braine-l'Alleud";X-APPLE-RADIUS=70;X-T
+ ITLE="Salle Omnisports Gaston Reiff":geo:50.67805750000000000000,4.38574010
+ 000000000000
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499224@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270214T140000
+DTEND;TZID=Europe/Brussels:20270214T160000
+SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H BC Spee
+ dy Mont St Guibert
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 73
+ 40\, Colfontaine
+GEO:50.40433710000000000000;3.85954860000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Complexe Sportif Achille D
+ elattre , Sentier de Liernes, 100, 7340, Colfontaine";X-APPLE-RADIUS=70;X-T
+ ITLE="Complexe Sportif Achille Delattre ":geo:50.40433710000000000000,3.859
+ 54860000000000000
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499205@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270220T133000
+DTEND;TZID=Europe/Brussels:20270220T153000
+SUMMARY:🏀 RU18H Royal Murprotec Nivelles Basketball A vs RU18H Groupe Go
+ bert Basket Club Colfontaine A
+LOCATION:Salle Omnisports Parc De La Dodaine\, Avenue Jules Mathieu\, 1\, 1
+ 400\, Nivelles
+GEO:50.5922551;4.3234004
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Salle Omnisports Parc De L
+ a Dodaine, Avenue Jules Mathieu, 1, 1400, Nivelles";X-APPLE-RADIUS=70;X-TIT
+ LE="Salle Omnisports Parc De La Dodaine":geo:50.5922551,4.3234004
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499226@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270321T140000
+DTEND;TZID=Europe/Brussels:20270321T160000
+SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H Royal C
+ astors Braine B
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 73
+ 40\, Colfontaine
+GEO:50.40433710000000000000;3.85954860000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Complexe Sportif Achille D
+ elattre , Sentier de Liernes, 100, 7340, Colfontaine";X-APPLE-RADIUS=70;X-T
+ ITLE="Complexe Sportif Achille Delattre ":geo:50.40433710000000000000,3.859
+ 54860000000000000
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499221@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270403T150000
+DTEND;TZID=Europe/Brussels:20270403T170000
+SUMMARY:🏀 RU18H BC Speedy Mont St Guibert vs RU18H Groupe Gobert Basket 
+ Club Colfontaine A
+LOCATION:Centre Sportif J. Moisse\, Rue des Hayeffes 27a\, 1435\, Mont-sain
+ t-Guibert
+GEO:50.63632980000000000000;4.60570200000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Centre Sportif J. Moisse, 
+ Rue des Hayeffes 27a, 1435, Mont-saint-Guibert";X-APPLE-RADIUS=70;X-TITLE="
+ Centre Sportif J. Moisse":geo:50.63632980000000000000,4.6057020000000000000
+ 0
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499227@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270411T140000
+DTEND;TZID=Europe/Brussels:20270411T160000
+SUMMARY:🏀 RU18H Groupe Gobert Basket Club Colfontaine A vs RU18H BC Frai
+ re-Philippeville A
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 73
+ 40\, Colfontaine
+GEO:50.40433710000000000000;3.85954860000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Complexe Sportif Achille D
+ elattre , Sentier de Liernes, 100, 7340, Colfontaine";X-APPLE-RADIUS=70;X-T
+ ITLE="Complexe Sportif Achille Delattre ":geo:50.40433710000000000000,3.859
+ 54860000000000000
+DESCRIPTION:Compétition : U18H Bronze 2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:match-499212@basket-awbb
+DTSTAMP:20261223T060807Z
+DTSTART;TZID=Europe/Brussels:20270418T163000
+DTEND;TZID=Europe/Brussels:20270418T183000
+SUMMARY:🏀 RU18H La Villersoise A vs RU18H Groupe Gobert Basket Club Colf
+ ontaine A
+LOCATION:Hall des Sports Emile Collignon\, rue du Centre\, 5\, 4530\, Ville
+ rs-le-Bouillet
+GEO:50.56822960000000000000;5.26758340000000000000
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="Hall des Sports Emile Coll
+ ignon, rue du Centre, 5, 4530, Villers-le-Bouillet";X-APPLE-RADIUS=70;X-TIT
+ LE="Hall des Sports Emile Collignon":geo:50.56822960000000000000,5.26758340
+ 000000000000
+DESCRIPTION:Compétition : U18H Bronze 2 B
 END:VEVENT
 END:VCALENDAR

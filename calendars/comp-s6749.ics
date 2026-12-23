@@ -1,0 +1,276 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:Régional U18 Hommes Bronze
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-499206-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270109T133000
+DTEND;TZID=Europe/Brussels:20270109T153000
+SUMMARY:Royal Nivelles Basketball A – BC Fraire-Philippeville A
+LOCATION:Salle Omnisports Parc De La Dodaine\, Avenue Jules Mathieu\, 1\, 1400 Nivelles
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499219-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270109T150000
+DTEND;TZID=Europe/Brussels:20270109T170000
+SUMMARY:Speedy MSG – Royal Castors Braine B
+LOCATION:Centre Sportif J. Moisse\, Rue des Hayeffes 27a\, 1435 Mont-saint-Guibert
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499225-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270110T140000
+DTEND;TZID=Europe/Brussels:20270110T160000
+SUMMARY:GGBC Colfontaine A – La Villersoise A
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 7340 Colfontaine
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499216-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270116T150000
+DTEND;TZID=Europe/Brussels:20270116T170000
+SUMMARY:Royal Castors Braine B – Royal Nivelles Basketball A
+LOCATION:Salle Omnisports Gaston Reiff\, Rue Ernest Laurent\,  215\, 1420 Braine-l'Alleud
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499230-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270117T160000
+DTEND;TZID=Europe/Brussels:20270117T180000
+SUMMARY:BC Fraire-Philippeville A – GGBC Colfontaine A
+LOCATION:Hall Omnisports de Laneffe\, Les Battis 17\, 5651 Walcourt
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499209-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270117T163000
+DTEND;TZID=Europe/Brussels:20270117T183000
+SUMMARY:La Villersoise A – Speedy MSG
+LOCATION:Hall des Sports Emile Collignon\, rue du Centre\, 5\, 4530 Villers-le-Bouillet
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499218-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270130T150000
+DTEND;TZID=Europe/Brussels:20270130T170000
+SUMMARY:Speedy MSG – BC Fraire-Philippeville A
+LOCATION:Centre Sportif J. Moisse\, Rue des Hayeffes 27a\, 1435 Mont-saint-Guibert
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499223-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270131T140000
+DTEND;TZID=Europe/Brussels:20270131T160000
+SUMMARY:GGBC Colfontaine A – Royal Nivelles Basketball A
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 7340 Colfontaine
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499208-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270131T163000
+DTEND;TZID=Europe/Brussels:20270131T183000
+SUMMARY:La Villersoise A – Royal Castors Braine B
+LOCATION:Hall des Sports Emile Collignon\, rue du Centre\, 5\, 4530 Villers-le-Bouillet
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499203-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270206T133000
+DTEND;TZID=Europe/Brussels:20270206T153000
+SUMMARY:Royal Nivelles Basketball A – Speedy MSG
+LOCATION:Salle Omnisports Parc De La Dodaine\, Avenue Jules Mathieu\, 1\, 1400 Nivelles
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499213-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270206T150000
+DTEND;TZID=Europe/Brussels:20270206T170000
+SUMMARY:Royal Castors Braine B – GGBC Colfontaine A
+LOCATION:Salle Omnisports Gaston Reiff\, Rue Ernest Laurent\,  215\, 1420 Braine-l'Alleud
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499228-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270207T160000
+DTEND;TZID=Europe/Brussels:20270207T180000
+SUMMARY:BC Fraire-Philippeville A – La Villersoise A
+LOCATION:Hall Omnisports de Laneffe\, Les Battis 17\, 5651 Walcourt
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499204-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270213T133000
+DTEND;TZID=Europe/Brussels:20270213T153000
+SUMMARY:Royal Nivelles Basketball A – La Villersoise A
+LOCATION:Salle Omnisports Parc De La Dodaine\, Avenue Jules Mathieu\, 1\, 1400 Nivelles
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499214-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270213T150000
+DTEND;TZID=Europe/Brussels:20270213T170000
+SUMMARY:Royal Castors Braine B – BC Fraire-Philippeville A
+LOCATION:Salle Omnisports Gaston Reiff\, Rue Ernest Laurent\,  215\, 1420 Braine-l'Alleud
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499224-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270214T140000
+DTEND;TZID=Europe/Brussels:20270214T160000
+SUMMARY:GGBC Colfontaine A – Speedy MSG
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 7340 Colfontaine
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499205-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270220T133000
+DTEND;TZID=Europe/Brussels:20270220T153000
+SUMMARY:Royal Nivelles Basketball A – GGBC Colfontaine A
+LOCATION:Salle Omnisports Parc De La Dodaine\, Avenue Jules Mathieu\, 1\, 1400 Nivelles
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499215-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270220T150000
+DTEND;TZID=Europe/Brussels:20270220T170000
+SUMMARY:Royal Castors Braine B – La Villersoise A
+LOCATION:Salle Omnisports Gaston Reiff\, Rue Ernest Laurent\,  215\, 1420 Braine-l'Alleud
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499229-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270221T160000
+DTEND;TZID=Europe/Brussels:20270221T180000
+SUMMARY:BC Fraire-Philippeville A – Speedy MSG
+LOCATION:Hall Omnisports de Laneffe\, Les Battis 17\, 5651 Walcourt
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499220-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270320T150000
+DTEND;TZID=Europe/Brussels:20270320T170000
+SUMMARY:Speedy MSG – Royal Nivelles Basketball A
+LOCATION:Centre Sportif J. Moisse\, Rue des Hayeffes 27a\, 1435 Mont-saint-Guibert
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499226-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270321T140000
+DTEND;TZID=Europe/Brussels:20270321T160000
+SUMMARY:GGBC Colfontaine A – Royal Castors Braine B
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 7340 Colfontaine
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499210-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270321T163000
+DTEND;TZID=Europe/Brussels:20270321T183000
+SUMMARY:La Villersoise A – BC Fraire-Philippeville A
+LOCATION:Hall des Sports Emile Collignon\, rue du Centre\, 5\, 4530 Villers-le-Bouillet
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499221-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270403T150000
+DTEND;TZID=Europe/Brussels:20270403T170000
+SUMMARY:Speedy MSG – GGBC Colfontaine A
+LOCATION:Centre Sportif J. Moisse\, Rue des Hayeffes 27a\, 1435 Mont-saint-Guibert
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499231-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270404T160000
+DTEND;TZID=Europe/Brussels:20270404T180000
+SUMMARY:BC Fraire-Philippeville A – Royal Castors Braine B
+LOCATION:Hall Omnisports de Laneffe\, Les Battis 17\, 5651 Walcourt
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499211-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270404T163000
+DTEND;TZID=Europe/Brussels:20270404T183000
+SUMMARY:La Villersoise A – Royal Nivelles Basketball A
+LOCATION:Hall des Sports Emile Collignon\, rue du Centre\, 5\, 4530 Villers-le-Bouillet
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499207-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270410T133000
+DTEND;TZID=Europe/Brussels:20270410T153000
+SUMMARY:Royal Nivelles Basketball A – Royal Castors Braine B
+LOCATION:Salle Omnisports Parc De La Dodaine\, Avenue Jules Mathieu\, 1\, 1400 Nivelles
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499222-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270410T150000
+DTEND;TZID=Europe/Brussels:20270410T170000
+SUMMARY:Speedy MSG – La Villersoise A
+LOCATION:Centre Sportif J. Moisse\, Rue des Hayeffes 27a\, 1435 Mont-saint-Guibert
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499227-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270411T140000
+DTEND;TZID=Europe/Brussels:20270411T160000
+SUMMARY:GGBC Colfontaine A – BC Fraire-Philippeville A
+LOCATION:Complexe Sportif Achille Delattre \, Sentier de Liernes\, 100\, 7340 Colfontaine
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499217-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270417T150000
+DTEND;TZID=Europe/Brussels:20270417T170000
+SUMMARY:Royal Castors Braine B – Speedy MSG
+LOCATION:Salle Omnisports Gaston Reiff\, Rue Ernest Laurent\,  215\, 1420 Braine-l'Alleud
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499232-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270418T160000
+DTEND;TZID=Europe/Brussels:20270418T180000
+SUMMARY:BC Fraire-Philippeville A – Royal Nivelles Basketball A
+LOCATION:Hall Omnisports de Laneffe\, Les Battis 17\, 5651 Walcourt
+DESCRIPTION:U18HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499212-comp-s6749@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270418T163000
+DTEND;TZID=Europe/Brussels:20270418T183000
+SUMMARY:La Villersoise A – GGBC Colfontaine A
+LOCATION:Hall des Sports Emile Collignon\, rue du Centre\, 5\, 4530 Villers-le-Bouillet
+DESCRIPTION:U18HB2B
+END:VEVENT
+END:VCALENDAR

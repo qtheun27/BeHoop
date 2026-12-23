@@ -1,0 +1,186 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:Régional U14 Hommes Bronze
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-499656-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270109T100000
+DTEND;TZID=Europe/Brussels:20270109T120000
+SUMMARY:Olympic Mont Sur Marchienne – Royal CS Natoye B
+LOCATION:Hall Polyvalent Marcel Flandre\, Rue Napoléon Lejong 1\, 6032 Mont-sur-Marchienne
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499669-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270110T140000
+DTEND;TZID=Europe/Brussels:20270110T160000
+SUMMARY:Fresh Air B – BC JS Estaimpuis
+LOCATION:Centre Omnisports de Jette\, Avenue du Comte de Jette 3\, 1090 Jette
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499659-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270116T150000
+DTEND;TZID=Europe/Brussels:20270116T170000
+SUMMARY:Ardennes Basket A – Fresh Air B
+LOCATION:Hall des Sports Michaël Paquay\, Rue du Parc\, 6870 Saint-Hubert
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499666-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270116T160000
+DTEND;TZID=Europe/Brussels:20270116T180000
+SUMMARY:BC JS Estaimpuis – Olympic Mont Sur Marchienne
+LOCATION:Salle Jean-Pierre Froehlich\, Place de Bourgogne\, 12\, 7730 Estaimbourg
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499658-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270130T150000
+DTEND;TZID=Europe/Brussels:20270130T170000
+SUMMARY:Ardennes Basket A – BC JS Estaimpuis
+LOCATION:Hall des Sports Michaël Paquay\, Rue du Parc\, 6870 Saint-Hubert
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499668-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270131T140000
+DTEND;TZID=Europe/Brussels:20270131T160000
+SUMMARY:Fresh Air B – Royal CS Natoye B
+LOCATION:Centre Omnisports de Jette\, Avenue du Comte de Jette 3\, 1090 Jette
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499678-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270206T090000
+DTEND;TZID=Europe/Brussels:20270206T110000
+SUMMARY:Royal CS Natoye B – Ardennes Basket A
+LOCATION:Hall Omnisports de Natoye\, Rue du Château d'Eau\, 31 31\, 5360 Natoye
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499653-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270206T100000
+DTEND;TZID=Europe/Brussels:20270206T120000
+SUMMARY:Olympic Mont Sur Marchienne – Fresh Air B
+LOCATION:Hall Polyvalent Marcel Flandre\, Rue Napoléon Lejong 1\, 6032 Mont-sur-Marchienne
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499654-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270213T100000
+DTEND;TZID=Europe/Brussels:20270213T120000
+SUMMARY:Olympic Mont Sur Marchienne – Ardennes Basket A
+LOCATION:Hall Polyvalent Marcel Flandre\, Rue Napoléon Lejong 1\, 6032 Mont-sur-Marchienne
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499664-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270213T160000
+DTEND;TZID=Europe/Brussels:20270213T180000
+SUMMARY:BC JS Estaimpuis – Royal CS Natoye B
+LOCATION:Salle Jean-Pierre Froehlich\, Place de Bourgogne\, 12\, 7730 Estaimbourg
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499679-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270220T090000
+DTEND;TZID=Europe/Brussels:20270220T110000
+SUMMARY:Royal CS Natoye B – Fresh Air B
+LOCATION:Hall Omnisports de Natoye\, Rue du Château d'Eau\, 31 31\, 5360 Natoye
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499665-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270220T160000
+DTEND;TZID=Europe/Brussels:20270220T180000
+SUMMARY:BC JS Estaimpuis – Ardennes Basket A
+LOCATION:Salle Jean-Pierre Froehlich\, Place de Bourgogne\, 12\, 7730 Estaimbourg
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499660-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270320T150000
+DTEND;TZID=Europe/Brussels:20270320T170000
+SUMMARY:Ardennes Basket A – Royal CS Natoye B
+LOCATION:Hall des Sports Michaël Paquay\, Rue du Parc\, 6870 Saint-Hubert
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499670-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270321T140000
+DTEND;TZID=Europe/Brussels:20270321T160000
+SUMMARY:Fresh Air B – Olympic Mont Sur Marchienne
+LOCATION:Centre Omnisports de Jette\, Avenue du Comte de Jette 3\, 1090 Jette
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499681-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270403T090000
+DTEND;TZID=Europe/Brussels:20270403T110000
+SUMMARY:Royal CS Natoye B – BC JS Estaimpuis
+LOCATION:Hall Omnisports de Natoye\, Rue du Château d'Eau\, 31 31\, 5360 Natoye
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499661-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270403T150000
+DTEND;TZID=Europe/Brussels:20270403T170000
+SUMMARY:Ardennes Basket A – Olympic Mont Sur Marchienne
+LOCATION:Hall des Sports Michaël Paquay\, Rue du Parc\, 6870 Saint-Hubert
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499657-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270410T100000
+DTEND;TZID=Europe/Brussels:20270410T120000
+SUMMARY:Olympic Mont Sur Marchienne – BC JS Estaimpuis
+LOCATION:Hall Polyvalent Marcel Flandre\, Rue Napoléon Lejong 1\, 6032 Mont-sur-Marchienne
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499672-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270411T140000
+DTEND;TZID=Europe/Brussels:20270411T160000
+SUMMARY:Fresh Air B – Ardennes Basket A
+LOCATION:Centre Omnisports de Jette\, Avenue du Comte de Jette 3\, 1090 Jette
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499682-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270417T090000
+DTEND;TZID=Europe/Brussels:20270417T110000
+SUMMARY:Royal CS Natoye B – Olympic Mont Sur Marchienne
+LOCATION:Hall Omnisports de Natoye\, Rue du Château d'Eau\, 31 31\, 5360 Natoye
+DESCRIPTION:U14HB2B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-499667-comp-s6731@behoop.be
+DTSTAMP:20261223T061647Z
+DTSTART;TZID=Europe/Brussels:20270417T160000
+DTEND;TZID=Europe/Brussels:20270417T180000
+SUMMARY:BC JS Estaimpuis – Fresh Air B
+LOCATION:Salle Jean-Pierre Froehlich\, Place de Bourgogne\, 12\, 7730 Estaimbourg
+DESCRIPTION:U14HB2B
+END:VEVENT
+END:VCALENDAR
