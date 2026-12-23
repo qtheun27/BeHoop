@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { ownPlan, ownStyle } from '../../shared/ownMusic';
+import { posterDates } from '../../shared/calendar';
 import { bestofFiles, thumbPlan } from '../../shared/thumb';
 import { loopWav, ownWav } from './ownWav';
 import { coverFile, renderStudio, SFX_DIR, type LocalBlock } from './studioCore';
@@ -89,11 +90,12 @@ try {
     music = { path: loop ? loopWav(mp, Number(b.music.start) || 0, long + 1, loop, join(work, 'music.wav')) : mp, start: loop ? 0 : Number(b.music.start) || 0, mix: st.music?.mix, duck: st.music?.duck };
   }
   const mlOf = new Map(blocks.flatMap((x, i) => { const y = st.items[i]; return y.k === 'moment' ? [[y.id, x.len] as const] : []; })), plan = thumbPlan(st.items, (mid) => mlOf.get(mid) ?? 1, st.endCard !== false);
-  const title = st.title || 'Montage';
+  // Dates annoncées par les affiches de cette vidéo : bouton « Ajouter au calendrier »
+  const dates = posterDates(st.items, (mid) => mlOf.get(mid) ?? 1, st.endCard !== false), title = st.title || 'Montage';
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   let res;
   try {
-    res = await renderStudio({ browser, work, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, end: st.end, wave: st.wave, music, matchSound: !music || st.matchSound !== false, thumbs: plan, step });
+    res = await renderStudio({ browser, work, id, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, end: st.end, wave: st.wave, music, matchSound: !music || st.matchSound !== false, thumbs: plan, step });
   } finally { await browser.close(); }
   const vis: BestofVis = { visibility: b.visibility, teamIdPrivate: b.teamIdPrivate ?? null };
   // Nouvelle version d'un montage modifié → nouveau fichier (pas d'ancienne copie en cache)
@@ -106,7 +108,7 @@ try {
   for (const [k, at] of [['start', plan?.start ?? 0.04], ['end', plan?.end ?? res.duration]] as const) { const f = join(work, `dl_${k}.mp4`); await coverFile(res.out, clamp(at), f); await r2.upload(files[k], f, 'video/mp4'); }
   // Choix de l'auteur gardé d'une version à l'autre (relu ici : il a pu changer pendant le montage)
   const posterKey = (await ref.get()).data()?.thumb === 'end' ? thumbs.end : thumbs.start;
-  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, thumbs, files, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete(),
+  await ref.update({ status: 'ready', progress: 100, step: 'Prêt', r2Key: key, posterKey, thumbs, files, dates, duration: Math.round(res.duration * 10) / 10, readyAt: FieldValue.serverTimestamp(), error: FieldValue.delete(),
     // Photos et vidéos envoyées depuis l'appareil : effacées 48 h après le montage, comme les rushes (ops/purge-studio.ts)
     ...(deviceKeys(st.items, b.authorUid).length ? { purgeAfter: new Date(Date.now() + 48 * 3600e3) } : {}) });
   for (const k of (Array.isArray(b.prevKeys) ? b.prevKeys : []) as string[]) if (k && !bestofFiles({ r2Key: key, thumbs, files }).includes(k)) await r2.remove(k).catch(() => {});

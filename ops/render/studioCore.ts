@@ -210,7 +210,7 @@ async function capture(browser: Browser, html: string, W: number, H: number, len
 let drawJs: Promise<string> | null = null;
 const drawCode = () => (drawJs ??= import('esbuild').then(async (e) => (await e.build({ entryPoints: [join(ROOT, 'shared/posterDraw.ts')], bundle: true, format: 'iife', globalName: 'PD', target: 'chrome110', write: false })).outputFiles[0].text));
 type Drawn = { p: PosterData } | { t: string; st: TextStyle; bg: TextBg; fx: TextFx; logo?: boolean };
-export async function drawnPart(browser: Browser, work: string, name: string, b: Drawn, W: number, H: number, len: number): Promise<string> {
+export async function drawnPart(browser: Browser, work: string, name: string, b: Drawn, W: number, H: number, len: number, id?: string): Promise<string> {
   const dir = join(work, `drw_${name}`), out = join(work, `part_${name}.mp4`), js = await drawCode();
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), pg = await ctx.newPage();
@@ -220,8 +220,8 @@ export async function drawnPart(browser: Browser, work: string, name: string, b:
       if (u === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0;background:#000"><div id="r"></div>' });
       return f.startsWith(ROOT) && existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
     await pg.goto('http://affiche.local/'); await pg.addScriptTag({ content: js });
-    await pg.evaluate(async (x) => { const g = window as any, el = document.getElementById('r')!, o = { format: x.H > x.W ? 'v' : 'h', d: x.len, base: '/poster/' };
-      g.m = 'p' in x.b ? g.PD.mountPoster(el, x.b.p, o) : g.PD.mountText(el, x.b, { ...o, logo: x.b.logo ? '/icons/' : undefined }); await g.m.ready; }, { b, W, H, len });
+    await pg.evaluate(async (x) => { const g = window as any, el = document.getElementById('r')!, o = { format: x.H > x.W ? 'v' : 'h', d: x.len, base: '/poster/', id: x.id };
+      g.m = 'p' in x.b ? g.PD.mountPoster(el, x.b.p, o) : g.PD.mountText(el, x.b, { ...o, logo: x.b.logo ? '/icons/' : undefined }); await g.m.ready; }, { b, W, H, len, id });
     for (let i = 0, n = Math.round(len * 30); i < n; i++) { await pg.evaluate((t) => (window as any).m.at(t), (i + 0.5) / 30); await pg.screenshot({ path: join(dir, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 92 }); }
   } finally { await ctx.close(); }
   await ff(framesPartArgs(join(dir, '%04d.jpg'), len, out)); rmSync(dir, { recursive: true, force: true });
@@ -360,7 +360,7 @@ export async function coverFile(video: string, at: number, to: string): Promise<
     return 'full';
   } finally { rmSync(c, { force: true }); rmSync(l, { force: true }); }
 }
-export async function renderStudio(o: { browser: Browser; work: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
+export async function renderStudio(o: { browser: Browser; work: string; /** montage (adresse du QR code des affiches) */ id?: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
   music?: JoinIn['music']; matchSound: boolean; /** instants des miniatures (s) */ thumbs?: { start: number; end: number } | null; step?: (p: number, label: string) => void }): Promise<{ out: string; thumbs: { start: string; end: string }; duration: number }> {
   const { W, H } = dims(o.format);
   const parts: JoinIn['parts'] = [];
@@ -411,7 +411,7 @@ export async function renderStudio(o: { browser: Browser; work: string; format: 
     }
     else if (b.k === 'video') await ff(videoPartArgs({ input: b.input, len: b.len, W, H, output: out, sound: true }));
     else if (b.k === 'photo') await ff(photoPartArgs({ input: b.input, len: b.len, W, H, output: out, move: b.move }));
-    else if (b.k === 'poster') await drawnPart(o.browser, o.work, String(i), { p: b.p }, W, H, b.len);
+    else if (b.k === 'poster') await drawnPart(o.browser, o.work, String(i), { p: b.p }, W, H, b.len, o.id);
     else await textPart(o.browser, o.work, i, { t: b.t, st: b.st, bg: b.bg, fx: b.fx, d: b.len }, W, H);
     const d = (await probe(out)).duration;
     if (!(d > 0.5)) throw new Error(`élément ${i + 1} vide`);

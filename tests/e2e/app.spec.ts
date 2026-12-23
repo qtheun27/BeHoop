@@ -858,3 +858,27 @@ test('montage : miniature du début ou de la fin, au choix sur sa page', async (
   await g.getByRole('radio', { name: 'Début' }).click(); await page.getByRole('button', { name: 'Enregistrer dans Photos', exact: true }).click(); await expect.poll(() => got.at(-1)).toBe('a.mp4');
   if (process.env.OWNSHOT) { await g.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/mini.png` }); }
 });
+
+test('montage : « Ajouter au calendrier » sur l’affiche et sous la vidéo ; QR code au choix dans le Studio', async ({ page }) => {
+  const id = 'c'.repeat(16), clip = readFileSync(new URL('./fixtures/passage.webm', import.meta.url)); let saved: { items: { p?: { qr?: boolean; ti?: number[]; dt?: string } }[] } | null = null;
+  await page.route(/essai-date|\/api\/studio\/(sources|save)$/, (r) => { const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type,range' }, u = r.request().url();
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+    if (u.includes('essai-date')) { const q = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? ''), a = q ? Number(q[1]) : 0, z = q?.[2] ? Number(q[2]) : clip.length - 1; return r.fulfill({ status: 206, body: clip.subarray(a, z + 1), contentType: 'video/webm', headers: { ...headers, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${z}/${clip.length}` } }); }
+    if (u.endsWith('/save')) { saved = r.request().postDataJSON().studio; return r.fulfill({ json: { id }, headers }); } return r.fulfill({ json: { videos: [], photos: [], moments: [] }, headers }); });
+  await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 });
+  const ev = [{ n: 'Lions – Tigres (U14, aller)', d: '2099-01-16', h: '15:00', p: 'Salle A' }, { n: 'Lions – Tigres (U14, retour)', d: '2099-01-23' }], doc = { kind: 'studio', authorUid: await myUid(page), visibility: 'private', status: 'ready', title: 'Essai', r2Key: 'essai-date/v.mp4', duration: 4, studio: { format: 'v', items: [] }, dates: [{ at: 1, to: 2.5, ev }] };
+  await seedDoc(`bestofs/${id}`, doc); await page.goto(`/app/#/bestof/${id}`); const over = page.locator('.bo-cal'), at = (x: number) => page.locator('.bo-vid video').evaluate((v: HTMLVideoElement, t) => { v.currentTime = t; }, x);
+  await expect(page.locator('.bo-calb button')).toBeVisible(); await page.locator('.bo-vid video').evaluate((v: HTMLVideoElement) => new Promise((ok) => (v.readyState ? ok(0) : v.addEventListener('loadedmetadata', ok, { once: true }))));
+  await at(0.5); await page.waitForTimeout(300); await expect(over).toHaveCount(0); await at(2); await expect(over).toBeVisible(); for (const w of [150, 180, 330]) { await page.locator('.bo-vid video').evaluate((v: HTMLVideoElement, x) => { v.style.width = `${x}px`; }, w); expect(await over.evaluate((o) => { const a = o.getBoundingClientRect(), b = o.firstElementChild!.getBoundingClientRect(); return b.left >= a.left && b.right <= a.right && b.height < 50; }), `${w} px`).toBe(true); } if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/cal1.png` }); await over.click();
+  const sh = page.locator('.sheet'); await expect(sh.getByText('Lions – Tigres (U14, retour)')).toBeVisible(); await expect(sh.getByRole('link', { name: 'Ajouter les 2 dates' })).toHaveAttribute('href', new RegExp(`/q/${id}\\.ics$`));
+  if (process.env.OWNSHOT) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.OWNSHOT}/cal2.png` }); } await sh.getByRole('button', { name: 'Fermer' }).click(); await at(3.2); await expect(over).toHaveCount(0);
+  await seedDoc(`bestofs/${id}`, { ...doc, dates: [{ at: 1, to: 2.5, ev: [{ n: 'Passé', d: '2020-01-16' }] }] }); await expect(page.locator('.bo-calb')).toHaveCount(0);
+  // Studio : éteint au départ, demande une date, puis dessiné sur l'affiche
+  await page.goto('/app/#/studio'); const pan = page.locator('.sx-pan'); await page.locator('.sx-bar').getByRole('button', { name: 'Ajouter' }).click(); await pan.getByRole('button', { name: 'Affiche animée' }).click();
+  const qr = pan.getByRole('checkbox', { name: /QR code/ }); await expect(qr).not.toBeChecked(); await expect(qr).toBeDisabled();
+  await pan.getByRole('button', { name: 'Choisir le match' }).click(); await page.locator('.sheet').getByRole('button', { name: 'Autre club' }).click(); await page.getByPlaceholder('Nom ou ville du club').fill('stambruges'); await page.locator('.sheet .row').first().click();
+  await page.locator('.sheet').getByRole('button', { name: 'Joués' }).click(); await page.locator('.sheet .row').first().click(); await expect(qr).toBeEnabled(); await expect(page.locator('.sx-drawn svg path[d^="M"][fill="#000"]')).toHaveCount(0);
+  await qr.check(); await expect.poll(() => { const p = saved?.items[0]?.p; return [p?.qr, p?.ti?.length]; }).toEqual([true, 2]); await expect(page.locator('.sx-drawn svg path[d^="M"][fill="#000"]')).toHaveCount(1);
+  expect(await pan.evaluate((p) => p.scrollWidth - p.clientWidth)).toBeLessThanOrEqual(0);
+  if (process.env.OWNSHOT) { await qr.scrollIntoViewIfNeeded(); await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.OWNSHOT}/cal3.png` }); }
+});

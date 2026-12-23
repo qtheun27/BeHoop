@@ -72,7 +72,7 @@ function Fit({ t: txt, st, low }: { t: string; st: TextStyle; low?: boolean }) {
   return <span ref={ref}>{txt.replace(/ ([?!:;»])/g, '\u00a0$1')}</span>;
 }
 
-export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying }: { st: Studio; /** musique sur mesure du montage */ own?: OwnPlan | null; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ctl: MutableRefObject<StageCtl | null>; onTime: (t: number) => void; onPlaying: (p: boolean) => void }) {
+export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPlaying }: { st: Studio; /** montage enregistré (adresse du QR code des affiches) */ id?: string | null; /** musique sur mesure du montage */ own?: OwnPlan | null; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ctl: MutableRefObject<StageCtl | null>; onTime: (t: number) => void; onPlaying: (p: boolean) => void }) {
   const end = st.end ?? { t: st.title, st: 'impact' as const, bg: 'black' as const };
   const draws = useRef<((t: number) => void)[]>([]);
   const steps: Step[] = useMemo(() => {
@@ -101,7 +101,7 @@ export default function Stage({ st, own, videos, moments, ctl, onTime, onPlaying
   const blockAt = (idx: number | null) => { const s = idx != null ? steps[idx] : null; return s && 'b' in s ? s.b : null; };
   /** Élément dessiné image par image (affiche, texte ou carte de fin à effet) */
   const specOf = (idx: number | null): DrawnSpec | null => { const s = idx != null ? steps[idx] : null; if (!s) return null; const b = 'b' in s ? s.b : null, e = b?.k === 'text' ? b : !b ? end : null;
-    return b?.k === 'poster' ? { p: b.p, d: s.len } : e?.fx ? { t: e.t, st: e.st, bg: e.bg, fx: e.fx, d: s.len, logo: !b } : null; };
+    return b?.k === 'poster' ? { p: b.p, d: s.len, ...(b.p.qr && id ? { id } : {}) } : e?.fx ? { t: e.t, st: e.st, bg: e.bg, fx: e.fx, d: s.len, logo: !b } : null; };
   const isMedia = (b: Block | null) => !!b && (b.k === 'clip' || b.k === 'vid' || b.k === 'moment');
   const range = (idx: number) => { const b = blockAt(idx)!; return b.k === 'clip' || b.k === 'vid' ? { a: b.s, z: b.e } : { a: 0, z: steps[idx].len }; };
   const pass = (b: Block | null) => (b && (b.k === 'clip' || b.k === 'vid') ? b : null);

@@ -321,7 +321,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       </Top>
       {big && <Library src={src.data} disabled={locked || st.items.length >= STUDIO_MAX_ITEMS} onMatch={addMatch} onMoment={(m) => addItems([{ k: 'moment', id: m }])} onPhoto={(key) => addItems([{ k: 'photo', key, d: 3, m: 'in' }])} />}
       <div className={`sx-pre${passage && (tab === 'cut' || tab === 'frame') ? ' off' : ''}`}>
-        {st.items.length ? <Stage st={{ ...strip(st), wave: waveOf(st) }} own={own} videos={videos} moments={moments} ctl={stage} onTime={onStage} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
+        {st.items.length ? <Stage st={{ ...strip(st), wave: waveOf(st) }} id={sid} own={own} videos={videos} moments={moments} ctl={stage} onTime={onStage} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
           : <div className="sx-empty"><Ico n="film" /><b>{t('Ton montage commence ici')}</b><p>{t('Laisse BeHoop proposer un montage, ou choisis toi-même tes passages.')}</p>
             {src.error ? <ErrorBox msg={src.error} retry={src.reload} /> : <><button className="btn" onClick={() => open({ tool: 'auto' })}><Ico n="sparkles" />{t('Monte pour moi')}</button><button className="btn secondary" onClick={() => open({ tool: 'add' })}><Ico n="plus" />{t('Ajouter')}</button></>}</div>}
       </div>

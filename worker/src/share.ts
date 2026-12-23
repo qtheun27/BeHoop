@@ -2,11 +2,13 @@
 // affiche (balises Open Graph lues par les réseaux sociaux), puis redirection immédiate vers l'appli.
 // Vie privée : contenus d'équipes Jeunes → affiche SANS PHOTO (équipes, logos, score), sinon l'image générale de BeHoop.
 import type { Firestore } from './firestore';
+import { allEvents, upcoming, videoDates } from '../../shared/calendar';
+import { datesPage, type Lang } from './dates';
 import { sharedThumb } from '../../shared/thumb';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export async function sharePage(fs: Firestore, bucket: R2Bucket, site: string, media: string, kind: 'v' | 'm' | 'b', id: string, team: string | null): Promise<Response> {
+export async function sharePage(fs: Firestore, bucket: R2Bucket, site: string, media: string, kind: 'v' | 'm' | 'b', id: string, team: string | null, lg: Lang = 'fr'): Promise<Response> {
   const card = async () => ((await bucket.head(`share/${kind}/${id}.jpg`).catch(() => null)) ? `${media}/s/img/${kind}/${id}.jpg` : null);
   const app = (h: string) => `${site}/app/#/${h}`;
   let title = 'BeHoop', desc = 'Tout le basket belge, gratuit.', image = `${site}/icons/og-image.jpg`, target = `${site}/app/`, vertical = false;
@@ -22,6 +24,8 @@ export async function sharePage(fs: Firestore, bucket: R2Bucket, site: string, m
       // Best-of ou montage du Studio : sa miniature (Jeunes : seulement une image sans photo) ; montage privé : rien n'est montré
       const b = await fs.get<any>(`bestofs/${id}`).catch(() => null);
       if (b?.r2Key && b.visibility !== 'private') {
+        // Une affiche annonce une date à venir : la page reste ouverte, avec « Ajouter au calendrier » et « Voir la vidéo »
+        if (upcoming(allEvents(videoDates(b))).length) return datesPage(b, id, site, media, lg);
         title = b.title || 'Montage'; desc = b.text || 'Un montage sur BeHoop 🏀'; const k = sharedThumb(b);
         target = app(`bestof/${id}`); if (k) { image = `${media}/s/img/b/${id}.jpg?v=${Number(b.rev ?? 0)}${b.thumb === 'end' ? 'f' : 'd'}`; vertical = b.studio?.format !== 'h'; }
       } else target = app(`bestof/${id}`);

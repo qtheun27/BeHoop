@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { PosterData, TextFx } from '../../../shared/poster';
 import type { Mounted } from '../../../shared/posterDraw';
 
-export type DrawnSpec = ({ p: PosterData } | { t: string; st: string; bg: string; fx: TextFx; /** carte de fin : logo BeHoop */ logo?: boolean }) & { d: number };
+export type DrawnSpec = ({ p: PosterData; /** montage visé par le QR code */ id?: string } | { t: string; st: string; bg: string; fx: TextFx; /** carte de fin : logo BeHoop */ logo?: boolean }) & { d: number };
 
 /** draw : reçoit la fonction qui affiche l'instant t (s) ; onReady : première image prête */
 export function Drawn({ spec, format, draw, onReady }: { spec: DrawnSpec; format: 'v' | 'h'; draw: (f: (t: number) => void) => void; onReady: () => void }) {
@@ -17,7 +17,7 @@ export function Drawn({ spec, format, draw, onReady }: { spec: DrawnSpec; format
       try {
         const D = await import('../../../shared/posterDraw'); if (dead || !box.current) return;
         const el = document.createElement('div'); wrap.style.visibility = 'hidden'; wrap.append(el); box.current.append(wrap);
-        const o = { format, d: spec.d, base: `${import.meta.env.BASE_URL}poster/` }, m = 'p' in spec ? D.mountPoster(el, spec.p, o) : D.mountText(el, spec, { ...o, logo: spec.logo ? '/icons/' : undefined });
+        const o = { format, d: spec.d, base: `${import.meta.env.BASE_URL}poster/` }, m = 'p' in spec ? D.mountPoster(el, spec.p, { ...o, id: spec.id }) : D.mountText(el, spec, { ...o, logo: spec.logo ? '/icons/' : undefined });
         fit(el); m.at(last.current); await m.ready; if (dead) return;
         cur.current?.el.parentElement?.remove(); cur.current = { el, m }; m.at(last.current); wrap.style.visibility = '';
       } finally { if (!dead) onReady(); }

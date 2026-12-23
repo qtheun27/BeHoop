@@ -13,9 +13,11 @@ import { downloadKey, THUMBS } from '../../../shared/thumb';
 import { teamIndex, teamLabel } from '../lib/data';
 import { rendering, type BestofVis } from '../../../shared/bestof';
 import { SaveToPhotos, BehoopYt } from './Watch';
+import { DatesVideo } from '../ui/PosterDates';
+import { videoDates, type PosterDates } from '../../../shared/calendar';
 import { ytStatus } from '../ui/YtBehoop';
 
-export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'draft' | 'queued' | 'running' | 'ready' | 'error'; kind?: 'studio'; studio?: { items: unknown[]; format?: 'v' | 'h' }; dirty?: boolean; progress?: number; step?: string;
+export interface Bestof { id: string; authorUid: string; authorName?: string; title: string; text?: string; status: 'draft' | 'queued' | 'running' | 'ready' | 'error'; kind?: 'studio'; studio?: { items: unknown[]; format?: 'v' | 'h'; endCard?: boolean }; /** dates annoncées par les affiches de la vidéo */ dates?: PosterDates[]; dirty?: boolean; progress?: number; step?: string;
   r2Key?: string; posterKey?: string; /** miniatures d'un montage du Studio, et celle choisie */ thumbs?: { start: string; end: string; plain?: string[] }; thumb?: 'start' | 'end'; /** vidéos à télécharger : première image = la miniature */ files?: { start: string; end: string }; duration?: number; momentIds: string[]; items?: { momentId: string; matchVideoId: string; title: string }[];
   visibility: BestofVis['visibility']; teamIdPrivate: number | null; inFeed?: boolean; music?: { title: string; artist: string; license: string; url: string } | null; createdAt?: { toMillis(): number } }
 
@@ -67,7 +69,7 @@ function Viewer({ id }: { id: string }) {
       ) : (
         <div className="center">
           {mine && studio && (failed || !!(b as { error?: string }).error) && <div className="banner" style={{ textAlign: 'left' }}><Ico n="alert" /><div style={{ flex: 1 }}>{t('La mise à jour a échoué : c’est encore l’ancienne vidéo. Ouvre le Studio et relance.')}</div></div>}
-          {cookie && <video src={mediaUrl(b.r2Key)} poster={b.posterKey ? mediaUrl(b.posterKey) : undefined} controls playsInline
+          {cookie && <DatesVideo id={id} dates={videoDates(b)} src={mediaUrl(b.r2Key)} poster={b.posterKey ? mediaUrl(b.posterKey) : undefined} controls playsInline
             style={{ maxHeight: '70dvh', borderRadius: 16, background: '#000', maxWidth: '100%' }} controlsList={mine ? undefined : 'nodownload'} />}
           {b.music?.url && <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>♪ {t('Musique')} : <a href={b.music.url} target="_blank" rel="noreferrer">{b.music.title} — {b.music.artist}</a> ({b.music.license})</p>}
         </div>

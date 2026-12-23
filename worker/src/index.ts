@@ -1,6 +1,7 @@
 // Worker Cloudflare BeHoop — media.behoop.be
 //  /api/*  : API authentifiée par jeton Firebase (envoi R2 pré-signé, montage, Moments, notifications, compte)
 //  /m/*    : diffusion des médias R2 avec contrôle d'accès par cookie signé (HMAC, 6 h) + cache Cloudflare
+import { pageLang, qrRoute } from './dates';
 import { AwsClient } from 'aws4fetch';
 import { verifyIdToken, accessToken, customToken, deleteAuthUser, type FirebaseUser } from './google';
 import { kidCode, KID_CODE_TTL, kidRoutes } from './kids';
@@ -94,9 +95,11 @@ export default {
         const fs = new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT));
         const img = /^\/s\/img\/(v|m|b)\/([a-z0-9]+)\.jpg$/.exec(url.pathname), pg = /^\/s\/(v|m|b)\/([a-z0-9]+)$/.exec(url.pathname);
         res = img ? await shareImage(fs, env.BUCKET, img[1] as 'v' | 'm' | 'b', img[2])
-          : pg ? await sharePage(fs, env.BUCKET, env.SITE_URL || 'https://behoop.be', url.origin, pg[1] as 'v' | 'm' | 'b', pg[2], url.searchParams.get('e'))
+          : pg ? await sharePage(fs, env.BUCKET, env.SITE_URL || 'https://behoop.be', url.origin, pg[1] as 'v' | 'm' | 'b', pg[2], url.searchParams.get('e'), pageLang(req.headers.get('Accept-Language')))
           : Response.redirect((env.SITE_URL || 'https://behoop.be') + '/app/', 302);
       }
+      // QR code d'une affiche du Studio : ses dates à ajouter au calendrier, sans compte
+      else if (/^\/q\/[a-f0-9]{16}(\.ics)?$/.test(url.pathname)) res = await qrRoute(new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT)), env.SITE_URL || 'https://behoop.be', url.origin, url.pathname.slice(3, 19), url.pathname.endsWith('.ics'), pageLang(req.headers.get('Accept-Language')));
       else if (url.pathname === '/youtube/callback') res = await ytCallback(url, new Firestore(env.FIREBASE_PROJECT_ID, () => accessToken(env.FIREBASE_SERVICE_ACCOUNT)), env.SITE_URL || 'https://behoop.be');
       else res = fail('BeHoop media', 404);
     } catch (e) {
