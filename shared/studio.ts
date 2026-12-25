@@ -121,7 +121,8 @@ export const deviceKeys = (items: Block[] | undefined, uid: string) =>
 export interface StudioMusic { id: string; /** départ dans le morceau (s) ; négatif avec loop */ start: number; /** intro répétée [début, longueur] (s) : l'explosion tombe plus tard que dans le morceau (shared/musicFit.ts trackAt) */ loop?: [number, number]; title?: string; artist?: string; audio?: string; /** durée du morceau (s) */ dur?: number; /** équilibre musique (1) / vidéos (0), voir mixGains */ mix?: number; /** la musique baisse quand le son des vidéos monte (public, cris) */ duck?: boolean }
 /** Carte de fin personnalisée : texte (sinon le titre), style et fond comme un écran de texte */
 export interface StudioEnd { t: string; st: TextStyle; bg: TextBg; fx?: TextFx }
-export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite) ; null = celles de BeHoop (choisi) ; absent = d'office celles du club du montage dans le Studio */ wave?: [string, string] | null }
+export type Mute = 'music' | 'all';
+export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; /** son coupé dans la vidéo sans rien perdre des réglages : la musique seule, ou tout */ mute?: Mute; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite) ; null = celles de BeHoop (choisi) ; absent = d'office celles du club du montage dans le Studio */ wave?: [string, string] | null }
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -202,10 +203,13 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       ...(typeof x.music.audio === 'string' && /^https:\/\/[a-z0-9.-]+\.jamendo\.com\/[^\s"'<>]{1,400}$/.test(x.music.audio) ? { audio: x.music.audio } : {}),
       ...(num(x.music.dur) > 0 ? { dur: Math.round(num(x.music.dur)) } : {}), ...(num(x.music.mix) >= 0 ? { mix: Math.min(1, r2(num(x.music.mix))) } : {}), ...(x.music.duck === true ? { duck: true } : {}) } : null;
   return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
-    matchSound: x.matchSound !== false, endCard: x.endCard !== false,
+    matchSound: x.matchSound !== false, ...(x.mute === 'all' || (x.mute === 'music' && music) ? { mute: x.mute as Mute } : {}), endCard: x.endCard !== false,
     ...(Array.isArray(x.wave) && x.wave.length === 2 && x.wave.every((c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? { wave: [x.wave[0].toLowerCase(), x.wave[1].toLowerCase()] as [string, string] } : x.wave === null ? { wave: null } : {}),
     ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black', ...cleanTextFx(x.end.fx, { st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' }) } } : {}) } };
 }
+
+/** Montage tel qu'on l'entend : musique coupée = absente, ses réglages restent dans le montage enregistré */
+export const heard = <T extends Pick<Studio, 'music' | 'mute'>>(s: T): T => (s.mute ? { ...s, music: null } : s);
 
 /** Nouveau début ou fin d'un passage : textes, zoom et points de cadrage restent sur la même image de la vidéo */
 export function retime<T extends BClip | BVid>(b: T, s: number, e: number): T {

@@ -256,6 +256,7 @@ export interface JoinIn {
   music?: { path: string; start: number; /** équilibre avec le son des vidéos, et musique qui baisse quand elles montent */ mix?: number; duck?: boolean; /** sur mesure : début et fin déjà faits */ own?: boolean } | null;
   /** Garder le son des vidéos sous la musique (baissé) ; sans musique, il est toujours gardé */
   matchSound?: boolean;
+  /** vidéo sans aucun son (piste vide : certaines applis refusent un fichier sans piste) */ mute?: boolean;
 }
 /**
  * Assemblage : chaque jonction est une coupe (concat), une vague (concat + vague posée sur la coupure + whoosh) ou une
@@ -320,7 +321,8 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
     args.push('-i', p.sfx); const s = k++, ms = Math.round((starts[i] + (p.sfxAt ?? 0)) * 1000);
     f.push(`[${s}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms},volume=0.9[s${i}]`); mixes.push(`[s${i}]`);
   });
-  f.push(mixes.length > 1 ? `${mixes.join('')}amix=inputs=${mixes.length}:duration=first:normalize=0,alimiter=limit=0.95,apad[a]` : `${mixes[0]}alimiter=limit=0.95,apad[a]`);
+  const end = `${o.mute ? 'volume=0' : 'alimiter=limit=0.95'},apad[a]`;
+  f.push(mixes.length > 1 ? `${mixes.join('')}amix=inputs=${mixes.length}:duration=first:normalize=0,${end}` : `${mixes[0]}${end}`);
   args.push('-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-t', T.toFixed(3),
     // Deuxième image indépendante de la première : celle-ci peut être remplacée par la miniature sans tout réencoder (coverFile)
     ...FINAL, '-force_key_frames', 'expr:eq(n,1)',
@@ -361,7 +363,7 @@ export async function coverFile(video: string, at: number, to: string): Promise<
   } finally { rmSync(c, { force: true }); rmSync(l, { force: true }); }
 }
 export async function renderStudio(o: { browser: Browser; work: string; /** montage (adresse du QR code des affiches) */ id?: string; format: 'v' | 'h'; blocks: LocalBlock[]; title: string; endCard: boolean; end?: StudioEnd | null; wave?: [string, string] | null;
-  music?: JoinIn['music']; matchSound: boolean; /** instants des miniatures (s) */ thumbs?: { start: number; end: number } | null; step?: (p: number, label: string) => void }): Promise<{ out: string; thumbs: { start: string; end: string }; duration: number }> {
+  music?: JoinIn['music']; matchSound: boolean; /** aucun son */ mute?: boolean; /** instants des miniatures (s) */ thumbs?: { start: number; end: number } | null; step?: (p: number, label: string) => void }): Promise<{ out: string; thumbs: { start: string; end: string }; duration: number }> {
   const { W, H } = dims(o.format);
   const parts: JoinIn['parts'] = [];
   // Un seul logo, jamais coupé : celui incrusté dans les vidéos de match est retiré, puis il est posé sur le montage
@@ -424,7 +426,7 @@ export async function renderStudio(o: { browser: Browser; work: string; /** mont
   const wave = needWave ? await waveFrames(o.browser, o.work, o.wave ?? ['#f26a1b', '#3d8fdb'], W, H) : undefined;
   o.step?.(85, 'Assemblage');
   const out = join(o.work, 'studio.mp4');
-  const j = studioJoinArgs({ parts, bug, output: out, W, H, wave, whoosh: join(SFX_DIR, 'whoosh.m4a'), music: o.music, matchSound: o.matchSound });
+  const j = studioJoinArgs({ parts, bug, output: out, W, H, wave, whoosh: join(SFX_DIR, 'whoosh.m4a'), music: o.music, matchSound: o.matchSound, mute: o.mute });
   await ff(j.args);
   // Miniatures : début et fin, texte en entier (shared/thumb.ts) ; l'auteur choisit sur la page de sa vidéo
   const thumbs = { start: join(o.work, 'debut.jpg'), end: join(o.work, 'fin.jpg') };

@@ -882,3 +882,23 @@ test('montage : « Ajouter au calendrier » sur l’affiche et sous la vidéo ; 
   expect(await pan.evaluate((p) => p.scrollWidth - p.clientWidth)).toBeLessThanOrEqual(0);
   if (process.env.OWNSHOT) { await qr.scrollIntoViewIfNeeded(); await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.OWNSHOT}/cal3.png` }); }
 });
+
+test('studio : couper le son puis le remettre garde la musique calée ; dupliquer depuis la page de la vidéo', async ({ page }) => {
+  type Sv = { title: string; mute?: string; music?: { id: string; mix?: number } | null; items: { hit?: number }[] }; const id = 'd'.repeat(16); let saved: Sv | null = null, copy: { from?: string; id?: string; studio: Sv } | null = null;
+  await page.route(/essai-son|\/api\/studio\/(sources|save)$/, (r) => { const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' }, u = r.request().url();
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers }); if (u.includes('essai-son')) return r.fulfill({ status: 404, headers });
+    if (u.endsWith('/save')) { const q = r.request().postDataJSON(); if (q.id) saved = q.studio; else copy = q; return r.fulfill({ json: { id }, headers }); } return r.fulfill({ json: { videos: [], photos: [], moments: [] }, headers }); });
+  await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 });
+  const T = (t: string, x = {}) => ({ k: 'text', t, st: 'impact', bg: 'black', d: 4, tr: 'cut', ...x }), studio = { title: 'Essai', format: 'v', endCard: true, matchSound: true, music: { id: 'bh-trap', start: 0, mix: 0.6 }, items: [T('UN'), T('DEUX', { hit: 1.2 }), T('TROIS')] };
+  await seedDoc(`bestofs/${id}`, { kind: 'studio', authorUid: await myUid(page), visibility: 'private', status: 'ready', title: 'Essai', r2Key: 'essai-son/v.mp4', duration: 14, studio });
+  await page.goto(`/app/#/studio/${id}`); await page.locator('.sx-bar').getByRole('button', { name: 'Musique' }).click(); const g = page.getByRole('radiogroup', { name: 'Son de la vidéo' }), lane = page.locator('.sx-mu');
+  await expect(g.getByRole('radio', { name: 'Avec le son' })).toBeChecked(); const st = () => page.evaluate(() => (window as unknown as { __stage: { state: { on: boolean } } }).__stage.state.on);
+  await page.locator('.sx-play').click(); await expect.poll(st, { timeout: 15_000 }).toBe(true);
+  await g.getByRole('radio', { name: 'Sans aucun son' }).click(); await expect(lane).toContainText('Sans aucun son'); await expect.poll(st).toBe(false); await expect.poll(() => saved?.mute).toBe('all');
+  expect(await page.locator('.sx-pan').evaluate((p) => p.scrollWidth - p.clientWidth)).toBeLessThanOrEqual(0); if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/son1.png` });
+  await g.getByRole('radio', { name: 'Sans musique' }).click(); await expect(lane).toContainText('Musique coupée'); await expect.poll(() => saved?.mute).toBe('music'); expect(saved!.music).toMatchObject({ id: 'bh-trap', mix: 0.6 }); expect(saved!.items[1].hit).toBe(1.2);
+  await g.getByRole('radio', { name: 'Avec le son' }).click(); await expect.poll(() => 'mute' in saved!).toBe(false); expect(saved!.music).toMatchObject({ id: 'bh-trap', mix: 0.6 }); expect(saved!.items[1].hit).toBe(1.2);
+  if (!(await page.locator('.sx-play').getAttribute('aria-label'))?.includes('Pause')) await page.locator('.sx-play').click(); await expect.poll(st, { timeout: 15_000 }).toBe(true);
+  await page.goto(`/app/#/bestof/${id}`); if (process.env.OWNSHOT) { await page.getByRole('button', { name: 'Dupliquer' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/son2.png` }); }
+  await page.getByRole('button', { name: 'Dupliquer' }).click(); await expect.poll(() => copy?.from).toBe(id); expect(copy!.id).toBeUndefined(); expect(copy!.studio.title).toBe('Essai (copie)'); expect(copy!.studio.music?.id).toBe('bh-trap'); await expect(page).toHaveURL(new RegExp(`#/studio/${id}`));
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanStudio, timeline, parseTime, parseRange, fmtTime, TR_LEN, STUDIO_END, SFX, TRANSITIONS, deviceKeys, blockLen, retime, toOut, toSrc, paceAt, passLen, SLOW_ADD, FREEZE_LEN } from './studio';
+import { cleanStudio, timeline, parseTime, parseRange, fmtTime, TR_LEN, STUDIO_END, SFX, TRANSITIONS, deviceKeys, blockLen, retime, toOut, toSrc, paceAt, heard, passLen, SLOW_ADD, FREEZE_LEN } from './studio';
 
 describe('Studio : temps tapés comme dans un tableur', () => {
   it('lit 39\'19, 39:19, 1:02:03, 125 et les plages', () => {
@@ -118,4 +118,10 @@ describe('ralenti progressif, arrêt sur image, score', () => {
     const c = cleanStudio({ title: 'x', items: [{ ...b, score: { h: ' A ', a: 'B', hs: 12.4, as: -3, q: 9, hc: 'red', ac: '#AABBCC' } }] }); if (!c.ok) throw new Error(c.err);
     expect(c.s.items[0]).toMatchObject({ slow: 3, freeze: { t: 4.5, n: 'Alex' }, score: { h: 'A', a: 'B', hs: 12, as: 0, ac: '#aabbcc' } }); expect((c.s.items[0] as { score: object }).score).not.toHaveProperty('q');
   });
+});
+
+describe('son coupé', () => {
+  const m = { id: '123', start: 12.5, mix: 0.6 }, it0 = [{ k: 'text', t: 'a', st: 'impact', bg: 'black', d: 3 }], cl = (x: object) => { const r = cleanStudio({ title: 'T', items: it0, ...x }); if (!r.ok) throw new Error(r.err); return r.s; };
+  it('réglages de la musique gardés, musique absente de la vidéo', () => { const s = cl({ music: m, mute: 'music' }); expect(s.mute).toBe('music'); expect(s.music).toMatchObject(m); expect(heard(s).music).toBeNull(); expect(heard(cl({ music: m })).music).toMatchObject(m); });
+  it('valeurs inconnues ou sans objet retirées', () => { expect('mute' in cl({ mute: 'music' })).toBe(false); expect('mute' in cl({ music: m, mute: 'x' })).toBe(false); expect(cl({ mute: 'all' }).mute).toBe('all'); });
 });

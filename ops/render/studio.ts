@@ -78,11 +78,11 @@ try {
     else throw new Error(`élément ${i + 1} à compléter`);
   }
   let music: { path: string; start: number; mix?: number; duck?: boolean; own?: boolean } | null = null;
-  const own = ownStyle(st.music?.id);
+  const own = st.mute ? undefined : ownStyle(st.music?.id); // musique coupée : ses réglages restent dans le montage
   if (own) {
     const mlen = new Map(blocks.flatMap((x, i) => { const y = st.items[i]; return y.k === 'moment' ? [[y.id, x.len] as const] : []; }));
     music = { path: ownWav(ownPlan(own.id, st.items, (mid) => mlen.get(mid) ?? 1, st.endCard !== false), join(work, 'music.wav')), start: 0, mix: st.music?.mix, duck: st.music?.duck, own: true };
-  } else if (b.music?.audio) {
+  } else if (b.music?.audio && !st.mute) {
     const r = await fetch(b.music.audio);
     if (!r.ok) throw new Error(`bande son introuvable (${r.status})`);
     const mp = join(work, 'music.mp3'); writeFileSync(mp, Buffer.from(await r.arrayBuffer()));
@@ -95,7 +95,7 @@ try {
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   let res;
   try {
-    res = await renderStudio({ browser, work, id, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, end: st.end, wave: st.wave, music, matchSound: !music || st.matchSound !== false, thumbs: plan, step });
+    res = await renderStudio({ browser, work, id, format: st.format, blocks, title: st.title, endCard: st.endCard !== false, end: st.end, wave: st.wave, music, matchSound: !music || st.matchSound !== false, mute: st.mute === 'all', thumbs: plan, step });
   } finally { await browser.close(); }
   const vis: BestofVis = { visibility: b.visibility, teamIdPrivate: b.teamIdPrivate ?? null };
   // Nouvelle version d'un montage modifié → nouveau fichier (pas d'ancienne copie en cache)

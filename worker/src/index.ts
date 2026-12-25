@@ -1203,9 +1203,11 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const owner = old?.authorUid ?? user.uid;
     if (c.s.items.some((x) => (x.k === 'photo' || x.k === 'vid') && x.key.startsWith('clips/') && !x.key.startsWith(`clips/${owner}/studio/`))) throw new Error('FORBIDDEN');
     const id = old ? sid! : crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    // Copie d'un montage : elle sait aussi quels fichiers de l'appareil ont déjà été effacés
+    const gone = !old && body.from ? ((await ownStudio(String(body.from)))?.purgedKeys as string[] | undefined) : undefined;
     if (old) await fs.set(`bestofs/${id}`, { studio: c.s as any, title: c.s.title, text: c.s.text ?? '', dirty: !!old.r2Key, updatedAt: new Date() } as any);
     else await fs.set(`bestofs/${id}`, { kind: 'studio', authorUid: user.uid, authorName: profile?.displayName ?? '', studio: c.s as any, title: c.s.title, text: c.s.text ?? '',
-      momentIds: [], status: 'draft', progress: 0, inFeed: true, createdAt: new Date(), updatedAt: new Date() } as any, false);
+      momentIds: [], ...(Array.isArray(gone) && gone.length ? { purgedKeys: gone } : {}), status: 'draft', progress: 0, inFeed: true, createdAt: new Date(), updatedAt: new Date() } as any, false);
     return json({ id });
   }
   // Lancer le rendu : accès à chaque source vérifié, visibilité = la plus restreinte des sources (comme un best-of)
@@ -1256,8 +1258,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     const v = !st.items.some((x) => x.k === 'clip' || x.k === 'moment' || (x.k === 'photo' && !dev(x))) ? { visibility: 'private' as const, teamIdPrivate: null } : bestofVisibility(vis);
     let music: any = null;
     // Musique sur mesure (shared/ownMusic.ts) : assemblée au rendu, aucun morceau à chercher ni artiste à citer
-    if (st.music && st.music.id.startsWith('bh-') && !ownStyle(st.music.id)) return fail('Morceau indisponible, choisis-en un autre');
-    if (st.music?.id && !ownStyle(st.music.id)) {
+    if (!st.mute && st.music && st.music.id.startsWith('bh-') && !ownStyle(st.music.id)) return fail('Morceau indisponible, choisis-en un autre');
+    if (!st.mute && st.music?.id && !ownStyle(st.music.id)) {
       const cf = await fs.get<any>('config/jamendo');
       const r = cf?.clientId ? await jamendo(cf.clientId, { id: st.music.id }) : null;
       const tr = r?.ok ? r.tracks[0] : null;

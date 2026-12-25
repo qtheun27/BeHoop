@@ -41,7 +41,7 @@ function Viewer({ id }: { id: string }) {
   useEffect(() => { ensureMediaCookie().catch(() => {}).finally(() => setCookie(true)); }, []);
   useEffect(() => (/^[a-f0-9]{16}$/.test(id) ? D.watchDoc<Omit<Bestof, 'id'>>(`bestofs/${id}`, (x) => setB(x ? ({ id, ...x } as Bestof) : null)) : (setB(null), undefined)), [id]);
   const team = useTeamName(b?.visibility === 'team' ? b.teamIdPrivate : null);
-  const [ed, setEd] = useState(false), [th, setTh] = useState<'start' | 'end' | null>(null);
+  const [ed, setEd] = useState(false), [dup, setDup] = useState(false), [th, setTh] = useState<'start' | 'end' | null>(null);
   const [feed, setFeed] = useState<boolean | null>(null);
   const ytOn = useAsync(() => ytStatus().then((x) => !!x.behoop).catch(() => false), []);
   if (b === undefined) return <Screen title={t('Best-of')} back="#/vestiaire"><Skeleton h={400} n={1} /></Screen>;
@@ -55,6 +55,10 @@ function Viewer({ id }: { id: string }) {
     try { await api('/bestof/delete', { bestofId: id }); dispatchEvent(new Event('behoop:lib-changed')); s.toast(b.kind === 'studio' ? t('Montage supprimé') : t('Best-of supprimé')); location.hash = '/vestiaire'; }
     catch { s.toast(t('Action impossible. Réessaie.')); }
   };
+  // Copie modifiable : cette vidéo reste en ligne telle quelle
+  const copy = async () => { setDup(true);
+    try { const r = await api<{ id: string }>('/studio/save', { from: id, studio: { ...b.studio, title: `${b.title || t('Montage')} (${t('copie')})`.slice(0, 80) } });
+      dispatchEvent(new Event('behoop:lib-changed')); s.toast(t('Copie créée : tu peux la modifier.')); location.hash = `/studio/${r.id}`; } catch (e) { setDup(false); s.toast((e as Error).message || t('Action impossible. Réessaie.')); } };
   const onFeed = feed ?? b.inFeed !== false;
   const studio = b.kind === 'studio', label = studio ? t('Montage') : t('Best-of');
   return (
@@ -98,6 +102,7 @@ function Viewer({ id }: { id: string }) {
           try { if (navigator.share) { await navigator.share({ title: b.title || label, url }); return; } } catch { return; }
           await navigator.clipboard?.writeText(url).then(() => s.toast(t('Lien copié.'))).catch(() => {}); }}><Ico n="external" />{t('Partager le lien')}</button>}
         <button className="btn ghost small" onClick={() => setEd(true)}>{t('Renommer')}</button>
+        {studio && b.studio && b.authorUid === s.user?.uid && <button className="btn ghost small" disabled={dup} onClick={() => void copy()}>{t('Dupliquer')}</button>}
         {b.status === 'ready' && b.visibility !== 'private' && <button className="btn ghost small" onClick={async () => {
           try { await api('/bestof/update', { bestofId: id, inFeed: !onFeed }); setFeed(!onFeed); s.toast(!onFeed ? t('Publié dans Highlights') : t('Retiré de Highlights (toujours accessible par sa page et son lien)')); }
           catch { s.toast(t('Action impossible. Réessaie.')); } }}>{onFeed ? t('Retirer de Highlights') : t('Publier dans Highlights')}</button>}

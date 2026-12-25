@@ -3916,4 +3916,9 @@ export const EN: Record<string, string> = {
   "Si la date change, ton calendrier ne le saura pas : vérifie avant de partir.": "If the date changes, your calendar will not know: check before you leave.",
   "Ajouter la date": "Add the date",
   "Ajouter les {n} dates": "Add the {n} dates",
+  "Sans aucun son": "No sound at all",
+  "Musique coupée": "Music off",
+  "Avec le son": "With sound",
+  "Sans musique": "No music",
+  "Tes réglages sont gardés : remets « Avec le son » quand tu veux, rien n’est à refaire.": "Your settings are kept: switch back to “With sound” whenever you like, nothing to redo.",
 };

@@ -9,7 +9,7 @@ import { useSession } from '../lib/session';
 import { OWN, ownStyle, type OwnId, type OwnPlan } from '../../../shared/ownMusic';
 import { StageAudio } from '../lib/stageAudio';
 import { findDrop, findDrops, fitStart, hitAt, introLoop, startFor, MIX_DEF } from '../../../shared/musicFit';
-import type { StudioMusic } from '../../../shared/studio';
+import type { Mute, StudioMusic } from '../../../shared/studio';
 import { dur, msg } from './studioLib';
 import { MOODS, type Track as BaseTrack } from './Watch';
 
@@ -29,7 +29,7 @@ export async function placeTrack(tr: Track, total: number, cuts: number[] = []):
 /** Musique sur mesure choisie, avec l'équilibre déjà réglé */
 export const ownPick = (id: OwnId, o?: StudioMusic | null): StudioMusic => ({ id, title: ownStyle(id)!.label, artist: 'BeHoop', start: 0, ...(o?.mix != null ? { mix: o.mix } : {}), ...(o?.duck ? { duck: true } : {}) });
 
-export function MusicPanel({ music, playing, own, planOf, onHit, total, cuts, now, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; /** aperçu en lecture : l'écoute s'arrête */ playing: boolean; /** musique sur mesure en place */ own: OwnPlan | null; planOf: (id: OwnId) => OwnPlan; /** l'explosion tombe à hit s de l'élément i */ onHit: (i: number, hit: number) => void;
+export function MusicPanel({ music, mute, setMute, playing, own, planOf, onHit, total, cuts, now, matchSound, set, setMatchSound, onBeat, beat, pauseStage }: { music: StudioMusic | null; /** son coupé, réglages gardés */ mute?: Mute; setMute: (m?: Mute) => void; /** aperçu en lecture : l'écoute s'arrête */ playing: boolean; /** musique sur mesure en place */ own: OwnPlan | null; planOf: (id: OwnId) => OwnPlan; /** l'explosion tombe à hit s de l'élément i */ onHit: (i: number, hit: number) => void;
   total: number; /** début, durée et nom de chaque élément */ cuts: { at: number; len: number; hit?: number; name: string }[]; /** curseur de lecture */ now: number; matchSound: boolean; set: (f: (m: StudioMusic | null) => StudioMusic | null, tag?: string) => void;
   setMatchSound: (x: boolean) => void; /** cale les coupes sur le rythme */ onBeat: () => void; beat: 'idle' | 'busy'; pauseStage: () => void }) {
   const s = useSession();
@@ -67,6 +67,9 @@ export function MusicPanel({ music, playing, own, planOf, onHit, total, cuts, no
   const spots = cuts.map((c, i) => ({ ...c, i })).filter((c) => c.at > 0.5 && can(c.at));
   const mix = Math.round((music?.mix ?? MIX_DEF) * 100);
   return <>
+    <div className="seg" role="radiogroup" aria-label={t('Son de la vidéo')}>{([[undefined, t('Avec le son')], ...(music ? [['music', t('Sans musique')]] : []), ['all', t('Sans aucun son')]] as [Mute | undefined, string][]).map(([k, l]) =>
+      <button key={l} role="radio" aria-checked={mute === k} className={mute === k ? 'on' : ''} onClick={() => { if (mute === k) return; haptic(); hush(); setOn(null); setMute(k); }}>{l}</button>)}</div>
+    {mute && <p className="sx-hint">{t('Tes réglages sont gardés : remets « Avec le son » quand tu veux, rien n’est à refaire.')}</p>}
     {music && <div className="sx-cols">
       <div>
         <div className="mus-sel"><button className="mus-play" aria-label={on === music.id ? t('Pause') : t('Écouter')} disabled={!music.audio && !own} onClick={() => (own ? playOwn(own) : listen(music.id, music.audio, Math.max(0, start)))}><Ico n={on === music.id ? 'pause' : 'play'} /></button>
@@ -95,10 +98,10 @@ export function MusicPanel({ music, playing, own, planOf, onHit, total, cuts, no
         </>}
       </div>
       <div>
-        <label className="row st-switch"><div className="grow">{t('Garder le son des vidéos')}</div><input type="checkbox" className="switch" checked={matchSound} onChange={(e) => setMatchSound(e.target.checked)} /></label>
+        {!mute && <><label className="row st-switch"><div className="grow">{t('Garder le son des vidéos')}</div><input type="checkbox" className="switch" checked={matchSound} onChange={(e) => setMatchSound(e.target.checked)} /></label>
         {matchSound && <><div className="fx-sec"><b>{t('Équilibre')}</b><span className="muted">{t('musique {a} % · vidéos {b} %', { a: mix, b: 100 - mix })}</span></div>
           <input type="range" className="sx-range" min={10} max={95} value={mix} aria-label={t('Équilibre entre musique et vidéos')} onChange={(e) => set((m) => m && { ...m, mix: Number(e.target.value) / 100 }, 'mix')} />
-          <label className="row st-switch"><div className="grow">{t('Laisser passer le public')}<div className="sub">{t('La musique baisse quand la salle crie (dans la vidéo finale)')}</div></div><input type="checkbox" className="switch" checked={!!music.duck} onChange={(e) => set((m) => m && { ...m, duck: e.target.checked || undefined })} /></label></>}
+          <label className="row st-switch"><div className="grow">{t('Laisser passer le public')}<div className="sub">{t('La musique baisse quand la salle crie (dans la vidéo finale)')}</div></div><input type="checkbox" className="switch" checked={!!music.duck} onChange={(e) => set((m) => m && { ...m, duck: e.target.checked || undefined })} /></label></>}</>}
         <button className="btn secondary small block sx-best" disabled={beat === 'busy' || (!music.audio && !own)} onClick={onBeat}><Ico n="music" />{beat === 'busy' ? t('Écoute du rythme…') : t('Caler les coupes sur le rythme')}</button>
         <button className="btn ghost small block" onClick={() => setBrowse((x) => !x)}>{browse ? t('Fermer le catalogue') : t('Changer de morceau')}</button>
       </div>

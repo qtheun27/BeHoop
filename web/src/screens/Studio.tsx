@@ -19,7 +19,7 @@ import { ownPlan, ownStyle, snapOwn, strongest, withHit, type OwnId, type OwnPla
 import { ownPeaks } from '../lib/ownMusic';
 import { AUTO_STYLES, autoEdit, fromHighlights, type AutoStyle } from '../../../shared/autoEdit';
 import { PHOTO_MOVES, STUDIO_SECONDS, STUDIO_MAX_ITEMS, STUDIO_END, CLIP_MIN, CLIP_MAX, CARD_MIN, CARD_MAX, timeline, blockLen, retime, fmtTime,
-  type Block, type BClip, type BVid, type PhotoMove, type Studio as StudioData, type TrId } from '../../../shared/studio';
+  heard, type Block, type BClip, type BVid, type PhotoMove, type Studio as StudioData, type TrId } from '../../../shared/studio';
 import { clubWave, dur, isLocal, montageClub, msg, posterStyle, secs, SfxPick, Dur, stopSfx, TextFields, TransitionPick, trLabel, uid, vName, type Draft, type Item, type Sources, type SrcMoment, type SrcVideo } from './studioLib';
 import { DeviceSheet, fileDuration, MatchPicker, MatchRows, MomentPicker, PhotoPicker, Pic } from './StudioSheets';
 import { Passage, type PassTab, type SrcCtl } from './StudioPassage';
@@ -209,7 +209,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
     if (dupBusy) return; setDupBusy(true);
     try {
       await flush();
-      const r = await api<{ id: string }>('/studio/save', { studio: { ...toSave(st), title: `${st.title || t('Montage')} (${t('copie')})`.slice(0, 80) } });
+      const r = await api<{ id: string }>('/studio/save', { from: sid, studio: { ...toSave(st), title: `${st.title || t('Montage')} (${t('copie')})`.slice(0, 80) } });
       dispatchEvent(new Event('behoop:lib-changed')); s.toast(t('Copie créée : tu peux la modifier.')); location.hash = `/studio/${r.id}`;
     } catch (e) { s.toast(msg(e)); } finally { setDupBusy(false); }
   };
@@ -299,7 +299,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       <button onClick={() => setImp(true)}><Ico n="folder" />{t('Importer un plan (Excel)')}</button></div>}
     {panelTool === 'auto' && <AutoPanel has={hasMedia} videos={src.data?.videos ?? []} busy={auto} run={runAuto} />}
     {panelTool === 'mus' && <MusicPanel music={st.music ?? null} playing={playing} total={tl.total} now={now} own={own} planOf={planOf} onHit={(i, hit) => upd((d) => ({ ...d, items: withHit(d.items, i, hit) }))} cuts={st.items.map((b, i) => ({ at: tl.starts[i], len: blockLen(b, ml), hit: b.hit, name: nameOf(b, videos, moments) }))} matchSound={st.matchSound !== false} beat={beat} onBeat={() => void onBeat()} pauseStage={() => stage.current?.pause()}
-      set={(f, tag) => upd((d) => ({ ...d, music: f(d.music ?? null) }), tag)} setMatchSound={(x) => upd((d) => ({ ...d, matchSound: x }))} />}
+      set={(f, tag) => upd((d) => { const m = f(d.music ?? null), { mute, ...y } = d; return mute && (m ? m.id !== d.music?.id : mute === 'music') ? { ...y, music: m } : { ...d, music: m }; }, tag)} mute={st.mute} setMute={(m) => upd((d) => { const { mute: _m, ...y } = d; return m ? { ...y, mute: m } : y; })} setMatchSound={(x) => upd((d) => ({ ...d, matchSound: x }))} />}
     {panelTool === 'set' && <div className="sx-cols"><div className="st-form">
         <label>{t('Titre')}<TitleField v={st.title} set={(x) => upd((d) => ({ ...d, title: x }), 'title')} /></label>
         <div className="seg mt" role="tablist" aria-label={t('Format')}>{([['v', t('Vertical'), t('Réseaux, Shorts')], ['h', t('Horizontal'), t('YouTube, TV')]] as const).map(([k, a, b]) => (
@@ -321,7 +321,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       </Top>
       {big && <Library src={src.data} disabled={locked || st.items.length >= STUDIO_MAX_ITEMS} onMatch={addMatch} onMoment={(m) => addItems([{ k: 'moment', id: m }])} onPhoto={(key) => addItems([{ k: 'photo', key, d: 3, m: 'in' }])} />}
       <div className={`sx-pre${passage && (tab === 'cut' || tab === 'frame') ? ' off' : ''}`}>
-        {st.items.length ? <Stage st={{ ...strip(st), wave: waveOf(st) }} id={sid} own={own} videos={videos} moments={moments} ctl={stage} onTime={onStage} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
+        {st.items.length ? <Stage st={{ ...heard(strip(st)), wave: waveOf(st) }} id={sid} own={st.mute ? null : own} videos={videos} moments={moments} ctl={stage} onTime={onStage} onPlaying={(p) => { if (!srcCtl.current) setPlaying(p); }} />
           : <div className="sx-empty"><Ico n="film" /><b>{t('Ton montage commence ici')}</b><p>{t('Laisse BeHoop proposer un montage, ou choisis toi-même tes passages.')}</p>
             {src.error ? <ErrorBox msg={src.error} retry={src.reload} /> : <><button className="btn" onClick={() => open({ tool: 'auto' })}><Ico n="sparkles" />{t('Monte pour moi')}</button><button className="btn secondary" onClick={() => open({ tool: 'add' })}><Ico n="plus" />{t('Ajouter')}</button></>}</div>}
       </div>
@@ -443,7 +443,7 @@ function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups,
             </div>; })}
           {end && <div className={`sx-cw${sel === 'end' ? ' on' : ''}`} style={{ left: endX, width: endW }}><button className="sx-c end" aria-label={t('Carte de fin')} disabled={locked} onClick={() => choose('end', tl.total - 0.4)}><Ico n="sparkles" /><span>{t('Fin')}</span></button></div>}
         </div>
-        {st.items.length > 0 && <button className={`sx-mu${st.music ? '' : ' no'}`} onClick={openMusic} disabled={locked}>{own ? <><Bars peaks={ownP} /><i className="sx-drop" style={{ left: `${(own.main / own.total) * 100}%` }} aria-hidden /></> : st.music && mD > 0 && <Bars peaks={wave.data && peaksAt(wave.data.peaks, mD, st.music.start, tl.total, st.music.loop)} />}<span className="ellipsis"><Ico n="music" size={14} />{own ? t(ownStyle(own.id)!.label) : st.music ? st.music.title || t('Morceau choisi') : t('Ajouter une musique')}</span></button>}
+        {st.items.length > 0 && <button className={`sx-mu${st.music ? '' : ' no'}${st.mute ? ' cut' : ''}`} onClick={openMusic} disabled={locked}>{own ? <><Bars peaks={ownP} /><i className="sx-drop" style={{ left: `${(own.main / own.total) * 100}%` }} aria-hidden /></> : st.music && mD > 0 && <Bars peaks={wave.data && peaksAt(wave.data.peaks, mD, st.music.start, tl.total, st.music.loop)} />}<span className="ellipsis"><Ico n={st.mute ? 'mute' : 'music'} size={14} />{st.mute === 'all' ? t('Sans aucun son') : st.mute ? t('Musique coupée') : own ? t(ownStyle(own.id)!.label) : st.music ? st.music.title || t('Morceau choisi') : t('Ajouter une musique')}</span></button>}
         {st.items.length > 0 && <i className="sx-ph" style={{ transform: `translateX(${px}px)` }} aria-hidden />}
       </div></div>
     </section>

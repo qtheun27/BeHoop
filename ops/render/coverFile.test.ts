@@ -23,3 +23,9 @@ it('fichier à télécharger : première image = la miniature, tout le reste ide
   const old = join(d, 'old.mp4'); await ff(['-y', '-i', v, '-c:v', 'libx264', '-c:a', 'copy', old]);
   expect(await coverFile(old, 3, o)).toBe('full'); const g2 = luma(o); expect(g2[0]).toBeGreaterThan(220); expect(g2[1]).toBeLessThan(30); expect(g2.length).toBe(ref.length);
 }, 60000);
+it('sans aucun son : piste présente mais vide, bruitages et musique compris ; image identique', async () => {
+  const p = join(d, 's.mp4'), m = join(d, 'm.wav'); await ff(['-y', '-f', 'lavfi', '-i', 'color=white:s=216x384:r=30:d=2', '-f', 'lavfi', '-i', 'sine=440:r=48000:d=2', '-pix_fmt', 'yuv420p', '-ac', '2', '-c:a', 'aac', '-shortest', p]); await ff(['-y', '-f', 'lavfi', '-i', 'sine=880:r=48000:d=3', m]);
+  const run = async (mute: boolean) => { const o = join(d, `mu${mute}.mp4`); await ff(studioJoinArgs({ parts: [{ path: p, duration: 2, sfx: m }, { path: p, duration: 2 }], output: o, W: 216, H: 384, music: { path: m, start: 0 }, matchSound: true, mute }).args);
+    const a = execFileSync('ffmpeg', ['-v', 'error', '-i', o, '-f', 's16le', '-ac', '1', '-'], { maxBuffer: 1e8 }); let top = 0; for (let i = 0; i + 1 < a.length; i += 2) top = Math.max(top, Math.abs(a.readInt16LE(i))); return { top, n: a.length, luma: luma(o) }; };
+  const on = await run(false), off = await run(true); expect(on.top).toBeGreaterThan(3000); expect(off.top).toBeLessThan(3); expect(off.n).toBe(on.n); expect(off.luma).toEqual(on.luma);
+}, 60000);

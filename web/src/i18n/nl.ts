@@ -3916,4 +3916,9 @@ export const NL: Record<string, string> = {
   "Si la date change, ton calendrier ne le saura pas : vérifie avant de partir.": "Als de datum verandert, weet je agenda dat niet: controleer voor je vertrekt.",
   "Ajouter la date": "Zet de datum in je agenda",
   "Ajouter les {n} dates": "Zet de {n} data in je agenda",
+  "Sans aucun son": "Zonder geluid",
+  "Musique coupée": "Muziek uit",
+  "Avec le son": "Met geluid",
+  "Sans musique": "Zonder muziek",
+  "Tes réglages sont gardés : remets « Avec le son » quand tu veux, rien n’est à refaire.": "Je instellingen blijven bewaard: zet ‘Met geluid’ terug wanneer je wil, je hoeft niets opnieuw te doen.",
 };

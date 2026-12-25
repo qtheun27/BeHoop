@@ -119,12 +119,14 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
   const track = (a: Animation) => { anims.current.push(a); a.finished.catch(() => {}).finally(() => { anims.current = anims.current.filter((x) => x !== a); }); if (!run.current) a.pause(); return a; };
 
   const gain = mixGains(st.music?.mix);
-  const muteOf = (b: Block | null) => ((b?.k === 'clip' || b?.k === 'vid') && b.snd === false) || (!!st.music && (st.matchSound === false || gain.video === 0));
+  const silent = st.mute === 'all', muteOf = (b: Block | null) => silent || ((b?.k === 'clip' || b?.k === 'vid') && b.snd === false) || (!!st.music && (st.matchSound === false || gain.video === 0));
   // Musique (si le lien d'écoute est connu) et bruitages : à part des lecteurs vidéo (voir lib/stageAudio.ts)
   useEffect(() => { const a = (audio.current = new StageAudio()); (window as unknown as { __stage?: StageAudio }).__stage = a; return () => { a.close(); audio.current = null; }; }, []);
   const ownKey = own ? JSON.stringify(own) : '', ownSet = useRef(false);
   useEffect(() => { if (!own) { ownSet.current = false; return; } const x = setTimeout(() => { ownSet.current = true; void audio.current?.setOwn(own, gain.music); }, ownSet.current ? 200 : 0); return () => clearTimeout(x); }, [ownKey, gain.music]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!own) void audio.current?.setMusic(st.music?.audio, st.music?.start ?? 0, total1, gain.music, st.music?.loop); vids.forEach((v) => { if (v.current && st.music) v.current.volume = gain.video; }); }, [st.music?.mix, st.music?.audio, st.music?.start, st.music?.loop?.join(), Math.ceil(total1), !own]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Son coupé ou remis pendant la lecture
+  useEffect(() => { if (silent) audio.current?.stopSfx(); info.current.forEach((x, k) => { const el = vids[k].current; if (!x.live || !el) return; el.volume = st.music ? gain.video : 1; if (isMedia(blockAt(x.idx))) el.muted = muteOf(blockAt(x.idx)); }); }, [silent, st.matchSound, !st.music]); // eslint-disable-line react-hooks/exhaustive-deps
   const musicOn = (at: number) => { if (own) audio.current?.play(at); else if (st.music?.audio) audio.current?.play(st.music.start + at); };
   // Premier toucher dans le Studio : les deux lecteurs et le son sont permis d'un coup (un téléphone refuse le son, ou la lecture en
   // économie d'énergie, à un lecteur jamais lancé par un toucher : le passage suivant restait figé ou muet)
@@ -185,7 +187,7 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
     const other = vids[1 - k].current; if (other) other.muted = true;
     if (isMedia(b)) vids[k].current!.muted = muteOf(b);
     if (isMedia(b) && !inf.broken && run.current && inf.hold == null) play(vids[k].current!);
-    if (b?.sfx && off < 0.1 && run.current) void audio.current?.sfx(sfxUrl(b.sfx), b.k === 'poster' ? posterHit(b.p.s, b.d) : 0);
+    if (b?.sfx && !silent && off < 0.1 && run.current) void audio.current?.sfx(sfxUrl(b.sfx), b.k === 'poster' ? posterHit(b.p.s, b.d) : 0);
     const nx = blockAt(idx + 1); if (nx?.sfx) audio.current?.warm(sfxUrl(nx.sfx));
     if (run.current) musicOn((starts[idx] ?? endAt) + off);
   };
@@ -300,7 +302,7 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
   const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, hit: _h, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0, fx: 0 } : b.k === 'poster' ? { ...x, p: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
   const sig0 = useRef(sig);
   useEffect(() => { if (sig0.current === sig) return; const x = setTimeout(() => { sig0.current = sig; seek(Math.min(now.current, total1 - 0.1), false); }, 160); return () => clearTimeout(x); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (run.current && !waiting.current) musicOn(now.current); }, [st.music?.start, st.music?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (run.current && !waiting.current) musicOn(now.current); }, [st.music?.start, st.music?.id, !own]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onPlaying(playing); }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { restart(0, 0, false); const inf = info.current; return () => { gen.current++; inf.forEach((x) => x.hls?.destroy()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
