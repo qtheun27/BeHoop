@@ -196,7 +196,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(join(work, 'photos'), { recursive: true }); mkdirSync(join(work, 'clips'), { recursive: true });
   const P = hooks.progress;
-  const media = expandSegs(job.media).filter((m) => !m.excluded);
+  const media = expandSegs(job.media).filter((m) => !m.excluded).map((m) => ({ ...m })); // copies : « local » ne doit pas toucher le montage
 
   // 1. Photos (légères) : téléchargées d'abord pour les planches
   await P(2, 'Préparation des photos');
@@ -210,6 +210,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
     if (hooks.fetchUnit) await P(75 + Math.floor((i / units.length) * 3), `Récupération des séquences (${i + 1}/${units.length})`);
     const f = unitFiles(work, u); if (await hooks.fetchUnit?.(u, f.path, f.path720).catch(() => false)) ready.add(u);
   }
+  console.log(`séquences reprises : ${ready.size}/${units.length}`);
   const todo = units.filter((u) => !ready.has(u)).flatMap((u) => u.items);
   for (const [i, m] of todo.entries()) {
     await P(5 + Math.round((i / todo.length) * 50), `Préparation des vidéos (${i + 1}/${todo.length})`);
@@ -269,7 +270,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   const order = montageOrder((q) => quarterItems(videos, q).length > 0 || mosaicPhotos(media, q, 4).length > 0);
   const parts: (UnitFiles & { duration: number; chapter: string })[] = [];
   for (const [i, o] of order.entries()) {
-    await P(85 + Math.floor((i / order.length) * 2), `Assemblage des planches (${i + 1}/${order.length})`);
+    await P(85 + Math.floor((i / order.length) * 2), `${todo.length ? 'Assemblage' : 'Assemblage des planches'} (${i + 1}/${order.length})`);
     const add = async (f: UnitFiles) => { parts.push({ ...f, duration: await videoLen(f.path), chapter: o.chapter }); };
     const mine = o.kind === 'quarter' ? units.filter((u) => u.q === Number(o.key)) : [];
     for (const u of mine) { const f = unitFiles(work, u); if (!ready.has(u)) await assembleUnit(u, f, work, norm, bug); await add(f); }
@@ -324,7 +325,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
 export const normKey = (id: string, mediaId: string) => `render-tmp/${id}/v3_${mediaId}.mp4`;
 /** Séquence assemblée par une tâche parallèle : le nom contient une empreinte du montage (réglages + médias), une séquence
  *  assemblée avant une modification n'est donc jamais reprise. u1 : version de l'assemblage (à augmenter s'il change) */
-const stable = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const stable = (x: unknown): string => JSON.stringify(x, (k, v) => (k === 'local' ? undefined /* fichier sur cette machine, noté par render : hors empreinte, sinon aucune séquence n'est reprise */ : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 export const unitKey = (id: string, mv: { settings?: unknown; media?: unknown }, u: Unit, h: 1080 | 720) =>
   `render-tmp/${id}/u1_${createHash('sha256').update(stable([mv.settings, mv.media])).digest('hex').slice(0, 16)}_${u.items[0].id}_${h}.${h === 1080 ? 'mov' : 'mp4'}`;
 async function remote(id: string) {
