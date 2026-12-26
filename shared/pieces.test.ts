@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitLong, unitsOf, spread, montageOrder, pieceLen, PIECE_MAX } from './pieces';
-import { assignQuarters, longTakes, numberSegs, segsFromCuts } from './quarters';
+import { assignQuarters, longTakes, moveCut, numberSegs, segsFromCuts } from './quarters';
 import { segmentArgs } from './ffmpeg';
 import { lookCurve, lookFilter, lookParams, lookStats, gainFilter, type LookStats } from './look';
 import type { MediaItem } from './types';
@@ -81,4 +81,11 @@ describe('rendu naturel : lumière, couleurs, volume', () => {
     expect(gainFilter(-24)).toContain('volume=6.0dB'); expect(gainFilter(-45)).toContain('volume=9.0dB'); expect(gainFilter(-5)).toContain('volume=-8.0dB');
     expect(gainFilter(-70)).toBeUndefined(); expect(gainFilter(NaN)).toBeUndefined(); expect(gainFilter(-18.2)).toBeUndefined();
   });
+});
+
+it('coupure déplacée au dixième : les deux morceaux suivent, quarts et exclusion gardés, jamais moins d’une seconde', () => {
+  const l = [{ start: 0, end: 60, quarter: 1 as const }, { start: 60, end: 62, quarter: 1 as const, off: true }, { start: 62, end: 100, quarter: 2 as const }];
+  expect(moveCut(l, 2, -0.1)).toEqual([l[0], { ...l[1], end: 61.9 }, { ...l[2], start: 61.9 }]);
+  expect(moveCut(moveCut(l, 2, -0.1), 2, 0.1)).toEqual(l);
+  expect(moveCut(l, 2, -5)[2].start).toBe(61); expect(moveCut(l, 1, 5)[1].start).toBe(61); expect(moveCut(l, 0, 1)).toBe(l);
 });

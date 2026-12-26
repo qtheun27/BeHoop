@@ -902,3 +902,27 @@ test('studio : couper le son puis le remettre garde la musique calée ; duplique
   await page.goto(`/app/#/bestof/${id}`); if (process.env.OWNSHOT) { await page.getByRole('button', { name: 'Dupliquer' }).scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/son2.png` }); }
   await page.getByRole('button', { name: 'Dupliquer' }).click(); await expect.poll(() => copy?.from).toBe(id); expect(copy!.id).toBeUndefined(); expect(copy!.studio.title).toBe('Essai (copie)'); expect(copy!.studio.music?.id).toBe('bh-trap'); await expect(page).toHaveURL(new RegExp(`#/studio/${id}`));
 });
+
+test('découpage : coupure réglée au dixième et revue sur place, quarts et exclusion gardés', async ({ page }) => {
+  const id = 'recut0123456789a', clip = readFileSync(new URL('./fixtures/passage.webm', import.meta.url)); let sent: { media: { id: string; segs?: unknown }[] } | null = null;
+  await page.route(/essai-coupe|\/api\/(montage\/source|render)$/, (r) => { const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type,range' }, u = r.request().url();
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers }); if (u.endsWith('/source')) return r.fulfill({ json: { url: 'https://media.behoop.be/essai-coupe.webm' }, headers }); if (u.endsWith('/render')) { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true }, headers }); }
+    const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? ''), a = Number(m?.[1] ?? 0), z = m?.[2] ? Number(m[2]) : clip.length - 1; return r.fulfill({ status: m ? 206 : 200, body: clip.subarray(a, z + 1), headers: { ...headers, 'content-type': 'video/webm', 'accept-ranges': 'bytes', ...(m ? { 'content-range': `bytes ${a}-${z}/${clip.length}` } : {}) } }); });
+  await login(page, 'joueur'); await page.setViewportSize({ width: 360, height: 700 });
+  const tm = (name: string) => ({ name, color: '#2855a0' }), media = [{ id: 'v1', kind: 'video', name: 'match.webm', r2Key: 'rushes/x/v1.webm', quarter: 1, order: 0, takenAt: 0, duration: 4, segs: [{ start: 0, end: 2, quarter: 1 }, { start: 2, end: 4, quarter: 2 }] }];
+  await seedDoc(`matchVideos/${id}`, { authorUid: await myUid(page), authorName: 'Test', teamIds: [], visibility: 'public', teamIdPrivate: null, status: 'ready', version: 1, media, settings: { title: 'Essai', date: '2026-12-20', home: tm('Rouges'), away: tm('Bleus'), scores: [{ home: 1, away: 2 }, { home: 3, away: 4 }, { home: 5, away: 6 }, { home: 7, away: 8 }] }, hls: { masterKey: 'essai-coupe.m3u8', chapters: [], duration: 4, posterKey: 'essai-coupe.jpg' } });
+  await page.goto(`/app/#/video/${id}`); await page.getByRole('button', { name: 'Modifier le découpage' }).click(); await page.getByRole('button', { name: /match\.webm/ }).click();
+  const sh = page.locator('.sheet'), v = sh.locator('video'), at = () => v.evaluate((e: HTMLVideoElement) => e.currentTime); await expect(sh.locator('.vc-h')).toContainText('Coupure à 0:02,0');
+  await expect.poll(() => v.evaluate((e: HTMLVideoElement) => e.readyState)).toBeGreaterThan(0);
+  await sh.getByRole('button', { name: 'Exclure', exact: true }).last().click();
+  const n = sh.locator('.vc-n'); await n.getByRole('button', { name: '−0,1 s' }).click(); await n.getByRole('button', { name: '−0,1 s' }).click(); await expect(sh.locator('.vc-h')).toContainText('Coupure à 0:01,8'); await expect.poll(at).toBeCloseTo(1.8, 1);
+  await n.getByRole('button', { name: '+1 s' }).click(); await expect(sh.locator('.vc-h')).toContainText('0:02,8'); await n.getByRole('button', { name: '−1 s' }).click();
+  await sh.getByRole('button', { name: 'Revoir' }).click(); await expect(sh.locator('.vc-tag')).toHaveText('Morceau 1 · Q1');
+  const box = async (l: string) => (await sh.locator(l).boundingBox())!; if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/cut1.png` });
+  await expect(sh.locator('.vc-tag')).toHaveText('Morceau 2 · exclu', { timeout: 8000 }); expect((await box('.vc-v')).y).toBeLessThan((await box('.vc-n')).y);
+  await expect(sh.locator('.vc-tag')).toHaveCount(0, { timeout: 8000 }); expect(await v.evaluate((e: HTMLVideoElement) => e.paused)).toBe(true); await expect.poll(at).toBeCloseTo(1.8, 1);
+  expect(await sh.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0); expect((await box('.vc-h b')).height).toBeLessThan(30); for (const b of await n.getByRole('button').all()) expect(await b.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  if (process.env.OWNSHOT) { await n.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/cut2.png` }); await page.setViewportSize({ width: 1280, height: 800 }); await page.screenshot({ path: `${process.env.OWNSHOT}/cut3.png` }); }
+  await sh.getByRole('button', { name: 'Valider le découpage' }).click(); await page.getByRole('button', { name: 'Refaire la vidéo' }).click();
+  await expect.poll(() => sent?.media[0].segs).toEqual([{ start: 0, end: 1.8, quarter: 1 }, { start: 1.8, end: 4, quarter: 2, off: true }]);
+});

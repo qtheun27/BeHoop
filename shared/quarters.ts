@@ -108,6 +108,12 @@ export function segsFromCuts(cuts: number[], duration: number, prev: VideoSeg[] 
     return { start, end, quarter: o?.quarter ?? fallback, ...(o?.off ? { off: true } : {}) };
   });
 }
+/** Coupure entre les morceaux i-1 et i déplacée de d secondes (au dixième, au moins SEG_MIN s de chaque côté) : quarts et exclusions gardés */
+export function moveCut(segs: VideoSeg[], i: number, d: number): VideoSeg[] {
+  const a = segs[i - 1], b = segs[i]; if (!a || !b) return segs;
+  const at = Math.round(Math.min(b.end - SEG_MIN, Math.max(a.start + SEG_MIN, b.start + d)) * 10) / 10;
+  return segs.map((s, j) => (j === i - 1 ? { ...s, end: at } : j === i ? { ...s, start: at } : s));
+}
 /** Vidéo d'une mi-temps ou d'un match entier : ses morceaux sont numérotés tout seuls */
 export const LONG_VIDEO = 22 * 60;
 /** Quarts à la suite depuis le premier (Q1, Q2, Q3, Q4), sans compter les morceaux exclus */
