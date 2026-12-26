@@ -126,22 +126,23 @@ export interface Hooks {
 const TEST_MAX = Number(process.env.PIECE_MAX) || undefined; // essais : morceaux plus courts
 export const videoOrder = (media: MediaItem[]): Piece[] => splitLong(expandSegs(media).filter((m) => !m.excluded && m.kind === 'video').sort((a, b) => (a.quarter! - b.quarter!) || ((a.order ?? 0) - (b.order ?? 0))), TEST_MAX, TEST_MAX && TEST_MAX * 0.7);
 /** Préparation d'une vidéo (1080p30, HDR → SDR, débruitage, lumière, couleurs, netteté et volume réglés sur la vidéo elle-même) */
-export async function normalizeFile(src: string, out: string, m: Piece) {
+export async function normalizeFile(src: string, out: string, m: Piece, onFrac?: (f: number) => void) {
   const { measureLook } = await import('./look');
   const p = await probe(src);
   // Morceau d'une longue vidéo : mesuré sur toute la vidéo, pour garder exactement les mêmes réglages d'un morceau à l'autre
   const w = m.whole ?? m.cut;
   const look = await measureLook({ input: src, start: w?.start ?? 0, len: Math.max(0.5, w ? w.end - w.start : p.duration), hdr: p.hdr, sound: p.hasAudio });
-  await ff(normalizeArgs(src, out, p, m.cut, look, inOpts(src)));
+  const args = normalizeArgs(src, out, p, m.cut, look, inOpts(src));
+  await (onFrac ? ffProgress(args, m.cut ? m.cut.end - m.cut.start : p.duration, onFrac) : ff(args));
 }
 /** Prépare une vidéo : morceau d'une longue vidéo lu directement en ligne (repli : téléchargement) ; les autres, téléchargées */
-export async function prepare(m: Piece, dir: string, out: string, hooks: Pick<Hooks, 'fetchMedia' | 'sourceUrl'>) {
+export async function prepare(m: Piece, dir: string, out: string, hooks: Pick<Hooks, 'fetchMedia' | 'sourceUrl'>, onFrac?: (f: number) => void) {
   if (m.whole && hooks.sourceUrl) {
-    try { return await normalizeFile(await hooks.sourceUrl(m), out, m); } catch (e) { console.warn(`lecture directe impossible, téléchargement : ${(e as Error).message}`); }
+    try { return await normalizeFile(await hooks.sourceUrl(m), out, m, onFrac); } catch (e) { console.warn(`lecture directe impossible, téléchargement : ${(e as Error).message}`); }
   }
   const src = join(dir, `src_${m.id}${extname(m.name) || '.mov'}`);
   await hooks.fetchMedia(m, src);
-  await normalizeFile(src, out, m);
+  await normalizeFile(src, out, m, onFrac);
   rmSync(src, { force: true });
 }
 type Norm = { path: string; duration: number; cont?: boolean; exact?: boolean };
@@ -169,14 +170,15 @@ const wipeOpts = (work: string, head: boolean, tail: boolean) => ({
 type UnitFiles = { path: string; path720: string };
 const unitFiles = (dir: string, u: Unit): UnitFiles => ({ path: join(dir, `unit_${u.items[0].id}.mov`), path720: join(dir, `unit_${u.items[0].id}_720.mp4`) });
 /** Assemble une séquence : fondus, vague (au début et à la fin du quart seulement), logo ; 1080p et 720p en une passe */
-async function assembleUnit(u: Unit, f: UnitFiles, work: string, norm: (m: Piece) => Promise<Norm>, bug?: string) {
+async function assembleUnit(u: Unit, f: UnitFiles, work: string, norm: (m: Piece) => Promise<Norm>, bug?: string, onFrac?: (f: number) => void) {
   const inputs: Norm[] = [];
   for (let i = 0; i < u.items.length; i += 4) inputs.push(...await Promise.all(u.items.slice(i, i + 4).map(norm)));
-  await ff(segmentArgs(inputs, f.path, { ...wipeOpts(work, u.head, u.tail), bug, bugAt: u.at, out720: f.path720 }).args);
+  const { args } = segmentArgs(inputs, f.path, { ...wipeOpts(work, u.head, u.tail), bug, bugAt: u.at, out720: f.path720 });
+  await (onFrac ? ffProgress(args, u.len, onFrac) : ff(args));
   inputs.forEach((x) => rmSync(x.path, { force: true }));
 }
 /** Tâche parallèle : assemble sa part des séquences, l'une après l'autre */
-export async function renderUnits(job: Job, units: Unit[], work: string, hooks: Pick<Hooks, 'fetchMedia' | 'fetchNormalized' | 'sourceUrl'>, done: (u: Unit, f: UnitFiles) => Promise<void>) {
+export async function renderUnits(job: Job, units: Unit[], work: string, hooks: Pick<Hooks, 'fetchMedia' | 'fetchNormalized' | 'sourceUrl'>, done: (u: Unit, f: UnitFiles) => Promise<void>, onFrac?: (u: Unit, f: number) => void) {
   rmSync(work, { recursive: true, force: true }); mkdirSync(join(work, 'clips'), { recursive: true });
   const { server, base } = await serve(work);
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
@@ -186,7 +188,7 @@ export async function renderUnits(job: Job, units: Unit[], work: string, hooks: 
     bug = await bugTrack(browser, work);
   } finally { await browser.close(); server.close(); }
   const norm = normalizer(work, hooks);
-  for (const u of units) { const f = unitFiles(work, u); await assembleUnit(u, f, work, norm, bug); await done(u, f); rmSync(f.path, { force: true }); rmSync(f.path720, { force: true }); }
+  for (const u of units) { const f = unitFiles(work, u); await assembleUnit(u, f, work, norm, bug, onFrac && ((x) => onFrac(u, x))); await done(u, f); rmSync(f.path, { force: true }); rmSync(f.path720, { force: true }); }
 }
 
 /** Rendu complet ; renvoie le dossier HLS et les métadonnées. */
@@ -401,17 +403,14 @@ async function parts(id: string, k: number, n: number) {
   const mv = (await db.doc(`matchVideos/${id}`).get()).data();
   if (!mv) throw new Error('Montage introuvable');
   const job: Job = { id, version: 0, settings: settingsFromStore(mv.settings), media: mv.media, visibility: mv.visibility, teamIdPrivate: mv.teamIdPrivate ?? null };
-  const units = unitsOf(videoOrder(job.media), TEST_MAX), keys = units.map((u) => unitKey(id, mv, u, 720));
+  const units = unitsOf(videoOrder(job.media), TEST_MAX);
   const mine = spread(units, n, (u) => u.len, (u) => u.items[0].id)[k];
   console.log(`tâche ${k + 1}/${n} : ${mine.length} séquence(s) sur ${units.length}`);
   if (!mine.length) return;
-  const jobRef = db.doc(`renderJobs/${id}`);
-  // Avancement commun à toutes les tâches (55 → 82 %) : séquences déjà déposées, toutes tâches confondues
-  const tell = async () => {
-    const done = (await r2.list(`render-tmp/${id}/`).catch(() => [])).filter((x) => keys.includes(x.key)).length;
-    await jobRef.set({ status: 'running', progress: 55 + Math.round((done / keys.length) * 27), step: `Assemblage (${done}/${keys.length})` }, { merge: true }).catch(() => {});
-  };
-  await tell();
+  // Avancement commun à toutes les tâches (55 → 82 %), séquence en cours comprise
+  const { meter } = await import('./meter');
+  const mt = meter(db.doc(`renderJobs/${id}`), { phase: 'parts', label: 'Assemblage', lo: 55, hi: 82, secs: units.reduce((t, u) => t + u.len, 0), count: units.length }, k);
+  await mt.start();
   let t0 = Date.now();
   await renderUnits(job, mine, join(ROOT, 'out', 'parts', `${id}_${k}`), {
     fetchMedia: (m, to) => r2.download(m.r2Key, to), sourceUrl: (m) => r2.signedUrl(m.r2Key),
@@ -420,8 +419,8 @@ async function parts(id: string, k: number, n: number) {
     await r2.upload(unitKey(id, mv, u, 1080), f.path, 'video/quicktime', 'no-store');
     await r2.upload(unitKey(id, mv, u, 720), f.path720, 'video/mp4', 'no-store');
     console.log(`  séquence de ${Math.round(u.len)} s prête en ${Math.round((Date.now() - t0) / 1000)} s`); t0 = Date.now();
-    await tell();
-  });
+    await mt.done(u.len);
+  }, (u, f) => mt.part(u.len, f));
 }
 
 /* ---------------- Mode local (tests de bout en bout) ---------------- */
