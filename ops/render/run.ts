@@ -96,13 +96,13 @@ export async function captureAffiches(browser: Browser, base: string, st: MatchS
   }
   await page.context().close();
 }
-export async function captureFrames(page: Page, base: string, st: MatchSettings, type: PlancheType, dir: string, from = 0, to = Math.round(DUR[type] * 30)) {
+export async function captureFrames(page: Page, base: string, st: MatchSettings, type: PlancheType, dir: string, from = 0, to = Math.round(DUR[type] * 30), onFrame?: () => void) {
   mkdirSync(dir, { recursive: true });
   await page.addInitScript((s) => { (window as any).__SETTINGS__ = s; }, st);
   await page.goto(`${base}/app/render/planche.html?type=${type}`);
   await page.evaluate(() => (window as any).plancheReady);
   for (let i = from; i < to; i++) {
-    await page.evaluate((t) => (window as any).setT(t), i / 30);
+    await page.evaluate((t) => (window as any).setT(t), i / 30); onFrame?.();
     await page.screenshot(type === 'wipe' ? { path: join(dir, `${String(i - from).padStart(4, '0')}.png`), omitBackground: true } : { path: join(dir, `${String(i - from).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 92 });
   }
 }
@@ -206,7 +206,10 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   const videos = videoOrder(job.media), units = unitsOf(videos, TEST_MAX);
   const norm = normalizer(work, hooks);
   const ready = new Set<Unit>();
-  for (const u of units) { const f = unitFiles(work, u); if (await hooks.fetchUnit?.(u, f.path, f.path720).catch(() => false)) ready.add(u); }
+  for (const [i, u] of units.entries()) {
+    if (hooks.fetchUnit) await P(75 + Math.floor((i / units.length) * 3), `Récupération des séquences (${i + 1}/${units.length})`);
+    const f = unitFiles(work, u); if (await hooks.fetchUnit?.(u, f.path, f.path720).catch(() => false)) ready.add(u);
+  }
   const todo = units.filter((u) => !ready.has(u)).flatMap((u) => u.items);
   for (const [i, m] of todo.entries()) {
     await P(5 + Math.round((i / todo.length) * 50), `Préparation des vidéos (${i + 1}/${todo.length})`);
@@ -231,7 +234,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   const st: MatchSettings = { ...job.settings, photos: { pre: (media.find((m) => m.featured && m.quarter === 1)?.local ? url(media.find((m) => m.featured && m.quarter === 1)!.local!) : q1[0]), q1, q2, q3, fin } };
 
   // 4. Planches animées + vague (Playwright, 30 i/s)
-  await P(58, 'Création des planches animées');
+  await P(78, 'Création des planches animées');
   const { server, base } = await serve(work);
   const browser = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
   const newPage = async () => (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
@@ -239,11 +242,12 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   let bug: string | undefined, card: string | undefined;
   try {
     // Trois planches à la fois (une page chacune)
-    const queue: PlancheType[] = ['fin', 'pre', 'q1', 'q2', 'q3'];
+    const queue: PlancheType[] = ['fin', 'pre', 'q1', 'q2', 'q3'], frames = queue.reduce((t, x) => t + Math.round(DUR[x] * 30), 0); let shot = 0;
+    const tick = () => { if (++shot % 45 === 0) void P(78 + Math.floor((shot / frames) * 6), 'Création des planches animées', Math.floor((shot / frames) * 100)).catch(() => {}); };
     await Promise.all([0, 1, 2].map(async () => {
       for (let t = queue.shift(); t; t = queue.shift()) {
         const dir = join(work, `frames_${t}`), page = await newPage();
-        await captureFrames(page, base, st, t, dir);
+        await captureFrames(page, base, st, t, dir, 0, undefined, tick);
         await page.context().close();
         const f = join(work, 'clips', `planche_${t}.mp4`);
         await ff(framesToClipArgs(join(dir, '%04d.jpg'), f, DUR[t]));
@@ -265,7 +269,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   const order = montageOrder((q) => quarterItems(videos, q).length > 0 || mosaicPhotos(media, q, 4).length > 0);
   const parts: (UnitFiles & { duration: number; chapter: string })[] = [];
   for (const [i, o] of order.entries()) {
-    await P(82, `Assemblage (${i + 1}/${order.length})`);
+    await P(85 + Math.floor((i / order.length) * 2), `Assemblage des planches (${i + 1}/${order.length})`);
     const add = async (f: UnitFiles) => { parts.push({ ...f, duration: await videoLen(f.path), chapter: o.chapter }); };
     const mine = o.kind === 'quarter' ? units.filter((u) => u.q === Number(o.key)) : [];
     for (const u of mine) { const f = unitFiles(work, u); if (!ready.has(u)) await assembleUnit(u, f, work, norm, bug); await add(f); }
@@ -281,7 +285,7 @@ export async function render(job: Job, work: string, hooks: Hooks) {
   for (const f of readdirSync(join(work, 'clips'))) rmSync(join(work, 'clips', f), { force: true });
 
   // 6. Concaténation sans réencodage, chapitres, HLS, affiche
-  await P(84, 'Finalisation de la vidéo');
+  await P(87, 'Finalisation de la vidéo');
   const film = join(work, 'film.mov'), film720 = join(work, 'film_720.mp4');
   await Promise.all(([[film, 'path'], [film720, 'path720']] as const).map(async ([to, k]) => {
     writeFileSync(`${to}.txt`, parts.map((p) => `file '${p[k]}'\nduration ${p.duration.toFixed(6)}`).join('\n'));
@@ -339,12 +343,12 @@ async function remote(id: string) {
     const version = (mv.version ?? 0) + 1;
     const job: Job = { id, version, settings: settingsFromStore(mv.settings), media: mv.media, visibility: mv.visibility, teamIdPrivate: mv.teamIdPrivate ?? null };
     const there = new Set((await r2.list(`render-tmp/${id}/`).catch(() => [])).map((x) => x.key));
-    let last = from, lastSub = -5;
+    let last = from, lastSub = -5, lastStep = '';
     const res = await render(job, join(ROOT, 'out', 'render', id), {
-      // Toutes les 2 % ; dans une étape longue, aussi tous les 5 % de l'étape (sub)
+      // À chaque nouvelle étape, puis toutes les 2 % ; dans une étape longue, aussi tous les 5 % de l'étape (sub)
       progress: async (p, step, sub) => {
-        if (sub === undefined ? p - last >= 2 : p > last || sub - lastSub >= 5) {
-          last = Math.max(last, p); lastSub = sub ?? -5;
+        if (step !== lastStep || (sub === undefined ? p - last >= 2 : p > last || sub - lastSub >= 5)) {
+          last = Math.max(last, p); lastSub = sub ?? -5; lastStep = step;
           await jobRef.update({ progress: last, step, sub: sub ?? FieldValue.delete() });
         }
       },
@@ -358,7 +362,10 @@ async function remote(id: string) {
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
     const ct: Record<string, string> = { '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t', '.vtt': 'text/vtt', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
     const files = walk(res.hls);
-    for (let i = 0; i < files.length; i += 8) await Promise.all(files.slice(i, i + 8).map((f) => r2.upload(`${prefix}/${f.slice(res.hls.length + 1)}`, f, ct[extname(f)] ?? 'application/octet-stream', f.endsWith('.m3u8') ? 'public, max-age=60' : undefined)));
+    for (let i = 0; i < files.length; i += 8) {
+      if (i && i % 160 === 0) await jobRef.update({ progress: 92 + Math.floor((i / files.length) * 6), sub: Math.floor((i / files.length) * 100) }).catch(() => {});
+      await Promise.all(files.slice(i, i + 8).map((f) => r2.upload(`${prefix}/${f.slice(res.hls.length + 1)}`, f, ct[extname(f)] ?? 'application/octet-stream', f.endsWith('.m3u8') ? 'public, max-age=60' : undefined)));
+    }
     // Photos conservées (2048 px) pour la galerie
     const vis = job.visibility === 'team' ? `team-${job.teamIdPrivate}` : 'public';
     // Les photos du marquoir servent au score et aux bornes des quarts : jamais dans la galerie
@@ -407,9 +414,9 @@ async function parts(id: string, k: number, n: number) {
   const mine = spread(units, n, (u) => u.len, (u) => u.items[0].id)[k];
   console.log(`tâche ${k + 1}/${n} : ${mine.length} séquence(s) sur ${units.length}`);
   if (!mine.length) return;
-  // Avancement commun à toutes les tâches (55 → 82 %), séquence en cours comprise
+  // Avancement commun à toutes les tâches (55 → 75 %), séquence en cours comprise
   const { meter } = await import('./meter');
-  const mt = meter(db.doc(`renderJobs/${id}`), { phase: 'parts', label: 'Assemblage', lo: 55, hi: 82, secs: units.reduce((t, u) => t + u.len, 0), count: units.length }, k);
+  const mt = meter(db.doc(`renderJobs/${id}`), { phase: 'parts', label: 'Assemblage', lo: 55, hi: 75, secs: units.reduce((t, u) => t + u.len, 0), count: units.length }, k);
   await mt.start();
   let t0 = Date.now();
   await renderUnits(job, mine, join(ROOT, 'out', 'parts', `${id}_${k}`), {
@@ -428,7 +435,7 @@ async function local(dir: string) {
   const job = JSON.parse(readFileSync(join(dir, 'job.json'), 'utf8')) as Job;
   const t0 = Date.now();
   const res = await render(job, join(ROOT, 'out', 'render', job.id), {
-    progress: async (p, s) => console.log(`${String(p).padStart(3)} % · ${s}`),
+    progress: async (p, s, sub) => console.log(`${String(Math.round((Date.now() - t0) / 1000)).padStart(4)} s · ${String(p).padStart(3)} % · ${s}${sub === undefined ? '' : ` · ${sub} %`}`),
     fetchMedia: async (m, to) => copyFileSync(resolve(dir, m.r2Key), to),
     // --parts : séquences assemblées à part, comme les tâches parallèles de render.yml
     fetchUnit: async (u, to, to720) => {

@@ -3921,4 +3921,6 @@ export const EN: Record<string, string> = {
   "Avec le son": "With sound",
   "Sans musique": "No music",
   "Tes réglages sont gardés : remets « Avec le son » quand tu veux, rien n’est à refaire.": "Your settings are kept: switch back to “With sound” whenever you like, nothing to redo.",
+  "Récupération des séquences": "Fetching the sequences",
+  "Assemblage des planches": "Assembling the score screens",
 };

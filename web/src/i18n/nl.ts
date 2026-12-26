@@ -3921,4 +3921,6 @@ export const NL: Record<string, string> = {
   "Avec le son": "Met geluid",
   "Sans musique": "Zonder muziek",
   "Tes réglages sont gardés : remets « Avec le son » quand tu veux, rien n’est à refaire.": "Je instellingen blijven bewaard: zet ‘Met geluid’ terug wanneer je wil, je hoeft niets opnieuw te doen.",
+  "Récupération des séquences": "Sequenties ophalen",
+  "Assemblage des planches": "Scoreschermen samenvoegen",
 };
