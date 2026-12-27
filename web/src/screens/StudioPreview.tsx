@@ -2,6 +2,8 @@
 // deux lecteurs qui se chevauchent pendant chaque transition (TR_LEN), cadrage, effets, bruitages, carte de fin.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import type { OwnPlan } from '../../../shared/ownMusic';
+import { fitCard } from '../../../shared/textFit';
+import type { TextLay } from '../../../shared/textLay';
 import { mixGains } from '../../../shared/musicFit';
 import { Ico } from '../ui/icons';
 import { t } from '../lib/i18n';
@@ -56,20 +58,14 @@ const logoBox = (format: 'v' | 'h', full: boolean, pos: number, zf: number, py: 
 };
 
 /** Texte à la taille de la vidéo finale : même calcul qu'au montage (ops/render/studioCore.ts), réduit s'il dépasse */
-function Fit({ t: txt, st, low }: { t: string; st: TextStyle; low?: boolean }) {
+function Fit({ t: txt, st, low, sz, al, va }: { t: string; st: TextStyle; low?: boolean } & TextLay) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const w = ref.current, box = w?.parentElement; if (!w || !box) return;
-    const go = () => {
-      const W = box.clientWidth, H = box.clientHeight, base = Math.min(W, H) * (st === 'clean' ? 0.085 : st === 'type' || st === 'band' ? 0.11 : 0.13); if (!W) return;
-      let fs = base; const put = () => { w.style.fontSize = `${fs}px`; }; put();
-      w.style.whiteSpace = 'pre'; while (w.scrollWidth > W * 0.86 && fs > base * 0.55) { fs *= 0.96; put(); }
-      if (w.scrollWidth > W * 0.86) { w.style.whiteSpace = 'pre-line'; fs = base; put(); }
-      while ((w.scrollWidth > W * 0.86 || w.scrollHeight > H * (low ? 0.55 : 0.7)) && fs > base * 0.15) { fs *= 0.96; put(); }
-    };
-    go(); const o = new ResizeObserver(go); o.observe(box); return () => o.disconnect();
-  }, [txt, st, low]);
-  return <span ref={ref}>{txt.replace(/ ([?!:;»])/g, '\u00a0$1')}</span>;
+    const go = () => { const W = box.clientWidth, H = box.clientHeight; if (W) fitCard(w, txt, { st, W, H, low, sz, al, va }); };
+    go(); const o = new ResizeObserver(go); o.observe(box); document.fonts.addEventListener('loadingdone', go); return () => { o.disconnect(); document.fonts.removeEventListener('loadingdone', go); };
+  }, [txt, st, low, sz, al, va]);
+  return <span ref={ref} />;
 }
 
 export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPlaying }: { st: Studio; /** montage enregistré (adresse du QR code des affiches) */ id?: string | null; /** musique sur mesure du montage */ own?: OwnPlan | null; videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ctl: MutableRefObject<StageCtl | null>; onTime: (t: number) => void; onPlaying: (p: boolean) => void }) {
@@ -101,7 +97,7 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
   const blockAt = (idx: number | null) => { const s = idx != null ? steps[idx] : null; return s && 'b' in s ? s.b : null; };
   /** Élément dessiné image par image (affiche, texte ou carte de fin à effet) */
   const specOf = (idx: number | null): DrawnSpec | null => { const s = idx != null ? steps[idx] : null; if (!s) return null; const b = 'b' in s ? s.b : null, e = b?.k === 'text' ? b : !b ? end : null;
-    return b?.k === 'poster' ? { p: b.p, d: s.len, ...(b.p.qr && id ? { id } : {}) } : e?.fx ? { t: e.t, st: e.st, bg: e.bg, fx: e.fx, d: s.len, logo: !b } : null; };
+    return b?.k === 'poster' ? { p: b.p, d: s.len, ...(b.p.qr && id ? { id } : {}) } : e?.fx ? { t: e.t, st: e.st, bg: e.bg, fx: e.fx, sz: e.sz, al: e.al, va: e.va, d: s.len, logo: !b } : null; };
   const isMedia = (b: Block | null) => !!b && (b.k === 'clip' || b.k === 'vid' || b.k === 'moment');
   const range = (idx: number) => { const b = blockAt(idx)!; return b.k === 'clip' || b.k === 'vid' ? { a: b.s, z: b.e } : { a: 0, z: steps[idx].len }; };
   const pass = (b: Block | null) => (b && (b.k === 'clip' || b.k === 'vid') ? b : null);
@@ -299,7 +295,7 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
   };
   ctl.current = { toggle: () => { if (done || now.current >= total1 - 0.1) seek(0, true); else if (!info.current.some((x) => x.live) && !waiting.current) seek(now.current, true); else setPlaying((p) => !p); }, pause: () => setPlaying(false), seek };
   // Montage modifié (durées, ordre, sources) : l'aperçu reste au même instant, en pause
-  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, hit: _h, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0, fx: 0 } : b.k === 'poster' ? { ...x, p: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
+  const sig = JSON.stringify(st.items.map((b) => { const { keys: _k, pos: _p, texts: _t, zoom: _z, fit: _f, zf: _g, py: _y, sfx: _s, hit: _h, score: _c, freeze, ...x } = b as unknown as Record<string, unknown>; return b.k === 'text' ? { ...x, t: 0, st: 0, bg: 0, fx: 0, sz: 0, al: 0, va: 0 } : b.k === 'poster' ? { ...x, p: 0 } : { ...x, fz: (freeze as { t: number } | undefined)?.t }; })) + (st.endCard !== false);
   const sig0 = useRef(sig);
   useEffect(() => { if (sig0.current === sig) return; const x = setTimeout(() => { sig0.current = sig; seek(Math.min(now.current, total1 - 0.1), false); }, 160); return () => clearTimeout(x); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (run.current && !waiting.current) musicOn(now.current); }, [st.music?.start, st.music?.id, !own]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -343,8 +339,8 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
               {sl.live && b?.k === 'photo' && <div key={`p${sl.n}`} className="st-pphoto" style={{ backgroundImage: `url(${mediaUrl(b.key)})` }}>
                 <img src={mediaUrl(b.key)} alt="" className={`st-move-${b.m ?? 'in'}`} style={{ animationDuration: `${b.d}s` }} /></div>}
               {spec && <Drawn key={`d${sl.n}`} spec={spec} format={st.format} draw={(f) => { draws.current[k] = f; }} onReady={() => info.current[k].drawn?.()} />}
-              {sl.live && b?.k === 'text' && !spec && <div key={`t${sl.n}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><Fit t={b.t} st={b.st} /></div>}
-              {sl.live && step && 'end' in step && !spec && <div key={`e${sl.n}`} className={`st-tprev st-ptext st-endprev ${end.st} ${end.bg}`}>{end.t.trim() && <Fit t={end.t} st={end.st} low />}<EndLogo bg={end.bg} solo={!end.t.trim()} /></div>}
+              {sl.live && b?.k === 'text' && !spec && <div key={`t${sl.n}`} className={`st-tprev st-ptext ${b.st} ${b.bg}`}><Fit t={b.t} st={b.st} sz={b.sz} al={b.al} va={b.va} /></div>}
+              {sl.live && step && 'end' in step && !spec && <div key={`e${sl.n}`} className={`st-tprev st-ptext st-endprev ${end.st} ${end.bg}`}>{end.t.trim() && <Fit t={end.t} st={end.st} sz={end.sz} al={end.al} va={end.va} low />}<EndLogo bg={end.bg} solo={!end.t.trim()} /></div>}
             </div>);
         })}
         <div ref={veil} className="st-veil" aria-hidden />

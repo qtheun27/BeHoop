@@ -3926,4 +3926,13 @@ export const NL: Record<string, string> = {
   "Coupure à {t}": "Knip op {t}",
   "Stop": "Stop",
   "Déplacer la coupure": "Knip verplaatsen",
+  "Taille du texte": "Tekstgrootte",
+  "Alignement": "Uitlijning",
+  "Petit": "Klein",
+  "Maxi": "Maxi",
+  "À gauche": "Links",
+  "Une de mes affiches": "Een van mijn affiches",
+  "Mes affiches": "Mijn affiches",
+  "Les affiches de tes autres montages apparaîtront ici.": "De affiches van je andere montages verschijnen hier.",
+  "Une copie est ajoutée à ce montage : tu peux la modifier, l’originale ne change pas.": "Er wordt een kopie aan deze montage toegevoegd: je kunt ze aanpassen, het origineel verandert niet.",
 };

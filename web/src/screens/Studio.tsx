@@ -25,7 +25,7 @@ import { DeviceSheet, fileDuration, MatchPicker, MatchRows, MomentPicker, PhotoP
 import { Passage, type PassTab, type SrcCtl } from './StudioPassage';
 import { Bars, MusicPanel, ownPick, placeTrack, tracksOf, waveOfTrack } from './StudioMusic';
 import { lang } from '../lib/i18n';
-import { PosterPanel, newPoster, posterTile } from './StudioPoster';
+import { OldPosters, PosterPanel, newPoster, posterTile } from './StudioPoster';
 import Stage, { type StageCtl } from './StudioPreview';
 const ImportSheet = lazy(() => import('./StudioImport'));
 
@@ -44,7 +44,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle'), [busy, setBusy] = useState(false), [inFeed, setInFeed] = useState(true);
   // Ce qui est ouvert : un élément (u, « end » pour la carte de fin), sa transition, ou un outil
   const [sel, setSel] = useState<string | null>(null), [trOf, setTrOf] = useState<string | null>(null), [tool, setTool] = useState<Tool | null>(null), [tab, setTab] = useState<PassTab>('cut');
-  const [pick, setPick] = useState<'clip' | 'moment' | 'photo' | 'device' | null>(fromMoments ? 'moment' : null), [rep, setRep] = useState<string | null>(null);
+  const [pick, setPick] = useState<'clip' | 'moment' | 'photo' | 'device' | 'old' | null>(fromMoments ? 'moment' : null), [rep, setRep] = useState<string | null>(null);
   const [imp, setImp] = useState(false), [dupBusy, setDupBusy] = useState(false), [finish, setFinish] = useState(false), [beat, setBeat] = useState<'idle' | 'busy'>('idle'), [auto, setAuto] = useState<AutoStyle | null>(null);
   const [now, setNow] = useState(0), [playing, setPlaying] = useState(false);
   const stage = useRef<StageCtl | null>(null), srcCtl = useRef<SrcCtl | null>(null);
@@ -294,7 +294,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
   </div>;
   else if (!passage && panelTool) panel = <div className="sx-pan">{head(panelTool === 'auto' ? t('Monte pour moi') : panelTool === 'add' ? (rep ? t('Remplacer par…') : t('Ajouter')) : panelTool === 'mus' ? t('Musique') : t('Réglages'))}
     {panelTool === 'add' && <div className="sx-add">
-      {([['clip', 'video', t('Passage d’un match')], ['moment', 'bolt', t('Moment')], ['device', 'device', t('Photo ou vidéo de ton appareil')], ['photo', 'image', t('Photo de ta galerie BeHoop')], ['poster', 'sparkles', t('Affiche animée')], ['text', 'text', t('Écran de texte')]] as const).map(([k, ic, l]) =>
+      {([['clip', 'video', t('Passage d’un match')], ['moment', 'bolt', t('Moment')], ['device', 'device', t('Photo ou vidéo de ton appareil')], ['photo', 'image', t('Photo de ta galerie BeHoop')], ['poster', 'sparkles', t('Affiche animée')], ['old', 'copy', t('Une de mes affiches')], ['text', 'text', t('Écran de texte')]] as const).map(([k, ic, l]) =>
         <button key={k} disabled={!rep && st.items.length >= STUDIO_MAX_ITEMS} onClick={() => (k === 'text' ? addItems([{ k: 'text', t: t('Ton texte'), st: 'impact', bg: 'black', fx: 'slam', d: 3 }]) : k === 'poster' ? addItems([{ k: 'poster', p: newPoster(st.items, src.data, idx.data?.clubs ?? [], autoClub, myTeams, s.followedClubs, lang()), d: 5, sfx: 'impact' }]) : setPick(k))}><Ico n={ic} />{l}</button>)}
       <button onClick={() => setImp(true)}><Ico n="folder" />{t('Importer un plan (Excel)')}</button></div>}
     {panelTool === 'auto' && <AutoPanel has={hasMedia} videos={src.data?.videos ?? []} busy={auto} run={runAuto} />}
@@ -335,6 +335,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       {pick === 'clip' && <MatchPicker videos={src.data?.videos ?? []} loading={src.loading} onClose={stopPick} onPick={(v) => { setPick(null); addMatch(v); }} />}
       {pick === 'moment' && <MomentPicker list={src.data?.moments ?? []} loading={src.loading} onClose={stopPick} onPick={(ids) => { setPick(null); addItems(ids.map((x) => ({ k: 'moment', id: x })), fromMoments ? 'wave' : 'fade'); }} />}
       {pick === 'photo' && <PhotoPicker list={src.data?.photos ?? []} onClose={stopPick} onPick={(l) => { setPick(null); addItems(l.map((key) => ({ k: 'photo', key, d: 3, m: 'in' }))); }} />}
+      {pick === 'old' && s.user && <OldPosters uid={s.user.uid} here={sid} onClose={stopPick} onPick={(x) => { setPick(null); addItems([{ k: 'poster', p: x.p, d: x.d, ...(x.sfx ? { sfx: x.sfx } : {}) }]); }} />}
       {pick === 'device' && <DeviceSheet onClose={stopPick} onFiles={(f) => void addFiles(f)} />}
       {imp && <Suspense fallback={null}><ImportSheet videos={src.data?.videos ?? []} hasItems={st.items.length > 0} onClose={() => setImp(false)}
         onImport={(bs, mode, title) => { haptic(); upd((d) => ({ ...d, title: d.title || title || '', items: [...(mode === 'replace' ? [] : d.items), ...bs.map((b) => ({ tr: 'fade' as TrId, ...b, u: uid() }) as Item)].slice(0, STUDIO_MAX_ITEMS) })); setImp(false); open({}); }} /></Suspense>}

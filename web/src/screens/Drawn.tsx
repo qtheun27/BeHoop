@@ -2,9 +2,10 @@
 // mis à l'échelle. Une modification est préparée à côté puis remplace l'ancienne image : pas de clignotement pendant la frappe.
 import { useEffect, useRef } from 'react';
 import type { PosterData, TextFx } from '../../../shared/poster';
+import type { TextLay } from '../../../shared/textLay';
 import type { Mounted } from '../../../shared/posterDraw';
 
-export type DrawnSpec = ({ p: PosterData; /** montage visé par le QR code */ id?: string } | { t: string; st: string; bg: string; fx: TextFx; /** carte de fin : logo BeHoop */ logo?: boolean }) & { d: number };
+export type DrawnSpec = ({ p: PosterData; /** montage visé par le QR code */ id?: string } | ({ t: string; st: string; bg: string; fx: TextFx; /** carte de fin : logo BeHoop */ logo?: boolean } & TextLay)) & { d: number };
 
 /** draw : reçoit la fonction qui affiche l'instant t (s) ; onReady : première image prête */
 export function Drawn({ spec, format, draw, onReady }: { spec: DrawnSpec; format: 'v' | 'h'; draw: (f: (t: number) => void) => void; onReady: () => void }) {

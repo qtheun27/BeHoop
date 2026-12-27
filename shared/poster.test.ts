@@ -1,3 +1,5 @@
+import { justify } from './textLay';
+import { oldPosters } from './oldPosters';
 import { describe, expect, it } from 'vitest';
 import { cleanPoster, posterColor, posterContent, posterDate, posterHit, sizeOf, lumHex, POSTER_KINDS, POSTER_STYLES, TEXT_FX } from './poster';
 import { cleanStudio, timeline, TEXT_BGS, TEXT_STYLES } from './studio';
@@ -42,4 +44,15 @@ describe('affiches animées', () => {
     const l = [...POSTER_STYLES, ...POSTER_KINDS, ...TEXT_FX, ...TEXT_STYLES, ...TEXT_BGS].map((x) => x.label as string).concat(POSTER_KINDS.flatMap((k) => k.ideas as readonly string[]));
     for (const d of [en, nl] as Record<string, unknown>[]) expect(l.filter((x) => d[x] === undefined)).toEqual([]);
   });
+});
+
+it('mise en page d’un texte : gardée si elle est connue, absente sinon ; lignes justifiées de même largeur', () => {
+  const r = cleanStudio({ title: 'a', format: 'v', items: [{ k: 'text', t: 'a', st: 'impact', bg: 'black', d: 3, sz: 's', al: 'j', va: 'b' }, { k: 'text', t: 'a', st: 'impact', bg: 'black', d: 3, sz: 'z', al: 4 }], end: { t: 'b', st: 'impact', bg: 'red', al: 'r', sz: 'x' } });
+  if (!r.ok) throw new Error(r.err); expect(r.s.items[0]).toMatchObject({ sz: 's', al: 'j', va: 'b' }); expect(r.s.items[1]).toEqual({ k: 'text', t: 'a', st: 'impact', bg: 'black', d: 3 }); expect(r.s.end).toMatchObject({ al: 'r', sz: 'x' });
+  const f = justify([1.5, 3, 4], 1.2, 900, 2000); expect(f.map((x, i) => Math.round(x * [1.5, 3, 4][i]))).toEqual([900, 900, 900]); const g = justify([1.5, 3, 4], 1.2, 900, 600); expect(g.reduce((a, b) => a + b * 1.2, 0)).toBeCloseTo(600); expect(g[0] * 1.5).toBeCloseTo(g[2] * 4);
+});
+it('mes affiches : reprises des autres montages, sans doublon, les plus récentes d’abord', () => {
+  const P = (title: string) => ({ k: 'poster', d: 4, sfx: 'impact', p: { s: 'encre', o: 'match', title, c1: '#112233', c2: '#445566' } }), doc = (id: string, at: number, ...items: unknown[]) => ({ id, kind: 'studio', createdAt: at, studio: { title: `M${id}`, items } });
+  const l = oldPosters([doc('1', 1, P('A'), P('B')), doc('2', 2, P('A'), { k: 'text', t: 'x' }), doc('3', 3, P('C')), { id: '4', kind: 'bestof' }], '3');
+  expect(l.map((x) => [x.p.title, x.from])).toEqual([['A', 'M2'], ['B', 'M1']]); expect(l[0]).toMatchObject({ d: 4, sfx: 'impact' });
 });

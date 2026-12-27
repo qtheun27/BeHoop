@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 const P = {
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  alignL: 'M4 6h16M4 12h10M4 18h13', alignC: 'M4 6h16M7 12h10M5.5 18h13', alignR: 'M4 6h16M10 12h10M7 18h13', alignJ: 'M4 6h16M4 12h16M4 18h16',
   news: 'M4 4h13v16H6a2 2 0 0 1-2-2zM17 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   calendarAdd: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v5M9.5 15.5h5',

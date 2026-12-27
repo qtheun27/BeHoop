@@ -926,3 +926,32 @@ test('découpage : coupure réglée au dixième et revue sur place, quarts et ex
   await sh.getByRole('button', { name: 'Valider le découpage' }).click(); await page.getByRole('button', { name: 'Refaire la vidéo' }).click();
   await expect.poll(() => sent?.media[0].segs).toEqual([{ start: 0, end: 1.8, quarter: 1 }, { start: 1.8, end: 4, quarter: 2, off: true }]);
 });
+
+test('studio : texte centré ligne par ligne, taille, alignement et position ; reprendre une affiche déjà faite', async ({ page }) => {
+  type Sv = { items: { k: string; p?: { title?: string }; d?: number }[]; end?: { sz?: string; al?: string; va?: string; fx?: string } }; const id = 'e'.repeat(16); let saved: Sv | null = null;
+  await page.route(/\/api\/studio\/(sources|save)$/, (r) => { const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'authorization,content-type' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers }); if (r.request().url().endsWith('/save')) { saved = r.request().postDataJSON().studio; return r.fulfill({ json: { id }, headers }); } return r.fulfill({ json: { videos: [], photos: [], moments: [] }, headers }); });
+  await login(page, 'joueur'); await page.setViewportSize({ width: 390, height: 844 });
+  const me = await myUid(page), doc = (title: string, items: unknown[], x = {}) => ({ kind: 'studio', authorUid: me, visibility: 'private', status: 'draft', title, studio: { title, format: 'v', endCard: true, items, ...x } }), poster = { k: 'poster', d: 4, tr: 'fade', p: { s: 'encre', o: 'match', title: 'Affiche reprise', c1: '#a50d26', c2: '#16264a', h: { n: 'Rouges' }, a: { n: 'Bleus' } } };
+  await seedDoc(`bestofs/${'f'.repeat(16)}`, doc('Ancien montage', [poster]));
+  await seedDoc(`bestofs/${id}`, doc('Essai', [{ k: 'text', t: 'UN', st: 'impact', bg: 'black', d: 2, tr: 'cut' }], { end: { t: 'Nos\njoueurs\nsont prêts', st: 'impact', bg: 'red', fx: 'slam' } }));
+  await page.goto(`/app/#/studio/${id}`); await page.getByRole('button', { name: 'Carte de fin' }).first().click(); const pan = page.locator('.sx-pan'), g = (n: string) => pan.getByRole('group', { name: n, exact: true });
+  // Centre et largeur de chaque ligne dans l'image (0 = milieu), une fois le texte posé ; l'encre penchée garde son centre
+  const rows = () => page.evaluate(() => { const st = document.querySelector('.sx-stage .st-stage, .sx-stage')!, b = document.querySelector('.sx-drawn')?.getBoundingClientRect() ?? document.querySelector('.st-ptext')!.getBoundingClientRect(); void st;
+    return [...document.querySelectorAll<HTMLElement>('.sx-drawn div, .st-ptext span')].filter((e) => /^(nos|joueurs|sont prêts)$/i.test(e.textContent ?? '') && !e.children.length).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return { c: (q.left + q.width / 2 - b.left) / b.width - 0.5, /* sans l'élargissement dû à la pente de 7° */ w: (q.width - q.height * Math.tan((7 * Math.PI) / 180)) / b.width, l: (q.left - b.left) / b.width, h: q.height / b.height, y: (q.top - b.top) / b.height }; }); });
+  const calm = async () => { let a = ''; await expect.poll(async () => { const z = JSON.stringify(await rows()), ok = z === a && z.length > 9; a = z; return ok; }, { intervals: [700], timeout: 15_000 }).toBe(true); return JSON.parse(a) as { c: number; w: number; l: number; h: number; y: number }[]; };
+  for (const fx of ['Slam', 'Classique']) {
+    await pan.locator('.sx-fxs').getByRole('button').nth(fx === 'Classique' ? 0 : 1).click(); await g('Taille du texte').getByRole('button', { name: 'Grand' }).click(); await g('Alignement').getByRole('button', { name: 'Centré' }).click(); await g('Position').getByRole('button', { name: 'Milieu' }).click();
+    const a = await calm(); expect(a).toHaveLength(3); for (const x of a) expect(Math.abs(x.c)).toBeLessThan(0.012); if (process.env.OWNSHOT) await page.screenshot({ path: `${process.env.OWNSHOT}/tx-${fx}.png` });
+    await g('Alignement').getByRole('button', { name: 'Justifié' }).click(); const j = await calm(); expect(Math.max(...j.map((x) => x.w)) - Math.min(...j.map((x) => x.w))).toBeLessThan(0.05); expect(j[0].h).toBeGreaterThan(j[2].h * 1.4);
+    await g('Alignement').getByRole('button', { name: 'À gauche' }).click(); const l = await calm(); expect(Math.max(...l.map((x) => x.l)) - Math.min(...l.map((x) => x.l))).toBeLessThan(0.02);
+    await g('Taille du texte').getByRole('button', { name: 'Petit' }).click(); const p = await calm(); expect(p[2].w).toBeLessThan(l[2].w * 0.65); await g('Position').getByRole('button', { name: 'Bas' }).click(); const b = await calm(); expect(b[0].y).toBeGreaterThan(p[0].y + 0.03);
+  }
+  await expect.poll(() => saved?.end).toMatchObject({ sz: 's', al: 'l', va: 'b' }); expect(await pan.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  if (process.env.OWNSHOT) { await g('Taille du texte').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OWNSHOT}/tx-pan.png` }); await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.OWNSHOT}/tx-pc.png` }); await page.setViewportSize({ width: 390, height: 844 }); }
+  // Affiche d'un autre montage : copiée dans celui-ci, l'originale ne change pas
+  await pan.getByRole('button', { name: 'Fermer' }).click();
+  await page.locator('.sx-bar').getByRole('button', { name: 'Ajouter' }).click(); await pan.getByRole('button', { name: 'Une de mes affiches' }).click(); const sh = page.locator('.sheet'); await expect(sh.locator('.sx-olds button')).toHaveCount(1); await expect(sh).toContainText('Ancien montage');
+  await expect(sh.locator('.sx-drawn')).toContainText(/affiche\s*reprise/i); expect(await sh.locator('.sx-drawn').evaluate((e) => Math.max(...[...e.querySelectorAll('*')].filter((x) => !x.children.length && /^reprise$/i.test(x.parentElement!.textContent ?? '')).map((x) => parseFloat(getComputedStyle(x).fontSize))))).toBeGreaterThan(60); if (process.env.OWNSHOT) { await page.waitForTimeout(1200); await page.screenshot({ path: `${process.env.OWNSHOT}/tx-old.png` }); }
+  await sh.locator('.sx-olds button').click(); await expect.poll(() => saved?.items.map((x) => x.p?.title ?? x.k)).toEqual(['text', 'Affiche reprise']); expect(saved!.items[1].d).toBe(4);
+});

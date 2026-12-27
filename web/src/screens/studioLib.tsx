@@ -4,8 +4,9 @@ import { mediaUrl } from '../lib/api';
 import { loadIndex, type Club } from '../lib/data';
 import { useSession } from '../lib/session';
 import { useAsync } from '../ui/kit';
-import { Ico } from '../ui/icons';
+import { Ico, type IconName } from '../ui/icons';
 import { t } from '../lib/i18n';
+import type { TextAlign, TextLay, TextPos, TextSize } from '../../../shared/textLay';
 import type { Highlight } from '../../../shared/highlights';
 import { TEXT_FX, type TextFx } from '../../../shared/poster';
 import { classicText, SFX, TRANSITIONS, TEXT_STYLES, TEXT_BGS, CARD_MIN, CARD_MAX, type Block, type SfxId, type Studio as StudioData, type TextBg, type TextStyle, type TrId } from '../../../shared/studio';
@@ -50,16 +51,26 @@ export function Dur({ v, set }: { v: number; set: (x: number) => void }) {
 
 
 const STYLE_LABEL: Record<TextStyle, string> = Object.fromEntries(TEXT_STYLES.map((x) => [x.id, x.label])) as Record<TextStyle, string>;
+const SIZES: [TextSize | undefined, string][] = [['s', 'Petit'], ['m', 'Moyen'], [undefined, 'Grand'], ['x', 'Maxi']];
+const ALIGNS: [TextAlign, string, IconName][] = [['l', 'À gauche', 'alignL'], ['c', 'Centré', 'alignC'], ['r', 'À droite', 'alignR'], ['j', 'Justifié', 'alignJ']];
+const PLACES: [TextPos | undefined, string][] = [['t', 'Haut'], [undefined, 'Milieu'], ['b', 'Bas']];
 /** Texte, style et fond d'un écran de texte ou de la carte de fin (appliqués tout de suite, visibles dans l'aperçu) */
-export function TextFields({ x, set, empty, hint, placeholder }: { x: { t: string; st: TextStyle; bg: TextBg; fx?: TextFx }; set: (p: Partial<{ t: string; st: TextStyle; bg: TextBg; fx?: TextFx }>, tag?: string) => void; /** texte vide permis (carte de fin : logo seul) */ empty?: boolean; hint: string; placeholder: string }) {
+export function TextFields({ x, set, empty, hint, placeholder }: { x: { t: string; st: TextStyle; bg: TextBg; fx?: TextFx } & TextLay; set: (p: Partial<{ t: string; st: TextStyle; bg: TextBg; fx?: TextFx } & TextLay>, tag?: string) => void; /** texte vide permis (carte de fin : logo seul) */ empty?: boolean; hint: string; placeholder: string }) {
   const [v, setV] = useState(x.t), [last, setLast] = useState(x.t);
   if (x.t !== last) { setLast(x.t); if (x.t !== v.trim()) setV(x.t); } // annulé ou rétabli
   // Un nouveau style ou un nouveau fond a toujours un effet (« Classique » = l'animation d'origine, réservée aux premiers styles)
   const look = (p: { st?: TextStyle; bg?: TextBg }) => set({ ...p, ...(!x.fx && !classicText({ ...x, ...p }) ? { fx: 'slam' as TextFx } : {}) });
+  const al = x.al ?? (x.st === 'type' ? 'l' : 'c');
   return <><div className="sx-cols">
     <div><textarea className="field sx-area" rows={2} maxLength={120} value={v} aria-label={t('Texte')} placeholder={placeholder} onBlur={() => !empty && !v.trim() && setV(x.t)}
       onChange={(e) => { setV(e.target.value); if (empty || e.target.value.trim()) set({ t: e.target.value.trim() }, 'txt'); }} />
-      <p className="sx-hint">{hint}</p></div>
+      <p className="sx-hint">{hint}</p>
+      {!!v.trim() && <><div className="group-title">{t('Taille du texte')}</div>
+        <div className="seg" role="group" aria-label={t('Taille du texte')}>{SIZES.map(([k, n]) => <button key={n} className={x.sz === k ? 'on' : ''} aria-pressed={x.sz === k} onClick={() => set({ sz: k })}>{t(n)}</button>)}</div>
+        {x.fx !== 'roll' && <div className="sx-lay"><div><div className="group-title">{t('Alignement')}</div>
+          <div className="seg" role="group" aria-label={t('Alignement')}>{ALIGNS.map(([k, n, i]) => <button key={k} className={al === k ? 'on' : ''} aria-pressed={al === k} aria-label={t(n)} title={t(n)} onClick={() => set({ al: k })}><Ico n={i} /></button>)}</div></div>
+          <div><div className="group-title">{t('Position')}</div>
+          <div className="seg" role="group" aria-label={t('Position')}>{PLACES.map(([k, n]) => <button key={n} className={x.va === k ? 'on' : ''} aria-pressed={x.va === k} onClick={() => set({ va: k })}>{t(n)}</button>)}</div></div></div>}</>}</div>
     <div><div className="group-title mt">{t('Style')}</div>
       <div className="chips st-styles">{TEXT_STYLES.map((y) => <button key={y.id} className={`chip${x.st === y.id ? ' on' : ''}`} onClick={() => look({ st: y.id })}>{t(STYLE_LABEL[y.id])}</button>)}</div>
       <div className="group-title">{t('Fond')}</div>

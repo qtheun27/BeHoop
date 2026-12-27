@@ -3926,4 +3926,13 @@ export const EN: Record<string, string> = {
   "Coupure à {t}": "Cut at {t}",
   "Stop": "Stop",
   "Déplacer la coupure": "Move the cut",
+  "Taille du texte": "Text size",
+  "Alignement": "Alignment",
+  "Petit": "Small",
+  "Maxi": "Max",
+  "À gauche": "Left",
+  "Une de mes affiches": "One of my posters",
+  "Mes affiches": "My posters",
+  "Les affiches de tes autres montages apparaîtront ici.": "Posters from your other edits will appear here.",
+  "Une copie est ajoutée à ce montage : tu peux la modifier, l’originale ne change pas.": "A copy is added to this edit: you can change it, the original stays the same.",
 };

@@ -1,6 +1,7 @@
 // Studio BeHoop : montage libre en story-board (passages de matchs, Moments, photos, écrans de texte),
 // avec transitions, bruitages et musique. Rendu par ops/render/studio.ts ; rangé dans bestofs/{id} (kind « studio »).
 
+import { cleanLay, type TextLay } from './textLay';
 import { cleanPoster, TEXT_FX, type PosterData, type TextFx } from './poster';
 
 export const STUDIO_MAX_ITEMS = 40, STUDIO_SECONDS = 180;
@@ -102,7 +103,7 @@ export interface CropPt { t: number; pos: number }
 export interface BMoment extends Common { k: 'moment'; id: string }
 /** Photo : de sa bibliothèque (photos/…) ou envoyée depuis l'appareil (clips/{uid}/studio/…) */
 export interface BPhoto extends Common { k: 'photo'; key: string; d: number; m?: PhotoMove }
-export interface BText extends Common { k: 'text'; t: string; st: TextStyle; bg: TextBg; d: number; /** effet d'apparition (posterDraw.ts) ; absent = animation d'origine du style */ fx?: TextFx }
+export interface BText extends Common, TextLay { k: 'text'; t: string; st: TextStyle; bg: TextBg; d: number; /** effet d'apparition (posterDraw.ts) ; absent = animation d'origine du style */ fx?: TextFx }
 /** Affiche animée (match, score, tournoi, fête…) : voir poster.ts */
 export interface BPoster extends Common { k: 'poster'; p: PosterData; d: number }
 /** « À compléter » : repère venu d'un plan importé (ex. « affiche des demi-finales ») ; à remplacer avant le rendu */
@@ -120,7 +121,7 @@ export const deviceKeys = (items: Block[] | undefined, uid: string) =>
 /** Morceau du catalogue (titre et artiste gardés pour l'affichage ; le serveur relit le morceau au rendu) */
 export interface StudioMusic { id: string; /** départ dans le morceau (s) ; négatif avec loop */ start: number; /** intro répétée [début, longueur] (s) : l'explosion tombe plus tard que dans le morceau (shared/musicFit.ts trackAt) */ loop?: [number, number]; title?: string; artist?: string; audio?: string; /** durée du morceau (s) */ dur?: number; /** équilibre musique (1) / vidéos (0), voir mixGains */ mix?: number; /** la musique baisse quand le son des vidéos monte (public, cris) */ duck?: boolean }
 /** Carte de fin personnalisée : texte (sinon le titre), style et fond comme un écran de texte */
-export interface StudioEnd { t: string; st: TextStyle; bg: TextBg; fx?: TextFx }
+export interface StudioEnd extends TextLay { t: string; st: TextStyle; bg: TextBg; fx?: TextFx }
 export type Mute = 'music' | 'all';
 export interface Studio { title: string; text?: string; format: 'v' | 'h'; items: Block[]; music?: StudioMusic | null; matchSound?: boolean; /** son coupé dans la vidéo sans rien perdre des réglages : la musique seule, ou tout */ mute?: Mute; endCard?: boolean; end?: StudioEnd | null; /** Couleurs de la vague (gauche, droite) ; null = celles de BeHoop (choisi) ; absent = d'office celles du club du montage dans le Studio */ wave?: [string, string] | null }
 
@@ -183,7 +184,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
       const t = String(b.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120);
       if (!t) return { ok: false, err: 'Écran de texte vide' };
       const st = TEXT_STYLES.find((y) => y.id === b.st)?.id ?? 'impact', bg = TEXT_BGS.find((y) => y.id === b.bg)?.id ?? 'black';
-      items.push({ k: 'text', t, st, bg, d: r2(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...cleanTextFx(b.fx, { st, bg }), ...c });
+      items.push({ k: 'text', t, st, bg, d: r2(clamp(num(b.d) || 3, CARD_MIN, CARD_MAX)), ...cleanTextFx(b.fx, { st, bg }), ...cleanLay(b), ...c });
     } else if (b?.k === 'poster') {
       const p = cleanPoster(b.p); if (!p) return { ok: false, err: 'Affiche vide : ajoute un titre ou un club' };
       items.push({ k: 'poster', p, d: r2(clamp(num(b.d) || 5, CARD_MIN, CARD_MAX)), ...c });
@@ -205,7 +206,7 @@ export function cleanStudio(x: any): { ok: true; s: Studio } | { ok: false; err:
   return { ok: true, s: { title: String(x.title ?? '').trim().slice(0, 80), text: String(x.text ?? '').trim().slice(0, 500), format: x.format === 'h' ? 'h' : 'v', items, music,
     matchSound: x.matchSound !== false, ...(x.mute === 'all' || (x.mute === 'music' && music) ? { mute: x.mute as Mute } : {}), endCard: x.endCard !== false,
     ...(Array.isArray(x.wave) && x.wave.length === 2 && x.wave.every((c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? { wave: [x.wave[0].toLowerCase(), x.wave[1].toLowerCase()] as [string, string] } : x.wave === null ? { wave: null } : {}),
-    ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black', ...cleanTextFx(x.end.fx, { st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' }) } } : {}) } };
+    ...(x.end && typeof x.end === 'object' ? { end: { t: String(x.end.t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, 120), st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black', ...cleanTextFx(x.end.fx, { st: TEXT_STYLES.some((y) => y.id === x.end.st) ? x.end.st : 'impact', bg: TEXT_BGS.some((y) => y.id === x.end.bg) ? x.end.bg : 'black' }), ...cleanLay(x.end) } } : {}) } };
 }
 
 /** Montage tel qu'on l'entend : musique coupée = absente, ses réglages restent dans le montage enregistré */

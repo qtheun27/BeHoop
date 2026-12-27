@@ -1,5 +1,6 @@
 // Boîte à outils du dessin animé (affiches et écrans de texte du Studio) : polices, matières, texte ajusté à sa zone, effets.
 // Tout est calculé à partir du temps t : même image dans l'aperçu et dans la vidéo finale. Navigateur seulement.
+import { justify } from './textLay';
 import { mixHex } from './poster';
 
 export const FONTS = { an: 'Anton', pr: 'Protest', bc: 'BarlowC', pm: 'Marker', tn: 'TiltNeon', cs: 'CabinSketch', al: 'AlfaSlab', sh: 'Shrik', bg: 'BangersB', bo: 'Bowlby', pf: 'PlayfairB', o3: 'Oswald3', o7: 'Oswald7' } as const;
@@ -30,7 +31,7 @@ const CHARS = new Set<TextFx>(['rise', 'drop', 'type', 'wave', 'spin']);
 export type Css = Partial<Record<string, string | number>>;
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface TextSpec {
-  f: Font; c: string; up?: boolean; /** espacement des lettres (em) */ ls?: number; /** taille maximale (px) et lignes maximales */ max?: number; lines?: number; al?: 'l' | 'c' | 'r'; va?: 't' | 'm' | 'b';
+  f: Font; c: string; up?: boolean; /** espacement des lettres (em) */ ls?: number; /** taille maximale (px) et lignes maximales */ max?: number; lines?: number; /** taille retenue × k */ k?: number; /** j : toutes les lignes à la même largeur */ al?: 'l' | 'c' | 'r' | 'j'; va?: 't' | 'm' | 'b';
   rot?: number; skew?: number; /** matière qui use l'encre */ wear?: 'wear' | 'wear2' | 'chalk' | 'brush'; stroke?: [number, string]; shadow?: string; /** 2e encre décalée (x, y, couleur) */ off?: [number, number, string]; css?: Css;
   /** support derrière le texte */ bg?: 'torn' | 'tape' | 'pill' | 'box' | 'brush' | 'frame'; bgc?: string; pad?: number; fx?: TextFx; /** tremblement de papier (6 i/s) */ jit?: number; blend?: string;
 }
@@ -103,9 +104,13 @@ export class Scene {
     const k = 1 / (Math.abs(Math.cos(((s.rot ?? 0) * Math.PI) / 180)) + Math.abs(Math.sin(((s.rot ?? 0) * Math.PI) / 180)) * Math.min(1.2, r.h / r.w)), rw = r.w * Math.min(1, k * 1.02), vp = s.bg ? 1 + pad * 0.55 : 1;
     let { fs, lines } = fitText(str, s.f, ls, rw / (1 + (s.bg ? 0.06 : 0)), r.h / vp, s.lines ?? 2, s.max ?? 1e4);
     if (s.bg) fs = Math.min(fs, ...lines.map((l) => rw / (width(l, s.f, ls) + pad * 2)));
-    fs = Math.floor(fs); const tw = Math.ceil(Math.max(...lines.map((l) => width(l, s.f, ls))) * fs), th = Math.ceil(lines.length * fs * lh), bw = Math.ceil(s.bg ? tw + pad * 2 * fs : tw), bh = Math.ceil(s.bg ? th + pad * 0.5 * fs : th);
+    let each: number[] | null = null;
+    if (al === 'j') { const wd = lines.map((l) => width(l, s.f, ls) - ls); each = justify(wd, lh, rw, r.h / vp); const f = Math.max(...each), q = Math.min(1, rw / (Math.max(...wd.map((x, i) => x * each![i])) + pad * 2 * f), (s.max ?? 1e4) * 2 / f) * (s.k ?? 1); each = each.map((x) => x * q); fs = f * q; }
+    else if (s.k) fs *= s.k;
+    fs = Math.floor(fs); const tw = Math.ceil(Math.max(...lines.map((l, i) => width(l, s.f, ls) * (each?.[i] ?? fs)))), th = Math.ceil((each ? each.reduce((x, y) => x + y, 0) : lines.length * fs) * lh), bw = Math.ceil(s.bg ? tw + pad * 2 * fs : tw), bh = Math.ceil(s.bg ? th + pad * 0.5 * fs : th);
     const x = al === 'l' ? r.x : al === 'r' ? r.x + r.w - bw : r.x + (r.w - bw) / 2, y = s.va === 't' ? r.y : s.va === 'b' ? r.y + r.h - bh : r.y + (r.h - bh) / 2;
-    const rot = `rotate(${s.rot ?? 0}deg)${s.skew ? ` skewX(${s.skew}deg)` : ''}`, box = this.el({ left: x, top: y, width: bw, height: bh, mixBlendMode: s.blend }, parent);
+    // Penché : le bandeau entier s'il y en a un, sinon chaque ligne (penchées d'un seul bloc, les lignes se décalent)
+    const rot = `rotate(${s.rot ?? 0}deg)${s.skew && s.bg ? ` skewX(${s.skew}deg)` : ''}`, box = this.el({ left: x, top: y, width: bw, height: bh, mixBlendMode: s.blend }, parent);
     if (s.bg) { const b = this.fill({ background: s.bgc }, box);
       if (s.bg === 'torn') { b.style.clipPath = torn(bw, bh, id * 5 + 2, Math.min(15, fs * 0.09)); this.fill({ background: `${this.tx('paper')} 0 0/1080px 1920px`, mixBlendMode: 'multiply', opacity: 0.6 }, b); }
       else if (s.bg === 'tape') { b.style.clipPath = torn(bw, bh, id * 3, 4); } else if (s.bg === 'pill') b.style.borderRadius = '999px'; else if (s.bg === 'box') b.style.borderRadius = '0';
@@ -117,9 +122,10 @@ export class Scene {
       const L = this.el({ left: dx - m, top: dy - m, width: bw + 2 * m, height: bh + 2 * m, padding: `${m + (bh - th) / 2}px ${m}px`, boxSizing: 'border-box', font: `400 ${fs}px/${lh} ${fam(s.f)}`, letterSpacing: ls ? `${ls}em` : undefined, color: c, textAlign: s.bg ? 'center' : al === 'l' ? 'left' : al === 'r' ? 'right' : 'center', whiteSpace: 'pre',
         ...(s.wear ? { webkitMask: `${this.tx(s.wear)} ${(id * 137) % 500}px ${(id * 71) % 300}px/1080px 700px`, mask: `${this.tx(s.wear)} ${(id * 137) % 500}px ${(id * 71) % 300}px/1080px 700px` } : {}), ...(main && s.stroke ? { webkitTextStroke: `${Math.min(s.stroke[0], fs * 0.19)}px ${s.stroke[1]}`, paintOrder: 'stroke fill' } : {}), ...(main && s.shadow ? { textShadow: s.shadow.replace(/([\d.-]+)u/g, (_, n) => `${(Number(n) * fs).toFixed(1)}px`) } : {}), ...(main ? s.css : {}) }, box);
       const ch = CHARS.has(fx);
-      for (const l of lines) { const row = document.createElement('div'); row.style.whiteSpace = 'pre'; if (ls) row.style.marginRight = `-${ls}em`;
+      for (const [i, l] of lines.entries()) { const out = document.createElement('div'); let row = out; out.style.whiteSpace = 'pre'; if (each) this.css(out, { fontSize: each[i], letterSpacing: ls ? `${ls}em` : undefined }); if (ls) out.style.marginRight = `-${ls}em`;
+        if (s.skew && !s.bg) { row = document.createElement('div'); row.style.transform = `skewX(${s.skew}deg)`; out.appendChild(row); }
         if (ch || fx === 'words') for (const w of fx === 'words' ? l.split(/(?<= )/) : [...l]) { const e = document.createElement('span'); e.style.display = 'inline-block'; e.style.whiteSpace = 'pre'; e.textContent = w; row.appendChild(e); spans.push(e); }
-        else row.textContent = l; L.appendChild(row); rowsEl.push(row); }
+        else row.textContent = l; L.appendChild(out); rowsEl.push(out); }
       return L; };
     if (s.off) layer(s.off[2], Math.sign(s.off[0]) * Math.min(Math.abs(s.off[0]), fs * 0.09), Math.sign(s.off[1]) * Math.min(Math.abs(s.off[1]), fs * 0.09), false);
     layer(s.c, 0, 0, true);

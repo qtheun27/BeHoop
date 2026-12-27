@@ -1,11 +1,14 @@
 // Studio : réglages d'une affiche animée. L'occasion choisit les champs utiles ; le match (ou le club) remplit logos, noms, date, heure, lieu et couleurs.
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { getDocs, query, collection, where, db } from '../lib/db';
+import { Drawn } from './Drawn';
 import { loadClub, loadIndex, normalize, isPlayed, teamIndex, teamLabel, type Club, type Game } from '../lib/data';
 import { Ico, type IconName } from '../ui/icons';
 import { Sheet, Skeleton, useAsync } from '../ui/kit';
 import { lang, t } from '../lib/i18n';
 import { haptic } from '../lib/util';
 import { SIZE_MAX, SIZE_MIN, type PosterSize, POSTER_KINDS, POSTER_ROWS, POSTER_STYLES, posterColor, type PosterData, type PosterField, type PosterKind, type PosterLeg, type PosterStyle, type PosterTeam } from '../../../shared/poster';
+import { oldPosters, type OldPoster } from '../../../shared/oldPosters';
 import { DATED, posterEvents } from '../../../shared/calendar';
 import type { Block } from '../../../shared/studio';
 import type { Sources } from './studioLib';
@@ -109,6 +112,22 @@ function fill({ g, o, h, a }: Pair, leg: PosterLeg | undefined, kind: PosterKind
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(lang(), { weekday: 'short', day: 'numeric', month: 'short' });
 const today = () => new Date().toLocaleDateString('sv');
 /** Choix du match : ses équipes d'abord, ou n'importe quel club */
+/** Affiches déjà faites dans ses autres montages : une copie est ajoutée, l'originale ne change pas */
+export function OldPosters({ uid, here, onClose, onPick }: { uid: string; /** montage ouvert */ here: string | null; onClose: () => void; onPick: (x: OldPoster) => void }) {
+  const l = useAsync(async () => oldPosters((await getDocs(query(collection(db, 'bestofs'), where('authorUid', '==', uid)))).docs.map((d) => ({ id: d.id, ...d.data() })), here), [uid, here]), [n, setN] = useState(12);
+  return <Sheet title={t('Mes affiches')} onClose={onClose}>
+    {l.loading ? <Skeleton h={160} n={2} /> : l.error ? <p className="muted">{t('Action impossible. Réessaie.')}</p> : !l.data?.length ? <p className="muted">{t('Les affiches de tes autres montages apparaîtront ici.')}</p> : <>
+      <p className="sx-hint">{t('Une copie est ajoutée à ce montage : tu peux la modifier, l’originale ne change pas.')}</p>
+      <div className="sx-olds">{l.data.slice(0, n).map((x) => <button key={x.key} onClick={() => onPick(x)}><Mini x={x} /><b className="ellipsis">{[x.p.h?.n, x.p.a?.n].filter(Boolean).join(' – ') || x.p.title || t('Affiche animée')}</b><span className="ellipsis">{x.from || t('Montage sans titre')}</span></button>)}</div>
+      {l.data.length > n && <button className="btn secondary block mt" onClick={() => setN(n + 12)}>{t('Voir plus')}</button>}</>}
+  </Sheet>;
+}
+/** L'affiche telle qu'elle est (sans mouvement), dessinée quand elle arrive à l'écran */
+function Mini({ x }: { x: OldPoster }) {
+  const r = useRef<HTMLElement>(null), [on, setOn] = useState(false);
+  useEffect(() => { const o = new IntersectionObserver((e) => { if (e.some((y) => y.isIntersecting)) { setOn(true); o.disconnect(); } }, { rootMargin: '200px' }); o.observe(r.current!); return () => o.disconnect(); }, []);
+  return <i ref={r} style={posterThumb(x.p.s)}>{on && <Drawn spec={{ p: x.p, d: 5 }} format="v" draw={(f) => f(3.75)} onReady={() => {}} />}</i>;
+}
 function GameSheet({ played, myTeams, onClose, onPick }: { played: boolean; myTeams: number[]; onClose: () => void; onPick: (p: Pair) => void }) {
   const idx = useAsync(() => teamIndex(), []), [club, setClub] = useState<Club | null>(null), [past, setPast] = useState(played), [team, setTeam] = useState(0), [other, setOther] = useState(false);
   const mine = useMemo(() => myTeams.filter((x) => idx.data?.has(x)), [idx.data, myTeams.join()]); // eslint-disable-line react-hooks/exhaustive-deps
