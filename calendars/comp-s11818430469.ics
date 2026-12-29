@@ -3,22 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:U16 Meisjes Niveau 2 D
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-11661322832-comp-s11818430469@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T120000
-DTEND;TZID=Europe/Brussels:20261128T140000
-SUMMARY:BBC Houtem Redwolves M16 A – BC Asse-Ternat M16 A (28-62)
-LOCATION:De Fabriek\, Fabrieksstraat 19\, 9520 Sint-Lievens-Houtem
-DESCRIPTION:U16 Meisjes Niveau 2 D
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-11996330759-comp-s11818430469@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T150000
-DTEND;TZID=Europe/Brussels:20261128T170000
-SUMMARY:Erembodegem Silverbacks M16 A – Molenbeek Rebels Basketball M16 A (34-54)
-LOCATION:Denderdal\, Kortestraat 14\, 9320 Erembodegem (Aalst)
-DESCRIPTION:U16 Meisjes Niveau 2 D
-END:VEVENT
 END:VCALENDAR

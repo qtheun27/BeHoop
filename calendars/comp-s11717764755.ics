@@ -3,22 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:U16 Meisjes Niveau 2 B
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-13583174070-comp-s11717764755@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T121500
-DTEND;TZID=Europe/Brussels:20261128T141500
-SUMMARY:House Of Talents Kortrijk Spurs M16 B – Basket SKT Ieper M16 B (79-18)
-LOCATION:Sporthal Lange Munte\, Bad Godesberglaan 22\, 8500 Kortrijk
-DESCRIPTION:U16 Meisjes Niveau 2 B
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-12376024145-comp-s11717764755@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T163000
-DTEND;TZID=Europe/Brussels:20261128T183000
-SUMMARY:Bobcat Wielsbeke M16 A – G&V Breakpoint Basket Waregem M16 B (70-62)
-LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
-DESCRIPTION:U16 Meisjes Niveau 2 B
-END:VEVENT
 END:VCALENDAR

@@ -3,22 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:U18 Niveau 1a C
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-10358007974-comp-s10145787964@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T131500
-DTEND;TZID=Europe/Brussels:20261128T151500
-SUMMARY:Rucon Gembo Borgerhout J18 A – AB InBev Leuven Bears J18 A (83-81)
-LOCATION:Sporthal Luysbekelaar\, Luisbekelaar\, 2140 Borgerhout
-DESCRIPTION:U18 Niveau 1a C
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-10609230974-comp-s10145787964@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T140000
-DTEND;TZID=Europe/Brussels:20261128T160000
-SUMMARY:Antwerp Giants J18 A – G&V Breakpoint Basket Waregem J18 A (110-72)
-LOCATION:Heylen Vastgoed Basketcampus\, Gasthuishoevestraat 71\, 2170 Antwerpen
-DESCRIPTION:U18 Niveau 1a C
-END:VEVENT
 END:VCALENDAR

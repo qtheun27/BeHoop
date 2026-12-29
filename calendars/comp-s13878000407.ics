@@ -3,31 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:U14 Niveau 4 A2
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-12704376154-comp-s13878000407@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T123000
-DTEND;TZID=Europe/Brussels:20261128T143000
-SUMMARY:Bobcat Wielsbeke G14 B – Koninklijke Basket Avelgem G14 B (45-84)
-LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
-DESCRIPTION:U14 Niveau 4 A2
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-10824841541-comp-s13878000407@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T130000
-DTEND;TZID=Europe/Brussels:20261128T150000
-SUMMARY:Rozenbeka Oostrozebeke G14 A – Basket Poperinge G14 A (63-93)
-LOCATION:Stedelijke Sporthal "Mandelmeersen" Oostrozebeke\, Ernest Brengierstraat 8\, 8780 Oostrozebeke
-DESCRIPTION:U14 Niveau 4 A2
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-11882567013-comp-s13878000407@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T153000
-DTEND;TZID=Europe/Brussels:20261128T173000
-SUMMARY:House Of Talents Kortrijk Spurs G14 C – Holstra WINGS Wevelgem-Moorsele G14 B (101-38)
-LOCATION:Athena Campus 3 Hofsteden\, Renaat De Rudderlaan\, 8500 Kortrijk
-DESCRIPTION:U14 Niveau 4 A2
-END:VEVENT
 END:VCALENDAR

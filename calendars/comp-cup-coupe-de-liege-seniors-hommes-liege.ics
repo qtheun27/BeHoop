@@ -4,35 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Coupe de Liège Seniors Hommes
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-496446-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T180000
-DTEND;TZID=Europe/Brussels:20261128T200000
-SUMMARY:ABC Waremme A – ESL United D (67-47)
-LOCATION:Pôle Ballon\, Chaussée Romaine 71\, 4300 Waremme
-DESCRIPTION:CProv Hommes - phase finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496445-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T190000
-DTEND;TZID=Europe/Brussels:20261128T210000
-SUMMARY:BC Verviers B – RBC Visé A (65-60)
-LOCATION:Bulle de Gerardchamps\, Quai de la Vesdre\, 20\, 4800 Verviers
-DESCRIPTION:CProv Hommes - phase finale
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-496448-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
-DTSTART;TZID=Europe/Brussels:20261128T203000
-DTEND;TZID=Europe/Brussels:20261128T223000
-SUMMARY:Henri Chapelle A – Royal Union Bellaire A (108-67)
-LOCATION:Complexe Sportif\, Chaussée de Liége 26\, 4841 Henri-Chapelle
-DESCRIPTION:CProv Hommes - phase finale
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-496447-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
+DTSTAMP:20261229T061752Z
 DTSTART;TZID=Europe/Brussels:20261129T100000
 DTEND;TZID=Europe/Brussels:20261129T120000
 SUMMARY:Vaillante Jupille A – RBC Herve-Battice A (85-67)
@@ -41,7 +14,7 @@ DESCRIPTION:CProv Hommes - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496453-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
+DTSTAMP:20261229T061752Z
 DTSTART;TZID=Europe/Brussels:20261215T200000
 DTEND;TZID=Europe/Brussels:20261215T220000
 SUMMARY:Alliance Flémalle A – Vaillante Jupille A (84-66)
@@ -50,7 +23,7 @@ DESCRIPTION:CProv Hommes - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496452-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
+DTSTAMP:20261229T061752Z
 DTSTART;TZID=Europe/Brussels:20261215T210000
 DTEND;TZID=Europe/Brussels:20261215T230000
 SUMMARY:Theux BC A – ABC Waremme A (85-70)
@@ -59,7 +32,7 @@ DESCRIPTION:CProv Hommes - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496451-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
+DTSTAMP:20261229T061752Z
 DTSTART;TZID=Europe/Brussels:20261216T210000
 DTEND;TZID=Europe/Brussels:20261216T230000
 SUMMARY:RB Tilff B – BC Verviers B (52-42)
@@ -68,7 +41,7 @@ DESCRIPTION:CProv Hommes - phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496450-comp-cup-coupe-de-liege-seniors-hommes-liege@behoop.be
-DTSTAMP:20261228T181640Z
+DTSTAMP:20261229T061752Z
 DTSTART;TZID=Europe/Brussels:20270105T203000
 DTEND;TZID=Europe/Brussels:20270105T223000
 SUMMARY:Henri Chapelle A – Étoile Jupille A
