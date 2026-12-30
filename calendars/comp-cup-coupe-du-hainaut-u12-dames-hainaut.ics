@@ -4,35 +4,8 @@ PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Coupe du Hainaut U12 Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
-UID:bh-483538-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
-DTSTART;TZID=Europe/Brussels:20261129T130000
-DTEND;TZID=Europe/Brussels:20261129T150000
-SUMMARY:TEF Kain – BCJ Ressaix (72-23)
-LOCATION:Hall des Sports de Kain\, Rue du Vert Lion\, 40\, 7540 Kain
-DESCRIPTION:Coupe Hainaut U12D
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-483537-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
-DTSTART;TZID=Europe/Brussels:20261129T140000
-DTEND;TZID=Europe/Brussels:20261129T160000
-SUMMARY:Tremplin Mouscron – JS Dottignies (35-50)
-LOCATION:Institut Le Tremplin\, Rue du Phenix\, 7700 Mouscron
-DESCRIPTION:Coupe Hainaut U12D
-END:VEVENT
-BEGIN:VEVENT
-UID:bh-483539-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
-DTSTART;TZID=Europe/Brussels:20261129T150000
-DTEND;TZID=Europe/Brussels:20261129T170000
-SUMMARY:BC Féminin Quaregnon – RE Pont-de-Loup (16-121)
-LOCATION:Espace Léon Delvallée\, Rue Modeste Derbaix \, 7390 Quaregnon
-DESCRIPTION:Coupe Hainaut U12D
-END:VEVENT
-BEGIN:VEVENT
 UID:bh-497552-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
+DTSTAMP:20261230T061749Z
 DTSTART;TZID=Europe/Brussels:20270103T110000
 DTEND;TZID=Europe/Brussels:20270103T130000
 SUMMARY:GGBC Colfontaine – JS Dottignies
@@ -41,7 +14,7 @@ DESCRIPTION:Coupe Hainaut U12D
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-497553-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
+DTSTAMP:20261230T061749Z
 DTSTART;TZID=Europe/Brussels:20270103T130000
 DTEND;TZID=Europe/Brussels:20270103T150000
 SUMMARY:TEF Kain – RE Pont-de-Loup
@@ -50,7 +23,7 @@ DESCRIPTION:Coupe Hainaut U12D
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-483541-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
+DTSTAMP:20261230T061749Z
 DTSTART;TZID=Europe/Brussels:20270118T180000
 DTEND;TZID=Europe/Brussels:20270118T200000
 SUMMARY:RE Pont-de-Loup – TEF Kain
@@ -59,7 +32,7 @@ DESCRIPTION:Coupe Hainaut U12D
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-483540-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
+DTSTAMP:20261230T061749Z
 DTSTART;TZID=Europe/Brussels:20270123T120000
 DTEND;TZID=Europe/Brussels:20270123T140000
 SUMMARY:JS Dottignies – GGBC Colfontaine
@@ -68,7 +41,7 @@ DESCRIPTION:Coupe Hainaut U12D
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-483542-comp-cup-coupe-du-hainaut-u12-dames-hainaut@behoop.be
-DTSTAMP:20261229T182008Z
+DTSTAMP:20261230T061749Z
 DTSTART;TZID=Europe/Brussels:20270315T180000
 DTEND;TZID=Europe/Brussels:20270315T200000
 SUMMARY:Vainqueur HA258013R – Vainqueur HA258014R

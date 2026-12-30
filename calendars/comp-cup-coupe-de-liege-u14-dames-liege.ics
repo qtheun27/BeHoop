@@ -3,13 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Coupe de Liège U14 Dames
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-496721-comp-cup-coupe-de-liege-u14-dames-liege@behoop.be
-DTSTAMP:20261229T182008Z
-DTSTART;TZID=Europe/Brussels:20261129T100000
-DTEND;TZID=Europe/Brussels:20261129T120000
-SUMMARY:Mailleux Comblain – RBC Herve-Battice A (55-50)
-LOCATION:Centre Sportif de Comblain-au-Pont\, Rue du Moulin 4\, 4170 Comblain-au-Pont
-DESCRIPTION:LGC U14F
-END:VEVENT
 END:VCALENDAR

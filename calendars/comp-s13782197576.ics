@@ -3,13 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:U16 Niveau 2 F
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-12465416650-comp-s13782197576@behoop.be
-DTSTAMP:20261229T182008Z
-DTSTART;TZID=Europe/Brussels:20261129T150000
-DTEND;TZID=Europe/Brussels:20261129T170000
-SUMMARY:Titans Basketball Bonheiden J16 A – Nieuw Brabo Antwerpen J16 A (79-72)
-LOCATION:Sporthal Berentrode\, Grote Doelstraat 1\, 2820 Bonheiden
-DESCRIPTION:U16 Niveau 2 F
-END:VEVENT
 END:VCALENDAR

@@ -3,13 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:U16 Niveau 3 I
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-14002869884-comp-s12883406646@behoop.be
-DTSTAMP:20261229T182008Z
-DTSTART;TZID=Europe/Brussels:20261129T090000
-DTEND;TZID=Europe/Brussels:20261129T110000
-SUMMARY:Bct Overijse J16 A – Boortmeerbeek & Berg Bulldogs J16 A (93-54)
-LOCATION:Gemeentelijk Sporthal Overijse Den Heurk\, Heurkstraat 3\, 3090 Overijse
-DESCRIPTION:U16 Niveau 3 I
-END:VEVENT
 END:VCALENDAR

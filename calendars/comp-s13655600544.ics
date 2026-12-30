@@ -3,13 +3,4 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:U14 Meisjes Niveau 1 B
 X-WR-TIMEZONE:Europe/Brussels
-BEGIN:VEVENT
-UID:bh-12466503297-comp-s13655600544@behoop.be
-DTSTAMP:20261229T182008Z
-DTSTART;TZID=Europe/Brussels:20261129T130000
-DTEND;TZID=Europe/Brussels:20261129T150000
-SUMMARY:G&V Breakpoint Basket Waregem M14 A – Basket SKT Ieper M14 A (114-41)
-LOCATION:De Treffer (Stedelijke Sporthal)\, Meersstraat\, 8790 Waregem
-DESCRIPTION:U14 Meisjes Niveau 1 B
-END:VEVENT
 END:VCALENDAR
