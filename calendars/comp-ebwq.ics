@@ -3,4 +3,364 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:EuroBasket féminin 2027 · Qualifications
 X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-34500129135-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T163000
+DTEND;TZID=Europe/Brussels:20270210T183000
+SUMMARY:Greece – Serbia
+LOCATION:Tasos Kampouris Hall\, Chalkida\, Greece
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129148-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T170000
+DTEND;TZID=Europe/Brussels:20270210T190000
+SUMMARY:Ukraine – Luxembourg
+LOCATION:Rimi Olympic Centre\, Riga\, Latvia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129111-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T180000
+DTEND;TZID=Europe/Brussels:20270210T200000
+SUMMARY:Czechia – Spain
+LOCATION:Kralovka Arena\, Prague\, Czechia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129112-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T180000
+DTEND;TZID=Europe/Brussels:20270210T200000
+SUMMARY:Croatia – Bulgaria
+LOCATION:Sportska Dvorana Baldekin\, Šibenik\, Croatia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129099-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T180000
+DTEND;TZID=Europe/Brussels:20270210T200000
+SUMMARY:Montenegro – Türkiye
+LOCATION:Verde Sports Complex\, Podgorica\, Montenegro
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129100-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T180000
+DTEND;TZID=Europe/Brussels:20270210T200000
+SUMMARY:Poland – Israel
+LOCATION:Urania Hall\, Olsztyn\, Poland
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129123-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T180000
+DTEND;TZID=Europe/Brussels:20270210T200000
+SUMMARY:Slovenia – Italy
+LOCATION:Lukna Sports Hall\, Maribor\, Slovenia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129136-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T180000
+DTEND;TZID=Europe/Brussels:20270210T200000
+SUMMARY:Slovakia – Netherlands
+LOCATION:ŠH Prievidza\, Prievidza\, Slovakia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129087-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T180000
+DTEND;TZID=Europe/Brussels:20270210T200000
+SUMMARY:Hungary – Germany
+LOCATION:Lauber Dezsö Sport Hall\, Pécs\, Hungary
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129124-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T183000
+DTEND;TZID=Europe/Brussels:20270210T203000
+SUMMARY:Latvia – Austria
+LOCATION:Komandas Sporta Spelu Halle\, Riga\, Latvia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129147-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T200000
+DTEND;TZID=Europe/Brussels:20270210T220000
+SUMMARY:Great Britain – France
+LOCATION:National Basketball Performance Centre\, Manchester\, England
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129088-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270210T200000
+DTEND;TZID=Europe/Brussels:20270210T220000
+SUMMARY:Portugal – Denmark
+LOCATION:Multisports Hall Dr. Mario Mexia\, Coimbra\, Portugal
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129167-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270211T173000
+DTEND;TZID=Europe/Brussels:20270211T193000
+SUMMARY:Finland – Belgian Cats
+LOCATION:Metro Areena\, Espoo\, Finland
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129168-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270211T173000
+DTEND;TZID=Europe/Brussels:20270211T193000
+SUMMARY:Lithuania – Sweden
+LOCATION:Svyturio Arena\, Klaipeda\, Lithuania
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129101-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T150000
+DTEND;TZID=Europe/Brussels:20270213T170000
+SUMMARY:Poland – Montenegro
+LOCATION:Urania Hall\, Olsztyn\, Poland
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129149-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T170000
+DTEND;TZID=Europe/Brussels:20270213T190000
+SUMMARY:Ukraine – Great Britain
+LOCATION:Rimi Olympic Centre\, Riga\, Latvia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129113-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T180000
+DTEND;TZID=Europe/Brussels:20270213T200000
+SUMMARY:Croatia – Czechia
+LOCATION:Sportska Dvorana Baldekin\, Šibenik\, Croatia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129114-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T180000
+DTEND;TZID=Europe/Brussels:20270213T200000
+SUMMARY:Spain – Bulgaria
+LOCATION:Palacio Municipal de Deportes Vista Alegre\, Córdoba\, Spain
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129102-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T180000
+DTEND;TZID=Europe/Brussels:20270213T200000
+SUMMARY:Türkiye – Israel
+LOCATION:Verde Sports Complex\, Podgorica\, Montenegro
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129137-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T180000
+DTEND;TZID=Europe/Brussels:20270213T200000
+SUMMARY:Slovakia – Greece
+LOCATION:GOPASS Arena\, Bratislava\, Slovakia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129138-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T180000
+DTEND;TZID=Europe/Brussels:20270213T200000
+SUMMARY:Serbia – Netherlands
+LOCATION:Ranko Zeravica Sports Hall\, Belgrade\, Serbia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129125-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T183000
+DTEND;TZID=Europe/Brussels:20270213T203000
+SUMMARY:Latvia – Slovenia
+LOCATION:Komandas Sporta Spelu Halle\, Riga\, Latvia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129126-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T190000
+DTEND;TZID=Europe/Brussels:20270213T210000
+SUMMARY:Italy – Austria
+LOCATION:Palaromare\, Schio\, Italy
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129090-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T190000
+DTEND;TZID=Europe/Brussels:20270213T210000
+SUMMARY:Germany – Denmark
+LOCATION:SWT-Arena\, Trier\, Germany
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129089-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T200000
+DTEND;TZID=Europe/Brussels:20270213T220000
+SUMMARY:Portugal – Hungary
+LOCATION:Multisports Hall Dr. Mario Mexia\, Coimbra\, Portugal
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129150-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270213T210000
+DTEND;TZID=Europe/Brussels:20270213T230000
+SUMMARY:France – Luxembourg
+LOCATION:Arena Loire\, Trélazé\, France
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129170-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270214T140000
+DTEND;TZID=Europe/Brussels:20270214T160000
+SUMMARY:Sweden – Finland
+LOCATION:Hovet\, Stockholm\, Sweden
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129169-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270214T164500
+DTEND;TZID=Europe/Brussels:20270214T184500
+SUMMARY:Belgian Cats – Lithuania
+LOCATION:COREtec Dôme\, Oostende\, Belgium
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129103-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T170000
+DTEND;TZID=Europe/Brussels:20270216T190000
+SUMMARY:Türkiye – Poland
+LOCATION:Cayirova Belediyesi Spor Salonu\, Kocaeli\, Türkiye
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129104-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T173000
+DTEND;TZID=Europe/Brussels:20270216T193000
+SUMMARY:Israel – Montenegro
+LOCATION:Verde Sports Complex\, Podgorica\, Montenegro
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129116-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T180000
+DTEND;TZID=Europe/Brussels:20270216T200000
+SUMMARY:Bulgaria – Czechia
+LOCATION:Kolodrum Plovdiv\, Plovdiv\, Bulgaria
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129128-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T180000
+DTEND;TZID=Europe/Brussels:20270216T200000
+SUMMARY:Austria – Slovenia
+LOCATION:BC Vienna Arena\, Vienna\, Austria
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129139-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T180000
+DTEND;TZID=Europe/Brussels:20270216T200000
+SUMMARY:Serbia – Slovakia
+LOCATION:Ranko Zeravica Sports Hall\, Belgrade\, Serbia
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129152-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T183000
+DTEND;TZID=Europe/Brussels:20270216T203000
+SUMMARY:Luxembourg – Great Britain
+LOCATION:Centre National Sportif & Culturel d'Coque\, Luxembourg\, Luxembourg
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129092-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T183000
+DTEND;TZID=Europe/Brussels:20270216T203000
+SUMMARY:Denmark – Hungary
+LOCATION:Gentofte Sportspark\, Gentofte Municipality\, Denmark
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129127-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T190000
+DTEND;TZID=Europe/Brussels:20270216T210000
+SUMMARY:Italy – Latvia
+LOCATION:Palaromare\, Schio\, Italy
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129091-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T190000
+DTEND;TZID=Europe/Brussels:20270216T210000
+SUMMARY:Germany – Portugal
+LOCATION:SNP Dome\, Heidelberg\, Germany
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129115-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T193000
+DTEND;TZID=Europe/Brussels:20270216T213000
+SUMMARY:Spain – Croatia
+LOCATION:Palacio Municipal de Deportes Vista Alegre\, Córdoba\, Spain
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129140-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T193000
+DTEND;TZID=Europe/Brussels:20270216T213000
+SUMMARY:Netherlands – Greece
+LOCATION:Sportcampus Zuiderpark\, Den Haag\, Netherlands
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129151-comp-ebwq@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270216T210000
+DTEND;TZID=Europe/Brussels:20270216T230000
+SUMMARY:France – Ukraine
+LOCATION:Le Colisée\, Chartres\, France
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
 END:VCALENDAR

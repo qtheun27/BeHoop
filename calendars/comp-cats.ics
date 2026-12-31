@@ -3,4 +3,40 @@ VERSION:2.0
 PRODID:-//BeHoop//Basket//FR
 X-WR-CALNAME:Belgian Cats
 X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-34500129167-comp-cats@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270211T173000
+DTEND;TZID=Europe/Brussels:20270211T193000
+SUMMARY:Finland – Belgian Cats
+LOCATION:Metro Areena\, Espoo\, Finland
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129168-comp-cats@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270211T173000
+DTEND;TZID=Europe/Brussels:20270211T193000
+SUMMARY:Lithuania – Sweden
+LOCATION:Svyturio Arena\, Klaipeda\, Lithuania
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129170-comp-cats@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270214T140000
+DTEND;TZID=Europe/Brussels:20270214T160000
+SUMMARY:Sweden – Finland
+LOCATION:Hovet\, Stockholm\, Sweden
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-34500129169-comp-cats@behoop.be
+DTSTAMP:20261231T181815Z
+DTSTART;TZID=Europe/Brussels:20270214T164500
+DTEND;TZID=Europe/Brussels:20270214T184500
+SUMMARY:Belgian Cats – Lithuania
+LOCATION:COREtec Dôme\, Oostende\, Belgium
+DESCRIPTION:EuroBasket féminin 2027 · Qualifications
+END:VEVENT
 END:VCALENDAR

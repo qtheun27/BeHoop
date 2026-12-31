@@ -5,7 +5,7 @@ X-WR-CALNAME:Coupe AWBB Seniors Dames
 X-WR-TIMEZONE:Europe/Brussels
 BEGIN:VEVENT
 UID:bh-496123-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261231T061830Z
+DTSTAMP:20261231T181815Z
 DTSTART;TZID=Europe/Brussels:20270122T203000
 DTEND;TZID=Europe/Brussels:20270122T223000
 SUMMARY:Union Huy Basket A – RE Pont-de-Loup A
@@ -14,7 +14,7 @@ DESCRIPTION:CA Dames - Phase finale
 END:VEVENT
 BEGIN:VEVENT
 UID:bh-496124-comp-cup-coupe-awbb-seniors-dames-awbb@behoop.be
-DTSTAMP:20261231T061830Z
+DTSTAMP:20261231T181815Z
 DTSTART;TZID=Europe/Brussels:20270124T180000
 DTEND;TZID=Europe/Brussels:20270124T200000
 SUMMARY:Liège Panthers B – Royal CS Natoye A
