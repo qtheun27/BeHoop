@@ -1,0 +1,186 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:U14 Niveau 3 R2 B
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-11492137146-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270110T110000
+DTEND;TZID=Europe/Brussels:20270110T130000
+SUMMARY:BC Lamett Deerlijk-Zwevegem G14 A – KBGOB Finexa Basket@Sea G14 B
+LOCATION:Gaverhal\, Vercruyse de Solarstraat 30\, 8540 Deerlijk
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12516410548-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270116T140000
+DTEND;TZID=Europe/Brussels:20270116T160000
+SUMMARY:Rapid Raptors Langemark G14 A – BC Lamett Deerlijk-Zwevegem G14 A
+LOCATION:Sportcentrum Langemark-Poelkapelle\, Boezingestraat 51A\, 8920 Langemark-Poelkapelle
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12045945668-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270117T120000
+DTEND;TZID=Europe/Brussels:20270117T140000
+SUMMARY:KBGOB Finexa Basket@Sea G14 B – Koninklijke Basket Avelgem G14 A
+LOCATION:De Koninklijke stallingen Stedelijk Sportcentrum\, Koninginnelaan\, 8400 Oostende
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11778048217-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270123T100000
+DTEND;TZID=Europe/Brussels:20270123T120000
+SUMMARY:Koninklijke Basket Avelgem G14 A – Koninklijke BBC Oostkamp G14 B
+LOCATION:Gemeentelijke Sporthal Ter Muncken\, Doorniksesteenweg 226\, 8580 Avelgem
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12549965786-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T160000
+DTEND;TZID=Europe/Brussels:20270130T180000
+SUMMARY:Rapid Raptors Langemark G14 A – Koninklijke BBC Oostkamp G14 B
+LOCATION:Sportcentrum Langemark-Poelkapelle\, Boezingestraat 51A\, 8920 Langemark-Poelkapelle
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11408249051-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270131T130000
+DTEND;TZID=Europe/Brussels:20270131T150000
+SUMMARY:BC Lamett Deerlijk-Zwevegem G14 A – Koninklijke Basket Avelgem G14 A
+LOCATION:Gaverhal\, Vercruyse de Solarstraat 30\, 8540 Deerlijk
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12449300072-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270207T140000
+DTEND;TZID=Europe/Brussels:20270207T160000
+SUMMARY:Rapid Raptors Langemark G14 A – Koninklijke Basket Avelgem G14 A
+LOCATION:Sportcentrum Langemark-Poelkapelle\, Boezingestraat 51A\, 8920 Langemark-Poelkapelle
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11828381074-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T120000
+DTEND;TZID=Europe/Brussels:20270220T140000
+SUMMARY:Koninklijke Basket Avelgem G14 A – Rapid Raptors Langemark G14 A
+LOCATION:Gemeentelijke Sporthal Ter Muncken\, Doorniksesteenweg 226\, 8580 Avelgem
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10620098316-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T151500
+DTEND;TZID=Europe/Brussels:20270220T171500
+SUMMARY:Koninklijke BBC Oostkamp G14 B – KBGOB Finexa Basket@Sea G14 B
+LOCATION:De Valkaart\, Albrecht Rodenbachstraat 42\, 8020 Oostkamp
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10603320697-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T110000
+DTEND;TZID=Europe/Brussels:20270228T130000
+SUMMARY:Koninklijke BBC Oostkamp G14 B – Koninklijke Basket Avelgem G14 A
+LOCATION:Riderfort Domein\, Sportstraat 4\, 8020 Ruddervoorde
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11978835192-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T120000
+DTEND;TZID=Europe/Brussels:20270228T140000
+SUMMARY:KBGOB Finexa Basket@Sea G14 B – BC Lamett Deerlijk-Zwevegem G14 A
+LOCATION:De Koninklijke stallingen Stedelijk Sportcentrum\, Koninginnelaan\, 8400 Oostende
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10670431173-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T151500
+DTEND;TZID=Europe/Brussels:20270306T171500
+SUMMARY:Koninklijke BBC Oostkamp G14 B – BC Lamett Deerlijk-Zwevegem G14 A
+LOCATION:De Valkaart\, Albrecht Rodenbachstraat 42\, 8020 Oostkamp
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12096278525-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T110000
+DTEND;TZID=Europe/Brussels:20270307T130000
+SUMMARY:KBGOB Finexa Basket@Sea G14 B – Rapid Raptors Langemark G14 A
+LOCATION:De Koninklijke stallingen Stedelijk Sportcentrum\, Koninginnelaan\, 8400 Oostende
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11761270598-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T100000
+DTEND;TZID=Europe/Brussels:20270320T120000
+SUMMARY:Koninklijke Basket Avelgem G14 A – KBGOB Finexa Basket@Sea G14 B
+LOCATION:Gemeentelijke Sporthal Ter Muncken\, Doorniksesteenweg 226\, 8580 Avelgem
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11425026670-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T110000
+DTEND;TZID=Europe/Brussels:20270321T130000
+SUMMARY:BC Lamett Deerlijk-Zwevegem G14 A – Rapid Raptors Langemark G14 A
+LOCATION:Gaverhal\, Vercruyse de Solarstraat 30\, 8540 Deerlijk
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12012390430-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270411T120000
+DTEND;TZID=Europe/Brussels:20270411T140000
+SUMMARY:KBGOB Finexa Basket@Sea G14 B – Koninklijke BBC Oostkamp G14 B
+LOCATION:De Koninklijke stallingen Stedelijk Sportcentrum\, Koninginnelaan\, 8400 Oostende
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11744492979-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T120000
+DTEND;TZID=Europe/Brussels:20270417T140000
+SUMMARY:Koninklijke Basket Avelgem G14 A – BC Lamett Deerlijk-Zwevegem G14 A
+LOCATION:Gemeentelijke Sporthal Ter Muncken\, Doorniksesteenweg 226\, 8580 Avelgem
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10552987840-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T150000
+DTEND;TZID=Europe/Brussels:20270417T170000
+SUMMARY:Koninklijke BBC Oostkamp G14 B – Rapid Raptors Langemark G14 A
+LOCATION:De Valkaart\, Albrecht Rodenbachstraat 42\, 8020 Oostkamp
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12566743405-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T110000
+DTEND;TZID=Europe/Brussels:20270424T130000
+SUMMARY:Rapid Raptors Langemark G14 A – KBGOB Finexa Basket@Sea G14 B
+LOCATION:Sportcentrum Langemark-Poelkapelle\, Boezingestraat 51A\, 8920 Langemark-Poelkapelle
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11508914765-comp-s13471084767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T110000
+DTEND;TZID=Europe/Brussels:20270425T130000
+SUMMARY:BC Lamett Deerlijk-Zwevegem G14 A – Koninklijke BBC Oostkamp G14 B
+LOCATION:Gaverhal\, Vercruyse de Solarstraat 30\, 8540 Deerlijk
+DESCRIPTION:U14 Niveau 3 R2 B
+END:VEVENT
+END:VCALENDAR

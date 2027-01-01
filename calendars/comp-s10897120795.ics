@@ -1,0 +1,276 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:U14 Meisjes Niveau 2 R2 A
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-10329815430-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270109T110000
+DTEND;TZID=Europe/Brussels:20270109T130000
+SUMMARY:BBC Haantjes Certifisc Oudenaarde M14 A – Mibac Middelkerke M14 A
+LOCATION:Rode Los\, Rodelos 1\, 9700 Oudenaarde
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13684500587-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270110T100000
+DTEND;TZID=Europe/Brussels:20270110T120000
+SUMMARY:House of Talents Kortrijk Spurs M14 C – Koninklijke Sint-Niklase Condors M14 A
+LOCATION:Athena Campus 3 Hofsteden\, Renaat De Rudderlaan\, 8500 Kortrijk
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10077562765-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270110T110000
+DTEND;TZID=Europe/Brussels:20270110T130000
+SUMMARY:Royal Tigers Evergem M14 A – Ford Unicars Avanti Brugge Dames M14 B
+LOCATION:Gemeentelijke Basisschool Evergem\, Reibroekstraat 2\, 9940 Evergem
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13853409610-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270116T130000
+DTEND;TZID=Europe/Brussels:20270116T150000
+SUMMARY:Ford Unicars Avanti Brugge Dames M14 B – House of Talents Kortrijk Spurs M14 C
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10547483192-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270117T130000
+DTEND;TZID=Europe/Brussels:20270117T150000
+SUMMARY:Koninklijke Sint-Niklase Condors M14 A – BBC Haantjes Certifisc Oudenaarde M14 A
+LOCATION:Sporthal De Witte Molen\, Azalealaan 29\, 9100 Sint-Niklaas
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11017844904-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270117T130000
+DTEND;TZID=Europe/Brussels:20270117T150000
+SUMMARY:Mibac Middelkerke M14 A – Royal Tigers Evergem M14 A
+LOCATION:Sporhal De Branding\, Populierenlaan\, 8430 Middelkerke
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10380148287-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T130000
+DTEND;TZID=Europe/Brussels:20270130T150000
+SUMMARY:BBC Haantjes Certifisc Oudenaarde M14 A – Royal Tigers Evergem M14 A
+LOCATION:Rode Los\, Rodelos 1\, 9700 Oudenaarde
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10581038430-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T160000
+DTEND;TZID=Europe/Brussels:20270130T180000
+SUMMARY:Koninklijke Sint-Niklase Condors M14 A – Ford Unicars Avanti Brugge Dames M14 B
+LOCATION:Sporthal De Witte Molen\, Azalealaan 29\, 9100 Sint-Niklaas
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13751611063-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270131T140000
+DTEND;TZID=Europe/Brussels:20270131T160000
+SUMMARY:House of Talents Kortrijk Spurs M14 C – Mibac Middelkerke M14 A
+LOCATION:Athena Campus 3 Hofsteden\, Renaat De Rudderlaan\, 8500 Kortrijk
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10363370668-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T110000
+DTEND;TZID=Europe/Brussels:20270220T130000
+SUMMARY:BBC Haantjes Certifisc Oudenaarde M14 A – House of Talents Kortrijk Spurs M14 C
+LOCATION:Rode Los\, Rodelos 1\, 9700 Oudenaarde
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13752743896-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T150000
+DTEND;TZID=Europe/Brussels:20270220T170000
+SUMMARY:Ford Unicars Avanti Brugge Dames M14 B – Mibac Middelkerke M14 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14288641966-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T110000
+DTEND;TZID=Europe/Brussels:20270221T130000
+SUMMARY:Royal Tigers Evergem M14 A – Koninklijke Sint-Niklase Condors M14 A
+LOCATION:Gemeentelijke Basisschool Evergem\, Reibroekstraat 2\, 9940 Evergem
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13870187229-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T150000
+DTEND;TZID=Europe/Brussels:20270227T170000
+SUMMARY:Ford Unicars Avanti Brugge Dames M14 B – Royal Tigers Evergem M14 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11084955380-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T130000
+DTEND;TZID=Europe/Brussels:20270228T150000
+SUMMARY:Mibac Middelkerke M14 A – BBC Haantjes Certifisc Oudenaarde M14 A
+LOCATION:Sporhal De Branding\, Populierenlaan\, 8430 Middelkerke
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10631371287-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T150000
+DTEND;TZID=Europe/Brussels:20270228T170000
+SUMMARY:Koninklijke Sint-Niklase Condors M14 A – House of Talents Kortrijk Spurs M14 C
+LOCATION:Sporthal De Witte Molen\, Azalealaan 29\, 9100 Sint-Niklaas
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13803076753-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T150000
+DTEND;TZID=Europe/Brussels:20270306T170000
+SUMMARY:Ford Unicars Avanti Brugge Dames M14 B – BBC Haantjes Certifisc Oudenaarde M14 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11068177761-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T110000
+DTEND;TZID=Europe/Brussels:20270307T130000
+SUMMARY:Mibac Middelkerke M14 A – Koninklijke Sint-Niklase Condors M14 A
+LOCATION:Vita Krokodiel\, Westendelaan 96\, 8430 Middelkerke
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14255086728-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T110000
+DTEND;TZID=Europe/Brussels:20270307T130000
+SUMMARY:Royal Tigers Evergem M14 A – House of Talents Kortrijk Spurs M14 C
+LOCATION:Gemeentelijke Basisschool Evergem\, Reibroekstraat 2\, 9940 Evergem
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10396925906-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T110000
+DTEND;TZID=Europe/Brussels:20270320T130000
+SUMMARY:BBC Haantjes Certifisc Oudenaarde M14 A – Koninklijke Sint-Niklase Condors M14 A
+LOCATION:Rode Los\, Rodelos 1\, 9700 Oudenaarde
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10060785146-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T110000
+DTEND;TZID=Europe/Brussels:20270321T130000
+SUMMARY:Royal Tigers Evergem M14 A – Mibac Middelkerke M14 A
+LOCATION:Gemeentelijke Basisschool Evergem\, Reibroekstraat 2\, 9940 Evergem
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13734833444-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T140000
+DTEND;TZID=Europe/Brussels:20270321T160000
+SUMMARY:House of Talents Kortrijk Spurs M14 C – Ford Unicars Avanti Brugge Dames M14 B
+LOCATION:Athena Campus 3 Hofsteden\, Renaat De Rudderlaan\, 8500 Kortrijk
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10614593668-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T093000
+DTEND;TZID=Europe/Brussels:20270410T113000
+SUMMARY:Koninklijke Sint-Niklase Condors M14 A – Royal Tigers Evergem M14 A
+LOCATION:Sporthal De Witte Molen\, Azalealaan 29\, 9100 Sint-Niklaas
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11118510618-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270411T130000
+DTEND;TZID=Europe/Brussels:20270411T150000
+SUMMARY:Mibac Middelkerke M14 A – Ford Unicars Avanti Brugge Dames M14 B
+LOCATION:Sporhal De Branding\, Populierenlaan\, 8430 Middelkerke
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13768388682-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270411T140000
+DTEND;TZID=Europe/Brussels:20270411T160000
+SUMMARY:House of Talents Kortrijk Spurs M14 C – BBC Haantjes Certifisc Oudenaarde M14 A
+LOCATION:Athena Campus 3 Hofsteden\, Renaat De Rudderlaan\, 8500 Kortrijk
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13819854372-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T150000
+DTEND;TZID=Europe/Brussels:20270417T170000
+SUMMARY:Ford Unicars Avanti Brugge Dames M14 B – Koninklijke Sint-Niklase Condors M14 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10044007527-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T110000
+DTEND;TZID=Europe/Brussels:20270418T130000
+SUMMARY:Royal Tigers Evergem M14 A – BBC Haantjes Certifisc Oudenaarde M14 A
+LOCATION:Gemeentelijke Basisschool Evergem\, Reibroekstraat 2\, 9940 Evergem
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11034622523-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T130000
+DTEND;TZID=Europe/Brussels:20270418T150000
+SUMMARY:Mibac Middelkerke M14 A – House of Talents Kortrijk Spurs M14 C
+LOCATION:Sporhal De Branding\, Populierenlaan\, 8430 Middelkerke
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10346593049-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T131500
+DTEND;TZID=Europe/Brussels:20270424T151500
+SUMMARY:BBC Haantjes Certifisc Oudenaarde M14 A – Ford Unicars Avanti Brugge Dames M14 B
+LOCATION:Rode Los\, Rodelos 1\, 9700 Oudenaarde
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13701278206-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T140000
+DTEND;TZID=Europe/Brussels:20270425T160000
+SUMMARY:House of Talents Kortrijk Spurs M14 C – Royal Tigers Evergem M14 A
+LOCATION:Athena Campus 3 Hofsteden\, Renaat De Rudderlaan\, 8500 Kortrijk
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10597816049-comp-s10897120795@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T150000
+DTEND;TZID=Europe/Brussels:20270425T170000
+SUMMARY:Koninklijke Sint-Niklase Condors M14 A – Mibac Middelkerke M14 A
+LOCATION:Sporthal De Witte Molen\, Azalealaan 29\, 9100 Sint-Niklaas
+DESCRIPTION:U14 Meisjes Niveau 2 R2 A
+END:VEVENT
+END:VCALENDAR

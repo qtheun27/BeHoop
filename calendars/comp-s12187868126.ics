@@ -1,0 +1,276 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:U19 Meisjes Niveau 2 R2 A
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-14051579658-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270124T110000
+DTEND;TZID=Europe/Brussels:20270124T130000
+SUMMARY:G&V Breakpoint Basket Waregem M19 B – Kon BBC De Panne vzw M19 A
+LOCATION:De Treffer (Stedelijke Sporthal)\, Meersstraat\, 8790 Waregem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10595199122-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T100000
+DTEND;TZID=Europe/Brussels:20270130T120000
+SUMMARY:Kon BBC De Panne vzw M19 A – G&V Breakpoint Basket Waregem M19 B
+LOCATION:Sportzaal Den Oosthoek\, Sportlaan 2\, 8660 De Panne
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13949781111-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T100000
+DTEND;TZID=Europe/Brussels:20270130T120000
+SUMMARY:Blue Rocks Ronse-Kluisbergen M19 A – Ford Unicars Avanti Brugge Dames M19 B
+LOCATION:Kluisbos\, Poletsestraat 59\, 9690 Kluisbergen
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14202136944-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T144500
+DTEND;TZID=Europe/Brussels:20270130T164500
+SUMMARY:Jumbo Elektrooghe Gembas Knesselare M19 B – Holstra WINGS Wevelgem-Moorsele M19 A
+LOCATION:Sporthal Flabbaert\, Prinsengoeddreef 33\, 9910 Knesselare
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14286025039-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270207T130000
+DTEND;TZID=Europe/Brussels:20270207T150000
+SUMMARY:Jumbo Elektrooghe Gembas Knesselare M19 B – G&V Breakpoint Basket Waregem M19 B
+LOCATION:Sporthal Flabbaert\, Prinsengoeddreef 33\, 9910 Knesselare
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14001246801-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270213T110000
+DTEND;TZID=Europe/Brussels:20270213T130000
+SUMMARY:G&V Breakpoint Basket Waregem M19 B – Blue Rocks Ronse-Kluisbergen M19 A
+LOCATION:De Treffer (Stedelijke Sporthal)\, Meersstraat\, 8790 Waregem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13665106041-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270213T110000
+DTEND;TZID=Europe/Brussels:20270213T130000
+SUMMARY:Ford Unicars Avanti Brugge Dames M19 B – Jumbo Elektrooghe Gembas Knesselare M19 B
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10829541335-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270214T130000
+DTEND;TZID=Europe/Brussels:20270214T150000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M19 A – Kon BBC De Panne vzw M19 A
+LOCATION:Evenementenhal De Schelp\, Menenstraat 122\, 8560 Wevelgem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10795986097-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T150000
+DTEND;TZID=Europe/Brussels:20270221T170000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M19 A – Ford Unicars Avanti Brugge Dames M19 B
+LOCATION:Evenementenhal De Schelp\, Menenstraat 122\, 8560 Wevelgem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13967691563-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T110000
+DTEND;TZID=Europe/Brussels:20270227T130000
+SUMMARY:G&V Breakpoint Basket Waregem M19 B – Holstra WINGS Wevelgem-Moorsele M19 A
+LOCATION:De Treffer (Stedelijke Sporthal)\, Meersstraat\, 8790 Waregem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10528088646-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T110000
+DTEND;TZID=Europe/Brussels:20270227T130000
+SUMMARY:Kon BBC De Panne vzw M19 A – Ford Unicars Avanti Brugge Dames M19 B
+LOCATION:Sportzaal Den Oosthoek\, Sportlaan 2\, 8660 De Panne
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13899448254-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T120000
+DTEND;TZID=Europe/Brussels:20270227T140000
+SUMMARY:Blue Rocks Ronse-Kluisbergen M19 A – Jumbo Elektrooghe Gembas Knesselare M19 B
+LOCATION:Kluisbos\, Poletsestraat 59\, 9690 Kluisbergen
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10024612981-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T104500
+DTEND;TZID=Europe/Brussels:20270306T124500
+SUMMARY:Jumbo Elektrooghe Gembas Knesselare M19 B – Kon BBC De Panne vzw M19 A
+LOCATION:Sporthal Flabbaert\, Prinsengoeddreef 33\, 9910 Knesselare
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13614773184-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T110000
+DTEND;TZID=Europe/Brussels:20270306T130000
+SUMMARY:Ford Unicars Avanti Brugge Dames M19 B – G&V Breakpoint Basket Waregem M19 B
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10745653240-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T153000
+DTEND;TZID=Europe/Brussels:20270307T173000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M19 A – Blue Rocks Ronse-Kluisbergen M19 A
+LOCATION:Gemeentelijke Sporthal Gullegem\, Peperstraat\, 8560 Gullegem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13732216517-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270313T110000
+DTEND;TZID=Europe/Brussels:20270313T130000
+SUMMARY:Ford Unicars Avanti Brugge Dames M19 B – Blue Rocks Ronse-Kluisbergen M19 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10812763716-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270314T133000
+DTEND;TZID=Europe/Brussels:20270314T153000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M19 A – Jumbo Elektrooghe Gembas Knesselare M19 B
+LOCATION:Gemeentelijke Sporthal Gullegem\, Peperstraat\, 8560 Gullegem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13882670635-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T120000
+DTEND;TZID=Europe/Brussels:20270320T140000
+SUMMARY:Blue Rocks Ronse-Kluisbergen M19 A – G&V Breakpoint Basket Waregem M19 B
+LOCATION:Kluisbos\, Poletsestraat 59\, 9690 Kluisbergen
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10544866265-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T110000
+DTEND;TZID=Europe/Brussels:20270321T130000
+SUMMARY:Kon BBC De Panne vzw M19 A – Holstra WINGS Wevelgem-Moorsele M19 A
+LOCATION:Sportzaal Den Oosthoek\, Sportlaan 2\, 8660 De Panne
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14218914563-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T130000
+DTEND;TZID=Europe/Brussels:20270321T150000
+SUMMARY:Jumbo Elektrooghe Gembas Knesselare M19 B – Ford Unicars Avanti Brugge Dames M19 B
+LOCATION:Sporthal Flabbaert\, Prinsengoeddreef 33\, 9910 Knesselare
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13916225873-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270327T160000
+DTEND;TZID=Europe/Brussels:20270327T180000
+SUMMARY:Blue Rocks Ronse-Kluisbergen M19 A – Kon BBC De Panne vzw M19 A
+LOCATION:Kluisbos\, Poletsestraat 59\, 9690 Kluisbergen
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14068357277-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T110000
+DTEND;TZID=Europe/Brussels:20270410T130000
+SUMMARY:G&V Breakpoint Basket Waregem M19 B – Jumbo Elektrooghe Gembas Knesselare M19 B
+LOCATION:De Treffer (Stedelijke Sporthal)\, Meersstraat\, 8790 Waregem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13698661279-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T110000
+DTEND;TZID=Europe/Brussels:20270410T130000
+SUMMARY:Ford Unicars Avanti Brugge Dames M19 B – Holstra WINGS Wevelgem-Moorsele M19 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10511311027-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T120000
+DTEND;TZID=Europe/Brussels:20270410T140000
+SUMMARY:Kon BBC De Panne vzw M19 A – Blue Rocks Ronse-Kluisbergen M19 A
+LOCATION:Sportzaal Den Oosthoek\, Sportlaan 2\, 8660 De Panne
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13648328422-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T110000
+DTEND;TZID=Europe/Brussels:20270417T130000
+SUMMARY:Ford Unicars Avanti Brugge Dames M19 B – Kon BBC De Panne vzw M19 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14235692182-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T130000
+DTEND;TZID=Europe/Brussels:20270418T150000
+SUMMARY:Jumbo Elektrooghe Gembas Knesselare M19 B – Blue Rocks Ronse-Kluisbergen M19 A
+LOCATION:Sporthal Flabbaert\, Prinsengoeddreef 33\, 9910 Knesselare
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10863096573-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T150000
+DTEND;TZID=Europe/Brussels:20270418T170000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M19 A – G&V Breakpoint Basket Waregem M19 B
+LOCATION:Evenementenhal De Schelp\, Menenstraat 122\, 8560 Wevelgem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13933003492-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T100000
+DTEND;TZID=Europe/Brussels:20270424T120000
+SUMMARY:Blue Rocks Ronse-Kluisbergen M19 A – Holstra WINGS Wevelgem-Moorsele M19 A
+LOCATION:Kluisbos\, Poletsestraat 59\, 9690 Kluisbergen
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13950913944-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T110000
+DTEND;TZID=Europe/Brussels:20270424T130000
+SUMMARY:G&V Breakpoint Basket Waregem M19 B – Ford Unicars Avanti Brugge Dames M19 B
+LOCATION:De Treffer (Stedelijke Sporthal)\, Meersstraat\, 8790 Waregem
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10578421503-comp-s12187868126@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T110000
+DTEND;TZID=Europe/Brussels:20270425T130000
+SUMMARY:Kon BBC De Panne vzw M19 A – Jumbo Elektrooghe Gembas Knesselare M19 B
+LOCATION:Sportzaal Den Oosthoek\, Sportlaan 2\, 8660 De Panne
+DESCRIPTION:U19 Meisjes Niveau 2 R2 A
+END:VEVENT
+END:VCALENDAR

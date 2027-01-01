@@ -1,0 +1,276 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:U16 Meisjes Niveau 1B R2 B
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-12254518602-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270109T120000
+DTEND;TZID=Europe/Brussels:20270109T140000
+SUMMARY:Basket Houthalen M16 A – Femina Habac Sint-Truiden M16 A
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12540326505-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270109T170000
+DTEND;TZID=Europe/Brussels:20270109T190000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M16 A – Holstra WINGS Wevelgem-Moorsele M16 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11986517983-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270110T150000
+DTEND;TZID=Europe/Brussels:20270110T170000
+SUMMARY:KBBC Sparta Laarne M16 A – Ford Unicars Avanti Brugge Dames M16 A
+LOCATION:Gemeentelijke Sporthal Laarne\, Leeweg 25\, 9270 Laarne
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12808327124-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270116T110000
+DTEND;TZID=Europe/Brussels:20270116T130000
+SUMMARY:Femina Habac Sint-Truiden M16 A – Stella Artois 0.0 Blue Tigers Leuven M16 A
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13278688836-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270116T150000
+DTEND;TZID=Europe/Brussels:20270116T170000
+SUMMARY:Ford Unicars Avanti Brugge Dames M16 A – Basket Houthalen M16 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13496356598-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270117T130000
+DTEND;TZID=Europe/Brussels:20270117T150000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M16 A – KBBC Sparta Laarne M16 A
+LOCATION:Evenementenhal De Schelp\, Menenstraat 122\, 8560 Wevelgem
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12170630507-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T100000
+DTEND;TZID=Europe/Brussels:20270130T120000
+SUMMARY:Basket Houthalen M16 A – Stella Artois 0.0 Blue Tigers Leuven M16 A
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13312244074-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T130000
+DTEND;TZID=Europe/Brussels:20270130T150000
+SUMMARY:Ford Unicars Avanti Brugge Dames M16 A – Holstra WINGS Wevelgem-Moorsele M16 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11919407507-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270131T110000
+DTEND;TZID=Europe/Brussels:20270131T130000
+SUMMARY:KBBC Sparta Laarne M16 A – Femina Habac Sint-Truiden M16 A
+LOCATION:Gemeentelijke Sporthal Laarne\, Leeweg 25\, 9270 Laarne
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12153852888-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T120000
+DTEND;TZID=Europe/Brussels:20270220T140000
+SUMMARY:Basket Houthalen M16 A – KBBC Sparta Laarne M16 A
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12590659362-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T120000
+DTEND;TZID=Europe/Brussels:20270221T140000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M16 A – Ford Unicars Avanti Brugge Dames M16 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13529911836-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T150000
+DTEND;TZID=Europe/Brussels:20270221T170000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M16 A – Femina Habac Sint-Truiden M16 A
+LOCATION:Gemeentelijke Sporthal Gullegem\, Peperstraat\, 8560 Gullegem
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12741216648-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T110000
+DTEND;TZID=Europe/Brussels:20270227T130000
+SUMMARY:Femina Habac Sint-Truiden M16 A – Basket Houthalen M16 A
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13228355979-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T130000
+DTEND;TZID=Europe/Brussels:20270227T150000
+SUMMARY:Ford Unicars Avanti Brugge Dames M16 A – KBBC Sparta Laarne M16 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13513134217-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T150000
+DTEND;TZID=Europe/Brussels:20270228T170000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M16 A – Stella Artois 0.0 Blue Tigers Leuven M16 A
+LOCATION:Gemeentelijke Sporthal Gullegem\, Peperstraat\, 8560 Gullegem
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12858659981-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T110000
+DTEND;TZID=Europe/Brussels:20270306T130000
+SUMMARY:Femina Habac Sint-Truiden M16 A – Ford Unicars Avanti Brugge Dames M16 A
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12557104124-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T120000
+DTEND;TZID=Europe/Brussels:20270307T140000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M16 A – KBBC Sparta Laarne M16 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13580244693-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T130000
+DTEND;TZID=Europe/Brussels:20270307T150000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M16 A – Basket Houthalen M16 A
+LOCATION:Evenementenhal De Schelp\, Menenstraat 122\, 8560 Wevelgem
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12187408126-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T100000
+DTEND;TZID=Europe/Brussels:20270320T120000
+SUMMARY:Basket Houthalen M16 A – Ford Unicars Avanti Brugge Dames M16 A
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11902629888-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T110000
+DTEND;TZID=Europe/Brussels:20270321T130000
+SUMMARY:KBBC Sparta Laarne M16 A – Holstra WINGS Wevelgem-Moorsele M16 A
+LOCATION:Gemeentelijke Sporthal Laarne\, Leeweg 25\, 9270 Laarne
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12523548886-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T160000
+DTEND;TZID=Europe/Brussels:20270321T180000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M16 A – Femina Habac Sint-Truiden M16 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11936185126-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T100000
+DTEND;TZID=Europe/Brussels:20270410T120000
+SUMMARY:KBBC Sparta Laarne M16 A – Basket Houthalen M16 A
+LOCATION:Gemeentelijke Sporthal Laarne\, Leeweg 25\, 9270 Laarne
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12774771886-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T100000
+DTEND;TZID=Europe/Brussels:20270410T120000
+SUMMARY:Femina Habac Sint-Truiden M16 A – Holstra WINGS Wevelgem-Moorsele M16 A
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13211578360-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T130000
+DTEND;TZID=Europe/Brussels:20270410T150000
+SUMMARY:Ford Unicars Avanti Brugge Dames M16 A – Stella Artois 0.0 Blue Tigers Leuven M16 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13462801360-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T130000
+DTEND;TZID=Europe/Brussels:20270417T150000
+SUMMARY:Holstra WINGS Wevelgem-Moorsele M16 A – Ford Unicars Avanti Brugge Dames M16 A
+LOCATION:Evenementenhal De Schelp\, Menenstraat 122\, 8560 Wevelgem
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12825104743-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T140000
+DTEND;TZID=Europe/Brussels:20270417T160000
+SUMMARY:Femina Habac Sint-Truiden M16 A – KBBC Sparta Laarne M16 A
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12506771267-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T120000
+DTEND;TZID=Europe/Brussels:20270418T140000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M16 A – Basket Houthalen M16 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12271296221-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T100000
+DTEND;TZID=Europe/Brussels:20270424T120000
+SUMMARY:Basket Houthalen M16 A – Holstra WINGS Wevelgem-Moorsele M16 A
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13329021693-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T130000
+DTEND;TZID=Europe/Brussels:20270424T150000
+SUMMARY:Ford Unicars Avanti Brugge Dames M16 A – Femina Habac Sint-Truiden M16 A
+LOCATION:De Varens\, Nieuwe Sint-Annadreef 27\, 8200 Sint Andries - Brugge
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12003295602-comp-s10258534767@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T110000
+DTEND;TZID=Europe/Brussels:20270425T130000
+SUMMARY:KBBC Sparta Laarne M16 A – Stella Artois 0.0 Blue Tigers Leuven M16 A
+LOCATION:Gemeentelijke Sporthal Laarne\, Leeweg 25\, 9270 Laarne
+DESCRIPTION:U16 Meisjes Niveau 1B R2 B
+END:VEVENT
+END:VCALENDAR

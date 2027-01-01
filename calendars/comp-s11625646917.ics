@@ -1,0 +1,276 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:U21 Niveau 3 R2 C
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-10892780734-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270213T110000
+DTEND;TZID=Europe/Brussels:20270213T130000
+SUMMARY:Rozenbeka Oostrozebeke J21 A – Wibac BBC Sint-Eloois-Winkel J21 A
+LOCATION:Stedelijke Sporthal "Mandelmeersen" Oostrozebeke\, Ernest Brengierstraat 8\, 8780 Oostrozebeke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10556639974-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270213T120000
+DTEND;TZID=Europe/Brussels:20270213T140000
+SUMMARY:Zedelgem Lions J21 A – Bobcat Wielsbeke J21 B
+LOCATION:Sportcentrum "De Bosserij"\, Acaciastraat 31\, 8210 Veldegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11110448496-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270213T130000
+DTEND;TZID=Europe/Brussels:20270213T150000
+SUMMARY:Bebita Eernegem J21 A – BC Digiresto Knokke-Heist J21 A
+LOCATION:Sportcentrum Eernegem\, Bruggestraat 104\, 8480 Eernegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12452952206-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T103000
+DTEND;TZID=Europe/Brussels:20270220T123000
+SUMMARY:Wibac BBC Sint-Eloois-Winkel J21 A – BC Digiresto Knokke-Heist J21 A
+LOCATION:Gemeentelijke Sporthal Sint-Eloois Winkel\, Dorpsplein\, 8880 Sint-Eloois Winkel
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10675216140-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T123000
+DTEND;TZID=Europe/Brussels:20270220T143000
+SUMMARY:Bobcat Wielsbeke J21 B – Rozenbeka Oostrozebeke J21 A
+LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11211114210-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270220T130000
+DTEND;TZID=Europe/Brussels:20270220T150000
+SUMMARY:Bebita Eernegem J21 A – Zedelgem Lions J21 A
+LOCATION:Sportcentrum Eernegem\, Bruggestraat 104\, 8480 Eernegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10859225496-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T090000
+DTEND;TZID=Europe/Brussels:20270227T110000
+SUMMARY:Rozenbeka Oostrozebeke J21 A – Bebita Eernegem J21 A
+LOCATION:Stedelijke Sporthal "Mandelmeersen" Oostrozebeke\, Ernest Brengierstraat 8\, 8780 Oostrozebeke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12469729825-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T110000
+DTEND;TZID=Europe/Brussels:20270227T130000
+SUMMARY:Wibac BBC Sint-Eloois-Winkel J21 A – Bobcat Wielsbeke J21 B
+LOCATION:Gemeentelijke Sporthal Sint-Eloois Winkel\, Dorpsplein\, 8880 Sint-Eloois Winkel
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12285617301-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T113000
+DTEND;TZID=Europe/Brussels:20270227T133000
+SUMMARY:BC Digiresto Knokke-Heist J21 A – Zedelgem Lions J21 A
+LOCATION:De Molenhoek\, Herenweg\, 8300 Westkapelle
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10708771378-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T103000
+DTEND;TZID=Europe/Brussels:20270306T123000
+SUMMARY:Bobcat Wielsbeke J21 B – BC Digiresto Knokke-Heist J21 A
+LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10539862355-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T120000
+DTEND;TZID=Europe/Brussels:20270306T140000
+SUMMARY:Zedelgem Lions J21 A – Rozenbeka Oostrozebeke J21 A
+LOCATION:Sportcentrum "De Bosserij"\, Acaciastraat 31\, 8210 Veldegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11194336591-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T130000
+DTEND;TZID=Europe/Brussels:20270306T150000
+SUMMARY:Bebita Eernegem J21 A – Wibac BBC Sint-Eloois-Winkel J21 A
+LOCATION:Sportcentrum Eernegem\, Bruggestraat 104\, 8480 Eernegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10976668829-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270313T110000
+DTEND;TZID=Europe/Brussels:20270313T130000
+SUMMARY:Rozenbeka Oostrozebeke J21 A – BC Digiresto Knokke-Heist J21 A
+LOCATION:Stedelijke Sporthal "Mandelmeersen" Oostrozebeke\, Ernest Brengierstraat 8\, 8780 Oostrozebeke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10623750450-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270313T120000
+DTEND;TZID=Europe/Brussels:20270313T140000
+SUMMARY:Zedelgem Lions J21 A – Wibac BBC Sint-Eloois-Winkel J21 A
+LOCATION:Sportcentrum "De Bosserij"\, Acaciastraat 31\, 8210 Veldegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11127226115-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270313T130000
+DTEND;TZID=Europe/Brussels:20270313T150000
+SUMMARY:Bebita Eernegem J21 A – Bobcat Wielsbeke J21 B
+LOCATION:Sportcentrum Eernegem\, Bruggestraat 104\, 8480 Eernegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12419396968-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T110000
+DTEND;TZID=Europe/Brussels:20270320T130000
+SUMMARY:Wibac BBC Sint-Eloois-Winkel J21 A – Rozenbeka Oostrozebeke J21 A
+LOCATION:Gemeentelijke Sporthal Sint-Eloois Winkel\, Dorpsplein\, 8880 Sint-Eloois Winkel
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12268839682-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T113000
+DTEND;TZID=Europe/Brussels:20270320T133000
+SUMMARY:BC Digiresto Knokke-Heist J21 A – Bebita Eernegem J21 A
+LOCATION:De Stormmeeuw\, edw. Verheyestraat 14\, 8300 Knokke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10608105664-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T123000
+DTEND;TZID=Europe/Brussels:20270320T143000
+SUMMARY:Bobcat Wielsbeke J21 B – Zedelgem Lions J21 A
+LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12486507444-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270403T110000
+DTEND;TZID=Europe/Brussels:20270403T130000
+SUMMARY:Wibac BBC Sint-Eloois-Winkel J21 A – Zedelgem Lions J21 A
+LOCATION:Gemeentelijke Sporthal Sint-Eloois Winkel\, Dorpsplein\, 8880 Sint-Eloois Winkel
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12218506825-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270403T113000
+DTEND;TZID=Europe/Brussels:20270403T133000
+SUMMARY:BC Digiresto Knokke-Heist J21 A – Rozenbeka Oostrozebeke J21 A
+LOCATION:De Stormmeeuw\, edw. Verheyestraat 14\, 8300 Knokke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10624883283-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270403T123000
+DTEND;TZID=Europe/Brussels:20270403T143000
+SUMMARY:Bobcat Wielsbeke J21 B – Bebita Eernegem J21 A
+LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10959891210-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T110000
+DTEND;TZID=Europe/Brussels:20270410T130000
+SUMMARY:Rozenbeka Oostrozebeke J21 A – Bobcat Wielsbeke J21 B
+LOCATION:Stedelijke Sporthal "Mandelmeersen" Oostrozebeke\, Ernest Brengierstraat 8\, 8780 Oostrozebeke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10590195212-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T110000
+DTEND;TZID=Europe/Brussels:20270410T130000
+SUMMARY:Zedelgem Lions J21 A – Bebita Eernegem J21 A
+LOCATION:Sportcentrum "De Bosserij"\, Acaciastraat 31\, 8210 Veldegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12235284444-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T113000
+DTEND;TZID=Europe/Brussels:20270410T133000
+SUMMARY:BC Digiresto Knokke-Heist J21 A – Wibac BBC Sint-Eloois-Winkel J21 A
+LOCATION:De Stormmeeuw\, edw. Verheyestraat 14\, 8300 Knokke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10658438521-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T103000
+DTEND;TZID=Europe/Brussels:20270417T123000
+SUMMARY:Bobcat Wielsbeke J21 B – Wibac BBC Sint-Eloois-Winkel J21 A
+LOCATION:De Vlaschaard (Wielsbeke)\, Willem Bouvier Cartonstraat 44\, 8710 Sint-Baafs-Vijve
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11144003734-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T110000
+DTEND;TZID=Europe/Brussels:20270417T130000
+SUMMARY:Bebita Eernegem J21 A – Rozenbeka Oostrozebeke J21 A
+LOCATION:Sportcentrum Eernegem\, Bruggestraat 104\, 8480 Eernegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10573417593-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T120000
+DTEND;TZID=Europe/Brussels:20270417T140000
+SUMMARY:Zedelgem Lions J21 A – BC Digiresto Knokke-Heist J21 A
+LOCATION:Sportcentrum "De Bosserij"\, Acaciastraat 31\, 8210 Veldegem
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10876003115-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T110000
+DTEND;TZID=Europe/Brussels:20270424T130000
+SUMMARY:Rozenbeka Oostrozebeke J21 A – Zedelgem Lions J21 A
+LOCATION:Stedelijke Sporthal "Mandelmeersen" Oostrozebeke\, Ernest Brengierstraat 8\, 8780 Oostrozebeke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12168173968-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T113000
+DTEND;TZID=Europe/Brussels:20270424T133000
+SUMMARY:BC Digiresto Knokke-Heist J21 A – Bobcat Wielsbeke J21 B
+LOCATION:De Stormmeeuw\, edw. Verheyestraat 14\, 8300 Knokke
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12503285063-comp-s11625646917@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T130000
+DTEND;TZID=Europe/Brussels:20270425T150000
+SUMMARY:Wibac BBC Sint-Eloois-Winkel J21 A – Bebita Eernegem J21 A
+LOCATION:Gemeentelijke Sporthal Sint-Eloois Winkel\, Dorpsplein\, 8880 Sint-Eloois Winkel
+DESCRIPTION:U21 Niveau 3 R2 C
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,276 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:U14 Meisjes Niveau 2 R2 D
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-10957715561-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270109T100000
+DTEND;TZID=Europe/Brussels:20270109T120000
+SUMMARY:Titans Basketball Bonheiden M14 A – BC Cobras Schoten-Brasschaat M14 A
+LOCATION:Gemeentelijk Sporthal Keerbergen\, Putsebaan 103\, 3140 Keerbergen
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12032321820-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270109T110000
+DTEND;TZID=Europe/Brussels:20270109T130000
+SUMMARY:Mercurius BBC Hoboken-Berchem M14 A – Basics Melsele-Beveren M14 A
+LOCATION:Sporthal Het Rooi\, Berchemstadionstraat 73\, 2600 Berchem (Ant)
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11981988963-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270116T110000
+DTEND;TZID=Europe/Brussels:20270116T130000
+SUMMARY:Mercurius BBC Hoboken-Berchem M14 A – Stella Artois 0.0 Blue Tigers Leuven M14 A
+LOCATION:Sporthal Het Rooi\, Berchemstadionstraat 73\, 2600 Berchem (Ant)
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10673040491-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270116T150000
+DTEND;TZID=Europe/Brussels:20270116T170000
+SUMMARY:Basics Melsele-Beveren M14 A – Titans Basketball Bonheiden M14 A
+LOCATION:'t wit zand\, Ledegancklaan 1\, 9120 Melsele
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10336796563-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270117T090000
+DTEND;TZID=Europe/Brussels:20270117T110000
+SUMMARY:BC Cobras Schoten-Brasschaat M14 A – Neteland Basket Ladies M14 A
+LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11478513298-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270124T110000
+DTEND;TZID=Europe/Brussels:20270124T130000
+SUMMARY:Neteland Basket Ladies M14 A – Stella Artois 0.0 Blue Tigers Leuven M14 A
+LOCATION:Sporthal De Komeet\, Eeuwfeestlaan 183\, 2500 Lier
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11024826037-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270124T150000
+DTEND;TZID=Europe/Brussels:20270124T170000
+SUMMARY:Titans Basketball Bonheiden M14 A – Basics Melsele-Beveren M14 A
+LOCATION:Sporthal Berentrode\, Grote Doelstraat 1\, 2820 Bonheiden
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11965211344-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270130T110000
+DTEND;TZID=Europe/Brussels:20270130T130000
+SUMMARY:Mercurius BBC Hoboken-Berchem M14 A – BC Cobras Schoten-Brasschaat M14 A
+LOCATION:Sporthal Het Rooi\, Berchemstadionstraat 73\, 2600 Berchem (Ant)
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11444958060-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270131T143000
+DTEND;TZID=Europe/Brussels:20270131T163000
+SUMMARY:Neteland Basket Ladies M14 A – Titans Basketball Bonheiden M14 A
+LOCATION:Gemeentelijke Sporthal Nijlen\, Gemeentestraat 36a\, 2560 Nijlen
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10706595729-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270131T150000
+DTEND;TZID=Europe/Brussels:20270131T170000
+SUMMARY:Basics Melsele-Beveren M14 A – Stella Artois 0.0 Blue Tigers Leuven M14 A
+LOCATION:'t wit zand\, Ledegancklaan 1\, 9120 Melsele
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11964078511-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T100000
+DTEND;TZID=Europe/Brussels:20270221T120000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M14 A – BC Cobras Schoten-Brasschaat M14 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10991270799-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T150000
+DTEND;TZID=Europe/Brussels:20270221T170000
+SUMMARY:Titans Basketball Bonheiden M14 A – Mercurius BBC Hoboken-Berchem M14 A
+LOCATION:Sporthal Berentrode\, Grote Doelstraat 1\, 2820 Bonheiden
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11428180441-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T150000
+DTEND;TZID=Europe/Brussels:20270221T170000
+SUMMARY:Neteland Basket Ladies M14 A – Basics Melsele-Beveren M14 A
+LOCATION:Sporthal De Komeet\, Eeuwfeestlaan 183\, 2500 Lier
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10723373348-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T150000
+DTEND;TZID=Europe/Brussels:20270227T170000
+SUMMARY:Basics Melsele-Beveren M14 A – Mercurius BBC Hoboken-Berchem M14 A
+LOCATION:'t wit zand\, Ledegancklaan 1\, 9120 Melsele
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10403907039-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T090000
+DTEND;TZID=Europe/Brussels:20270228T110000
+SUMMARY:BC Cobras Schoten-Brasschaat M14 A – Titans Basketball Bonheiden M14 A
+LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10689818110-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T130000
+DTEND;TZID=Europe/Brussels:20270306T150000
+SUMMARY:Basics Melsele-Beveren M14 A – BC Cobras Schoten-Brasschaat M14 A
+LOCATION:'t wit zand\, Ledegancklaan 1\, 9120 Melsele
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11980856130-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T100000
+DTEND;TZID=Europe/Brussels:20270307T120000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M14 A – Titans Basketball Bonheiden M14 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11394625203-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T150000
+DTEND;TZID=Europe/Brussels:20270307T170000
+SUMMARY:Neteland Basket Ladies M14 A – Mercurius BBC Hoboken-Berchem M14 A
+LOCATION:Sporthal De Komeet\, Eeuwfeestlaan 183\, 2500 Lier
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11913745654-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270314T100000
+DTEND;TZID=Europe/Brussels:20270314T120000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M14 A – Neteland Basket Ladies M14 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11930523273-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T140000
+DTEND;TZID=Europe/Brussels:20270321T160000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M14 A – Mercurius BBC Hoboken-Berchem M14 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11495290917-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T150000
+DTEND;TZID=Europe/Brussels:20270321T170000
+SUMMARY:Neteland Basket Ladies M14 A – BC Cobras Schoten-Brasschaat M14 A
+LOCATION:Sporthal De Komeet\, Eeuwfeestlaan 183\, 2500 Lier
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12015544201-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T110000
+DTEND;TZID=Europe/Brussels:20270410T130000
+SUMMARY:Mercurius BBC Hoboken-Berchem M14 A – Titans Basketball Bonheiden M14 A
+LOCATION:Sporthal Het Rooi\, Berchemstadionstraat 73\, 2600 Berchem (Ant)
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10740150967-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T150000
+DTEND;TZID=Europe/Brussels:20270410T170000
+SUMMARY:Basics Melsele-Beveren M14 A – Neteland Basket Ladies M14 A
+LOCATION:'t wit zand\, Ledegancklaan 1\, 9120 Melsele
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10437462277-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270411T090000
+DTEND;TZID=Europe/Brussels:20270411T110000
+SUMMARY:BC Cobras Schoten-Brasschaat M14 A – Stella Artois 0.0 Blue Tigers Leuven M14 A
+LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10974493180-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T140000
+DTEND;TZID=Europe/Brussels:20270417T160000
+SUMMARY:Titans Basketball Bonheiden M14 A – Neteland Basket Ladies M14 A
+LOCATION:Sporthal Berentrode\, Grote Doelstraat 1\, 2820 Bonheiden
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10320018944-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T090000
+DTEND;TZID=Europe/Brussels:20270418T110000
+SUMMARY:BC Cobras Schoten-Brasschaat M14 A – Mercurius BBC Hoboken-Berchem M14 A
+LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-11896968035-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T100000
+DTEND;TZID=Europe/Brussels:20270418T120000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M14 A – Basics Melsele-Beveren M14 A
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12082654677-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T110000
+DTEND;TZID=Europe/Brussels:20270424T130000
+SUMMARY:Mercurius BBC Hoboken-Berchem M14 A – Neteland Basket Ladies M14 A
+LOCATION:Sporthal Het Rooi\, Berchemstadionstraat 73\, 2600 Berchem (Ant)
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10940937942-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T120000
+DTEND;TZID=Europe/Brussels:20270424T140000
+SUMMARY:Titans Basketball Bonheiden M14 A – Stella Artois 0.0 Blue Tigers Leuven M14 A
+LOCATION:Sporthal Berentrode\, Grote Doelstraat 1\, 2820 Bonheiden
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-10353574182-comp-s10947453652@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T090000
+DTEND;TZID=Europe/Brussels:20270425T110000
+SUMMARY:BC Cobras Schoten-Brasschaat M14 A – Basics Melsele-Beveren M14 A
+LOCATION:Sporthal De Zeurt\, Eksterdreef 6\, 2900 Schoten
+DESCRIPTION:U14 Meisjes Niveau 2 R2 D
+END:VEVENT
+END:VCALENDAR

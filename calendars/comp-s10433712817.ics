@@ -1,0 +1,267 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BeHoop//Basket//FR
+X-WR-CALNAME:U19 Meisjes Niveau 3 R2 E
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+UID:bh-14263898460-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270123T140000
+DTEND;TZID=Europe/Brussels:20270123T160000
+SUMMARY:Hageland United M19 B – Stella Artois 0.0 Blue Tigers Leuven M19 B
+LOCATION:Sporthal Lubbeek\, Gellenberg 14\, 3210 Lubbeek
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13107081392-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270131T111500
+DTEND;TZID=Europe/Brussels:20270131T131500
+SUMMARY:BC Maasmechelen M19 B – BBC Croonen Lommel M19 B
+LOCATION:Gemeentelijke Sporthal As\, Schuttenbergstraat 2\, 3665 As
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12854828727-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270131T140000
+DTEND;TZID=Europe/Brussels:20270131T160000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M19 B – Basket Houthalen M19 B
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13122726178-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270213T090000
+DTEND;TZID=Europe/Brussels:20270213T110000
+SUMMARY:Femina Habac Sint-Truiden M19 B – BC Maasmechelen M19 B (0-20)
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13458970106-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270213T110000
+DTEND;TZID=Europe/Brussels:20270213T130000
+SUMMARY:BBC Croonen Lommel M19 B – Stella Artois 0.0 Blue Tigers Leuven M19 B
+LOCATION:De Soeverein  Lommel\, Sportveldenstraat 10\, 3920 Lommel
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14012778628-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270214T130000
+DTEND;TZID=Europe/Brussels:20270214T150000
+SUMMARY:Basket Houthalen M19 B – Hageland United M19 B
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13207747106-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T140000
+DTEND;TZID=Europe/Brussels:20270221T160000
+SUMMARY:BC Maasmechelen M19 B – Hageland United M19 B
+LOCATION:Sportcomplex De Helix\, Collegestraat 1\, 3630 Maasmechelen
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13979223390-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T140000
+DTEND;TZID=Europe/Brussels:20270221T160000
+SUMMARY:Basket Houthalen M19 B – BBC Croonen Lommel M19 B
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12770940632-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270221T160000
+DTEND;TZID=Europe/Brussels:20270221T180000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M19 B – Femina Habac Sint-Truiden M19 B (20-0)
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13089170940-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270227T090000
+DTEND;TZID=Europe/Brussels:20270227T110000
+SUMMARY:Femina Habac Sint-Truiden M19 B – Basket Houthalen M19 B (0-20)
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14247120841-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T093000
+DTEND;TZID=Europe/Brussels:20270228T113000
+SUMMARY:Hageland United M19 B – BBC Croonen Lommel M19 B
+LOCATION:Sport'o'droom\, Kerkomsesteenweg 49\, 3370 Boutersem
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13224524725-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270228T130000
+DTEND;TZID=Europe/Brussels:20270228T150000
+SUMMARY:BC Maasmechelen M19 B – Stella Artois 0.0 Blue Tigers Leuven M19 B
+LOCATION:Gemeentelijke Sporthal As\, Schuttenbergstraat 2\, 3665 As
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13442192487-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270306T110000
+DTEND;TZID=Europe/Brussels:20270306T130000
+SUMMARY:BBC Croonen Lommel M19 B – Femina Habac Sint-Truiden M19 B (20-0)
+LOCATION:De Soeverein  Lommel\, Sportveldenstraat 10\, 3920 Lommel
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13962445771-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T120000
+DTEND;TZID=Europe/Brussels:20270307T140000
+SUMMARY:Basket Houthalen M19 B – BC Maasmechelen M19 B
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12804495870-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270307T160000
+DTEND;TZID=Europe/Brussels:20270307T180000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M19 B – Hageland United M19 B
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13072393321-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270313T100000
+DTEND;TZID=Europe/Brussels:20270313T120000
+SUMMARY:Femina Habac Sint-Truiden M19 B – Hageland United M19 B (0-20)
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13391859630-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270313T150000
+DTEND;TZID=Europe/Brussels:20270313T170000
+SUMMARY:BBC Croonen Lommel M19 B – BC Maasmechelen M19 B
+LOCATION:De Soeverein  Lommel\, Sportveldenstraat 10\, 3920 Lommel
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14029556247-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270314T120000
+DTEND;TZID=Europe/Brussels:20270314T140000
+SUMMARY:Basket Houthalen M19 B – Stella Artois 0.0 Blue Tigers Leuven M19 B
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14230343222-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270320T120000
+DTEND;TZID=Europe/Brussels:20270320T140000
+SUMMARY:Hageland United M19 B – Basket Houthalen M19 B
+LOCATION:Sporthal Lubbeek\, Gellenberg 14\, 3210 Lubbeek
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13174191868-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T140000
+DTEND;TZID=Europe/Brussels:20270321T160000
+SUMMARY:BC Maasmechelen M19 B – Femina Habac Sint-Truiden M19 B (20-0)
+LOCATION:Sportcomplex De Helix\, Collegestraat 1\, 3630 Maasmechelen
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12838051108-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270321T160000
+DTEND;TZID=Europe/Brussels:20270321T180000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M19 B – BBC Croonen Lommel M19 B
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13358304392-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T110000
+DTEND;TZID=Europe/Brussels:20270410T130000
+SUMMARY:BBC Croonen Lommel M19 B – Basket Houthalen M19 B
+LOCATION:De Soeverein  Lommel\, Sportveldenstraat 10\, 3920 Lommel
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14196787984-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T120000
+DTEND;TZID=Europe/Brussels:20270410T140000
+SUMMARY:Hageland United M19 B – BC Maasmechelen M19 B
+LOCATION:Sporthal Lubbeek\, Gellenberg 14\, 3210 Lubbeek
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13055615702-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270410T130000
+DTEND;TZID=Europe/Brussels:20270410T150000
+SUMMARY:Femina Habac Sint-Truiden M19 B – Stella Artois 0.0 Blue Tigers Leuven M19 B (0-20)
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13475747725-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270417T110000
+DTEND;TZID=Europe/Brussels:20270417T130000
+SUMMARY:BBC Croonen Lommel M19 B – Hageland United M19 B
+LOCATION:De Soeverein  Lommel\, Sportveldenstraat 10\, 3920 Lommel
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-14046333866-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T130000
+DTEND;TZID=Europe/Brussels:20270418T150000
+SUMMARY:Basket Houthalen M19 B – Femina Habac Sint-Truiden M19 B (20-0)
+LOCATION:Gemeentelijke Sporthal Lakerveld\, Guldensporenlaan 16\, 3530 Houthalen-Helchteren
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-12888383965-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270418T160000
+DTEND;TZID=Europe/Brussels:20270418T180000
+SUMMARY:Stella Artois 0.0 Blue Tigers Leuven M19 B – BC Maasmechelen M19 B
+LOCATION:Campus Redingenhof\, Remi Vandervaerenlaan\, 3000 Leuven
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13105948559-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270424T120000
+DTEND;TZID=Europe/Brussels:20270424T140000
+SUMMARY:Femina Habac Sint-Truiden M19 B – BBC Croonen Lommel M19 B (0-20)
+LOCATION:Trudosporthal\, Speelhoflaan\, 3800 Sint-Truiden
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+BEGIN:VEVENT
+UID:bh-13123859011-comp-s10433712817@behoop.be
+DTSTAMP:20270101T061912Z
+DTSTART;TZID=Europe/Brussels:20270425T143000
+DTEND;TZID=Europe/Brussels:20270425T163000
+SUMMARY:BC Maasmechelen M19 B – Basket Houthalen M19 B
+LOCATION:Sportcomplex De Helix\, Collegestraat 1\, 3630 Maasmechelen
+DESCRIPTION:U19 Meisjes Niveau 3 R2 E
+END:VEVENT
+END:VCALENDAR
