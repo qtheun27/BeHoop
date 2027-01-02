@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { classify, pageImage, clubMatcher, isBasketNews, clubTagger, compTagger, isSpam, cleanImg, frameAllowed, sameStory, sameTopic, parseFeed, offTopic, langOf } from '../news';
 import { detectLang } from '../news-lang';
 describe('classement des actualités', () => {
@@ -159,7 +159,8 @@ describe('actus en double', () => {
   });
   it('flux Atom (Sporza)', () => {
     const xml = '<feed><entry><title type="text">Wembanyama loodst San Antonio naar NBA Cup-finale</title><id>x</id><published>2026-12-09T18:25:12.645Z</published><vrtns:nstag>basketbal|NBA</vrtns:nstag><link href="https://sporza.be/nl/2026/12/09/wemby~1/" rel="alternate" type="text/html"></link><link href="https://images.vrt.be/w/a.png" rel="enclosure" type="image/jpeg"></link></entry></feed>';
-    const [a] = parseFeed(xml, { source: 'Sporza', url: '', cat: 'auto' } as any);
+    vi.useFakeTimers({ now: new Date('2026-12-10T12:00:00Z') }); // les articles trop anciens sont écartés
+    const [a] = parseFeed(xml, { source: 'Sporza', url: '', cat: 'auto' } as any); vi.useRealTimers();
     expect(a.url).toBe('https://sporza.be/nl/2026/12/09/wemby~1/');
     expect(a.image).toBe('https://images.vrt.be/w/a.png');
     expect(a.date).toBe('2026-12-09T18:25:12.645Z');

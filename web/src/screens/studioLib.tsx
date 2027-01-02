@@ -1,6 +1,7 @@
 // Studio : types, libellés et petits réglages communs à l'éditeur (Studio.tsx), à ses panneaux et à l'aperçu.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mediaUrl } from '../lib/api';
+import { trPaint } from '../lib/trPaint';
 import { loadIndex, type Club } from '../lib/data';
 import { useSession } from '../lib/session';
 import { useAsync } from '../ui/kit';
@@ -136,13 +137,26 @@ function WaveColors({ v, set, club, myTeams }: { v: [string, string] | null; set
 }
 
 /** Bibliothèque de transitions : chaque vignette montre l'effet (deux images A → B qui se répètent) */
+/** Vignette d'une transition : le même dessin que l'aperçu et la vidéo, en boucle. Animations réduites dans l'appareil : image
+ *  arrêtée au milieu de l'effet, qui ne bouge que pour la transition choisie ou sous la souris. */
+function TrTile({ id, on }: { id: TrId; on: boolean }) {
+  const a = useRef<HTMLElement>(null), b = useRef<HTMLElement>(null), k = useRef<HTMLElement>(null), w = useRef<HTMLElement>(null), [over, setOver] = useState(false);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches && !on && !over;
+  useEffect(() => {
+    const draw = (p: number) => { trPaint(id, p, a.current, b.current, k.current); if (w.current) w.current.style.transform = `translateX(${(p * 2 - 1) * 130}%) skewX(-12deg)`; };
+    if (still) { draw(id === 'cut' ? 1 : 0.45); return; }
+    let f = 0; const t0 = performance.now(), go = (n: number) => { draw(Math.min(1, Math.max(0, (((n - t0) / 1000) % 1.8 - 0.3) / 1.1))); f = requestAnimationFrame(go); };
+    f = requestAnimationFrame(go); return () => cancelAnimationFrame(f);
+  }, [id, still]);
+  return <span className={`st-anim tr-${id}`} aria-hidden onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}><i className="a" ref={a}>A</i><i className="b" ref={b}>B</i><i className="k" ref={k} />{id === 'wave' && <i className="w" ref={w} />}</span>;
+}
 export function TransitionPick({ cur, onPick, wave, setWave, club, myTeams }: { cur: TrId; onPick: (tr: TrId, all: boolean) => void; wave: [string, string] | null; setWave: (w: [string, string] | null) => void; club: Club | null; myTeams: number[] }) {
   return <>
     {cur === 'wave' && <WaveColors v={wave} set={setWave} club={club} myTeams={myTeams} />}
     <button className="btn secondary small block sx-all" onClick={() => onPick(cur, true)}><Ico n="copy" />{t('Utiliser partout')} · {trLabel(cur)}</button>
     <div className="st-trs" style={{ '--w1': wave?.[0] ?? '#f07a1a', '--w2': wave?.[1] ?? '#1f4fd1' } as React.CSSProperties}>{TRANSITIONS.map((x) => (
       <button key={x.id} className={`st-trt${cur === x.id ? ' on' : ''}`} aria-pressed={cur === x.id} onClick={() => onPick(x.id, false)}>
-        <span className={`st-anim tr-${x.id}`} aria-hidden><i className="a">A</i><i className="b">B</i>{x.id === 'wave' && <i className="w" />}{/^fade(black|white)$/.test(x.id) && <i className="k" />}</span>
+        <TrTile id={x.id} on={cur === x.id} />
         <span className="st-trn">{t(x.label)}</span></button>))}</div>
   </>;
 }

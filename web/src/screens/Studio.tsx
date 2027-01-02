@@ -137,6 +137,8 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
     const b = stRef.current.items.find((y) => y.u === sel); if (b && holdOf(b) > 0.1) setTimeout(() => { if (selNow.current === b.u) demo(b.u); }, 300); }, [st]);
   const addMatch = (v: SrcVideo) => { const q1 = v.chapters.find((c) => /^Q|^1/.test(c.title))?.start ?? 0; addItems([{ k: 'clip', v: v.id, s: q1, e: Math.min(v.duration || q1 + 5, q1 + 5), fit: stRef.current.format === 'v' ? 'full' : 'fit', pos: 0.5, snd: true }]); };
   const move = (u: string, k: -1 | 1) => upd((d) => { const n = [...d.items], i = n.findIndex((x) => x.u === u), j = i + k; if (i < 0 || j < 0 || j >= n.length) return d; [n[i], n[j]] = [n[j], n[i]]; return { ...d, items: n }; });
+  /** Vignette glissée à une autre place de la frise */
+  const place = (u: string, to: number) => upd((d) => { const i = d.items.findIndex((x) => x.u === u); if (i < 0 || i === to) return d; const n = [...d.items], [x] = n.splice(i, 1); n.splice(to, 0, x); return { ...d, items: n }; });
   const remove = (u: string) => { haptic(); upd((d) => ({ ...d, items: d.items.filter((x) => x.u !== u) })); open({}); };
   const dupItem = (u: string) => { if (st.items.length >= STUDIO_MAX_ITEMS) return; const n = uid(); upd((d) => { const i = d.items.findIndex((x) => x.u === u); return { ...d, items: [...d.items.slice(0, i + 1), { ...d.items[i], u: n }, ...d.items.slice(i + 1)] }; }); open({ sel: n }); };
 
@@ -328,7 +330,7 @@ export default function StudioPage({ id, moments: fromMoments }: { id?: string; 
       {passage && <Passage key={passage.u} b={passage} v={passage.k === 'clip' ? videos.get(passage.v) : undefined} format={st.format} start={tl.starts[iSel]} now={now} tab={tab} setTab={setTab}
         set={(f, tag) => setItem(passage.u, (x) => ({ ...f(x as unknown as BClip), u: x.u }) as Item, tag)} head={head(nameOf(passage, videos, moments), passage.u)} foot={acts(passage)} stage={stage} ctl={srcCtl} onTime={setNow} onPlaying={setPlaying} />}
       {panel}
-      <Strip st={st} own={own} tl={tl} ml={ml} now={now} playing={playing} sel={sel} trOf={trOf} videos={videos} moments={moments} ups={ups} isGone={isGone} locked={locked} maxOf={maxOf} toggle={toggle} choose={choose} scrubTo={scrubTo} pause={() => { stage.current?.pause(); srcCtl.current?.pause(); }}
+      <Strip st={st} own={own} tl={tl} ml={ml} now={now} playing={playing} sel={sel} trOf={trOf} videos={videos} moments={moments} ups={ups} isGone={isGone} locked={locked} maxOf={maxOf} toggle={toggle} place={place} choose={choose} scrubTo={scrubTo} pause={() => { stage.current?.pause(); srcCtl.current?.pause(); }}
         openTr={(u) => { haptic(); open({ tr: u }); }} openMusic={() => { haptic(); open({ tool: 'mus' }); }} resize={(u, f, tag) => setItem(u, f, tag)} />
       <nav className="sx-bar" aria-label={t('Outils')}>{tools.map(([k, ic, l]) => <button key={k} className={`${k === 'auto' ? 'au' : ''}${panelTool === k ? ' on' : ''}`} disabled={locked} onClick={() => { haptic(); setRep(null); open({ tool: k }); }}><Ico n={ic} /><span>{l}</span></button>)}</nav>
 
@@ -399,8 +401,8 @@ function Library({ src, disabled, onMatch, onMoment, onPhoto }: { src?: Sources;
 }
 
 /** La frise : éléments à l'échelle, transitions entre eux, musique dessous, tête de lecture. Poignée de l'élément choisi : sa durée. */
-function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGone, locked, maxOf, toggle, choose, scrubTo, pause, openTr, openMusic, resize }: { st: Draft; own: OwnPlan | null; tl: { starts: number[]; total: number }; ml: (m: string) => number; now: number; playing: boolean; sel: string | null; trOf: string | null;
-  videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ups: Record<string, { p: number; err?: boolean }>; isGone: (b: Block) => boolean; locked: boolean; maxOf: (b: Block) => number; toggle: () => void; choose: (u: string, at?: number) => void; scrubTo: (t: number) => void; pause: () => void;
+function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups, isGone, locked, maxOf, toggle, place, choose, scrubTo, pause, openTr, openMusic, resize }: { st: Draft; own: OwnPlan | null; tl: { starts: number[]; total: number }; ml: (m: string) => number; now: number; playing: boolean; sel: string | null; trOf: string | null;
+  videos: Map<string, SrcVideo>; moments: Map<string, SrcMoment>; ups: Record<string, { p: number; err?: boolean }>; isGone: (b: Block) => boolean; locked: boolean; maxOf: (b: Block) => number; toggle: () => void; place: (u: string, to: number) => void; choose: (u: string, at?: number) => void; scrubTo: (t: number) => void; pause: () => void;
   openTr: (u: string) => void; openMusic: () => void; resize: (u: string, f: (b: Item) => Item, tag: string) => void }) {
   const box = useRef<HTMLDivElement>(null), [W, setW] = useState(360);
   useLayoutEffect(() => { const el = box.current; if (!el) return; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); return () => o.disconnect(); }, []);
@@ -417,21 +419,42 @@ function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups,
   const move = (e: PE) => { const d = drag.current; if (!d) return; const b0 = d.b, dt = (e.clientX - d.x) / (b0.k === 'clip' || b0.k === 'vid' || b0.k === 'photo' || b0.k === 'text' || b0.k === 'poster' ? pps0.current : 1);
     if (b0.k === 'clip' || b0.k === 'vid') { const z = Math.min(maxOf(b0), b0.s + CLIP_MAX, Math.max(b0.s + CLIP_MIN, Math.round((b0.e + dt) * 100) / 100)); setGrab(z - b0.s); resize(b0.u, (x) => ({ ...retime(b0, b0.s, z), tr: x.tr, u: x.u }) as Item, d.tag); }
     else if (b0.k === 'photo' || b0.k === 'text' || b0.k === 'poster') { const l = Math.min(CARD_MAX, Math.max(CARD_MIN, Math.round((b0.d + dt) * 10) / 10)); setGrab(l); resize(b0.u, (x) => ({ ...x, d: l }) as Item, d.tag); } };
+  // Déplacer une vignette : souris, dès qu'elle glisse ; doigt, après un appui long (sinon la frise défile). Les voisines s'écartent.
+  const [lift, setLift] = useState<{ u: string; dx: number; to: number } | null>(null), held = useRef(false), skip = useRef(false), off = useRef<(() => void) | null>(null);
+  const geo = useRef({ xs, ws: tiles.map((x) => x.w) }); if (!lift) geo.current = { xs, ws: tiles.map((x) => x.w) };
+  useEffect(() => { const el = box.current, f = (e: TouchEvent) => { if (held.current) e.preventDefault(); }; el?.addEventListener('touchmove', f, { passive: false }); return () => { el?.removeEventListener('touchmove', f); off.current?.(); }; }, []);
+  const take = (e: PE, u: string, i: number) => {
+    if (locked || e.button || tiles.length < 2 || (e.target as Element).closest('.sx-h, .sx-t')) return;
+    off.current?.(); const el = box.current!, id = e.pointerId, touch = e.pointerType !== 'mouse', x0 = e.clientX, y0 = e.clientY, s0 = el.scrollLeft; let x = x0, to = i, raf = 0, wait = 0;
+    const place1 = () => { const { xs: X, ws } = geo.current, dx = x - x0 + el.scrollLeft - s0, l = X[i] + dx, r = l + ws[i]; let n = i;
+      X.forEach((p, j) => { const c = p + ws[j] / 2; if (j > i && c < r) n++; else if (j < i && c > l) n--; }); if (n !== to) { to = n; haptic(); } setLift({ u, dx, to }); };
+    const edge = () => { const r = el.getBoundingClientRect(), v = x < r.left + 44 ? x - r.left - 44 : x > r.right - 44 ? x - r.right + 44 : 0; if (v) { const b = el.scrollLeft; el.scrollLeft += Math.max(-44, Math.min(44, v)) / 4; if (el.scrollLeft !== b) place1(); } raf = requestAnimationFrame(edge); };
+    const start = () => { held.current = true; pause(); haptic(); place1(); raf = requestAnimationFrame(edge); };
+    const stop = () => { clearTimeout(wait); cancelAnimationFrame(raf); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', stop); removeEventListener('keydown', esc, true); off.current = null;
+      if (held.current) { held.current = false; skip.current = true; setTimeout(() => { skip.current = false; }, 60); setLift(null); } };
+    const mv = (m: PointerEvent) => { if (m.pointerId !== id) return; x = m.clientX; if (held.current) { place1(); return; } const far = Math.hypot(x - x0, m.clientY - y0); if (touch ? far > 9 : far > 6) { if (touch) stop(); else start(); } };
+    const up = (m: PointerEvent) => { if (m.pointerId !== id) return; const ok = held.current && to !== i; stop(); if (ok) place(u, to); };
+    const esc = (k: KeyboardEvent) => { if (k.key === 'Escape' && held.current) { k.preventDefault(); k.stopPropagation(); stop(); } };
+    off.current = stop; if (touch) wait = window.setTimeout(start, 320);
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', stop); addEventListener('keydown', esc, true);
+  };
+  /** Place affichée pendant le déplacement : la vignette suit le doigt, les autres prennent leur future position */
+  const seat = (i: number) => { if (!lift) return xs[i]; const a = tiles.findIndex((x) => x.b.u === lift.u); if (a < 0) return xs[i]; if (i === a) return xs[a] + lift.dx; const w = tiles[a].w + gap; return xs[i] + (i > a && i <= lift.to ? -w : i < a && i >= lift.to ? w : 0); };
   const pps0 = useRef(pps), drop = () => { drag.current = null; setGrab(null); };
   const wave = useAsync(() => (st.music && !own ? waveOfTrack(st.music.id).catch(() => null) : Promise.resolve(null)), [st.music?.id]), mD = st.music?.dur || wave.data?.dur || 0;
   const ownK = own ? JSON.stringify(own) : '', [ownP, setOwnP] = useState<number[] | null>(null);
   useEffect(() => { if (!own) { setOwnP(null); return; } let ok = true; const x = setTimeout(() => { ownPeaks(own).then((p) => ok && setOwnP(p)).catch(() => {}); }, 150); return () => { ok = false; clearTimeout(x); }; }, [ownK]); // eslint-disable-line react-hooks/exhaustive-deps
   const scrub = useRef(false), at = (e: PE<HTMLElement>) => tOf(e.clientX - e.currentTarget.getBoundingClientRect().left);
   return (
-    <section className={`sx-tl${locked ? ' off' : ''}`} aria-label={t('Frise du montage')}>
+    <section className={`sx-tl${locked ? ' off' : ''}${lift ? ' sx-moving' : ''}`} aria-label={t('Frise du montage')}>
       <div className="sx-time"><button className="sx-pp" onClick={toggle} disabled={!st.items.length} aria-label={playing ? t('Pause') : t('Lecture')}><Ico n={playing ? 'pause' : 'play'} /></button><span className={tl.total > STUDIO_SECONDS + 0.5 ? 'bad' : ''}><b>{dur(Math.min(now, tl.total))}</b> / {dur(tl.total)}</span>
-        <span className="sx-keys"><span><kbd>{t('Espace')}</kbd> {t('lire')}</span><span><kbd>← →</kbd> {t('choisir')}</span><span><kbd>Ctrl Z</kbd> {t('annuler')}</span></span></div>
+        <span className="sx-keys"><span><kbd>{t('Espace')}</kbd> {t('lire')}</span><span><kbd>← →</kbd> {t('choisir')}</span><span><kbd>Ctrl Z</kbd> {t('annuler')}</span>{st.items.length > 1 && <span><kbd>{t('Glisser')}</kbd> {t('déplacer')}</span>}</span>{st.items.length > 1 && !locked && <small className="sx-tip">{t('Appui long : déplacer')}</small>}</div>
       <div className="sx-sc" ref={box}><div className="sx-tr" style={{ width: full, marginInline: pad }}>
         <div className="sx-rule" onPointerDown={(e) => { pause(); scrub.current = true; e.currentTarget.setPointerCapture(e.pointerId); scrubTo(at(e)); }} onPointerMove={(e) => scrub.current && scrubTo(at(e))} onPointerUp={() => { scrub.current = false; }} onPointerCancel={() => { scrub.current = false; }} aria-hidden />
         <div className="sx-cl">
           {tiles.map(({ b, w }, i) => { const on = sel === b.u, g = isGone(b), bad = g || (b.k === 'clip' && !videos.has(b.v)) || (b.k === 'moment' && !moments.has(b.id)), up = isLocal(b) ? ups[(b as BVid).key] : undefined;
             const pic = b.k === 'clip' ? videos.get(b.v)?.poster : b.k === 'moment' ? moments.get(b.id)?.poster : b.k === 'photo' && !g ? (isLocal(b) ? b.key : thumbKey(b.key)) : null, l = blockLen(b, ml);
-            return <div key={b.u} className={`sx-cw${on ? ' on' : ''}`} style={{ left: xs[i], width: w }}>
+            return <div key={b.u} className={`sx-cw${on ? ' on' : ''}${lift?.u === b.u ? ' sx-lift' : ''}`} style={{ left: seat(i), width: w }} onPointerDown={(e) => take(e, b.u, i)} onClickCapture={(e) => { if (skip.current) { e.preventDefault(); e.stopPropagation(); } }} onContextMenu={(e) => e.preventDefault()}>
               <button className={`sx-c ${b.k}${bad || up?.err ? ' bad' : ''}${b.k === 'text' ? ` st-tt ${b.bg}` : ''}`} style={pic ? { backgroundImage: `url(${mediaUrl(pic)})` } : b.k === 'poster' ? posterTile(b.p) : undefined} aria-pressed={on} disabled={locked}
                 aria-label={`${i + 1}. ${nameOf(b, videos, moments)}, ${secs(l)}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); choose(b.u, e.detail ? tOf(xs[i] + e.clientX - r.left) : undefined); }}>
                 {b.k === 'vid' && !g && <video src={`${mediaUrl(b.key)}#t=${b.s + 0.1}`} muted playsInline preload="metadata" crossOrigin={isLocal(b) ? undefined : 'use-credentials'} />}

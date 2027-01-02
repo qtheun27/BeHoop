@@ -15,6 +15,7 @@ import { posterHit } from '../../../shared/poster';
 import { Drawn, type DrawnSpec } from './Drawn';
 import { StageAudio } from '../lib/stageAudio';
 import { attachHd, type HdLink } from '../lib/hdVideo';
+import { trPaint } from '../lib/trPaint';
 import { FREEZE_LEN, freezeAt, paceAt, passLen, toOut, toSrc, timeline, blockLen, overlaps, STUDIO_END, TR_LEN, type Block, type Studio, type TextStyle, type TrId } from '../../../shared/studio';
 import type { SrcMoment, SrcVideo } from './studioLib';
 
@@ -22,26 +23,6 @@ type Step = { b: Block; len: number } | { end: true; len: number };
 /** L'appareil prévient à chaque image affichée d'une vidéo */
 const FRAMES = typeof HTMLVideoElement !== 'undefined' && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 const sfxUrl = (id: string) => `${import.meta.env.BASE_URL}sfx/${id}.m4a`;
-
-/** Entrée de l'élément suivant (par-dessus le précédent qui continue), selon la transition : comme la vidéo finale */
-const IN: Partial<Record<TrId, Keyframe[]>> = {
-  fade: [{ opacity: 0 }, { opacity: 1 }], dissolve: [{ opacity: 0, filter: 'contrast(2)' }, { opacity: 1, filter: 'none' }],
-  pixelize: [{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'none' }], hblur: [{ opacity: 0, filter: 'blur(10px)', transform: 'scaleX(1.2)' }, { opacity: 1, filter: 'none', transform: 'none' }],
-  slideleft: [{ transform: 'translateX(100%)' }, { transform: 'none' }], smoothleft: [{ transform: 'translateX(100%)' }, { transform: 'none' }],
-  slideright: [{ transform: 'translateX(-100%)' }, { transform: 'none' }], slideup: [{ transform: 'translateY(100%)' }, { transform: 'none' }],
-  wipeleft: [{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0)' }], circleopen: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(80% at 50% 50%)' }],
-  radial: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(80% at 50% 50%)' }], zoomin: [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none' }],
-  diagtl: [{ clipPath: 'polygon(0 0, 0 0, 0 0)' }, { clipPath: 'polygon(0 0, 220% 0, 0 220%)' }], horzopen: [{ clipPath: 'inset(50% 0 50% 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-  squeezeh: [{ transform: 'scaleX(0)' }, { transform: 'none' }],
-  // Fondu au noir / flash blanc : l'image suivante apparaît au milieu, sous le voile
-  fadeblack: [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }],
-  fadewhite: [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }],
-};
-/** Sortie de l'élément précédent pendant les glissements (les deux images bougent ensemble) */
-const OUT: Partial<Record<TrId, Keyframe[]>> = {
-  slideleft: [{ transform: 'none' }, { transform: 'translateX(-100%)' }], smoothleft: [{ transform: 'none' }, { transform: 'translateX(-100%)' }],
-  slideright: [{ transform: 'none' }, { transform: 'translateX(100%)' }], slideup: [{ transform: 'none' }, { transform: 'translateY(-100%)' }],
-};
 
 /** État d'un des deux lecteurs : élément chargé (idx), en cours (live), prêt (première image), replay en cours */
 type Info = { idx: number | null; live: boolean; start: number; ready: Promise<void>; isReady: boolean; replaying: boolean; /** arrêt sur image : heure de début, puis déjà passé */ hold: number | null; held: boolean; fired: boolean; broken: boolean; src: string; /** affiche ou texte à effet : prévenu quand le dessin est prêt */ drawn?: () => void; hls: HdLink | null; /** lecture en attente de données depuis (ms) */ stall: number };
@@ -112,6 +93,9 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
   };
   const setSlot = (k: number, p: Partial<Slot>) => setSlots((s) => s.map((x, j) => (j === k ? { ...x, ...p } : x)));
   const play = (el: HTMLVideoElement) => el.play().catch(() => { el.muted = true; el.play().catch(() => {}); }); // lecture refusée avec le son : sans le son
+  /** Transition en cours : dessinée à chaque image par la boucle, au rythme de la lecture (elle s'arrête avec la pause) */
+  const trans = useRef<{ tr: TrId; a: number; b: number; t: number; done: () => void } | null>(null);
+  const endTrans = () => { const x = trans.current; if (!x) return; trans.current = null; trPaint(x.tr, 1, lays[x.a].current, lays[x.b].current, veil.current); x.done(); };
   const track = (a: Animation) => { anims.current.push(a); a.finished.catch(() => {}).finally(() => { anims.current = anims.current.filter((x) => x !== a); }); if (!run.current) a.pause(); return a; };
 
   const gain = mixGains(st.music?.mix);
@@ -202,12 +186,8 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
     const vid = isMedia(blockAt(nx)) && !oi.broken, lay = lays[o].current!; if (vid) lay.style.opacity = '0';
     begin(o); setTop(o);
     if (vid) { await shown(vids[o].current!); if (gen.current !== g) return; lay.style.opacity = ''; }
-    const ms = TR_LEN * 1000;
     if (overlaps(tr)) {
-      const fx = [track(lays[o].current!.animate(IN[tr] ?? IN.fade!, { duration: ms, easing: tr === 'smoothleft' ? 'cubic-bezier(.6,0,.2,1)' : 'ease-in-out' }))];
-      if (OUT[tr]) fx.push(track(lays[k].current!.animate(OUT[tr]!, { duration: ms, easing: tr === 'smoothleft' ? 'cubic-bezier(.6,0,.2,1)' : 'ease-in-out' })));
-      if (tr === 'fadeblack' || tr === 'fadewhite') { veil.current!.style.background = tr === 'fadeblack' ? '#000' : '#fff'; fx.push(track(veil.current!.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: ms }))); }
-      await Promise.all(fx.map((a) => a.finished.catch(() => {})));
+      await new Promise<void>((done) => { trans.current = { tr, a: k, b: o, t: clock.current, done }; trPaint(tr, 0, lays[k].current, lays[o].current, veil.current); });
       if (gen.current !== g) return;
     } else if (tr === 'wave') track(wave.current!.animate([{ transform: 'translateX(-130%) skewX(-12deg)' }, { transform: 'translateX(130%) skewX(-12deg)' }], { duration: 650, easing: 'ease-in-out' }));
     retire(k);
@@ -231,6 +211,7 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
     const tick = (ms: number) => {
       const dt = Math.min(0.25, (ms - last) / 1000); last = ms;
       if (run.current && !waiting.current) clock.current += dt;
+      if (trans.current) { const x = trans.current, p = (clock.current - x.t) / TR_LEN; if (p >= 1) endTrans(); else trPaint(x.tr, p, lays[x.a].current, lays[x.b].current, veil.current); }
       // Ralenti progressif (vitesse) et arrêt sur image (lecteur en pause), aussi pendant la transition de sortie
       for (const k of [0, 1]) { const inf = info.current[k], p = pass(blockAt(inf.idx)), el = vids[k].current; if (!inf.live || !p || !el || inf.broken || inf.replaying) continue;
         const f = freezeAt(p), r = el.currentTime - p.s;
@@ -272,7 +253,7 @@ export default function Stage({ st, id, own, videos, moments, ctl, onTime, onPla
   /** (Re)commence la lecture à l'élément k0 */
   const restart = (k0 = 0, off = 0, go = true) => {
     const g = ++gen.current;
-    anims.current.forEach((a) => a.cancel()); anims.current = []; audio.current?.stopMusic(); audio.current?.stopSfx();
+    endTrans(); anims.current.forEach((a) => a.cancel()); anims.current = []; audio.current?.stopMusic(); audio.current?.stopSfx();
     retire(0); retire(1); setTop(0); setDone(false); setPlaying(go); run.current = go;
     clock.current = 0;
     if (!steps[k0]) return;

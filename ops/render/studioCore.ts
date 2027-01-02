@@ -19,6 +19,7 @@ import { textFrames, scorePng, TEXT_Y } from './textFx';
 import { SCORE_BOX, TAG_Y_SCORE } from '../../shared/scoreBug';
 import { FREEZE_LEN, SLOW_SRC, freezeAt, passLen, slowAt, slowExpr, toOut, type ClipFx, type StudioEnd } from '../../shared/studio';
 import { mixGains } from '../../shared/musicFit';
+import { CELL_GEQ, TR_CELLS } from '../../shared/transition';
 import { TR_LEN, STUDIO_END, overlaps, type TrId, type TextStyle, type TextBg, type PhotoMove } from '../../shared/studio';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -276,7 +277,17 @@ export function studioJoinArgs(o: JoinIn): { args: string[]; duration: number; s
     const tr = o.parts[i - 1].tr;
     if (overlaps(tr)) {
       const off = Math.max(0.05, L - TR_LEN);
-      f.push(`${v}[p${i}]xfade=transition=${tr}:duration=${TR_LEN}:offset=${off.toFixed(3)}[x${i}]`, `${a}[${i}:a]acrossfade=d=${TR_LEN}[y${i}]`);
+      const cells = TR_CELLS[tr!];
+      if (cells) {
+        // Carrés (Pixels, Dissolution) : petit masque agrandi, début du bloc suivant posé dessus, puis raccord de deux images au bout
+        // (toujours par xfade : mêmes durées que les autres transitions)
+        const c = Math.round(Math.min(o.W, o.H) / cells), nx = Math.ceil(o.W / c), ny = Math.ceil(o.H / c), e = 2 / 30, d = TR_LEN - e;
+        f.push(`color=black:s=${nx}x${ny}:r=30:d=${TR_LEN},format=gray,geq=lum='${CELL_GEQ}',scale=${nx * c}:${ny * c}:flags=neighbor,crop=${o.W}:${o.H}:0:0[m${i}]`,
+          `[p${i}]split[h${i}][r${i}]`, `[h${i}]trim=0:${TR_LEN},fps=30,setpts=PTS-STARTPTS[g${i}]`, `[g${i}][m${i}]alphamerge,settb=AVTB,setpts=PTS+${off.toFixed(4)}/TB[q${i}]`,
+          `${v}[q${i}]overlay=eof_action=pass:format=yuv420,settb=AVTB[o${i}]`, `[r${i}]trim=start=${d.toFixed(4)},setpts=PTS-STARTPTS[t${i}]`,
+          `[o${i}][t${i}]xfade=transition=fade:duration=${e.toFixed(4)}:offset=${(off + d).toFixed(4)}[x${i}]`);
+      } else f.push(`${v}[p${i}]xfade=transition=${tr}:duration=${TR_LEN}:offset=${off.toFixed(3)}[x${i}]`);
+      f.push(`${a}[${i}:a]acrossfade=d=${TR_LEN}[y${i}]`);
       starts.push(off); L = off + o.parts[i].duration;
     } else {
       f.push(`${v}${a}[p${i}][${i}:a]concat=n=2:v=1:a=1[x${i}][y${i}]`);

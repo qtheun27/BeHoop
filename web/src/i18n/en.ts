@@ -3935,4 +3935,7 @@ export const EN: Record<string, string> = {
   "Mes affiches": "My posters",
   "Les affiches de tes autres montages apparaîtront ici.": "Posters from your other edits will appear here.",
   "Une copie est ajoutée à ce montage : tu peux la modifier, l’originale ne change pas.": "A copy is added to this edit: you can change it, the original stays the same.",
+  "Glisser": "Drag",
+  "déplacer": "move",
+  "Appui long : déplacer": "Long press: move",
 };

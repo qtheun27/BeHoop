@@ -35,4 +35,8 @@ describe('Studio : logo BeHoop', () => {
     const a = clipPartArgs({ input: 'i', start: 2, len: 5, W: 1080, H: 1920, fit: 'full', pos: 1, sound: true, output: 'o', t0: 1, patch: 'p.mp4' }).join(' ');
     expect(a).toContain('[0:v]trim=start=3.000:duration=5.000,setpts=PTS-STARTPTS[m0];[m0][2:v]overlay=1164:20:eof_action=pass,scale=');
   });
+  it('Pixels : carrés posés sur le début du bloc suivant, mêmes durées que les autres transitions', () => {
+    const P = (tr: 'pixelize' | 'cut') => ({ path: 'x', duration: 3, tr }), j = studioJoinArgs({ parts: [P('pixelize'), P('cut')], output: 'o', W: 1080, H: 1920 } as Parameters<typeof studioJoinArgs>[0]), fc = j.args[j.args.indexOf('-filter_complex') + 1];
+    expect(j.duration).toBeCloseTo(6 - TR_LEN); expect(fc).toContain('s=12x22'); expect(fc).toContain('alphamerge'); expect(fc).not.toContain('transition=pixelize');
+  });
 });
