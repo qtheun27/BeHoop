@@ -3938,4 +3938,7 @@ export const NL: Record<string, string> = {
   "Glisser": "Slepen",
   "déplacer": "verplaatsen",
   "Appui long : déplacer": "Lang indrukken: verplaatsen",
+  "Téléchargement {n} %": "Downloaden {n}%",
+  "Téléchargement interrompu. Vérifie ta connexion et réessaie.": "Download onderbroken. Controleer je verbinding en probeer opnieuw.",
+  "1. « Télécharger la vidéo » l’enregistre dans le dossier Téléchargements de ton ordinateur.": "1. „Video downloaden” bewaart ze in de map Downloads van je computer.",
 };

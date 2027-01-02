@@ -7,7 +7,7 @@ import * as D from '../lib/db';
 import { api, ensureMediaCookie, mediaUrl } from '../lib/api';
 import { WORKER_URL } from '../lib/config';
 import { Screen, Empty, Skeleton, ErrorBox, Sheet, useAsync } from '../ui/kit';
-import { store, haptic, setReturnTo } from '../lib/util';
+import { store, haptic, setReturnTo, onPhone, saveFile } from '../lib/util';
 import { quarterAt, scoreAtQuarterStart, type Chapter } from '../../../shared/chapters';
 import { proposeMoment, type Highlight } from '../../../shared/highlights';
 import { t, tn } from '../lib/i18n';
@@ -174,7 +174,7 @@ function Affiches({ id, keys, title }: { id: string; keys: string[]; title: stri
       if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else location.href = inSafari(links.data![k]);
     } catch (e) { if ((e as Error)?.name !== 'AbortError') s.toast(t('Impossible de partager l’affiche.')); }
   };
-  const phone = typeof navigator.share === 'function' && /iPhone|iPad|Android/i.test(navigator.userAgent);
+  const phone = typeof navigator.share === 'function' && onPhone();
   return (
     <>
       <div className="group-title mt">{t('Affiches du match')}</div>
@@ -193,10 +193,11 @@ function Affiches({ id, keys, title }: { id: string; keys: string[]; title: stri
 
 /** Enregistrer dans Photos : une appli web ne peut pas écrire directement dans Photos ; on télécharge la vidéo dans
  *  l'appli, puis le partage de l'iPhone propose « Enregistrer la vidéo » (Photos) ou YouTube. Fichier gardé en mémoire :
- *  le 720p est plus sûr pour une longue vidéo. */
+ *  le 720p est plus sûr pour une longue vidéo. Sur ordinateur : un seul bouton, la vidéo va dans Téléchargements. */
 export function SaveToPhotos({ url, name, simple }: { url: string; name: string; /** Pas de 720p ni de « Télécharger dans Fichiers » à proposer */ simple?: boolean }) {
   const s = useSession();
   const [st, setSt] = useState<{ pc?: number; file?: File; err?: string }>({});
+  const phone = onPhone(), toDisk = (f: File) => { saveFile(f); s.toast(t('Vidéo enregistrée dans Téléchargements.')); };
   const go = async () => {
     setSt({ pc: 0 }); await keepAwake(true);
     try {
@@ -206,19 +207,19 @@ export function SaveToPhotos({ url, name, simple }: { url: string; name: string;
       const total = Number(r.headers.get('Content-Length')) || 0;
       const reader = r.body.getReader(); const parts: Uint8Array[] = []; let got = 0;
       for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) setSt({ pc: Math.floor((got / total) * 100) }); }
-      setSt({ file: new File(parts as BlobPart[], name, { type: 'video/mp4' }) });
-    } catch { setSt({ err: simple ? t('Téléchargement interrompu. Reste en Wi-Fi, garde l’appli ouverte et réessaie.') : t('Téléchargement interrompu (vidéo trop lourde pour la mémoire du téléphone ?). Essaie le 720p, ou « Télécharger dans Fichiers ».') }); }
+      const f = new File(parts as BlobPart[], name, { type: 'video/mp4' });
+      if (phone) setSt({ file: f }); else { toDisk(f); setSt({}); }
+    } catch { setSt({ err: !phone ? t('Téléchargement interrompu. Vérifie ta connexion et réessaie.') : simple ? t('Téléchargement interrompu. Reste en Wi-Fi, garde l’appli ouverte et réessaie.') : t('Téléchargement interrompu (vidéo trop lourde pour la mémoire du téléphone ?). Essaie le 720p, ou « Télécharger dans Fichiers ».') }); }
     finally { keepAwake(false); }
   };
   const share = async () => {
     const f = st.file!;
-    // Ordinateur (pas de partage de fichier) : la vidéo est enregistrée dans Téléchargements
-    if (!navigator.canShare?.({ files: [f] })) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); s.toast(t('Vidéo enregistrée dans Téléchargements.')); return; }
+    if (!navigator.canShare?.({ files: [f] })) { toDisk(f); return; }
     try { await navigator.share({ files: [f] }); } catch { /* partage annulé */ }
   };
   if (st.file) return <button className="btn" onClick={share}><Ico n="image" />{t('Enregistrer dans Photos / YouTube…')}</button>;
-  if (st.pc !== undefined) return <div><div className="progress"><i style={{ width: `${st.pc}%` }} /></div><p className="muted center" style={{ fontSize: 13 }}>{t('Téléchargement {n} % — garde l’appli ouverte', { n: st.pc })}</p></div>;
-  return <>{st.err && <div className="err">{st.err}</div>}<button className="btn" onClick={go}><Ico n="image" />{t('Enregistrer dans Photos')}</button></>;
+  if (st.pc !== undefined) return <div><div className="progress"><i style={{ width: `${st.pc}%` }} /></div><p className="muted center" style={{ fontSize: 13 }}>{phone ? t('Téléchargement {n} % — garde l’appli ouverte', { n: st.pc }) : t('Téléchargement {n} %', { n: st.pc })}</p></div>;
+  return <>{st.err && <div className="err">{st.err}</div>}<button className="btn" onClick={go}><Ico n={phone ? 'image' : 'folder'} />{phone ? t('Enregistrer dans Photos') : t('Télécharger la vidéo')}</button></>;
 }
 
 /** Publier sur YouTube : enregistrer la vidéo, puis l'envoyer depuis l'app YouTube (titre et description prêts à coller) */
@@ -252,8 +253,9 @@ function YoutubeSheet({ id, mv: mv0, team, onClose }: { id: string; mv: MatchVid
         <YtPublish id={id} mv={mv} youth={youth} parentsOk={ok} desc={desc} />
         <div className="group-title mt">{t('Ou à la main')}</div>
         <div className="seg">{(['1080p', '720p'] as const).map((x) => <button key={x} className={q === x ? 'on' : ''} onClick={() => setQ(x)}>{x === '1080p' ? t('1080p · grand écran') : t('720p · plus léger')}</button>)}</div>
-        <p className="hint" style={{ margin: 0 }}>{t('1. « Enregistrer dans Photos » télécharge la vidéo puis ouvre le menu de partage du téléphone : choisis « Enregistrer la vidéo » ou YouTube. Pour une longue vidéo, le 720p est plus sûr. Sinon : « Télécharger dans Fichiers » : le navigateur demande « Télécharger » et affiche la progression. Reste en Wi-Fi.')}</p>
+        <p className="hint" style={{ margin: 0 }}>{onPhone() ? t('1. « Enregistrer dans Photos » télécharge la vidéo puis ouvre le menu de partage du téléphone : choisis « Enregistrer la vidéo » ou YouTube. Pour une longue vidéo, le 720p est plus sûr. Sinon : « Télécharger dans Fichiers » : le navigateur demande « Télécharger » et affiche la progression. Reste en Wi-Fi.') : t('1. « Télécharger la vidéo » l’enregistre dans le dossier Téléchargements de ton ordinateur.')}</p>
         {!mp4 ? <button className="btn" disabled={busy || !ok} onClick={prepare}><Ico n="video" />{busy ? t('Préparation du fichier… (quelques minutes, tu peux fermer)') : t('Préparer le fichier vidéo')}</button>
+          : ok && dl && !onPhone() ? <a className="btn" href={dl}><Ico n="folder" />{t('Télécharger la vidéo')}</a>
           : ok && dl ? <>{size && size <= PHOTOS_MAX ? <SaveToPhotos key={dl} url={dl} name={`${mv.title.replace(/[^\w\- ]+/g, '').trim().slice(0, 50) || 'match'} ${q}.mp4`} />
               : <p className="hint" style={{ margin: 0 }}>{t('Vidéo trop lourde ({g} Go) pour aller directement dans Photos : télécharge-la dans Fichiers, puis dans Fichiers touche-la › partager › « Enregistrer la vidéo ».', { g: (size / 1e9).toFixed(1) })}</p>}
             <a className="btn secondary" href={inSafari(dl)} target="_blank" rel="noopener noreferrer"><Ico n="folder" />{t('Télécharger dans Fichiers')}</a></>

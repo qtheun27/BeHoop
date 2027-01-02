@@ -3938,4 +3938,7 @@ export const EN: Record<string, string> = {
   "Glisser": "Drag",
   "déplacer": "move",
   "Appui long : déplacer": "Long press: move",
+  "Téléchargement {n} %": "Downloading {n}%",
+  "Téléchargement interrompu. Vérifie ta connexion et réessaie.": "Download interrupted. Check your connection and try again.",
+  "1. « Télécharger la vidéo » l’enregistre dans le dossier Téléchargements de ton ordinateur.": "1. “Download the video” saves it in your computer’s Downloads folder.",
 };

@@ -33,3 +33,9 @@ export function mapsUrl(q: string, lat?: number, lng?: number) {
   return apple ? `https://maps.apple.com/?daddr=${dest}&q=${encodeURIComponent(q)}` : `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
 }
 export function uid(n = 20) { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); }
+
+/** Téléphone ou tablette (un iPad récent se présente comme un Mac) : le menu de partage sait y enregistrer une photo ou une vidéo.
+ *  Un ordinateur accepte aussi ce partage, mais sans rien pour enregistrer : il faut y faire un vrai téléchargement. */
+export const onPhone = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/** Enregistre un fichier déjà chargé dans le dossier Téléchargements */
+export function saveFile(f: File) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); }

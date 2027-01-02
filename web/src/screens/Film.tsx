@@ -3,6 +3,7 @@
 // vidéo cadrée dans le téléphone. Rien n'est envoyé sur nos serveurs.
 // Étapes : 1. caméra (résolution la plus haute, objectif le plus large possible) ; 2. coins du terrain ; 3. tournage.
 // Mode « Simulation » : un match simulé (lib/autocamSim.ts) remplace la caméra, pour régler et vérifier sans salle.
+import { onPhone, saveFile } from '../lib/util';
 import { useEffect, useRef, useState } from 'react';
 import { Screen } from '../ui/kit';
 import { Ico } from '../ui/icons';
@@ -175,8 +176,8 @@ export default function Film() {
   const save = async () => {
     if (!file) return;
     const n = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-    if (n.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: file.name }); return; } catch { /* annulé */ } }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    if (onPhone() && n.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: file.name }); return; } catch { /* annulé */ } }
+    saveFile(file);
   };
   const close = () => { if (rec) stop(); stream?.getTracks().forEach((x) => x.stop()); setStream(null); setSrc(null); setStep('cadre'); setZone(null); setPts([]); setSlow(false); };
   const mb = (b: number) => `${(b / 1e6).toFixed(0)} Mo`;
@@ -248,7 +249,7 @@ export default function Film() {
         </div>
         {file && !rec && <div className="film-done">
           <div>{t('Vidéo prête : {d}, {s}', { d: mmss(sec), s: mb(file.size) })}</div>
-          <button className="btn small" onClick={save}>{t('Enregistrer sur le téléphone / partager')}</button>
+          <button className="btn small" onClick={save}>{onPhone() ? t('Enregistrer sur le téléphone / partager') : t('Télécharger la vidéo')}</button>
           <button className="film-btn" onClick={() => setFile(null)} aria-label={t('Fermer')}><Ico n="close" /></button>
         </div>}
       </div>
