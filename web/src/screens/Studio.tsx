@@ -431,7 +431,7 @@ function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups,
     const edge = () => { const r = el.getBoundingClientRect(), v = x < r.left + 44 ? x - r.left - 44 : x > r.right - 44 ? x - r.right + 44 : 0; if (v) { const b = el.scrollLeft; el.scrollLeft += Math.max(-44, Math.min(44, v)) / 4; if (el.scrollLeft !== b) place1(); } raf = requestAnimationFrame(edge); };
     const start = () => { held.current = true; pause(); haptic(); place1(); raf = requestAnimationFrame(edge); };
     const stop = () => { clearTimeout(wait); cancelAnimationFrame(raf); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', stop); removeEventListener('keydown', esc, true); off.current = null;
-      if (held.current) { held.current = false; skip.current = true; setTimeout(() => { skip.current = false; }, 60); setLift(null); } };
+      if (held.current) { held.current = false; skip.current = true; setTimeout(() => { skip.current = false; }, touch ? 60 : 0); setLift(null); } };
     const mv = (m: PointerEvent) => { if (m.pointerId !== id) return; x = m.clientX; if (held.current) { place1(); return; } const far = Math.hypot(x - x0, m.clientY - y0); if (touch ? far > 9 : far > 6) { if (touch) stop(); else start(); } };
     const up = (m: PointerEvent) => { if (m.pointerId !== id) return; const ok = held.current && to !== i; stop(); if (ok) place(u, to); };
     const esc = (k: KeyboardEvent) => { if (k.key === 'Escape' && held.current) { k.preventDefault(); k.stopPropagation(); stop(); } };
@@ -454,7 +454,7 @@ function Strip({ st, own, tl, ml, now, playing, sel, trOf, videos, moments, ups,
         <div className="sx-cl">
           {tiles.map(({ b, w }, i) => { const on = sel === b.u, g = isGone(b), bad = g || (b.k === 'clip' && !videos.has(b.v)) || (b.k === 'moment' && !moments.has(b.id)), up = isLocal(b) ? ups[(b as BVid).key] : undefined;
             const pic = b.k === 'clip' ? videos.get(b.v)?.poster : b.k === 'moment' ? moments.get(b.id)?.poster : b.k === 'photo' && !g ? (isLocal(b) ? b.key : thumbKey(b.key)) : null, l = blockLen(b, ml);
-            return <div key={b.u} className={`sx-cw${on ? ' on' : ''}${lift?.u === b.u ? ' sx-lift' : ''}`} style={{ left: seat(i), width: w }} onPointerDown={(e) => take(e, b.u, i)} onClickCapture={(e) => { if (skip.current) { e.preventDefault(); e.stopPropagation(); } }} onContextMenu={(e) => e.preventDefault()}>
+            return <div key={b.u} className={`sx-cw${on ? ' on' : ''}${lift?.u === b.u ? ' sx-lift' : ''}`} style={{ left: seat(i), width: w }} onPointerDown={(e) => take(e, b.u, i)} onClickCapture={(e) => { if (skip.current && !(e.target as Element).closest('.sx-t')) { e.preventDefault(); e.stopPropagation(); } }} onContextMenu={(e) => e.preventDefault()}>
               <button className={`sx-c ${b.k}${bad || up?.err ? ' bad' : ''}${b.k === 'text' ? ` st-tt ${b.bg}` : ''}`} style={pic ? { backgroundImage: `url(${mediaUrl(pic)})` } : b.k === 'poster' ? posterTile(b.p) : undefined} aria-pressed={on} disabled={locked}
                 aria-label={`${i + 1}. ${nameOf(b, videos, moments)}, ${secs(l)}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); choose(b.u, e.detail ? tOf(xs[i] + e.clientX - r.left) : undefined); }}>
                 {b.k === 'vid' && !g && <video src={`${mediaUrl(b.key)}#t=${b.s + 0.1}`} muted playsInline preload="metadata" crossOrigin={isLocal(b) ? undefined : 'use-credentials'} />}
